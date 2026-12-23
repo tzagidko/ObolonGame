@@ -1,0 +1,100 @@
+﻿#pragma once
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "InputCoreTypes.h"
+#include "ObolonWorldTypes.h"
+#include "ObolonProbe.generated.h"
+
+class AObolonCharacter;
+class AObolonCity;
+class AObolonDummy;
+class AObolonPickup;
+class APlayerController;
+class AStaticMeshActor;
+struct FObolonDistrict;
+
+/**
+ * Автопроверка движения и стрельбы. Появляется только с ключом -ObolonProbe (см. Tools\MeasureJump.bat).
+ * Нажимает настоящие клавиши. На тестовой карте измеряет прыжки (Saved/MovementProbe.txt),
+ * в городе проверяет улицы, стены, воду, границу и машину (Saved/CityProbe.txt),
+ * в районе Obolon_District — пути ИИ, помещения, крыши, укрытия стрельбой, видимость башни, проезд машины
+ * (Saved/DistrictProbe.txt) или играет ботом с ключом -DistrictPlay=<секунд> (Saved/DistrictPlay_<Seed>.txt). Потом закрывает игру.
+ */
+UCLASS(NotPlaceable)
+class OBOLON_API AObolonProbe : public AActor
+{
+    GENERATED_BODY()
+public:
+    AObolonProbe();
+    virtual void Tick(float Dt) override;
+
+protected:
+    virtual void BeginPlay() override;
+
+private:
+    struct FStep { TFunction<void()> Begin; TFunction<bool(float)> Until; };
+
+    void Then(TFunction<void()> Begin, TFunction<bool(float)> Until) { Steps.Add({MoveTemp(Begin), MoveTemp(Until)}); }
+    void Wait(float Seconds, TFunction<void()> Begin) { Then(MoveTemp(Begin), [Seconds](float T) { return T >= Seconds; }); }
+    void Key(FKey K, bool bDown);
+    void ReleaseAll();
+    void Place(float X);
+    void Layout(float Gap, float Rise);
+    void Check(const FString& Name, bool bOk, const FString& Value);
+    void AddChecks();
+    void AddWeaponChecks();
+    void AddCityChecks();
+    void AddRegistryChecks();
+    void RunInto(const TCHAR* Name, uint16 Mask, int32 Count, float Seconds, TFunction<bool()> Ok);
+    void AddJump(bool bSprint, float Gap, float Rise, float JumpX, TFunction<void(bool)> Done, bool bTuck = false);
+    void Finish();
+
+    // Район (ObolonProbeDistrict.cpp).
+    void AddDistrictChecks();
+    void AddDistrictPlay(float Seconds, int32 Seed);
+    void AddLeg(TFunction<FVector()> To, float Limit, bool bNav, bool bEdgeJump, TFunction<void(int32)> Done);
+    bool Walk(const FVector& To, float Limit, bool bNav = true, bool bEdgeJump = false);
+    int32 Steer(float Dt);
+    void Halt();
+    void Teleport(const FVector& Feet, float Yaw);
+    bool CanSee(const FVector& From, const FVector& To, const AActor* Ignore = nullptr) const;
+    bool PlayTick(float Dt);
+    void Fight(float Dt);
+    void Sample(float Dt);
+    AObolonCharacter* Me() const;
+
+    UPROPERTY() TObjectPtr<APlayerController> PC;
+    UPROPERTY() TObjectPtr<AObolonCity> City;
+    UPROPERTY() TObjectPtr<AStaticMeshActor> BlockA;
+    UPROPERTY() TObjectPtr<AStaticMeshActor> BlockB;
+    UPROPERTY() TObjectPtr<AObolonDummy> Dummy;
+    UPROPERTY() TObjectPtr<AObolonPickup> Pickup;
+
+    TArray<FStep> Steps;
+    int32 Index = 0;
+    bool bBegun = false, bAir = false, bJumped = false;
+    float StepTime = 0, TakeoffX = 0, StartZ = 0, PeakZ = 0, AirTime = 0, Low = 0, High = 0;
+    float WalkGap = 0, SprintGap = 0, Ledge = 0, TuckLedge = 0;
+    float Spread[7] = {};
+    int32 Failed = 0, Count = 0, Bad = 0, Tries = 0;
+    FVector2D Mark = FVector2D::ZeroVector;
+    FRandomStream Random{7};
+    TArray<FKey> Held;
+    TArray<FString> Report;
+    TSharedPtr<FObolonDistrict> District;
+    FString ReportName;
+    FIntPoint TestCell = FIntPoint(-1, -1);
+    TArray<uint8> Saved;
+};
+
+/** Метка для проверки привязки объектов к ячейкам. Ставит её только проверка города, в игре её нет. */
+UCLASS(NotPlaceable, Transient)
+class OBOLON_API AObolonCellMarker : public AActor, public IObolonCellActor
+{
+    GENERATED_BODY()
+public:
+    AObolonCellMarker();
+    int32 Counter = 0;
+    virtual void LoadCellState(const FObolonCellObjectState& State) override;
+    virtual void SaveCellState(FObolonCellObjectState& State) const override;
+};

@@ -1,0 +1,36 @@
+{
+  "blockout":{
+    "cells":243,
+    "vertices":807009,
+    "triangles":433470,
+    "instances":101001,
+    "splines":3652
+  },
+  "glb_triangles_including_props":1779415,
+  "unclipped_features":0,
+  "outside_features_intruding":0,
+  "clip_tolerance_m":0.005,
+  "route_m":3405.85,
+  "samples":6813,
+  "test_pitch_max_m":0.5,
+  "centre_and_body_grid_hits":0,
+  "places_checked":9,
+  "stops_checked":8,
+  "heightmap":"2017 x 2017 uint16",
+  "UnrealEngine":"NOT RUN",
+  "PC_performance":"NOT MEASURED",
+  "xy_scale":0.5,
+  "area_km2":4.257371,
+  "panels":{
+    "P01":91,
+    "P05":79,
+    "P02":51,
+    "P07":70,
+    "P06":40,
+    "P03":45,
+    "P04":39
+  },
+  "panel_osm_ids":415,
+  "gallery_views":7,
+  "separate_glb_models":7
+}

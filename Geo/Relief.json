@@ -1,0 +1,22 @@
+{
+  "x0":-1312,
+  "y0":-1412,
+  "metres_per_quad":1.5,
+  "ue_scale_xyz":[
+    150,
+    150,
+    100
+  ],
+  "xy_scale":0.5,
+  "terrain_relief":0.5,
+  "z_reference":"relative to DSM water sample at 90.5 m. Bathymetry is synthetic.",
+  "min_max_m":[
+    -1.9,
+    5.250000476837158
+  ],
+  "cop_median":99.29888153076172,
+  "srtm_median":97.918212890625,
+  "median_abs_delta_m":1.607513427734375,
+  "ground_pitch":0.75,
+  "ground_side":4032
+}

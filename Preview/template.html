@@ -1,0 +1,53 @@
+<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ОБОЛОНЬ • INK 02 • Киев</title><style>
+*{box-sizing:border-box}body{margin:0;background:#17272e;color:#f6f5e9;font:14px Arial,Helvetica,sans-serif;overflow:hidden}#screen{display:block;position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}#screen:active{cursor:grabbing}
+section,aside,footer,nav,#tags,#help{position:fixed}section,aside,footer,nav,#help{background:#10232aed;border:1px solid #effefa29;border-radius:15px;box-shadow:0 8px 35px #0612212b;backdrop-filter:blur(15px)}
+section{left:22px;top:22px;width:252px;padding:19px}strong{display:block;font-size:28px;letter-spacing:-1.1px;margin:4px 0 5px}small{letter-spacing:1.9px;font:bold 10px Arial;color:#a5e2d1}p{margin:5px 0 15px;color:#ced9d7;font-size:12px;line-height:1.46}
+button,select{font:600 13px Arial;border:1px solid #ffffff25;color:inherit;background:#ffffff0c;padding:10px 13px;border-radius:9px;cursor:pointer;transition:.16s}button:hover,select:hover{background:#ffffff22}button.on{color:#132831;background:#f6c665;border-color:#f6c665}option{color:#f8faf8;background:#182c34}button,select{outline-offset:3px}button:focus-visible,select:focus-visible{outline:2px solid #f3c363}select{width:100%;padding:10px;margin-bottom:7px}#tour{width:100%;text-align:left;color:#ffe09b}
+#tour.on{color:#14343c}#tour b{float:right;font-size:11px;margin-top:1px;font-weight:400}nav{top:22px;right:22px;display:flex;gap:4px;padding:6px}nav button,footer button{background:transparent;border-color:transparent}
+aside{bottom:46px;right:22px;width:230px;padding:10px}#mini{display:block;width:100%;border-radius:9px;cursor:crosshair}#stat{display:flex;align-items:center;justify-content:space-between;font-size:12px;padding:11px 3px 2px;gap:6px}#v{color:#ffda80;font-weight:700;white-space:nowrap}#stat span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#info{padding:12px 2px 0;margin-top:12px;border-top:1px solid #ffffff23;line-height:1.45;color:#e5e6d8;font-size:13px}
+footer{display:flex;left:22px;bottom:46px;padding:5px;align-items:center;gap:2px}footer button{font-size:12px}#credit{position:fixed;left:18px;bottom:10px;color:white;background:#10222bd9;border-radius:4px;padding:4px 8px;font-size:10px}a{color:inherit}
+#tags{inset:0;pointer-events:none}#tags button{pointer-events:auto;position:absolute;background:#10242fe8;box-shadow:0 3px 10px #10242f48;font-size:11px;border-radius:6px;padding:6px 8px;transform:translate(-50%,-100%);white-space:nowrap}#tags button:before{content:"";width:7px;height:7px;background:#fcdc86;border-radius:50%;display:inline-block;margin-right:6px}#tags button:hover{background:#1d434a}#tags button:after{content:"";position:absolute;top:100%;left:50%;height:14px;width:1.5px;background:#ffe2a3}
+#help{left:22px;bottom:108px;width:min(408px,90vw);padding:20px;line-height:1.65}#help p{margin:7px 0 2px;font-size:13px}kbd{color:#ffde91;font-size:13px;font-weight:bold}#load{position:fixed;inset:0;z-index:8;background:#10232b;display:grid;place-items:center;text-align:center;padding:24px}#load strong{font-size:36px}#load p{font-size:14px;max-width:460px}#load small{display:block;color:#f9ce7b;margin:10px}
+@media(max-width:800px){section{left:10px;top:64px;width:197px;padding:12px}aside{right:10px;width:165px;bottom:96px}nav{top:9px;left:10px;right:auto}footer{left:10px;bottom:34px}strong{font-size:23px}button,select,footer button{padding:8px;font-size:11px}section p,section small{display:none}#info{font-size:11px}#credit{font-size:8px;left:9px;bottom:7px}#help{bottom:92px;left:10px}}
+@media(max-height:560px){aside{width:144px;bottom:32px}section{top:12px;width:190px;padding:10px}nav{left:auto;right:10px}#info,section p{display:none}#help{max-height:70vh;overflow:auto}}
+:root{--dark:#141828;--paper:#fff1cf;--amber:#ffc34a;--flame:#ed5830}
+body{color:var(--paper);background:var(--dark)}
+section,aside,footer,nav,#help,article{border-radius:2px;border:2px solid var(--dark);box-shadow:4px 5px 0 #111524b8;background:#161b2af7;backdrop-filter:none}
+section,article{border-top:5px solid var(--flame)}
+strong{font-style:italic;font-weight:1000;text-transform:uppercase;color:var(--paper);letter-spacing:-1.1px}
+small{color:var(--amber);letter-spacing:1.6px}
+button,select{font-weight:700;border-radius:1px;color:var(--paper);padding:9px 12px}
+button.on,button:hover,select:hover{color:var(--dark);background:var(--amber);border-color:var(--amber)}
+#kit:not(.on){color:var(--amber);border:1px solid #f7bf4c9c}
+#kit:hover,#tour:hover{color:var(--dark)}
+#tour{border:1px solid #ffbc50;color:var(--amber)}
+#mini{border-radius:0}
+#tags button{background:var(--dark);border:1px solid var(--paper);box-shadow:2px 2px 0 #161a2a99;border-radius:0;color:var(--paper)}
+#tags button:before{background:var(--flame);border-radius:0;transform:rotate(45deg)}
+#tags button:hover{background:var(--flame)}
+#credit{border-radius:0}
+article{position:fixed;top:22px;left:22px;padding:19px;width:282px;display:none}
+article strong{font-size:23px;margin-top:12px;line-height:1.06}
+article p{font-size:14px;margin-top:10px;color:#f5e9cd}
+article small{letter-spacing:.8px}
+#numbers{display:flex;gap:3px;margin:14px 0}
+#numbers button{flex:1;padding:9px 0}
+#tip{font-size:12px;color:#b8c4d6;line-height:1.5}
+.study article{display:block}.study section,.study aside,.study #marks,.study #credit{display:none}
+#load{background:#161b2a}#load strong{font-size:48px;text-shadow:3px 3px #e65331}
+@media(max-width:880px){nav,footer{max-width:calc(100vw - 22px);gap:0}nav button,footer button{flex:1;white-space:nowrap;padding:8px 7px}article{top:65px;left:10px;padding:10px;width:min(323px,94vw)}article strong{font-size:18px;margin:4px 0}article #numbers{margin:5px 0 0}#details,#tip{display:none}}
+@media(max-width:480px){nav,footer{width:calc(100vw - 22px);padding:3px}nav button,footer button{font-size:10px;padding:7px 2px}aside{right:11px;width:127px;padding:5px;bottom:93px}#stat span{display:none}#stat{justify-content:center;padding-top:4px}#credit{width:calc(100vw - 22px)}}
+@media(max-height:560px){article{width:220px;top:12px}#details,#tip{display:none}}
+#visit{margin-bottom:12px;width:100%;text-align:left}#visit:hover{background:#ffe5a6}
+@media(max-width:880px){#visit{padding:6px 9px;margin:6px 0 0}}@media(max-height:560px){#visit{margin:0}}
+</style></head><body>
+<canvas id="screen"></canvas><div id="tags"></div>
+<section><small>КИЇВ　/　ЛИПЕНЬ　•　INK 02</small><strong>Оболонь</strong><p>4,26 км²　 /　 План 1∶2</p><select id="where" aria-label="Выбор локации"><option value="-1">Перейти к месту</option></select><button id="tour">▶ Автозаезд <b>3,41 км</b></button><div id="info">Вращайте карту мышью. Колесо меняет высоту камеры.</div></section>
+<nav><button id="sky" class="on">Обзор</button><button id="foot">Пешком</button><button id="drive">За рулём</button><button id="full">Весь район</button><button id="kit" title="Каталог фасадов (H)">Дома</button></nav>
+<article><small id="kitlabel"></small><strong id="kitname"></strong><p id="details"></p><div id="numbers"></div><button id="visit" class="on">Показать в городе ↗</button><div id="tip">Вращайте дом мышью. Колесо меняет масштаб. Клавиши ← и → переключают модели.</div></article>
+<aside><canvas id="mini" width="490" height="492"></canvas><div id="stat"><span id="label">Игровая граница</span><span id="v">1∶2</span></div></aside>
+<footer><button class="on" id="ink" title="Обводка и штриховка (B)">Тушь</button><button id="light">☀　День</button><button id="weather">Ясно</button><button id="marks" class="on">Метки</button><button id="reset">Сброс</button><button id="hint">?</button></footer>
+<div id="credit">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors · ODbL</a>　/　Copernicus DEM　/　Граница приблизительная</div>
+<div id="help" hidden><small>УПРАВЛЕНИЕ</small><p><kbd>W S</kbd> движение　 <kbd>A D</kbd> поворот　 <kbd>E</kbd> смена режима<br><kbd>Пробел</kbd> тормоз　 <kbd>Shift</kbd> бег　 <kbd>R</kbd> к старту<br><kbd>M</kbd> обзор　 <kbd>T</kbd> свет　 <kbd>G</kbd> осадки　 <kbd>1–9</kbd> локации<br><kbd>H</kbd> дома　 <kbd>B</kbd> тушь　 <kbd>1–7</kbd> выбор модели в каталоге. Кнопка «Показать в городе» переносит камеру к примеру на карте. Выберите «Пешком», чтобы спуститься к дому.</p><p>В обзоре зажмите правую кнопку, чтобы сдвинуть камеру. Щёлкните по мини-карте, чтобы выбрать точку. В автозаезде за рулём можно взять управление клавишами движения.</p><p>Это автономная проверка планировки. Семь типов фасадов назначены процедурно. Длина и ширина кварталов уменьшены вдвое, высота этажей сохранена. Высоты получены обработкой модели поверхности.</p><details><summary>Источники высот</summary><p>produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. Поставщики не несут ответственности за применение данных.</p></details></div>
+<div id="load"><div><small>КИЇВ　/　3D</small><strong>Оболонь</strong><p id="status">Загружаю геометрию района…</p></div></div>
+<script id="geo" type="application/octet-stream">__DATA__</script><script>const cfg=__CFG__;</script><script>__JS__</script></body></html>

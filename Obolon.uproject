@@ -1,0 +1,8 @@
+{
+ "FileVersion":3,"EngineAssociation":"5.5","Category":"Games","Description":"Obolon 0.4 • ink • 1:2",
+ "Modules":[{"Name":"Obolon","Type":"Runtime","LoadingPhase":"Default"}],
+ "Plugins":[
+  {"Name":"ProceduralMeshComponent","Enabled":true},{"Name":"EnhancedInput","Enabled":true},{"Name":"PythonScriptPlugin","Enabled":true,"TargetAllowList":["Editor"]},
+  {"Name":"EditorScriptingUtilities","Enabled":true,"TargetAllowList":["Editor"]},{"Name":"PCG","Enabled":true},{"Name":"Water","Enabled":true}
+ ]
+}

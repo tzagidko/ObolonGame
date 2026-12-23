@@ -1,0 +1,37 @@
+﻿# Материалы, модели, звуки и таблицы помещений в /Game/Obolon/Interiors. Без окна. Перед запуском закройте редактор с этим проектом.
+#   Tools\Interiors\Import.ps1                    всё
+#   Tools\Interiors\Import.ps1 -Step Meshes -Only Sofa,Door
+# Модели идут в четыре процесса: каждый сохраняет свои файлы. Логи: Saved\Logs\Int*.log
+param([ValidateSet('All', 'Materials', 'Meshes', 'Assets')][string]$Step = 'All', [string[]]$Only = @(), [int]$Jobs = 4)
+$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [Text.Encoding]::UTF8
+$root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+$engine = $env:UE55
+if (-not $engine) { $engine = (Get-ItemProperty 'HKCU:\Software\Epic Games\Unreal Engine\Builds' -ErrorAction SilentlyContinue).'5.5' }
+if (-not $engine) { $engine = (Get-ItemProperty 'HKLM:\SOFTWARE\EpicGames\Unreal Engine\5.5' -ErrorAction SilentlyContinue).InstalledDirectory }
+if (-not $engine) { Write-Host 'UE 5.5 not found. Set $env:UE55.'; exit 1 }
+$fail = 0
+function Start-Script([string]$script, [string]$log) {
+    $file = Join-Path $root "Saved\Logs\$log.log"
+    if (Test-Path -LiteralPath $file) { Remove-Item -LiteralPath $file }
+    Start-Process (Join-Path $engine 'Engine\Binaries\Win64\UnrealEditor-Cmd.exe') -PassThru -NoNewWindow -RedirectStandardOutput (Join-Path $env:TEMP "Obolon$log.out") -ArgumentList @(
+        "`"$(Join-Path $root 'Obolon.uproject')`"", '-run=pythonscript', "-script=`"$(Join-Path $PSScriptRoot $script)`"", '-unattended', '-nosplash', "-LOG=$log.log")
+}
+function Read-Result($p, [string]$log) {
+    if (-not $p.WaitForExit(1500000)) { $p.Kill(); Write-Host "Timeout $log"; $script:fail++; return }
+    $lines = Select-String -LiteralPath (Join-Path $root "Saved\Logs\$log.log") -Pattern 'Obolon env: |LogPython: Error|Shader.*error|Custom.*error' -Encoding UTF8 | Where-Object { $_.Line -notmatch 'LogInit: Display' } | ForEach-Object { $_.Line -replace '^\[[^\]]*\]\[[^\]]*\]', '' }
+    $lines | Select-Object -Unique | Select-Object -Last 14
+    if ($lines -cmatch 'FAILED|rror' -or -not ($lines -match 'Obolon env: ')) { $script:fail++ }
+}
+if ($Step -in 'All', 'Materials') { Read-Result (Start-Script 'UE_IntMaterials.py' 'IntMaterials') 'IntMaterials' }
+if ($Step -in 'All', 'Meshes') {
+    $env:OBOLON_ENV_ONLY = ($Only -join ' ') -replace ',', ' '
+    $run = @()
+    for ($i = 0; $i -lt $Jobs; $i++) { $env:OBOLON_ENV_PART = "$i/$Jobs"; $run += , @((Start-Script 'UE_IntMeshes.py' "IntMeshes$i"), "IntMeshes$i") }
+    foreach ($r in $run) { Read-Result $r[0] $r[1] }
+    $env:OBOLON_ENV_ONLY = ''; $env:OBOLON_ENV_PART = ''
+}
+if ($Step -in 'All', 'Assets') { Read-Result (Start-Script 'UE_IntAssets.py' 'IntAssets') 'IntAssets' }
+if ($fail) { Write-Host 'FAIL  см. Saved\Logs\Int*.log'; exit 1 }
+Write-Host 'OK    помещения импортированы'
+exit 0

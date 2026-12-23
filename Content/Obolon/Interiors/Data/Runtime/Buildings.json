@@ -1,0 +1,3462 @@
+[
+ {
+  "BuildingID": "MIN.w24525756",
+  "SourceOSMID": "w24525756",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 7,
+   "Y": 9
+  },
+  "DisplayName": "Панельний будинок на Оболонському проспекті",
+  "AccessType": "Partial",
+  "BuildingType": "Residential",
+  "FloorCount": 9,
+  "AccessibleFloors": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8,
+   9
+  ],
+  "EntranceIDs": [
+   "P9.StairsA.Entry",
+   "P9.StairsB.Entry"
+  ],
+  "InteriorData": [
+   "P9.StairsA",
+   "P9.StairsB",
+   "P9.Flat18",
+   "P9.Flat133"
+  ],
+  "bRoofAccessible": true,
+  "bHasBasement": false,
+  "DamageState": "Abandoned",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": -3471,
+   "Y": 11430,
+   "Z": 476
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "RES.w1221945662",
+  "SourceOSMID": "w1221945662",
+  "SectionOSMIDs": [
+   "w469922258",
+   "w469925039",
+   "w23688125",
+   "w545917691",
+   "w739591773",
+   "r7804478"
+  ],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 8,
+   "Y": 7
+  },
+  "DisplayName": "Obolon Residences",
+  "AccessType": "Special",
+  "BuildingType": "ResidentialComplex",
+  "FloorCount": 28,
+  "AccessibleFloors": [
+   1,
+   7,
+   24,
+   25
+  ],
+  "EntranceIDs": [
+   "RES.Entry",
+   "RES.EntryBack"
+  ],
+  "InteriorData": [
+   "RES.Lobby",
+   "RES.Stairs",
+   "RES.Floor7",
+   "RES.Flat71",
+   "RES.Flat72",
+   "RES.Machine",
+   "RES.Roof"
+  ],
+  "bRoofAccessible": true,
+  "bHasBasement": false,
+  "DamageState": "Fortified",
+  "DiscoveryID": "D.RES",
+  "Location": {
+   "X": 5361,
+   "Y": -6960,
+   "Z": 420
+  },
+  "DiscoveryRadius": 60
+ },
+ {
+  "BuildingID": "PLZ.r9264546",
+  "SourceOSMID": "r9264546",
+  "SectionOSMIDs": [
+   "w666486890",
+   "w666769419",
+   "w666769918"
+  ],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 7,
+   "Y": 8
+  },
+  "DisplayName": "Smart Plaza Obolon",
+  "AccessType": "Special",
+  "BuildingType": "ShoppingCentre",
+  "FloorCount": 25,
+  "AccessibleFloors": [
+   1,
+   2,
+   4
+  ],
+  "EntranceIDs": [
+   "PLZ.EntryMain",
+   "PLZ.EntryWest",
+   "PLZ.EntryNorth",
+   "PLZ.EntryBack"
+  ],
+  "InteriorData": [
+   "PLZ.Mall",
+   "PLZ.Shops",
+   "PLZ.Service",
+   "PLZ.Stairs",
+   "PLZ.Upper",
+   "PLZ.Roof"
+  ],
+  "bRoofAccessible": true,
+  "bHasBasement": false,
+  "DamageState": "Abandoned",
+  "DiscoveryID": "D.PLZ",
+  "Location": {
+   "X": -4537,
+   "Y": -4635,
+   "Z": 437
+  },
+  "DiscoveryRadius": 55
+ },
+ {
+  "BuildingID": "MIN.w79932649",
+  "SourceOSMID": "w79932649",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 7,
+   "Y": 8
+  },
+  "DisplayName": "Мінський ринок",
+  "AccessType": "Special",
+  "BuildingType": "Market",
+  "FloorCount": 1,
+  "AccessibleFloors": [
+   1,
+   2
+  ],
+  "EntranceIDs": [],
+  "InteriorData": [
+   "MKT.Hall",
+   "MKT.Store",
+   "MKT.Upper",
+   "MKT.Roof"
+  ],
+  "bRoofAccessible": true,
+  "bHasBasement": false,
+  "DamageState": "Improvised",
+  "DiscoveryID": "D.MKT",
+  "Location": {
+   "X": -6576,
+   "Y": 2701,
+   "Z": 433
+  },
+  "DiscoveryRadius": 48
+ },
+ {
+  "BuildingID": "MIN.w139380475",
+  "SourceOSMID": "w139380475",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 7,
+   "Y": 7
+  },
+  "DisplayName": "Цегляна вежа",
+  "AccessType": "Partial",
+  "BuildingType": "Residential",
+  "FloorCount": 23,
+  "AccessibleFloors": [
+   1,
+   2
+  ],
+  "EntranceIDs": [
+   "BRK.Entry"
+  ],
+  "InteriorData": [
+   "BRK.Hall",
+   "BRK.Flat5"
+  ],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Preserved",
+  "DiscoveryID": "D.BRK",
+  "Location": {
+   "X": -4473,
+   "Y": -7562,
+   "Z": 450
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w148076040",
+  "SourceOSMID": "w148076040",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 7,
+   "Y": 7
+  },
+  "DisplayName": "Вигорілий будинок",
+  "AccessType": "Partial",
+  "BuildingType": "Residential",
+  "FloorCount": 9,
+  "AccessibleFloors": [
+   1,
+   2
+  ],
+  "EntranceIDs": [
+   "BRN.Entry"
+  ],
+  "InteriorData": [
+   "BRN.Hall",
+   "BRN.Flat5",
+   "BRN.Flat6"
+  ],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Burned",
+  "DiscoveryID": "D.BRN.Flat5",
+  "Location": {
+   "X": -3148,
+   "Y": -12206,
+   "Z": 474
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w323837220",
+  "SourceOSMID": "w323837220",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 7,
+   "Y": 8
+  },
+  "DisplayName": "Контора на шість поверхів",
+  "AccessType": "Partial",
+  "BuildingType": "Office",
+  "FloorCount": 6,
+  "AccessibleFloors": [
+   1
+  ],
+  "EntranceIDs": [
+   "OFC.Entry",
+   "OFC.EntryBack"
+  ],
+  "InteriorData": [
+   "OFC.Floor"
+  ],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Burned",
+  "DiscoveryID": "D.OFC",
+  "Location": {
+   "X": -9391,
+   "Y": -5035,
+   "Z": 452
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w1145122036",
+  "SourceOSMID": "w1145122036",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 8,
+   "Y": 9
+  },
+  "DisplayName": "Торговий дім «Господар»",
+  "AccessType": "Partial",
+  "BuildingType": "Commercial",
+  "FloorCount": 3,
+  "AccessibleFloors": [
+   1,
+   4
+  ],
+  "EntranceIDs": [
+   "COM.Entry",
+   "COM.EntryBack"
+  ],
+  "InteriorData": [
+   "COM.Shop",
+   "COM.Stairs",
+   "COM.Roof",
+   "COM.Cellar"
+  ],
+  "bRoofAccessible": true,
+  "bHasBasement": false,
+  "DamageState": "Improvised",
+  "DiscoveryID": "D.COM",
+  "Location": {
+   "X": 3944,
+   "Y": 11272,
+   "Z": 483
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w79964565",
+  "SourceOSMID": "w79964565",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 7,
+   "Y": 9
+  },
+  "DisplayName": "Ремонтна майстерня",
+  "AccessType": "Full",
+  "BuildingType": "Industrial",
+  "FloorCount": 1,
+  "AccessibleFloors": [
+   1,
+   2
+  ],
+  "EntranceIDs": [
+   "WRK.Entry",
+   "WRK.EntrySide"
+  ],
+  "InteriorData": [
+   "WRK.Hall"
+  ],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Abandoned",
+  "DiscoveryID": "D.WRK",
+  "Location": {
+   "X": -5072,
+   "Y": 13414,
+   "Z": 486
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w139380061",
+  "SourceOSMID": "w139380061",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 7,
+   "Y": 8
+  },
+  "DisplayName": "Цегляна вежа, південна",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 23,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Burned",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": -7569,
+   "Y": -4542,
+   "Z": 444
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w24949672",
+  "SourceOSMID": "w24949672",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 7,
+   "Y": 8
+  },
+  "DisplayName": "Вежа на 18 поверхів",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 18,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Improvised",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": 3017,
+   "Y": 8029,
+   "Z": 458
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w323837221",
+  "SourceOSMID": "w323837221",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 7,
+   "Y": 8
+  },
+  "DisplayName": "Будинок із крамницями на Тимошенка",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 15,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Preserved",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": -10842,
+   "Y": -5225,
+   "Z": 457
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w323837222",
+  "SourceOSMID": "w323837222",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 7,
+   "Y": 8
+  },
+  "DisplayName": "Будинок із крамницями на Тимошенка",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 15,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Burned",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": -12631,
+   "Y": -5239,
+   "Z": 460
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w323837223",
+  "SourceOSMID": "w323837223",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 6,
+   "Y": 8
+  },
+  "DisplayName": "Будинок із крамницями на Тимошенка",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 15,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Fortified",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": -14415,
+   "Y": -5300,
+   "Z": 461
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w331202601",
+  "SourceOSMID": "w331202601",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 7,
+   "Y": 7
+  },
+  "DisplayName": "Торговий ряд, секція A",
+  "AccessType": "Closed",
+  "BuildingType": "Commercial",
+  "FloorCount": 3,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Abandoned",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": -7228,
+   "Y": -7522,
+   "Z": 463
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w583912721",
+  "SourceOSMID": "w583912721",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 7,
+   "Y": 7
+  },
+  "DisplayName": "Торговий ряд, секція B",
+  "AccessType": "Closed",
+  "BuildingType": "Commercial",
+  "FloorCount": 3,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Preserved",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": -9008,
+   "Y": -7415,
+   "Z": 468
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w583912725",
+  "SourceOSMID": "w583912725",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 7,
+   "Y": 7
+  },
+  "DisplayName": "Торговий ряд, секція C",
+  "AccessType": "Closed",
+  "BuildingType": "Commercial",
+  "FloorCount": 3,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Burned",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": -10944,
+   "Y": -7412,
+   "Z": 472
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w583912724",
+  "SourceOSMID": "w583912724",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 7,
+   "Y": 7
+  },
+  "DisplayName": "Торговий ряд, секція D",
+  "AccessType": "Closed",
+  "BuildingType": "Commercial",
+  "FloorCount": 3,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Improvised",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": -12941,
+   "Y": -7413,
+   "Z": 470
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w139380678",
+  "SourceOSMID": "w139380678",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 7,
+   "Y": 7
+  },
+  "DisplayName": "Дев’ятиповерхівка на сім під’їздів",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 9,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Collapsed",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": -10337,
+   "Y": -9744,
+   "Z": 478
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w23693066",
+  "SourceOSMID": "w23693066",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 8,
+   "Y": 7
+  },
+  "DisplayName": "Дев’ятиповерхівка з надбудовою",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 9,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Improvised",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": 12450,
+   "Y": -7282,
+   "Z": 432
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w23686325",
+  "SourceOSMID": "w23686325",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 8,
+   "Y": 7
+  },
+  "DisplayName": "Дев’ятиповерхівка біля проспекту",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 9,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Preserved",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": 4000,
+   "Y": -12895,
+   "Z": 460
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w24546355",
+  "SourceOSMID": "w24546355",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 6,
+   "Y": 8
+  },
+  "DisplayName": "Цегляна десятиповерхівка",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 10,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Burned",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": -16664,
+   "Y": 4765,
+   "Z": 447
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w109682169",
+  "SourceOSMID": "w109682169",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 8,
+   "Y": 9
+  },
+  "DisplayName": "Дев’ятиповерхівка у дворі",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 9,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Abandoned",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": 8385,
+   "Y": 10555,
+   "Z": 483
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w83874073",
+  "SourceOSMID": "w83874073",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 8,
+   "Y": 8
+  },
+  "DisplayName": "Довгий будинок на 16 поверхів",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 16,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Fortified",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": 14704,
+   "Y": -4303,
+   "Z": 433
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w30395037",
+  "SourceOSMID": "w30395037",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 8,
+   "Y": 8
+  },
+  "DisplayName": "Навчальний корпус",
+  "AccessType": "Closed",
+  "BuildingType": "Public",
+  "FloorCount": 4,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Burned",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": 11476,
+   "Y": 6610,
+   "Z": 464
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w24525858",
+  "SourceOSMID": "w24525858",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 7,
+   "Y": 8
+  },
+  "DisplayName": "Господарський корпус біля ринку",
+  "AccessType": "Closed",
+  "BuildingType": "Public",
+  "FloorCount": 1,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Fortified",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": -9931,
+   "Y": 5424,
+   "Z": 445
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w134683860",
+  "SourceOSMID": "w134683860",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 8,
+   "Y": 8
+  },
+  "DisplayName": "Продуктовий магазин",
+  "AccessType": "Closed",
+  "BuildingType": "Commercial",
+  "FloorCount": 1,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Abandoned",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": 11874,
+   "Y": -3535,
+   "Z": 427
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w542427643",
+  "SourceOSMID": "w542427643",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 7,
+   "Y": 8
+  },
+  "DisplayName": "Скляний павільйон",
+  "AccessType": "Closed",
+  "BuildingType": "Commercial",
+  "FloorCount": 1,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Abandoned",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": -10628,
+   "Y": 2073,
+   "Z": 440
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w1199934628",
+  "SourceOSMID": "w1199934628",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 7,
+   "Y": 8
+  },
+  "DisplayName": "Павільйон на бульварі",
+  "AccessType": "Closed",
+  "BuildingType": "Commercial",
+  "FloorCount": 1,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Abandoned",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": -207,
+   "Y": 7200,
+   "Z": 455
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w79962538",
+  "SourceOSMID": "w79962538",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 7,
+   "Y": 9
+  },
+  "DisplayName": "Дитячий садок",
+  "AccessType": "Closed",
+  "BuildingType": "Public",
+  "FloorCount": 2,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Abandoned",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": -8355,
+   "Y": 10852,
+   "Z": 470
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w108528293",
+  "SourceOSMID": "w108528293",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 8,
+   "Y": 7
+  },
+  "DisplayName": "Дитячий садок",
+  "AccessType": "Closed",
+  "BuildingType": "Public",
+  "FloorCount": 2,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Burned",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": 11739,
+   "Y": -12035,
+   "Z": 447
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w24525863",
+  "SourceOSMID": "w24525863",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 7,
+   "Y": 8
+  },
+  "DisplayName": "Житловий будинок",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 9,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Abandoned",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": -13378,
+   "Y": 9593,
+   "Z": 462
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w24525780",
+  "SourceOSMID": "w24525780",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 7,
+   "Y": 9
+  },
+  "DisplayName": "Житловий будинок",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 9,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Burned",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": -6700,
+   "Y": 14774,
+   "Z": 488
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w24525796",
+  "SourceOSMID": "w24525796",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 7,
+   "Y": 9
+  },
+  "DisplayName": "Житловий будинок",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 9,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Preserved",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": -9942,
+   "Y": 14719,
+   "Z": 480
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w30392335",
+  "SourceOSMID": "w30392335",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 8,
+   "Y": 9
+  },
+  "DisplayName": "Житловий будинок",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 16,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Abandoned",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": 6081,
+   "Y": 15343,
+   "Z": 506
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w109682181",
+  "SourceOSMID": "w109682181",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 8,
+   "Y": 9
+  },
+  "DisplayName": "Житловий будинок",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 9,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Preserved",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": 12737,
+   "Y": 11767,
+   "Z": 488
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w108953132",
+  "SourceOSMID": "w108953132",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 8,
+   "Y": 7
+  },
+  "DisplayName": "Житловий будинок",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 9,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Abandoned",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": 16088,
+   "Y": -9494,
+   "Z": 450
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w30395048",
+  "SourceOSMID": "w30395048",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 9,
+   "Y": 8
+  },
+  "DisplayName": "Житловий будинок",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 16,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Improvised",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": 24158,
+   "Y": 8145,
+   "Z": 459
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w1429964451",
+  "SourceOSMID": "w1429964451",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 7,
+   "Y": 9
+  },
+  "DisplayName": "Новий будинок на 17 поверхів",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 17,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Preserved",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": 3146,
+   "Y": 16221,
+   "Z": 511
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w23814634",
+  "SourceOSMID": "w23814634",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 7,
+   "Y": 7
+  },
+  "DisplayName": "Насосна станція",
+  "AccessType": "Closed",
+  "BuildingType": "Industrial",
+  "FloorCount": 1,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Abandoned",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": -4841,
+   "Y": -14767,
+   "Z": 487
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w854157652",
+  "SourceOSMID": "w854157652",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 7,
+   "Y": 7
+  },
+  "DisplayName": "Трансформаторна",
+  "AccessType": "Closed",
+  "BuildingType": "Industrial",
+  "FloorCount": 1,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Abandoned",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": -4704,
+   "Y": -8413,
+   "Z": 456
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w470243589",
+  "SourceOSMID": "w470243589",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 8,
+   "Y": 8
+  },
+  "DisplayName": "Гаражі",
+  "AccessType": "Closed",
+  "BuildingType": "Industrial",
+  "FloorCount": 1,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Abandoned",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": 13909,
+   "Y": 3614,
+   "Z": 451
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w375994555",
+  "SourceOSMID": "w375994555",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 8,
+   "Y": 9
+  },
+  "DisplayName": "Гараж",
+  "AccessType": "Closed",
+  "BuildingType": "Industrial",
+  "FloorCount": 1,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Abandoned",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": 5621,
+   "Y": 12000,
+   "Z": 492
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w23814633",
+  "SourceOSMID": "w23814633",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 7,
+   "Y": 7
+  },
+  "DisplayName": "Житловий будинок",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 9,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Burned",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": -6398,
+   "Y": -16487,
+   "Z": 491
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w472790097",
+  "SourceOSMID": "w472790097",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 7,
+   "Y": 7
+  },
+  "DisplayName": "Житловий будинок",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 9,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Preserved",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": -3338,
+   "Y": -18101,
+   "Z": 499
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w323837224",
+  "SourceOSMID": "w323837224",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 6,
+   "Y": 8
+  },
+  "DisplayName": "Житловий будинок",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 16,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Abandoned",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": -15909,
+   "Y": -5417,
+   "Z": 466
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w323837225",
+  "SourceOSMID": "w323837225",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 6,
+   "Y": 7
+  },
+  "DisplayName": "Житловий будинок",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 15,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Preserved",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": -17107,
+   "Y": -6801,
+   "Z": 468
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w323837226",
+  "SourceOSMID": "w323837226",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 6,
+   "Y": 7
+  },
+  "DisplayName": "Житловий будинок",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 15,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Improvised",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": -18145,
+   "Y": -7739,
+   "Z": 474
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w108953111",
+  "SourceOSMID": "w108953111",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 8,
+   "Y": 7
+  },
+  "DisplayName": "Житловий будинок",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 12,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Burned",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": 4260,
+   "Y": -16699,
+   "Z": 483
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w608950531",
+  "SourceOSMID": "w608950531",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 6,
+   "Y": 8
+  },
+  "DisplayName": "Житловий будинок",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 9,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Preserved",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": -18486,
+   "Y": 7200,
+   "Z": 453
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w23814632",
+  "SourceOSMID": "w23814632",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 6,
+   "Y": 7
+  },
+  "DisplayName": "Житловий будинок",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 9,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Fortified",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": -14292,
+   "Y": -13913,
+   "Z": 482
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w23693070",
+  "SourceOSMID": "w23693070",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 8,
+   "Y": 7
+  },
+  "DisplayName": "Житловий будинок",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 9,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Abandoned",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": 11649,
+   "Y": -17709,
+   "Z": 464
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w109682162",
+  "SourceOSMID": "w109682162",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 8,
+   "Y": 9
+  },
+  "DisplayName": "Житловий будинок",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 16,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Preserved",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": 10576,
+   "Y": 15886,
+   "Z": 504
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w109682156",
+  "SourceOSMID": "w109682156",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 8,
+   "Y": 9
+  },
+  "DisplayName": "Житловий будинок",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 16,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Burned",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": 14924,
+   "Y": 16144,
+   "Z": 496
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w109682177",
+  "SourceOSMID": "w109682177",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 8,
+   "Y": 9
+  },
+  "DisplayName": "Житловий будинок",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 16,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Abandoned",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": 19374,
+   "Y": 16076,
+   "Z": 485
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w30392328",
+  "SourceOSMID": "w30392328",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 7,
+   "Y": 9
+  },
+  "DisplayName": "Житловий будинок",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 9,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Collapsed",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": 2741,
+   "Y": 25740,
+   "Z": 524
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w27814474",
+  "SourceOSMID": "w27814474",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 7,
+   "Y": 9
+  },
+  "DisplayName": "Житловий будинок",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 16,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Improvised",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": -4483,
+   "Y": 20456,
+   "Z": 509
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w24525812",
+  "SourceOSMID": "w24525812",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 6,
+   "Y": 9
+  },
+  "DisplayName": "Житловий будинок",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 9,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Preserved",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": -16572,
+   "Y": 13870,
+   "Z": 467
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w24949699",
+  "SourceOSMID": "w24949699",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 8,
+   "Y": 9
+  },
+  "DisplayName": "Житловий будинок",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 9,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Improvised",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": 12832,
+   "Y": 18888,
+   "Z": 507
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w23814691",
+  "SourceOSMID": "w23814691",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 6,
+   "Y": 7
+  },
+  "DisplayName": "Житловий будинок",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 9,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Abandoned",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": -19128,
+   "Y": -13336,
+   "Z": 477
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w109682183",
+  "SourceOSMID": "w109682183",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 8,
+   "Y": 9
+  },
+  "DisplayName": "Житловий будинок",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 9,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Fortified",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": 17354,
+   "Y": 12991,
+   "Z": 485
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w108848637",
+  "SourceOSMID": "w108848637",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 8,
+   "Y": 7
+  },
+  "DisplayName": "Житловий будинок",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 19,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Burned",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": 18978,
+   "Y": -8757,
+   "Z": 457
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w23814479",
+  "SourceOSMID": "w23814479",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 7,
+   "Y": 7
+  },
+  "DisplayName": "Житловий будинок",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 9,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Collapsed",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": -9976,
+   "Y": -22304,
+   "Z": 480
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w24546310",
+  "SourceOSMID": "w24546310",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 6,
+   "Y": 9
+  },
+  "DisplayName": "Житловий будинок",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 9,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Abandoned",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": -21382,
+   "Y": 11923,
+   "Z": 461
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w23693163",
+  "SourceOSMID": "w23693163",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 8,
+   "Y": 7
+  },
+  "DisplayName": "Житловий будинок",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 16,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Improvised",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": 16401,
+   "Y": -16718,
+   "Z": 461
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w30392329",
+  "SourceOSMID": "w30392329",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 8,
+   "Y": 9
+  },
+  "DisplayName": "Житловий будинок",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 9,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Burned",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": 5556,
+   "Y": 24417,
+   "Z": 524
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w108919386",
+  "SourceOSMID": "w108919386",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 7,
+   "Y": 6
+  },
+  "DisplayName": "Житловий будинок",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 9,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Preserved",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": -3732,
+   "Y": -26929,
+   "Z": 510
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w27813840",
+  "SourceOSMID": "w27813840",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 6,
+   "Y": 9
+  },
+  "DisplayName": "Житловий будинок",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 12,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Abandoned",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": -16303,
+   "Y": 19057,
+   "Z": 472
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w27814473",
+  "SourceOSMID": "w27814473",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 7,
+   "Y": 9
+  },
+  "DisplayName": "Житловий будинок",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 9,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Fortified",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": -5616,
+   "Y": 24287,
+   "Z": 506
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.r15579079",
+  "SourceOSMID": "r15579079",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 6,
+   "Y": 7
+  },
+  "DisplayName": "Житловий будинок",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 9,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Preserved",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": -17457,
+   "Y": -18022,
+   "Z": 474
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w23814629",
+  "SourceOSMID": "w23814629",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 6,
+   "Y": 7
+  },
+  "DisplayName": "Житловий будинок",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 9,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Improvised",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": -22733,
+   "Y": -19406,
+   "Z": 475
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w23814478",
+  "SourceOSMID": "w23814478",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 7,
+   "Y": 6
+  },
+  "DisplayName": "Житловий будинок",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 9,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Abandoned",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": -9437,
+   "Y": -27183,
+   "Z": 481
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w27814472",
+  "SourceOSMID": "w27814472",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 7,
+   "Y": 10
+  },
+  "DisplayName": "Житловий будинок",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 16,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Preserved",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": -4597,
+   "Y": 28118,
+   "Z": 509
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w30392330",
+  "SourceOSMID": "w30392330",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 8,
+   "Y": 10
+  },
+  "DisplayName": "Житловий будинок",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 9,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Abandoned",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": 8592,
+   "Y": 28028,
+   "Z": 524
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w24546317",
+  "SourceOSMID": "w24546317",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 6,
+   "Y": 9
+  },
+  "DisplayName": "Житловий будинок",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 9,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Improvised",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": -21555,
+   "Y": 19032,
+   "Z": 471
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w477471857",
+  "SourceOSMID": "w477471857",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 6,
+   "Y": 8
+  },
+  "DisplayName": "Житловий будинок",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 9,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Collapsed",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": -26552,
+   "Y": 8095,
+   "Z": 465
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w23814494",
+  "SourceOSMID": "w23814494",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 6,
+   "Y": 7
+  },
+  "DisplayName": "Житловий будинок",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 9,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Burned",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": -18992,
+   "Y": -21616,
+   "Z": 471
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w24527520",
+  "SourceOSMID": "w24527520",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 6,
+   "Y": 8
+  },
+  "DisplayName": "Житловий будинок",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 16,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Abandoned",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": -28068,
+   "Y": 2128,
+   "Z": 461
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w30392741",
+  "SourceOSMID": "w30392741",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 9,
+   "Y": 9
+  },
+  "DisplayName": "Житловий будинок",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 16,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Preserved",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": 23904,
+   "Y": 20590,
+   "Z": 481
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w23693080",
+  "SourceOSMID": "w23693080",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 8,
+   "Y": 7
+  },
+  "DisplayName": "Житловий будинок",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 9,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Abandoned",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": 4090,
+   "Y": -22617,
+   "Z": 507
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w108848630",
+  "SourceOSMID": "w108848630",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 9,
+   "Y": 7
+  },
+  "DisplayName": "Житловий будинок",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 12,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Burned",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": 24508,
+   "Y": -7023,
+   "Z": 457
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w333669961",
+  "SourceOSMID": "w333669961",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 6,
+   "Y": 9
+  },
+  "DisplayName": "Житловий будинок",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 9,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Preserved",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": -25898,
+   "Y": 19644,
+   "Z": 474
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w83874067",
+  "SourceOSMID": "w83874067",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 6,
+   "Y": 7
+  },
+  "DisplayName": "Адміністративний корпус",
+  "AccessType": "Closed",
+  "BuildingType": "Commercial",
+  "FloorCount": 5,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Burned",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": -24559,
+   "Y": -8272,
+   "Z": 470
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w323837227",
+  "SourceOSMID": "w323837227",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 6,
+   "Y": 7
+  },
+  "DisplayName": "Торговий дім",
+  "AccessType": "Closed",
+  "BuildingType": "Commercial",
+  "FloorCount": 3,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Abandoned",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": -17889,
+   "Y": -9115,
+   "Z": 475
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w80346655",
+  "SourceOSMID": "w80346655",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 6,
+   "Y": 9
+  },
+  "DisplayName": "Дитячий садок",
+  "AccessType": "Closed",
+  "BuildingType": "Public",
+  "FloorCount": 2,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Fortified",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": -16177,
+   "Y": 11666,
+   "Z": 464
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w108953121",
+  "SourceOSMID": "w108953121",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 8,
+   "Y": 7
+  },
+  "DisplayName": "Навчальний корпус",
+  "AccessType": "Closed",
+  "BuildingType": "Public",
+  "FloorCount": 2,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Abandoned",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": 16421,
+   "Y": -12435,
+   "Z": 458
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w109083693",
+  "SourceOSMID": "w109083693",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 7,
+   "Y": 7
+  },
+  "DisplayName": "Дитячий садок",
+  "AccessType": "Closed",
+  "BuildingType": "Public",
+  "FloorCount": 2,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Burned",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": -12385,
+   "Y": -17547,
+   "Z": 480
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w30395041",
+  "SourceOSMID": "w30395041",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 9,
+   "Y": 8
+  },
+  "DisplayName": "Дитячий садок",
+  "AccessType": "Closed",
+  "BuildingType": "Public",
+  "FloorCount": 2,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Preserved",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": 20065,
+   "Y": 9752,
+   "Z": 472
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.r2133176",
+  "SourceOSMID": "r2133176",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 7,
+   "Y": 9
+  },
+  "DisplayName": "Навчальний корпус",
+  "AccessType": "Closed",
+  "BuildingType": "Public",
+  "FloorCount": 3,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Abandoned",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": -11835,
+   "Y": 21454,
+   "Z": 479
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.r2133173",
+  "SourceOSMID": "r2133173",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 8,
+   "Y": 9
+  },
+  "DisplayName": "Навчальний корпус",
+  "AccessType": "Closed",
+  "BuildingType": "Public",
+  "FloorCount": 3,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Fortified",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": 15545,
+   "Y": 23273,
+   "Z": 507
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.r2105351",
+  "SourceOSMID": "r2105351",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 9,
+   "Y": 7
+  },
+  "DisplayName": "Дитячий садок",
+  "AccessType": "Closed",
+  "BuildingType": "Public",
+  "FloorCount": 2,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Abandoned",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": 21639,
+   "Y": -12930,
+   "Z": 469
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.r1547573",
+  "SourceOSMID": "r1547573",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 6,
+   "Y": 7
+  },
+  "DisplayName": "Дитячий садок",
+  "AccessType": "Closed",
+  "BuildingType": "Public",
+  "FloorCount": 2,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Fortified",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": -14646,
+   "Y": -23157,
+   "Z": 469
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w108528281",
+  "SourceOSMID": "w108528281",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 8,
+   "Y": 6
+  },
+  "DisplayName": "Дитячий садок",
+  "AccessType": "Closed",
+  "BuildingType": "Public",
+  "FloorCount": 2,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Burned",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": 10876,
+   "Y": -25387,
+   "Z": 476
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w30392332",
+  "SourceOSMID": "w30392332",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 8,
+   "Y": 9
+  },
+  "DisplayName": "Дитячий садок",
+  "AccessType": "Closed",
+  "BuildingType": "Public",
+  "FloorCount": 2,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Improvised",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": 10214,
+   "Y": 22630,
+   "Z": 519
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w30392345",
+  "SourceOSMID": "w30392345",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 8,
+   "Y": 10
+  },
+  "DisplayName": "Житловий будинок",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 9,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Abandoned",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": 6714,
+   "Y": 32160,
+   "Z": 522
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w27814471",
+  "SourceOSMID": "w27814471",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 7,
+   "Y": 10
+  },
+  "DisplayName": "Житловий будинок",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 9,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Improvised",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": -6003,
+   "Y": 31776,
+   "Z": 499
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w108912046",
+  "SourceOSMID": "w108912046",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 8,
+   "Y": 6
+  },
+  "DisplayName": "Житловий будинок",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 16,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Preserved",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": 6312,
+   "Y": -26165,
+   "Z": 502
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w108528286",
+  "SourceOSMID": "w108528286",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 9,
+   "Y": 7
+  },
+  "DisplayName": "Житловий будинок",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 16,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Abandoned",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": 28691,
+   "Y": -9013,
+   "Z": 461
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w108528287",
+  "SourceOSMID": "w108528287",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 9,
+   "Y": 7
+  },
+  "DisplayName": "Житловий будинок",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 16,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Preserved",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": 23920,
+   "Y": -21876,
+   "Z": 438
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w24527550",
+  "SourceOSMID": "w24527550",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 6,
+   "Y": 9
+  },
+  "DisplayName": "Житловий будинок",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 5,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Abandoned",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": -28756,
+   "Y": 13792,
+   "Z": 475
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w108919396",
+  "SourceOSMID": "w108919396",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 7,
+   "Y": 7
+  },
+  "DisplayName": "Житловий будинок",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 9,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Preserved",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": -4762,
+   "Y": -20884,
+   "Z": 502
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w108919403",
+  "SourceOSMID": "w108919403",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 7,
+   "Y": 6
+  },
+  "DisplayName": "Житловий будинок",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 9,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Abandoned",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": -4261,
+   "Y": -31507,
+   "Z": 507
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w23690876",
+  "SourceOSMID": "w23690876",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 8,
+   "Y": 6
+  },
+  "DisplayName": "Навчальний корпус",
+  "AccessType": "Closed",
+  "BuildingType": "Public",
+  "FloorCount": 4,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Abandoned",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": 16361,
+   "Y": -24583,
+   "Z": 456
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w30392744",
+  "SourceOSMID": "w30392744",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 9,
+   "Y": 9
+  },
+  "DisplayName": "Дитячий садок",
+  "AccessType": "Closed",
+  "BuildingType": "Public",
+  "FloorCount": 2,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Abandoned",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": 27545,
+   "Y": 17668,
+   "Z": 470
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w474187810",
+  "SourceOSMID": "w474187810",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 6,
+   "Y": 8
+  },
+  "DisplayName": "Житловий будинок",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 2,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Abandoned",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": -24602,
+   "Y": 8365,
+   "Z": 464
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w554714286",
+  "SourceOSMID": "w554714286",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 6,
+   "Y": 7
+  },
+  "DisplayName": "Дитячий садок",
+  "AccessType": "Closed",
+  "BuildingType": "Public",
+  "FloorCount": 2,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Fortified",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": -28881,
+   "Y": -16228,
+   "Z": 479
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w24949741",
+  "SourceOSMID": "w24949741",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 9,
+   "Y": 9
+  },
+  "DisplayName": "Житловий будинок",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 2,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Improvised",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": 25848,
+   "Y": 13161,
+   "Z": 467
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w27813577",
+  "SourceOSMID": "w27813577",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 6,
+   "Y": 9
+  },
+  "DisplayName": "Дитячий садок",
+  "AccessType": "Closed",
+  "BuildingType": "Public",
+  "FloorCount": 2,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Burned",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": -20565,
+   "Y": 24223,
+   "Z": 479
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w109032762",
+  "SourceOSMID": "w109032762",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 5,
+   "Y": 8
+  },
+  "DisplayName": "Дитячий садок",
+  "AccessType": "Closed",
+  "BuildingType": "Public",
+  "FloorCount": 2,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Abandoned",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": -32428,
+   "Y": 4615,
+   "Z": 469
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w474190016",
+  "SourceOSMID": "w474190016",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 6,
+   "Y": 7
+  },
+  "DisplayName": "Господарський корпус",
+  "AccessType": "Closed",
+  "BuildingType": "Public",
+  "FloorCount": 1,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Improvised",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": -21538,
+   "Y": -14134,
+   "Z": 480
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w23814628",
+  "SourceOSMID": "w23814628",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 6,
+   "Y": 7
+  },
+  "DisplayName": "Господарський корпус",
+  "AccessType": "Closed",
+  "BuildingType": "Public",
+  "FloorCount": 1,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Abandoned",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": -24711,
+   "Y": -20138,
+   "Z": 480
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w147252676",
+  "SourceOSMID": "w147252676",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 6,
+   "Y": 8
+  },
+  "DisplayName": "Господарський корпус",
+  "AccessType": "Closed",
+  "BuildingType": "Public",
+  "FloorCount": 2,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Fortified",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": -25882,
+   "Y": -288,
+   "Z": 458
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w992287020",
+  "SourceOSMID": "w992287020",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 6,
+   "Y": 9
+  },
+  "DisplayName": "Господарський корпус",
+  "AccessType": "Closed",
+  "BuildingType": "Public",
+  "FloorCount": 1,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Abandoned",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": -29022,
+   "Y": 15270,
+   "Z": 476
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w32352752",
+  "SourceOSMID": "w32352752",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 6,
+   "Y": 7
+  },
+  "DisplayName": "Житловий будинок",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 9,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Abandoned",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": -27845,
+   "Y": -8606,
+   "Z": 470
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.r21798842",
+  "SourceOSMID": "r21798842",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 6,
+   "Y": 8
+  },
+  "DisplayName": "Житловий будинок",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 24,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Preserved",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": -23069,
+   "Y": -129,
+   "Z": 454
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w108848622",
+  "SourceOSMID": "w108848622",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 9,
+   "Y": 7
+  },
+  "DisplayName": "Житловий будинок",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 12,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Abandoned",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": 23997,
+   "Y": -16996,
+   "Z": 466
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w108848624",
+  "SourceOSMID": "w108848624",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 9,
+   "Y": 7
+  },
+  "DisplayName": "Житловий будинок",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 12,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Fortified",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": 29192,
+   "Y": -12440,
+   "Z": 469
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w108953120",
+  "SourceOSMID": "w108953120",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 8,
+   "Y": 6
+  },
+  "DisplayName": "Житловий будинок",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 9,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Burned",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": 4208,
+   "Y": -31561,
+   "Z": 509
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w557685109",
+  "SourceOSMID": "w557685109",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 5,
+   "Y": 8
+  },
+  "DisplayName": "Житловий будинок",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 16,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Improvised",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": -33113,
+   "Y": -3312,
+   "Z": 457
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w583912726",
+  "SourceOSMID": "w583912726",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 6,
+   "Y": 7
+  },
+  "DisplayName": "Господарський корпус",
+  "AccessType": "Closed",
+  "BuildingType": "Public",
+  "FloorCount": 1,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Fortified",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": -14818,
+   "Y": -7494,
+   "Z": 475
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w232929025",
+  "SourceOSMID": "w232929025",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 8,
+   "Y": 8
+  },
+  "DisplayName": "Господарський корпус",
+  "AccessType": "Closed",
+  "BuildingType": "Public",
+  "FloorCount": 1,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Abandoned",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": 17369,
+   "Y": -3596,
+   "Z": 445
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w37628295",
+  "SourceOSMID": "w37628295",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 8,
+   "Y": 9
+  },
+  "DisplayName": "Господарський корпус",
+  "AccessType": "Closed",
+  "BuildingType": "Public",
+  "FloorCount": 1,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Improvised",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": 16516,
+   "Y": 10462,
+   "Z": 480
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w1168798344",
+  "SourceOSMID": "w1168798344",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 7,
+   "Y": 7
+  },
+  "DisplayName": "Господарський корпус",
+  "AccessType": "Closed",
+  "BuildingType": "Public",
+  "FloorCount": 1,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Abandoned",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": -2822,
+   "Y": -22277,
+   "Z": 511
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "MIN.w23686292",
+  "SourceOSMID": "w23686292",
+  "SectionOSMIDs": [],
+  "RegionID": "Minska",
+  "CellID": {
+   "X": 8,
+   "Y": 7
+  },
+  "DisplayName": "Господарський корпус",
+  "AccessType": "Closed",
+  "BuildingType": "Public",
+  "FloorCount": 1,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Fortified",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": 18936,
+   "Y": -19674,
+   "Z": 461
+  },
+  "DiscoveryRadius": 0.0
+ }
+]

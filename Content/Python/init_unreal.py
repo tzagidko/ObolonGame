@@ -1,0 +1,81 @@
+"""Obolon: first-run setup. Unreal Editor runs this file automatically at startup.
+
+1. Creates /Game/CityMaterials with Tools/UE_Materials.py if any material is missing.
+2. Creates sounds, effects and weapon settings in /Game/Weapons with Tools/UE_Weapons.py.
+   Creates the empty test level /Game/Maps/Obolon_Test once.
+3. When the editor starts on the stub map /Engine/Maps/Entry, opens Obolon_Test.
+
+Everything runs once, a few frames after the editor has finished loading.
+Errors go to Output Log with the prefix "Obolon setup" and never block the editor.
+"""
+import os
+import runpy
+
+import unreal as u
+
+PROJECT = os.path.abspath(u.Paths.convert_relative_path_to_full(u.Paths.project_dir()))
+MAT_DIR = '/Game/CityMaterials'
+MATERIALS = ['M_Solid', 'M_Tint', 'M_River', 'M_Panels', 'M_Glass', 'M_Asphalt', 'M_Signs', 'M_ObolonInk'] + ['M_P%02d' % i for i in range(1, 8)]
+TEST_MAP = '/Game/Maps/Obolon_Test'
+
+_state = {'handle': None, 'frames': 0}
+
+
+def _command_line():
+    try:
+        return u.SystemLibrary.get_command_line().lower()
+    except Exception:
+        return ''
+
+
+def _materials():
+    lib = u.EditorAssetLibrary
+    if all(lib.does_asset_exist(MAT_DIR + '/' + m) for m in MATERIALS):
+        return
+    u.log('Obolon setup: creating materials in ' + MAT_DIR)
+    runpy.run_path(os.path.join(PROJECT, 'Tools', 'UE_Materials.py'), run_name='__main__')
+
+
+def _weapons():
+    if u.EditorAssetLibrary.does_asset_exist('/Game/Weapons/DA_Shotgun'):
+        return
+    u.log('Obolon setup: creating weapons in /Game/Weapons')
+    runpy.run_path(os.path.join(PROJECT, 'Tools', 'UE_Weapons.py'), run_name='__main__')
+
+
+def _test_map():
+    levels = u.get_editor_subsystem(u.LevelEditorSubsystem)
+    if not u.EditorAssetLibrary.does_asset_exist(TEST_MAP):
+        u.log('Obolon setup: creating ' + TEST_MAP)
+        u.EditorAssetLibrary.make_directory('/Game/Maps')
+        if not levels.new_level(TEST_MAP):
+            raise RuntimeError('new_level failed. Create it manually: File > New Level > Empty Level, save as ' + TEST_MAP)
+        levels.save_current_level()
+        u.log('Obolon setup: ready. Press Play (Alt+P) and click inside the game view.')
+        return
+    world = u.get_editor_subsystem(u.UnrealEditorSubsystem).get_editor_world()
+    if world and world.get_path_name().startswith('/Engine/Maps/Entry'):
+        levels.load_level(TEST_MAP)
+
+
+def _tick(_delta):
+    _state['frames'] += 1
+    if _state['frames'] < 60:
+        return
+    try:
+        if u.AssetRegistryHelpers.get_asset_registry().is_loading_assets():
+            return
+    except Exception:
+        pass
+    u.unregister_slate_post_tick_callback(_state['handle'])
+    for step in (_materials, _test_map, _weapons):
+        try:
+            step()
+        except Exception as error:
+            u.log_error('Obolon setup: %s failed: %s' % (step.__name__, error))
+
+
+_tokens = _command_line().split()
+_skip = any(t in ('-game', '-server', '-unattended', '-nullrhi') or t.startswith('-run=') for t in _tokens)
+if not _skip:
+    _state['handle'] = u.register_slate_post_tick_callback(_tick)

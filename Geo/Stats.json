@@ -1,0 +1,76 @@
+{
+  "version":"0.2",
+  "xy_scale":0.5,
+  "real_area_km2":17.02948585960343,
+  "panels":{
+    "P01":91,
+    "P05":79,
+    "P02":51,
+    "P07":70,
+    "P06":40,
+    "P03":45,
+    "P04":39
+  },
+  "features":{
+    "crossing":750,
+    "traffic_signals":88,
+    "bus_stop":111,
+    "subway_entrance":20,
+    "fuel":7,
+    "tree":2398,
+    "bench":2231,
+    "waste_disposal":317,
+    "station":3,
+    "street_lamp":7163,
+    "road":2895,
+    "path":4746,
+    "pitch":225,
+    "building":2259,
+    "water":16,
+    "retail":52,
+    "parking":472,
+    "playground":291,
+    "garages":20,
+    "park":28,
+    "wood":242,
+    "grass":587,
+    "beach":10,
+    "industrial":55,
+    "sand":28,
+    "fitness_station":30,
+    "garden":7,
+    "grassland":203,
+    "flowerbed":18,
+    "wetland":26,
+    "scrub":11,
+    "recreation_ground":9
+  },
+  "osm_date":"2026-12-17T02:28:51Z",
+  "area_km2":4.257371464900857,
+  "water_km2":0.8421275566888903,
+  "osm_building_ids":2255,
+  "length_km":{
+    "road":140.086,
+    "path":175.87
+  },
+  "named_road_km":{
+    "Оболонський проспект":4.192,
+    "проспект Володимира Івасюка":4.898,
+    "Богатирська вулиця":5.756,
+    "вулиця Героїв Дніпра":1.505,
+    "проспект Степана Бандери":1.23
+  },
+  "height":{
+    "height":23,
+    "levels":1477,
+    "typology":759
+  },
+  "width":{
+    "lanes":626,
+    "typology":2262,
+    "width":7
+  },
+  "traffic_nodes":9669,
+  "arcs":17671,
+  "largest_strong_component":8788
+}

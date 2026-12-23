@@ -1,0 +1,15 @@
+# Keep every file byte for byte. C++ sources use LF and a UTF-8 BOM on purpose,
+# PowerShell scripts with Cyrillic need their BOM, so Git must not convert line endings.
+* -text
+
+# Unreal assets and baked data: no diffs, no merges.
+*.uasset binary
+*.umap binary
+*.bin binary
+*.npy binary
+*.gz binary
+*.glb binary
+*.png binary
+*.jpg binary
+*.tif binary
+*.zip binary
