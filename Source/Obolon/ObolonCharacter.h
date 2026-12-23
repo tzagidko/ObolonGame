@@ -9,6 +9,7 @@ class UCameraComponent;
 class UInputAction;
 class UInputMappingContext;
 class UObolonArsenal;
+class UObolonMountComponent;
 class UObolonStats;
 class UPointLightComponent;
 class USpotLightComponent;
@@ -28,6 +29,9 @@ public:
 
     /** Оружие: урон, магазин, разброс и всё остальное лежит в файлах /Game/Weapons. */
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Obolon") TObjectPtr<UObolonArsenal> Arsenal;
+
+    /** Посадка на транспорт, езда и высадка. */
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Obolon") TObjectPtr<UObolonMountComponent> Mount;
 
     // Скорости, см/с. Скорость с прицелом задаёт оружие. Прыжок, гравитация и управление в воздухе лежат в CharacterMovement.
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon|Move") float WalkSpeed = 450;
@@ -74,11 +78,15 @@ public:
     int32 GetSteps() const { return Steps; }
     FName GetStepSurface() const { return StepSurface; }
     bool HasTorchOn() const;
+    /** Пешая раскладка клавиш. Выключение отпускает всё, что было зажато. */
+    void SetFootControls(bool bOn);
+    void ShowGun(bool bOn);
 
 protected:
     virtual void BeginPlay() override;
 
 private:
+    void ReleaseControls();
     void Move(const FInputActionValue& Value);
     void StopMove() { MoveInput = FVector2D::ZeroVector; }
     void LookAround(const FInputActionValue& Value);
@@ -142,7 +150,7 @@ public:
     UFUNCTION(BlueprintPure, Category="Obolon") FVector GetMapShares() const;
     /** Описание карты одной строкой, для проверок. */
     UFUNCTION(BlueprintPure, Category="Obolon") FString GetMapInfo() const;
-    /** Радиус миникарты сейчас, метры: в машине на скорости она отдаляется. */
+    /** Радиус миникарты сейчас, метры: верхом на скорости она отдаляется. */
     UFUNCTION(BlueprintPure, Category="Obolon") float GetMapReach() const { return Reach; }
 
 private:

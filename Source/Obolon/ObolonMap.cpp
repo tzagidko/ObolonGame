@@ -12,7 +12,13 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Obolon.h"
+#include "ObolonCharacter.h"
+#include "ObolonHorse.h"
+#include "ObolonMount.h"
+#include "ObolonMountComponent.h"
+#include "ObolonMountSubsystem.h"
 #include "ObolonWeapon.h"
+#include "ObolonWorldRegistrySubsystem.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
 #include "TextureResource.h"
@@ -105,12 +111,29 @@ namespace ObolonMapDraw
     }
 
     /** Машина: прямоугольник вдоль её курса, нос скошен. Size — половина длины. */
-    void CarIcon(FTris& Out, const FVector2D& C, const FVector2D& Dir, float Size, const FLinearColor& Colour)
+    /** Самокат: два колеса, платформа и руль, вид сбоку. */
+    void ScooterIcon(FTris& Out, const FVector2D& C, float Size, const FLinearColor& Colour, float Grow = 0)
     {
-        const FVector2D L = Dir * Size, W = FVector2D(-Dir.Y, Dir.X) * 0.52f * Size;
-        Fan(Out, {C + L * 0.72f + W, C + L, C + L * 0.72f - W, C - L - W, C - L + W}, Colour);
+        auto Line = [&](FVector2D A, FVector2D B, float Width)
+        {
+            const FVector2D D = (B - A).GetSafeNormal(), W = FVector2D(-D.Y, D.X) * (Width * Size + Grow), E = D * Grow;
+            A = C + A * Size - E;
+            B = C + B * Size + E;
+            Fan(Out, {A + W, B + W, B - W, A - W}, Colour);
+        };
+        Fan(Out, Circle(C + FVector2D(-.75f, .6f) * Size, .3f * Size + Grow, 14), Colour);
+        Fan(Out, Circle(C + FVector2D(.8f, .6f) * Size, .3f * Size + Grow, 14), Colour);
+        Line({-.75f, .45f}, {.6f, .45f}, .11f);
+        Line({.75f, .5f}, {.45f, -.8f}, .1f);
+        Line({.15f, -.8f}, {.65f, -.8f}, .1f);
     }
-
+    /** Лошадь: подкова концами вниз. */
+    void HorseIcon(FTris& Out, const FVector2D& C, float Size, const FLinearColor& Colour, float Grow = 0)
+    {
+        const float In = .5f * Size - Grow, Far = .95f * Size + Grow;
+        auto At = [&](int32 K, float R) { const float A = FMath::DegreesToRadians(130.f + K * 28.f); return C + FVector2D(FMath::Cos(A) * R * .9f, FMath::Sin(A) * R); };
+        for (int32 K = 0; K < 10; ++K) Fan(Out, {At(K, In), At(K, Far), At(K + 1, Far), At(K + 1, In)}, Colour);
+    }
     /** Подпись по центру с тёмным контуром, как остальной текст интерфейса. */
     void Label(AHUD* HUD, const FString& Text, const FVector2D& At, const FLinearColor& Colour, float Scale, float S, bool bCentre = true)
     {
@@ -135,8 +158,25 @@ namespace ObolonMapDraw
     const FLinearColor Orange(1.0f, 0.55f, 0.02f);
     const FLinearColor Dark(0.01f, 0.01f, 0.012f, 0.9f);
     const FLinearColor RouteYellow(1.0f, 0.78f, 0.04f);
-    const FLinearColor CarBlue(0.1f, 0.4f, 1.0f);
     const FLinearColor EdgeRed(0.95f, 0.1f, 0.05f, 0.9f);
+    const FLinearColor ScooterGreen(0.2f, 0.9f, 0.45f);
+    const FLinearColor HorseSand(0.95f, 0.62f, 0.3f);
+
+    void MountIcon(FTris& Out, const FVector2D& C, float Size, bool bHorse, float S)
+    {
+        const FLinearColor Tone = bHorse ? HorseSand : ScooterGreen;
+        if (bHorse) { HorseIcon(Out, C, Size, Dark, 2.2f * S); HorseIcon(Out, C, Size, Tone); }
+        else { ScooterIcon(Out, C, Size, Dark, 2.f * S); ScooterIcon(Out, C, Size, Tone); }
+    }
+
+    /** Вид транспорта по записи реестра: актора может не быть. */
+    bool IsHorse(const UObolonWorldRegistrySubsystem& Registry, FName Id)
+    {
+        const FObolonCellObject* Record = Registry.FindObject(Id);
+        UClass* Class = Record ? Record->ActorClass.Get() : nullptr;
+        const IObolonMountable* M = Class ? Cast<IObolonMountable>(Class->GetDefaultObject()) : nullptr;
+        return M && M->GetKind() == EObolonMountKind::Horse;
+    }
 }
 using namespace ObolonMapDraw;
 
@@ -413,7 +453,7 @@ TSharedPtr<FObolonMap> FObolonMap::LoadCity(const AObolonCity* City)
         Mip.BulkData.Unlock();
     };
     Store(Data->Mips[0], Px);
-    // Уменьшенные копии: в машине и на большой карте дороги не рвутся и не рябят.
+    // Уменьшенные копии: верхом и на большой карте дороги не рвутся и не рябят.
     int32 MW = W, MH = H;
     while (Data->Mips.Num() < 6 && MW % 2 == 0 && MH % 2 == 0)
     {
@@ -540,16 +580,16 @@ void FObolonMap::CityMarks(const AHUD* HUD, TArray<FCanvasUVTri>& Lines, TArray<
         Fan(Top, Circle(Q, Size + 2.5f * S, 20), Dark);
         Fan(Top, Circle(Q, Size, 20), K < Next ? FLinearColor(0.5f, 0.5f, 0.5f) : RouteYellow);
     }
-    // Машина, пока игрок не в ней.
-    const AObolonPawn* Car = City->GetCar();
-    if (Car && Car != HUD->GetOwningPawn())
+    // Транспорт: и тот, что рядом, и оставленный в выгруженной ячейке — место помнит реестр. На миникарте только близкий.
+    const auto* Registry = UObolonWorldRegistrySubsystem::Get(HUD);
+    const AObolonCharacter* Who = Cast<AObolonCharacter>(HUD->GetOwningPawn());
+    const AActor* Mine = Who ? Who->Mount->GetMount() : nullptr;
+    if (Registry) for (const FName Id : Registry->GetObjects(UObolonMountSubsystem::Category))
     {
-        const float A = FMath::DegreesToRadians(Car->GetYaw());
-        const FVector2D From = View(Car->GetXY());
-        const FVector2D Dir = (View(Car->GetXY() + FVector2D(FMath::Cos(A), FMath::Sin(A))) - From).GetSafeNormal();
-        const FVector2D Q = bBig ? From : Clip.Pin(From, 22 * S);
-        CarIcon(Top, Q, Dir, 10.5f * S, Dark);
-        CarIcon(Top, Q, Dir, 8 * S, CarBlue);
+        FTransform At;
+        if (!Registry->GetObjectPlace(Id, At) || (Mine && Registry->GetCellObjectActor(Id) == Mine)) continue;
+        const FVector2D Q = View(FVector2D(At.GetLocation()) / 100);
+        if (bBig || Clip.Inside(Q, 12 * S)) MountIcon(Top, Q, 10 * S, IsHorse(*Registry, Id), S);
     }
 }
 
@@ -572,8 +612,6 @@ void FObolonMap::CityLabels(AHUD* HUD, const FObolonMapView& View, const FVector
     const TArray<FVector2D>& Stops = City->GetStops();
     for (int32 K = 1; K < Stops.Num(); ++K)
         Label(HUD, FString::FromInt(K), View(Stops[K]) + FVector2D(13 * S, 0), K < City->GetNextStop() ? FLinearColor(0.75f, 0.75f, 0.75f) : RouteYellow, 0.85f, S, false);
-    const AObolonPawn* Car = City->GetCar();
-    if (Car && Car != HUD->GetOwningPawn()) Label(HUD, TEXT("машина"), View(Car->GetXY()) + FVector2D(0, 20 * S), FLinearColor(0.6f, 0.8f, 1.f), 0.8f, S);
 }
 
 void FObolonMap::DrawMini(AHUD* HUD, UCanvas* Canvas, const FVector& Where, float Yaw, float S, float Reach) const
@@ -670,7 +708,7 @@ void FObolonMap::DrawBig(AHUD* HUD, UCanvas* Canvas, const FVector& Where, float
 
     // Легенда города в правом нижнем углу.
     const float Row = 25 * S;
-    const FVector2D Key0(Max.X - 230 * S, Max.Y - 4 * Row - 14 * S);
+    const FVector2D Key0(Max.X - 230 * S, Max.Y - 5 * Row - 14 * S);
     if (Picture)
     {
         Fan(Lines, {Key0 - FVector2D(14, 14) * S, FVector2D(Max.X - 8 * S, Key0.Y - 14 * S), Max - 8 * S, FVector2D(Key0.X - 14 * S, Max.Y - 8 * S)}, FLinearColor(0.02f, 0.02f, 0.02f, 0.8f));
@@ -678,8 +716,9 @@ void FObolonMap::DrawBig(AHUD* HUD, UCanvas* Canvas, const FVector& Where, float
         Fan(Top, Circle(C0, 9 * S, 20), Dark);
         Fan(Top, Circle(C0, 6.5f * S, 20), RouteYellow);
         Ring(Top, C0 + FVector2D(0, Row), 7 * S, 9 * S, FLinearColor::White, 24);
-        CarIcon(Top, C0 + FVector2D(0, 2 * Row), FVector2D(1, 0), 8 * S, CarBlue);
-        const FVector2D L0 = C0 + FVector2D(0, 3 * Row);
+        MountIcon(Top, C0 + FVector2D(0, 2 * Row), 8 * S, false, S);
+        MountIcon(Top, C0 + FVector2D(0, 3 * Row), 8 * S, true, S);
+        const FVector2D L0 = C0 + FVector2D(0, 4 * Row);
         Fan(Top, {L0 + FVector2D(-9, -1.5f) * S, L0 + FVector2D(9, -1.5f) * S, L0 + FVector2D(9, 1.5f) * S, L0 + FVector2D(-9, 1.5f) * S}, EdgeRed);
     }
     Flush(Canvas, Back);
@@ -694,8 +733,8 @@ void FObolonMap::DrawBig(AHUD* HUD, UCanvas* Canvas, const FVector& Where, float
     if (Picture)
     {
         CityLabels(HUD, View, Min, Max, S);
-        const TCHAR* Keys[] = {TEXT("точка маршрута"), TEXT("место Num 1–9, дробовик"), TEXT("машина"), TEXT("граница")};
-        for (int32 I = 0; I < 4; ++I) Label(HUD, Keys[I], Key0 + FVector2D(22 * S, I * Row), FLinearColor(1, 1, 1, 0.9f), 0.8f, S, false);
+        const TCHAR* Keys[] = {TEXT("точка маршрута"), TEXT("место Num 1–9, дробовик"), TEXT("самокат"), TEXT("лошадь"), TEXT("граница")};
+        for (int32 I = 0; I < 5; ++I) Label(HUD, Keys[I], Key0 + FVector2D(22 * S, I * Row), FLinearColor(1, 1, 1, 0.9f), 0.8f, S, false);
     }
     Label(HUD, FString::Printf(TEXT("%.0f м"), ScaleBar), B0 + FVector2D(Bar + 12 * S, 2 * S), FLinearColor::White, 0.85f, S, false);
     Label(HUD, Title, FVector2D(Min.X, Min.Y - 26 * S), FLinearColor::White, 1.4f, S, false);

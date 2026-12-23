@@ -4,7 +4,8 @@
    Adds the five materials of Content/Obolon/Sites with Tools/Landmarks/UE_SiteMaterials.py the same way.
 2. Creates sounds, effects and weapon settings in /Game/Weapons with Tools/UE_Weapons.py.
    Creates the empty test level /Game/Maps/Obolon_Test once.
-3. When the editor starts on the stub map /Engine/Maps/Entry, opens Obolon_Test.
+3. Imports the horse into /Game/Obolon/Mounts/Horse with Tools/Mounts/UE_Horse.py when it is missing or its source files have changed.
+4. When the editor starts on the stub map /Engine/Maps/Entry, opens Obolon_Test.
 
 Everything runs once, a few frames after the editor has finished loading.
 Errors go to Output Log with the prefix "Obolon setup" and never block the editor.
@@ -52,6 +53,11 @@ def _weapons():
     runpy.run_path(os.path.join(PROJECT, 'Tools', 'UE_Weapons.py'), run_name='__main__')
 
 
+def _horse():
+    # The script itself decides whether there is anything to import.
+    runpy.run_path(os.path.join(PROJECT, 'Tools', 'Mounts', 'UE_Horse.py'), run_name='__main__')
+
+
 def _test_map():
     levels = u.get_editor_subsystem(u.LevelEditorSubsystem)
     if not u.EditorAssetLibrary.does_asset_exist(TEST_MAP):
@@ -77,7 +83,7 @@ def _tick(_delta):
     except Exception:
         pass
     u.unregister_slate_post_tick_callback(_state['handle'])
-    for step in (_materials, _site_materials, _test_map, _weapons):
+    for step in (_materials, _site_materials, _horse, _test_map, _weapons):
         try:
             step()
         except Exception as error:

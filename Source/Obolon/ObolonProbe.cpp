@@ -640,14 +640,14 @@ void AObolonProbe::AddCityChecks()
     auto Where = [this] { return FVector2D(PC->GetPawn()->GetActorLocation()) / 100; };
     auto Feet = [this] { return float(Me()->GetActorLocation().Z - Me()->GetCapsuleComponent()->GetScaledCapsuleHalfHeight()); };
     auto Settled = [this](float T) { return (!City->IsHolding() && T > 0.3f) || T > 60; };
-    auto InCar = [this] { return PC->GetPawn() == City->GetCar(); };
 
     Then([] {}, Settled);
     Wait(0.5f, [this, Where, Feet]
     {
         const float Off = Feet() - City->GroundZ(Where());
-        Check(TEXT("Старт на земле у машины"), Me() && Me()->GetCharacterMovement()->IsMovingOnGround() && FMath::Abs(Off) < 40 && FVector2D::Distance(Where(), City->GetCar()->GetXY()) < 12,
-            FString::Printf(TEXT("от сетки высот %.0f см, до машины %.1f м"), Off, FVector2D::Distance(Where(), City->GetCar()->GetXY())));
+        const double D = FVector2D::Distance(Where(), City->GetStops()[0]);
+        Check(TEXT("Старт на земле у метро"), Me() && Me()->GetCharacterMovement()->IsMovingOnGround() && FMath::Abs(Off) < 40 && D < 12,
+            FString::Printf(TEXT("от сетки высот %.0f см, до начала маршрута %.1f м"), Off, D));
         City->PlaceOnFoot(Me(), City->GetPlaces()[0] - FVector2D(3.5, 0), -89);
     });
     // Миникарта города: картинка из сетки высот, M открывает большую карту и закрывает её.
@@ -720,43 +720,7 @@ void AObolonProbe::AddCityChecks()
         Check(TEXT("Подбор дробовика в городе"), Me()->Arsenal->GetSlots().Num() == 2, Me()->Arsenal->GetWeapon()->DisplayName.ToString());
     }, [](float) { return true; });
 
-    // Машина: подойти, сесть, проехать, выйти.
-    Then([this]
-    {
-        City->Arrive(City->GetPlaces()[0], -89);
-        City->PlaceOnFoot(Me(), City->GetPlaces()[0] - FVector2D(2.2, 0), 0); // у левого борта, лицом к машине
-    }, Settled);
-    Wait(0.2f, [this]
-    {
-        PC->SetControlRotation(FRotator(-25, 0, 0));
-    });
-    Wait(0.1f, [this]
-    {
-        Check(TEXT("Подсказка [E] у машины"), Me()->FindUsable() == City->GetCar(), GetNameSafe(Me()->FindUsable()));
-    });
-    Wait(0.5f, [this] { Key(EKeys::RightMouseButton, true); Key(EKeys::E, true); });
-    Wait(0.1f, [this, InCar] { Check(TEXT("E, сел в машину"), InCar(), InCar() ? TEXT("да") : TEXT("нет")); ReleaseAll(); Mark = City->GetCar()->GetXY(); });
-    Wait(3, [this] { Key(EKeys::W, true); });
-    Wait(1.5f, [this]
-    {
-        const float D = FVector2D::Distance(Mark, City->GetCar()->GetXY());
-        Check(TEXT("Езда"), D > 20, FString::Printf(TEXT("%.0f м за 3 с, %.0f км/ч"), D, City->GetCar()->GetSpeed() * 3.6f));
-        ReleaseAll();
-        Key(EKeys::SpaceBar, true);
-    });
-    Wait(0.1f, [this] { ReleaseAll(); Key(EKeys::E, true); });
-    Then([this] { ReleaseAll(); }, Settled);
-    Wait(1, [this, InCar, Where]
-    {
-        const float D = FVector2D::Distance(Where(), City->GetCar()->GetXY());
-        Check(TEXT("E, вышел из машины"), !InCar() && Me() && !Me()->IsHidden() && D < 4, FString::Printf(TEXT("%.1f м от машины"), D));
-        Key(EKeys::W, true);
-    });
-    Wait(0.1f, [this, Speed]
-    {
-        Check(TEXT("После машины управление работает"), Me() && !Me()->Arsenal->WantsAim() && Speed() > 420, FString::Printf(TEXT("%.0f см/с"), Speed()));
-        ReleaseAll();
-    });
+    AddMountChecks();
 
     // Телепорты 1-9 и погода.
     static const FKey Digits[] = {EKeys::NumPadOne, EKeys::NumPadTwo, EKeys::NumPadThree, EKeys::NumPadFour, EKeys::NumPadFive, EKeys::NumPadSix, EKeys::NumPadSeven, EKeys::NumPadEight, EKeys::NumPadNine};

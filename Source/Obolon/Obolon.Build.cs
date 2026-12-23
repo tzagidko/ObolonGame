@@ -4,6 +4,7 @@ public class Obolon : ModuleRules
     public Obolon(ReadOnlyTargetRules Target) : base(Target)
     {
         PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
+        PublicIncludePaths.Add(ModuleDirectory); // Legacy/ и корень модуля видят друг друга
         PublicDependencyModuleNames.AddRange(new string[] {"Core","CoreUObject","Engine","InputCore","EnhancedInput","ProceduralMeshComponent","NavigationSystem","Landscape","PCG"});
         PrivateDependencyModuleNames.Add("JsonUtilities"); // Buildings.json, Interiors.json, Objects.json (ObolonInterior.cpp)
         // Landscape editing in the editor (Tools/UE_District.py): LandscapeEdit.h pulls in the foliage module.

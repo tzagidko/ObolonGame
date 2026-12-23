@@ -17,7 +17,6 @@ class UBoxComponent;
 class USpotLightComponent;
 class UPostProcessComponent;
 class AObolonCharacter;
-class AObolonPawn;
 class UObolonCellEnvironment;
 class UMaterialInterface;
 class UStaticMesh;
@@ -97,7 +96,7 @@ public:
     /** Метры до ближайшей ячейки, где ещё не хватает мелких предметов или растений, которым уже пора быть. */
     double NearestPlain(FVector2D P) const;
 
-    /** Ставит машину в точку, а игрока за неё (или везёт его в машине). */
+    /** Переносит игрока к точке: пешком или вместе с транспортом, на котором он едет. */
     void Arrive(FVector2D P, float Yaw);
     /** Ставит персонажа на землю. Если ячейка ещё грузится, держит его на месте до готовности коллизии. */
     void PlaceOnFoot(AObolonCharacter* Who, FVector2D P, float Yaw);
@@ -106,7 +105,8 @@ public:
     void ResetRun();
     bool IsHolding() const { return bHolding; }
 
-    AObolonPawn* GetCar() const { return Car; }
+    /** Сила фар по времени суток, 0 днём. Для любого транспорта. */
+    float GetLampPower() const;
     const TArray<FVector2D>& GetPlaces() const { return Places; }
     const TArray<FVector2D>& GetHouses() const { return Houses; }
     const TArray<FVector2D>& GetStops() const { return Stops; }
@@ -134,6 +134,9 @@ private:
     void Hold();
     bool HoldInside();
     void Guard();
+    /** Верхом: запоминает последнее безопасное место под транспортом. */
+    void Follow();
+    float SunAngle() const;
     void Supply();
     void HandleKeys(class APlayerController* PC);
     /** Раз в 0,29 с: какие ячейки читать, какие убрать. */
@@ -148,7 +151,6 @@ private:
     void Tune(const TCHAR* Name, const FString& Value);
     void UpdateSun();
 
-    UPROPERTY() TObjectPtr<AObolonPawn> Car;
     UPROPERTY() TObjectPtr<AObolonCharacter> Foot;
     UPROPERTY() TObjectPtr<UDirectionalLightComponent> Sun;
     UPROPERTY() TObjectPtr<UExponentialHeightFogComponent> Haze;
@@ -182,41 +184,7 @@ private:
     FString GraphTime;
 };
 
-/** Машина. Стоит в городе, E рядом с ней — сесть, E внутри — выйти. Едет по сетке высот, без физики. */
-UCLASS()
-class OBOLON_API AObolonPawn : public APawn, public IObolonUsable
-{
-    GENERATED_BODY()
-public:
-    AObolonPawn();
-    virtual void Tick(float Dt) override;
-    virtual void OnUsed_Implementation(AActor* User) override;
-    void SetAt(FVector2D P, float NewYaw);
-    void Enter(AObolonCharacter* Who);
-    /** false, если выйти некуда. */
-    bool Leave();
-    FVector2D GetXY() const { return XY; }
-    float GetYaw() const { return Yaw; }
-    float GetSpeed() const { return Speed; }
-    void SetHeadlamps(float Intensity);
-
-protected:
-    virtual void BeginPlay() override;
-
-private:
-    void Reposition();
-    UPROPERTY() TObjectPtr<USpringArmComponent> Arm;
-    UPROPERTY() TObjectPtr<UCameraComponent> Camera;
-    UPROPERTY() TObjectPtr<USceneComponent> Vehicle;
-    UPROPERTY() TObjectPtr<UBoxComponent> Hull;
-    UPROPERTY() TObjectPtr<USpotLightComponent> Headlamps;
-    UPROPERTY() TObjectPtr<AObolonCharacter> Driver;
-    FVector2D XY = FVector2D::ZeroVector;
-    float Speed = 0, Yaw = -89, Look = 0;
-    double EnterTime = 0;
-};
-
-/** Режим игры города: персонаж из AObolonCharacter плюс машина. */
+/** Режим игры города: персонаж из AObolonCharacter. Транспорт ставит UObolonMountSubsystem через реестр мира. */
 UCLASS()
 class OBOLON_API AObolonMode : public AGameModeBase
 {

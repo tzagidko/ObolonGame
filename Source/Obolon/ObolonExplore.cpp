@@ -3,6 +3,9 @@
 #include "ObolonCharacter.h"
 #include "ObolonFx.h"
 #include "ObolonInterior.h"
+#include "ObolonMount.h"
+#include "ObolonMountComponent.h"
+#include "ObolonMountSubsystem.h"
 #include "ObolonStats.h"
 #include "ObolonWorldRegistrySubsystem.h"
 #include "Components/CapsuleComponent.h"
@@ -99,7 +102,7 @@ void UObolonDiscoveryComponent::Load(const TArray<FObolonDiscoverySaveState>& In
 FText ObolonText::Prompt(EObolonPrompt P)
 {
     static const TCHAR* Names[] = {TEXT(""), TEXT("Войти"), TEXT("Выйти"), TEXT("Открыть"), TEXT("Закрыть"), TEXT("Осмотреть"), TEXT("Забрать"), TEXT("Заперто"), TEXT("Заблокировано"),
-        TEXT("Требуется ключ"), TEXT("Нет питания"), TEXT("Загрузка"), TEXT("Включить"), TEXT("Выключить"), TEXT("Подняться"), TEXT("Спуститься")};
+        TEXT("Требуется ключ"), TEXT("Нет питания"), TEXT("Загрузка"), TEXT("Включить"), TEXT("Выключить"), TEXT("Подняться"), TEXT("Спуститься"), TEXT("Сесть"), TEXT("Занято")};
     return FText::FromString(Names[FMath::Min(int32(P), int32(UE_ARRAY_COUNT(Names)) - 1)]);
 }
 
@@ -151,9 +154,25 @@ void AObolonPlayer::ShowDiscovery(FName, EObolonDiscoveryType Type, FText Title)
 void AObolonPlayer::PlayerTick(float Dt)
 {
     Super::PlayerTick(Dt);
+    ReturnToSaddle();
     if (WasInputKeyJustPressed(EKeys::Tab)) bInventory = !bInventory;
     if (WasInputKeyJustPressed(EKeys::F6)) Say(FText::FromString(SaveGame() ? TEXT("Игра сохранена") : TEXT("Сейчас сохранить нельзя")));
     if (WasInputKeyJustPressed(EKeys::F7) && !LoadGame()) Say(FText::FromString(TEXT("Сохранения нет")));
+}
+
+void AObolonPlayer::ReturnToSaddle()
+{
+    if (Saddle.IsNone()) return;
+    const AObolonCity* City = AObolonCity::Get(this);
+    const AObolonCharacter* Who = Cast<AObolonCharacter>(GetPawn());
+    const auto* Registry = UObolonWorldRegistrySubsystem::Get(this);
+    if (!City || !Who || !Registry || Who->Stats->IsDead() || GetWorld()->GetTimeSeconds() > SaddleUntil) { Saddle = NAME_None; return; }
+    if (City->IsHolding()) return;
+    AActor* Target = Registry->GetCellObjectActor(Saddle);
+    const IObolonMountable* Ride = Cast<IObolonMountable>(Target);
+    if (!Ride || !Ride->GetSeat()->Settle()) return;
+    Who->Mount->Restore(Target);
+    Saddle = NAME_None; // не вышло — игрок стоит рядом и сядет сам
 }
 
 static FString SlotName()
@@ -169,14 +188,21 @@ bool AObolonPlayer::SaveGame()
     auto* Registry = UObolonWorldRegistrySubsystem::Get(this);
     auto* Rooms = UObolonInteriorSubsystem::Get(this);
     if (!Who || !City || !Registry || !Rooms || City->IsHolding() || Who->Stats->IsDead()) return false;
+    const float Half = Who->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+    FVector Stand = Who->GetActorLocation();
+    // В поездке сохраняется и место рядом с транспортом: если седло после загрузки занять не выйдет, игрок останется там.
+    if (!Who->Mount->IsOnFoot() && !Who->Mount->IsMounted()) return false; // садится, сходит или падает
+    const IObolonMountable* Ride = Who->Mount->IsMounted() ? Cast<IObolonMountable>(Who->Mount->GetMount()) : nullptr;
+    if (Ride && !Who->Mount->FindDismountSpot(Stand)) Stand = Ride->GetSeat()->GetGround() + FVector(0, 0, Half);
     auto* Save = NewObject<UObolonSave>(this);
     Registry->GetAllStates(Save->Objects);
     // Нетронутые объекты в файл не идут: их начальное состояние известно из Objects.json.
-    Save->Objects.RemoveAll([](const FObolonCellObjectState& S) { return !S.bRemoved && S.Values.IsEmpty(); });
+    Save->Objects.RemoveAll([](const FObolonCellObjectState& S) { return !S.bRemoved && !S.bMoved && S.Values.IsEmpty(); });
     for (const auto& P : Rooms->GetVisits()) { auto& S = Save->Interiors.AddDefaulted_GetRef(); S.InteriorID = P.Key; S.Visits = P.Value; }
     Discovery->Save(Save->Discoveries);
     Save->Items = Inventory->GetItems();
-    Save->Feet = Who->GetActorLocation() - FVector(0, 0, Who->GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+    if (Ride) Save->RidingMount = Ride->GetSeat()->GetObjectId();
+    Save->Feet = Stand - FVector(0, 0, Half);
     Save->View = GetControlRotation();
     Save->ExitFeet = Rooms->GetLastExit().GetLocation();
     Save->ExitYaw = Rooms->GetLastExit().Rotator().Yaw;
@@ -195,7 +221,9 @@ bool AObolonPlayer::LoadGame()
     if (!City || !Registry || !Rooms || !Who || Who->Stats->IsDead() || !UGameplayStatics::DoesSaveGameExist(SlotName(), 0)) return false;
     const UObolonSave* Save = Cast<UObolonSave>(UGameplayStatics::LoadGameFromSlot(SlotName(), 0));
     if (!Save || Save->Version != 1) return false;
+    Who->Mount->Abort(); // транспорт сейчас переедет на сохранённое место
     Registry->SetAllStates(Save->Objects);
+    if (auto* Mounts = UObolonMountSubsystem::Get(this)) Mounts->Restore(Save->Objects);
     TMap<FName, int32> Visits;
     for (const auto& S : Save->Interiors) Visits.Add(S.InteriorID, S.Visits);
     Rooms->SetVisits(Visits);
@@ -206,6 +234,8 @@ bool AObolonPlayer::LoadGame()
     Who->Stats->Refill();
     if (Save->Health < Who->Stats->MaxHealth) Who->Stats->Damage(Who->Stats->MaxHealth - Save->Health);
     City->PlaceAt(Who, Save->Feet, Save->View);
+    Saddle = Save->RidingMount;
+    SaddleUntil = GetWorld()->GetTimeSeconds() + 60;
     UE_LOG(LogObolonExplore, Display, TEXT("Load ok: %d objects, %d discoveries, %d items"), Save->Objects.Num(), Save->Discoveries.Num(), Save->Items.Num());
     Say(FText::FromString(TEXT("Игра загружена")));
     return true;

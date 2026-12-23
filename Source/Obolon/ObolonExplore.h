@@ -67,6 +67,8 @@ public:
     UPROPERTY(SaveGame) FVector ExitFeet = FVector::ZeroVector;
     UPROPERTY(SaveGame) float ExitYaw = 0;
     UPROPERTY(SaveGame) float Health = 100;
+    /** Транспорт, на котором игрок ехал. Пусто — пешком; в старых сохранениях поля нет, это то же самое. */
+    UPROPERTY(SaveGame) FName RidingMount;
 };
 
 /** Игрок города: инвентарь, обнаружения, сообщения и сохранение. Живёт дольше персонажа: смерть их не стирает. */
@@ -99,6 +101,10 @@ private:
     TArray<FToast> Toasts;
     FToast Line;
     bool bInventory = false;
+    /** После загрузки: вернуть игрока в седло, когда построятся ячейка и транспорт. */
+    void ReturnToSaddle();
+    FName Saddle;
+    double SaddleUntil = 0;
 };
 
 namespace ObolonText

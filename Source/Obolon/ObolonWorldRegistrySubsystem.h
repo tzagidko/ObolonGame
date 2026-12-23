@@ -71,6 +71,14 @@ public:
     UFUNCTION(BlueprintCallable, Category="Obolon|World") bool GetCellObjectState(FName ObjectId, FObolonCellObjectState& State);
     UFUNCTION(BlueprintPure, Category="Obolon|World") bool IsCellLoaded(FIntPoint Cell) const { return LoadedCells.Contains(Cell); }
 
+    /** Объект с bMoved переехал: реестр спрашивает его место и привязывает к новой ячейке. */
+    void NotifyObjectMoved(FName ObjectId) { if (Objects.Contains(ObjectId)) Collect(ObjectId); }
+
+    /** ID объектов категории в порядке регистрации. */
+    const TArray<FName>& GetObjects(FName Category) const { static const TArray<FName> None; const TArray<FName>* L = ByCategory.Find(Category); return L ? *L : None; }
+    /** Где объект сейчас: живой — по актору, выгруженный — где его оставили. false — такого нет или он уничтожен. */
+    bool GetObjectPlace(FName ObjectId, FTransform& Out) const;
+
     const FObolonCellObject* FindObject(FName ObjectId) const { return Objects.Find(ObjectId); }
     int32 GetObjectCount() const { return Objects.Num(); }
 
@@ -106,6 +114,8 @@ private:
     void Spawn(const FObolonCellObject& Object);
     void Despawn(FName ObjectId, bool bKeepState);
     void Collect(FName ObjectId);
+    /** Место записи и ячейка, вместе с которой она загружается. */
+    void Rebind(FName ObjectId, const FTransform& To);
     bool CanStand(const FObolonCellObject& Object) const { return LoadedCells.Contains(Object.Cell) && (Object.InteriorId.IsNone() || LoadedInteriors.Contains(Object.InteriorId)); }
 
     UPROPERTY() TMap<FName, TObjectPtr<UObolonRegionDataAsset>> Regions;
@@ -114,6 +124,9 @@ private:
     UPROPERTY() TMap<FName, FObolonCellObject> Objects;
     UPROPERTY() TMap<FName, FObolonCellObjectState> States;
     TMap<FIntPoint, TArray<FName>> ByCell;
+    TMap<FName, TArray<FName>> ByCategory;
+    /** Исходные места объектов, которые переезжали. */
+    TMap<FName, FTransform> Homes;
     TMap<FName, TWeakObjectPtr<AActor>> Live;
     TSet<FIntPoint> LoadedCells;
     TSet<FName> LoadedInteriors;

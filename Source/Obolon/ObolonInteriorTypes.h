@@ -43,7 +43,7 @@ enum class EObolonDiscoveryType : uint8 { Landmark, Interior, Rooftop, HiddenRoo
 
 /** Что написать рядом с прицелом. */
 UENUM(BlueprintType)
-enum class EObolonPrompt : uint8 { None, Enter, Exit, Open, Close, Inspect, Take, Locked, Blocked, NeedKey, NoPower, Loading, SwitchOn, SwitchOff, Climb, Descend };
+enum class EObolonPrompt : uint8 { None, Enter, Exit, Open, Close, Inspect, Take, Locked, Blocked, NeedKey, NoPower, Loading, SwitchOn, SwitchOff, Climb, Descend, Mount, Occupied };
 
 /** Здание: что это, откуда взялось и что в нём доступно. Список: Content/Obolon/Interiors/Data/Runtime/Buildings.json. */
 USTRUCT(BlueprintType)

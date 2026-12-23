@@ -9,6 +9,8 @@
 | Посещённые помещения | `FObolonInteriorSaveState` |
 | Обнаружения | `FObolonDiscoverySaveState` |
 | Предметы (взят или нет), рубильники | `FObolonCellObjectState` |
+| Транспорт: где его оставили и в каком состоянии | `bMoved` и `Transform` в `FObolonCellObjectState`, `FObolonMountSaveState` |
+| На чём игрок ехал | `RidingMount` в `UObolonSave` |
 | Инвентарь, здоровье, место игрока, последний безопасный выход | поля `UObolonSave` |
 
 ## Правила

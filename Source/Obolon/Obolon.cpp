@@ -4,6 +4,8 @@
 #include "ObolonExplore.h"
 #include "ObolonInterior.h"
 #include "ObolonLandmarks.h"
+#include "ObolonMount.h"
+#include "ObolonMountComponent.h"
 #include "ObolonProbe.h"
 #include "ObolonStats.h"
 #include "ObolonWeapon.h"
@@ -16,14 +18,10 @@
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/SkyAtmosphereComponent.h"
 #include "Components/SkyLightComponent.h"
-#include "Components/SpotLightComponent.h"
 #include "Components/PostProcessComponent.h"
-#include "Camera/CameraComponent.h"
-#include "Components/BoxComponent.h"
 #include "Data/PCGPointData.h"
 #include "Components/CapsuleComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
-#include "GameFramework/SpringArmComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/Engine.h"
@@ -45,7 +43,6 @@
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformMemory.h"
 #include "HAL/PlatformTime.h"
-#include "NavigationInvokerComponent.h"
 #include "Modules/ModuleManager.h"
 #include "TimerManager.h"
 IMPLEMENT_PRIMARY_GAME_MODULE(FDefaultGameModuleImpl,Obolon,"Obolon");
@@ -640,7 +637,7 @@ void AObolonCity::BeginPlay()
     Fill->SetRealTimeCapture(true);
     Fill->SetIntensity(1.25f);
     Fill->RegisterComponent();
-    // Тушь поверх готового кадра: одна на город, поэтому действует и пешком, и в машине.
+    // Тушь поверх готового кадра: одна на город, поэтому действует и пешком, и верхом.
     if (UMaterialInterface* Look = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/CityMaterials/M_ObolonInk.M_ObolonInk")))
     {
         Ink = AddComp<UPostProcessComponent>(this, Base);
@@ -732,20 +729,20 @@ void AObolonCity::ResetRun()
 
 void AObolonCity::Arrive(FVector2D P, float Yaw)
 {
-    if (!Car)
-    {
-        Car = GetWorld()->SpawnActor<AObolonPawn>();
-        if (Sun) UpdateSun(); // заодно выставляет фары
-    }
-    Car->SetAt(P, Yaw);
-    Rush(P);
-    const APlayerController* PC = GetWorld()->GetFirstPlayerController();
+    APlayerController* PC = GetWorld()->GetFirstPlayerController();
     AObolonCharacter* Who = PC ? Cast<AObolonCharacter>(PC->GetPawn()) : nullptr;
-    if (!Who) return; // игрок уже в машине
+    if (!Who) return;
+    if (IObolonMountable* Mount = Who->Mount->IsMounted() ? Cast<IObolonMountable>(Who->Mount->GetMount()) : nullptr)
+    {
+        Mount->GetSeat()->MoveTo(P, Yaw);
+        PC->SetControlRotation(FRotator(PC->GetControlRotation().Pitch, Yaw, 0));
+        Rush(P);
+        return;
+    }
 
-    // За машиной, если там свободно. Иначе с другой стороны.
+    // Рядом с точкой: сама она бывает посреди дороги.
     const FVector2D Dir(FMath::Cos(FMath::DegreesToRadians(Yaw)), FMath::Sin(FMath::DegreesToRadians(Yaw))), Side(-Dir.Y, Dir.X);
-    FVector2D Spot = P + Side * 3;
+    FVector2D Spot = P;
     for (const FVector2D& O : {FVector2D(-6, 1.5), FVector2D(-6, -1.5), FVector2D(0, 3), FVector2D(0, -3), FVector2D(6, 0), FVector2D(-10, 0)})
     {
         const FVector2D Q = P + Dir * O.X + Side * O.Y;
@@ -756,6 +753,7 @@ void AObolonCity::Arrive(FVector2D P, float Yaw)
 
 void AObolonCity::PlaceOnFoot(AObolonCharacter* Who, FVector2D P, float Yaw)
 {
+    Who->Mount->Abort(); // транспорт остаётся, где стоял
     Foot = Who;
     HoldAt = LastInside = P;
     HoldFeet.Reset();
@@ -820,7 +818,6 @@ void AObolonCity::Hold()
     if (NearestUnbuilt(HoldAt) < 150) return; // стены вокруг тоже должны стоять
     FHitResult Hit;
     FCollisionQueryParams Q(TEXT("ObolonGround"), true, Foot);
-    if (Car) Q.AddIgnoredActor(Car);
     if (!GetWorld()->LineTraceSingleByChannel(Hit, Column + FVector(0, 0, Z + 190), Column + FVector(0, 0, Z - 450), ECC_Pawn, Q)) return; // спуски в переход глубже 3 м
     bHolding = false;
     LastSafe = Hit.ImpactPoint + FVector(0, 0, Half + 3);
@@ -851,6 +848,16 @@ void AObolonCity::Guard()
     if (M->IsMovingOnGround() && !(ReadGrid(P) & 0x4000)) LastSafe = L;
 }
 
+void AObolonCity::Follow()
+{
+    const IObolonMountable* Mount = Cast<IObolonMountable>(Foot->Mount->GetMount());
+    if (!Mount) return;
+    const FVector L = Mount->GetSeat()->GetGround();
+    if (ReadGrid(FVector2D(L) / 100) & 0x4000) return;
+    LastInside = FVector2D(L) / 100;
+    LastSafe = L + FVector(0, 0, Foot->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 3);
+}
+
 void AObolonCity::Tick(float Dt)
 {
     Super::Tick(Dt);
@@ -863,6 +870,7 @@ void AObolonCity::Tick(float Dt)
     if (Player == Foot && !Foot->Stats->IsDead())
     {
         if (bHolding) Hold();
+        else if (Foot->Mount->IsRiding()) Follow();
         else Guard();
     }
     HandleKeys(PC);
@@ -877,6 +885,9 @@ void AObolonCity::Tick(float Dt)
 
 void AObolonCity::HandleKeys(APlayerController* PC)
 {
+    const AObolonCharacter* Who = Cast<AObolonCharacter>(PC->GetPawn());
+    const bool bMounted = Who && Who->Mount->IsMounted();
+    if (bMounted && PC->WasInputKeyJustPressed(EKeys::R)) ResetRun(); // пешком R — перезарядка
     if (PC->WasInputKeyJustPressed(EKeys::T)) { Hours = Hours < 14 ? 18.8f : Hours < 21 ? 23.f : 12.f; UpdateSun(); }
     if (PC->WasInputKeyJustPressed(EKeys::Y)) bClock = !bClock;
     if (PC->WasInputKeyJustPressed(EKeys::G))
@@ -893,10 +904,10 @@ void AObolonCity::HandleKeys(APlayerController* PC)
     for (int32 I = 0; I < FMath::Min(Places.Num(), 9); ++I)
     {
         // Пешком обычные цифры выбирают оружие.
-        if (PC->WasInputKeyJustPressed(Pad[I]) || (PC->GetPawn() == Car && PC->WasInputKeyJustPressed(Keys[I]))) Arrive(Places[I], Yaws[I]);
+        if (PC->WasInputKeyJustPressed(Pad[I]) || (bMounted && PC->WasInputKeyJustPressed(Keys[I]))) Arrive(Places[I], Yaws[I]);
     }
     if (PC->WasInputKeyJustPressed(EKeys::B) && Ink) Ink->bEnabled = !Ink->bEnabled;
-    if (PC->WasInputKeyJustPressed(EKeys::H) && PC->GetPawn() == Foot && !bHolding && Houses.Num() == 14)
+    if (PC->WasInputKeyJustPressed(EKeys::H) && PC->GetPawn() == Foot && Foot->Mount->IsOnFoot() && !bHolding && Houses.Num() == 14)
     {
         // Пары точек: где стоять и куда смотреть. Семь типов домов по кругу.
         House = (House + 1) % 7;
@@ -910,14 +921,16 @@ FString AObolonCity::GetStatus() const
     const APlayerController* PC = GetWorld()->GetFirstPlayerController();
     const APawn* Player = PC ? PC->GetPawn() : nullptr;
     if (!Player || !bLoaded) return FString();
-    const bool bDriving = Player == Car;
-    FString Text = bDriving ? FString::Printf(TEXT("%.0f км/ч   "), FMath::Abs(Car->GetSpeed()) * 3.6f) : FString();
+    const AObolonCharacter* Who = Cast<AObolonCharacter>(Player);
+    const IObolonMountable* Mount = Who && Who->Mount->IsRiding() ? Cast<IObolonMountable>(Who->Mount->GetMount()) : nullptr;
+    const bool bHorse = Mount && Mount->GetKind() == EObolonMountKind::Horse;
+    FString Text = Mount ? Mount->GetMountStatus().ToString() + TEXT("   ") : FString();
     Text += Stops.IsValidIndex(NextStop)
         ? FString::Printf(TEXT("Точка %d из %d, %.0f м"), NextStop, Stops.Num() - 1, FVector2D::Distance(Stops[NextStop], FVector2D(Player->GetActorLocation()) / 100))
         : FString(TEXT("Маршрут пройден"));
-    return Text + (bDriving
-        ? TEXT("     E выйти   R маршрут заново   1-9 места   T Y солнце   G дождь   B тушь")
-        : TEXT("     E действие   F фонарик   Tab вещи   F6 сохранить   F7 загрузить   Num 1-9 места   T Y солнце   G дождь"));
+    if (Mount) return Text + (bHorse ? TEXT("     E спешиться   W идти   Shift быстрее   S медленнее   Пробел прыжок   Ctrl стоп") : TEXT("     E сойти   W газ   S тормоз   Shift быстрее   Пробел прыжок   Ctrl экстренный тормоз"))
+        + TEXT("   R маршрут заново   1-9 места");
+    return Text + TEXT("     E действие   F фонарик   Tab вещи   F6 сохранить   F7 загрузить   Num 1-9 места   T Y солнце   G дождь");
 }
 void AObolonCity::RefreshCells(FVector Pos)
 {
@@ -1099,177 +1112,20 @@ void AObolonCity::CollectGarbageWhenNeeded(bool bNow)
     GEngine->ForceGarbageCollection(false);
 }
 
+float AObolonCity::SunAngle() const { return FMath::Sin((Hours - 5.5f) * PI / 15.5f); }
+
+float AObolonCity::GetLampPower() const
+{
+    const float Angle = SunAngle();
+    return Angle < 0.f ? 27000.f : Angle < .55f ? 8200.f : 0.f;
+}
+
 void AObolonCity::UpdateSun()
 {
-    const float Angle = FMath::Sin((Hours - 5.5f) * PI / 15.5f);
+    const float Angle = SunAngle();
     Sun->SetWorldRotation(FRotator(-FMath::Max(3.f, Angle * 57.f), Hours * 12.f - 167.f, 0));
     Sun->SetIntensity(FMath::Max(.12f, Angle * (bRain ? 1.8f : 9.5f)));
     Sun->SetLightColor(Angle < .0f ? FLinearColor(.35f, .46f, 1) : Angle < .61f ? FLinearColor(1, .57f, .32f) : FLinearColor(1, .95f, .9f));
-    if (Car) Car->SetHeadlamps(Angle < 0.f ? 27000.f : Angle < .55f ? 8200.f : 0.f);
     Haze->SetFogDensity(bRain ? .041f : .012f);
     Haze->SetFogInscatteringColor(Angle < .0f ? FLinearColor(.025f, .03f, .06f) : FLinearColor(.45f, .57f, .68f));
-}
-
-// ---------------------------------------------------------------- Машина
-
-AObolonPawn::AObolonPawn()
-{
-    PrimaryActorTick.bCanEverTick = true;
-    SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("CarOrigin")));
-    Arm = CreateDefaultSubobject<USpringArmComponent>(TEXT("Arm"));
-    Arm->SetupAttachment(RootComponent);
-    Arm->TargetArmLength = 835;
-    Arm->bDoCollisionTest = true;
-    Arm->SetRelativeLocation(FVector(0, 0, 176));
-    Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
-    Camera->SetupAttachment(Arm, USpringArmComponent::SocketName);
-    Camera->FieldOfView = 82;
-    Vehicle = CreateDefaultSubobject<USceneComponent>(TEXT("Hatchback"));
-    Vehicle->SetupAttachment(RootComponent);
-    // Кузов держит игрока и пули и ловит луч кнопки «действие».
-    Hull = CreateDefaultSubobject<UBoxComponent>(TEXT("Hull"));
-    Hull->SetupAttachment(RootComponent);
-    Hull->SetRelativeLocation(FVector(0, 0, 80));
-    Hull->SetBoxExtent(FVector(216, 92, 76));
-    Hull->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
-    Hull->SetCollisionObjectType(ECC_WorldDynamic);
-    Hull->SetCollisionResponseToAllChannels(ECR_Ignore);
-    Hull->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
-    Hull->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
-    Headlamps = CreateDefaultSubobject<USpotLightComponent>(TEXT("Headlamps"));
-    Headlamps->SetupAttachment(RootComponent);
-    Headlamps->SetRelativeLocationAndRotation(FVector(232, 0, 86), FRotator(-6, 0, 0));
-    Headlamps->SetLightColor(FLinearColor(1, .81f, .48f));
-    Headlamps->SetAttenuationRadius(4500);
-    Headlamps->SetInnerConeAngle(12);
-    Headlamps->SetOuterConeAngle(28);
-    Headlamps->SetCastShadows(false);
-    Headlamps->SetVisibility(false); // горят, пока в машине водитель
-    CreateDefaultSubobject<UNavigationInvokerComponent>(TEXT("LocalNav"));
-}
-
-void AObolonPawn::BeginPlay()
-{
-    Super::BeginPlay();
-    auto Model = [&](int32 Shape, FVector P, FVector Size, uint32 RGB, double Roll = 0)
-    {
-        UStaticMeshComponent* C = AddComp<UStaticMeshComponent>(this, Vehicle);
-        C->SetStaticMesh(Primitive(Shape));
-        C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-        C->SetRelativeTransform(FTransform(FRotator(0, 0, Roll), P, Size));
-        C->bReceivesDecals = false;
-        Colour(C, RGB);
-        C->RegisterComponent();
-    };
-    Model(0, {0, 0, 66}, {4.32, 1.84, .74}, 0xca4932);
-    Model(0, {-24, 0, 119}, {2.29, 1.62, .57}, 0x263d50);
-    Model(0, {-24, 0, 150}, {2.33, 1.69, .09}, 0xdc643b);
-    for (int32 I : {-1, 1})
-    {
-        for (int32 J : {-1, 1}) Model(1, {I * 142., J * 89., 37}, {.72, .72, .23}, 0x222831, 90);
-        Model(0, {-216, I * 62., 75}, {.04, .47, .16}, 0xffb265);
-        Model(0, {216, I * 62., 75}, {.04, .47, .16}, 0xfff0cb);
-    }
-}
-
-void AObolonPawn::SetHeadlamps(float Intensity) { Headlamps->SetIntensity(Intensity); }
-
-void AObolonPawn::SetAt(FVector2D P, float NewYaw)
-{
-    XY = P;
-    Yaw = NewYaw;
-    Look = Speed = 0;
-    Reposition();
-}
-
-void AObolonPawn::Reposition()
-{
-    const AObolonCity* City = AObolonCity::Get(this);
-    if (!City) return;
-    SetActorLocationAndRotation(FVector(XY.X * 100, XY.Y * 100, City->GroundZ(XY) + 5), FRotator(0, Yaw, 0));
-    Arm->SetRelativeRotation(FRotator(-13, Look, 0));
-}
-
-void AObolonPawn::OnUsed_Implementation(AActor* User)
-{
-    // Пересаживаемся в следующем кадре: сейчас движок ещё разбирает ввод персонажа.
-    TWeakObjectPtr<AObolonCharacter> Who = Cast<AObolonCharacter>(User);
-    GetWorldTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(this, [this, Who] { if (Who.IsValid()) Enter(Who.Get()); }));
-}
-
-void AObolonPawn::Enter(AObolonCharacter* Who)
-{
-    APlayerController* PC = Cast<APlayerController>(Who->GetController());
-    if (!PC || Who->Stats->IsDead()) return;
-    Driver = Who;
-    Who->SetActorHiddenInGame(true);
-    Who->SetActorEnableCollision(false);
-    PC->Possess(this);
-    Headlamps->SetVisibility(true);
-    Who->GetCharacterMovement()->StopMovementImmediately();
-    Who->GetCharacterMovement()->DisableMovement();
-    EnterTime = GetWorld()->GetTimeSeconds();
-}
-
-bool AObolonPawn::Leave()
-{
-    AObolonCity* City = AObolonCity::Get(this);
-    AController* PC = GetController();
-    if (!City || !PC || !Driver) return false;
-    const FVector2D Dir(FMath::Cos(FMath::DegreesToRadians(Yaw)), FMath::Sin(FMath::DegreesToRadians(Yaw))), Side(-Dir.Y, Dir.X);
-    FCollisionQueryParams Q(TEXT("ObolonExit"), true, this);
-    Q.AddIgnoredActor(Driver);
-    // Водительская дверь, пассажирская, сзади, спереди.
-    for (const FVector2D& O : {FVector2D(0, -1.7), FVector2D(0, 1.7), FVector2D(-3, 0), FVector2D(3, 0)})
-    {
-        const FVector2D P = XY + Dir * O.X + Side * O.Y;
-        const FVector From = GetActorLocation() + FVector(0, 0, 110), Over(P.X * 100, P.Y * 100, From.Z);
-        FHitResult Wall, Floor;
-        if (!City->Allows(P) || GetWorld()->LineTraceSingleByChannel(Wall, From, Over, ECC_Pawn, Q)) continue;
-        if (!GetWorld()->LineTraceSingleByChannel(Floor, Over, Over - FVector(0, 0, 300), ECC_Pawn, Q)) continue;
-        if (GetWorld()->OverlapBlockingTestByChannel(Floor.ImpactPoint + FVector(0, 0, 97), FQuat::Identity, ECC_Pawn, FCollisionShape::MakeCapsule(34, 90), Q)) continue;
-        AObolonCharacter* Who = Driver;
-        Driver = nullptr;
-        Headlamps->SetVisibility(false);
-        Speed = Look = 0;
-        Reposition();
-        Who->SetActorHiddenInGame(false);
-        Who->SetActorEnableCollision(true);
-        PC->Possess(Who);
-        City->PlaceOnFoot(Who, P, Yaw);
-        return true;
-    }
-    return false;
-}
-
-void AObolonPawn::Tick(float Dt)
-{
-    Super::Tick(Dt);
-    APlayerController* PC = Cast<APlayerController>(GetController());
-    AObolonCity* City = AObolonCity::Get(this);
-    if (!PC || !City) return;
-    Dt = FMath::Min(Dt, .1f);
-    // Пауза, чтобы нажатие, которым сели, не высадило сразу же.
-    if (PC->WasInputKeyJustPressed(EKeys::E) && GetWorld()->GetTimeSeconds() - EnterTime > .2 && Leave()) return;
-    if (PC->WasInputKeyJustPressed(EKeys::R)) { City->ResetRun(); return; }
-
-    auto Down = [&](FKey Key) { return PC->IsInputKeyDown(Key) ? 1.f : 0.f; };
-    const float Throttle = Down(EKeys::W) - Down(EKeys::S), Steer = Down(EKeys::D) - Down(EKeys::A);
-    const bool bBrake = PC->IsInputKeyDown(EKeys::SpaceBar);
-    const float Max = (City->ReadGrid(XY) & 4096) ? 29.f : 9.f;
-    Speed = FMath::FInterpConstantTo(Speed, bBrake ? 0.f : Throttle * (Throttle < 0 ? 10.f : Max), Dt, bBrake ? 24.f : Throttle == 0 ? 4.f : 9.f);
-    Yaw += Steer * Dt * FMath::Clamp(Speed * 13.f, -74.f, 74.f) / (1 + FMath::Abs(Speed) * .025f);
-    Look = (Down(EKeys::Right) - Down(EKeys::Left)) * 78;
-
-    const FVector2D Dir(FMath::Cos(FMath::DegreesToRadians(Yaw)), FMath::Sin(FMath::DegreesToRadians(Yaw))), Side(-Dir.Y, Dir.X);
-    const int32 Steps = FMath::Max(1, FMath::CeilToInt(FMath::Abs(Speed) * Dt / .34f));
-    for (int32 I = 0; I < Steps; ++I)
-    {
-        const FVector2D P = XY + Dir * (Speed * Dt / Steps);
-        bool bOk = City->Allows(P);
-        for (int32 U : {-1, 1}) for (int32 V : {-1, 1}) bOk = bOk && City->Allows(P + Dir * (U * 2.25) + Side * (V * 1.06));
-        if (!bOk) { Speed = 0; break; }
-        XY = P;
-    }
-    Reposition();
 }

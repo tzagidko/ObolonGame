@@ -1,0 +1,524 @@
+﻿// Проверка транспорта (этап 9): самокат и лошадь на улице, проверочная трасса в небе, сохранение в поездке.
+// Часть проверки города: Tools\MeasureCity.bat, отчёт Saved/CityProbe.txt.
+#include "ObolonProbe.h"
+#include "Obolon.h"
+#include "ObolonCharacter.h"
+#include "ObolonExplore.h"
+#include "ObolonHorse.h"
+#include "ObolonMount.h"
+#include "ObolonMountAnim.h"
+#include "ObolonMountComponent.h"
+#include "ObolonMountSubsystem.h"
+#include "ObolonScooter.h"
+#include "ObolonStats.h"
+#include "ObolonWeapon.h"
+#include "ObolonWorldRegistrySubsystem.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshActor.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/GameModeBase.h"
+#include "GameFramework/PlayerController.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
+
+namespace ObolonProbeMount
+{
+    constexpr double Sky = 9000; // верх трассы, см
+    UClass* ClassOf(EObolonMountKind K) { return K == EObolonMountKind::Horse ? AObolonHorseCharacter::StaticClass() : AObolonScooterPawn::StaticClass(); }
+    const TCHAR* NameOf(EObolonMountKind K) { return K == EObolonMountKind::Horse ? TEXT("Лошадь") : TEXT("Самокат"); }
+    const TCHAR* Yes(bool b) { return b ? TEXT("да") : TEXT("нет"); }
+    AActor* Find(const UObject* World, FName Id)
+    {
+        const auto* R = UObolonWorldRegistrySubsystem::Get(World);
+        return R ? R->GetCellObjectActor(Id) : nullptr;
+    }
+    IObolonMountable* Face(const UObject* World, FName Id) { return Cast<IObolonMountable>(Find(World, Id)); }
+    FVector2D Spot(const AActor* A) { return A ? FVector2D(A->GetActorLocation()) / 100 : FVector2D::ZeroVector; }
+    /** Акторов с этим ID: реестр помечает их тегом. */
+    int32 Copies(UWorld* World, FName Id)
+    {
+        int32 N = 0;
+        for (TActorIterator<APawn> It(World); It; ++It) N += !It->IsActorBeingDestroyed() && It->ActorHasTag(Id);
+        return N;
+    }
+}
+using ObolonProbeMount::Yes;
+
+FVector AObolonProbe::Track(double X, double Y, double Z) const
+{
+    const FVector Dir = FRotator(0, -89, 0).Vector(), Side(-Dir.Y, Dir.X, 0);
+    return FVector(City->GetPlaces()[0] * 100, ObolonProbeMount::Sky) + Dir * X * 100 + Side * Y * 100 + FVector(0, 0, Z * 100);
+}
+
+void AObolonProbe::Brick(double X0, double X1, double Y0, double Y1, double Crest, double Pitch)
+{
+    AStaticMeshActor* A = GetWorld()->SpawnActor<AStaticMeshActor>();
+    A->SetMobility(EComponentMobility::Movable);
+    A->GetStaticMeshComponent()->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
+    constexpr double Thick = 1; // метр вниз от верха
+    A->SetActorScale3D(FVector(X1 - X0, Y1 - Y0, Thick));
+    const FRotator Turn(Pitch, -89, 0);
+    A->SetActorLocationAndRotation(Track((X0 + X1) / 2, (Y0 + Y1) / 2, Crest) - Turn.Quaternion().GetUpVector() * Thick * 50, Turn);
+    Walls.Add(A);
+}
+
+bool AObolonProbe::OnFeet() const
+{
+    const AObolonCharacter* P = Me();
+    return P && P->Mount->IsOnFoot() && !P->IsHidden() && P->GetActorEnableCollision() && !P->GetAttachParentActor() && P->bUseControllerRotationYaw
+        && PC->GetViewTarget() == P && P->GetCharacterMovement()->IsMovingOnGround();
+}
+
+/** W ведёт персонажа: управление вернулось. */
+void AObolonProbe::AddWalkCheck(const FString& Name)
+{
+    Wait(1.f, [this] { ReleaseAll(); Me()->Stats->Refill(); Key(EKeys::W, true); });
+    Then([this, Name]
+    {
+        const float V = Me()->GetVelocity().Size2D();
+        Check(Name, V > 300, FString::Printf(TEXT("%.0f см/с"), V));
+        ReleaseAll();
+    }, [](float T) { return T > .4f; });
+}
+
+void AObolonProbe::Mounted(FName Id, EObolonMountKind Kind, double X, double Y, double Z)
+{
+    ReleaseAll();
+    Me()->Mount->Abort();
+    auto* Registry = UObolonWorldRegistrySubsystem::Get(this);
+    Registry->UnregisterCellObject(Id);
+    Me()->SetActorLocation(Track(X - 3, Y, Z + 1), false, nullptr, ETeleportType::TeleportPhysics);
+    FObolonCellObject O;
+    O.ObjectId = Id;
+    O.Category = UObolonMountSubsystem::Category;
+    O.ActorClass = ObolonProbeMount::ClassOf(Kind);
+    O.Transform = FTransform(FRotator(0, -89, 0), Track(X, Y, Z + .9));
+    Registry->RegisterCellObject(O);
+}
+
+// ---------------------------------------------------------------- Улица
+
+void AObolonProbe::AddMountCycle(EObolonMountKind Kind)
+{
+    using namespace ObolonProbeMount;
+    const FName Id(Kind == EObolonMountKind::Horse ? TEXT("Test.Horse") : TEXT("Test.Scooter"));
+    const FString N = FString(NameOf(Kind)) + TEXT(": ");
+    const bool bHorse = Kind == EObolonMountKind::Horse;
+    auto Now = [](float) { return true; };
+    auto Settled = [this](float T) { return (!City->IsHolding() && T > .6f) || T > 60; };
+    auto Registry = [this] { return UObolonWorldRegistrySubsystem::Get(this); };
+    auto Rides = [this] { return Me()->Mount.Get(); };
+
+    Then([this, Id, Kind]
+    {
+        const FVector2D P = City->GetPlaces()[0];
+        City->PlaceOnFoot(Me(), P - FVector2D(1.7, 0), 0); // сбоку, лицом к транспорту
+        UObolonMountSubsystem::Get(this)->Put(Id, ClassOf(Kind), P, -89);
+    }, Settled);
+    Wait(.3f, [this] { PC->SetControlRotation(FRotator(-25, 0, 0)); });
+    Wait(.1f, [this, Id, N, Rides]
+    {
+        AActor* M = Find(this, Id);
+        FText Name;
+        const IObolonUsable* U = Cast<IObolonUsable>(M);
+        Check(N + TEXT("подсказка «Сесть»"), M && U && Me()->FindUsable() == M && U->GetPrompt(Me(), Name) == EObolonPrompt::Mount && Rides()->GetCandidate() == M,
+            FString::Printf(TEXT("%s, причина отказа %d"), *GetNameSafe(Me()->FindUsable()), int32(Rides()->CanMount(M))));
+        Key(EKeys::RightMouseButton, true);
+        Key(EKeys::E, true);
+    });
+    Wait(.1f, [this, Id, N, Rides]
+    {
+        AActor* M = Find(this, Id);
+        const bool bState = Rides()->GetState() == EObolonMountState::Mounting, bAgain = Rides()->TryMount(M), bLeave = Rides()->TryDismount();
+        Check(N + TEXT("во время посадки нельзя сесть ещё раз или сойти"), bState && !bAgain && !bLeave && M && Face(this, Id)->GetSeat()->GetRider() == Me(), FString::Printf(TEXT("состояние %d"), int32(Rides()->GetState())));
+        ReleaseAll();
+    });
+    Wait(1.2f, [] {});
+    Then([this, Id, N, Rides]
+    {
+        AActor* M = Find(this, Id);
+        const IObolonMountable* F = Face(this, Id);
+        const FObolonMountSetup S = F ? F->GetSeat()->GetSetup() : FObolonMountSetup();
+        const double Off = S.Seat ? FVector::Dist(S.Seat->GetSocketLocation(S.Socket) + S.Offset, Me()->GetActorLocation()) : 999;
+        Check(N + TEXT("E, сел: место, коллизия, камера"), M && Rides()->IsMounted() && Me()->GetAttachParentActor() == M && Off < 6 && !Me()->GetActorEnableCollision() && PC->GetViewTarget() == M && !Me()->Arsenal->WantsAim(),
+            FString::Printf(TEXT("состояние %d, от седла %.1f см"), int32(Rides()->GetState()), Off));
+        if (const AObolonHorseCharacter* H = Cast<AObolonHorseCharacter>(M))
+        {
+            const UObolonHorseMotion* Motion = Cast<UObolonHorseMotion>(H->GetMesh()->GetAnimInstance());
+            const int32 Clips = Motion ? Motion->GetClipCount() : 0;
+            const double Saddle = H->GetMesh()->GetSocketLocation(H->SaddleSocket).Z - H->GetSeat()->GetGround().Z;
+            Check(N + TEXT("модель, анимации, седло"), Clips == UObolonHorseMotion::Count && Saddle > 145 && Saddle < 170, FString::Printf(TEXT("клипов %d из %d, седло на %.0f см. Если клипов 0, откройте проект в редакторе: он импортирует лошадь сам"), Clips, int32(UObolonHorseMotion::Count), Saddle));
+        }
+        if (const AObolonHorseCharacter* H = Cast<AObolonHorseCharacter>(M)) Check(N + TEXT("звуки"), H->GetSoundCount() >= 19, FString::Printf(TEXT("%d из 19"), H->GetSoundCount()));
+        Mark = Spot(M);
+        Count = Me()->Arsenal->GetShotCount();
+        Key(EKeys::W, true);
+        Key(EKeys::LeftMouseButton, true);
+    }, [](float T) { return T > 3; });
+    Wait(2.f, [this, Id, N, Rides, bHorse]
+    {
+        const AActor* M = Find(this, Id);
+        const double D = FVector2D::Distance(Mark, Spot(M));
+        const bool bLeave = Rides()->TryDismount();
+        Check(N + TEXT("едет, пешие клавиши молчат"), M && D > (bHorse ? 3 : 7) && Me()->Arsenal->GetShotCount() == Count && FVector2D::Distance(Spot(M), Spot(Me())) < 1,
+            FString::Printf(TEXT("%.1f м за 3 с, «%s»"), D, M ? *Face(this, Id)->GetMountStatus().ToString() : TEXT("нет")));
+        Check(N + TEXT("на ходу не сойти"), !bLeave && Rides()->IsMounted(), Yes(!bLeave));
+        ReleaseAll();
+        Key(EKeys::LeftControl, true);
+    });
+    Wait(1.5f, [this] { ReleaseAll(); Key(EKeys::E, true); });
+    Then([this, Id, N]
+    {
+        ReleaseAll();
+        const double D = FVector2D::Distance(Spot(Find(this, Id)), Spot(Me()));
+        Check(N + TEXT("E, сошёл рядом"), OnFeet() && Face(this, Id) && !Face(this, Id)->GetSeat()->GetRider() && D > .4 && D < 4, FString::Printf(TEXT("%.1f м, состояние %d"), D, int32(Me()->Mount->GetState())));
+    }, Now);
+    AddWalkCheck(N + TEXT("после поездки управление работает"));
+
+    // Много раз подряд.
+    Then([this] { Count = Bad = 0; }, Now);
+    for (int32 I = 0; I < 5; ++I)
+    {
+        Then([this, Id] { Me()->Mount->Restore(Find(this, Id)); }, [](float T) { return T > .25f; });
+        Then([this] { Bad += !Me()->Mount->IsMounted(); Me()->Mount->TryDismount(); }, [](float T) { return T > .9f; });
+        Then([this] { ++Count; Bad += !OnFeet(); }, Now);
+    }
+    Then([this, N] { Check(N + TEXT("пять посадок подряд"), Bad == 0, FString::Printf(TEXT("%d раз, проблем %d"), Count, Bad)); }, Now);
+
+    // Место в реестре: состояние в память, увели, вернули; потом выгрузка ячейки и возвращение.
+    Then([this, Id, N, Registry]
+    {
+        const IObolonMountable* F = Face(this, Id);
+        Mark = Spot(Find(this, Id));
+        Saved.Reset();
+        const bool bSaved = Registry()->SaveCellStates(Saved);
+        if (F) F->GetSeat()->MoveTo(City->GetPlaces()[0], 0);
+        const double Away = FVector2D::Distance(Spot(Find(this, Id)), Mark);
+        const bool bLoaded = Registry()->LoadCellStates(Saved);
+        const double Off = FVector2D::Distance(Spot(Find(this, Id)), Mark);
+        Check(N + TEXT("сохранённое место возвращается"), bSaved && bLoaded && F && Away > 2 && Off < .2, FString::Printf(TEXT("увели на %.1f м, после загрузки до места %.2f м"), Away, Off));
+        TestCell = UObolonWorldRegistrySubsystem::CellAt(FVector(Mark * 100, 0));
+        City->PlaceOnFoot(Me(), City->GetPlaces()[8], 1);
+    }, [this, Registry](float T) { return (!City->IsHolding() && !Registry()->IsCellLoaded(TestCell) && T > .5f) || T > 60; });
+    Then([this, Id, N, Registry]
+    {
+        FTransform At;
+        const bool bKnown = Registry()->GetObjectPlace(Id, At) && FVector2D::Distance(FVector2D(At.GetLocation()) / 100, Mark) < .5;
+        Check(N + TEXT("ячейка выгружена: актора нет, место для карты известно"), !Find(this, Id) && bKnown, Yes(bKnown));
+        City->PlaceOnFoot(Me(), Mark + FVector2D(2, 0), 180);
+    }, [this, Registry](float T) { return (!City->IsHolding() && Registry()->IsCellLoaded(TestCell) && T > .8f) || T > 60; });
+    Then([this, Id, N]
+    {
+        const double Off = FVector2D::Distance(Spot(Find(this, Id)), Mark);
+        const int32 C = Copies(GetWorld(), Id);
+        Check(N + TEXT("ячейка загружена снова: на своём месте, один"), Off < .8 && C == 1, FString::Printf(TEXT("до места %.2f м, акторов %d"), Off, C));
+    }, Now);
+    Then([Registry, Id] { Registry()->UnregisterCellObject(Id); }, Now);
+}
+
+// ---------------------------------------------------------------- Трасса
+
+void AObolonProbe::AddTrackChecks()
+{
+    using namespace ObolonProbeMount;
+    static const FName Id(TEXT("Test.Track"));
+    auto Now = [](float) { return true; };
+    auto After = [](float S) { return [S](float T) { return T > S; }; };
+    // Вдоль трассы, м; поперёк — Side(Track).
+    auto Along = [this] { const AActor* M = Find(this, Id); return M ? FVector::DotProduct(M->GetActorLocation() - Track(0, 0), FRotator(0, -89, 0).Vector()) / 100 : -999.; };
+    auto Rise = [this] { const IObolonMountable* F = Face(this, Id); return F ? F->GetSeat()->GetGround().Z - Sky : -9999.; };
+
+    Then([this]
+    {
+        Me()->Mount->Abort();
+        Brick(-10, 60, -6, 6, 0);                 // пол
+        Brick(15, 22, -5, -2, .12);               // бордюр 12 см
+        Brick(27, 35, -5, -2, .69, 10);           // пандус 10°, в конце обрыв
+        for (int32 I = 0; I < 7; ++I) Brick(15 + I * .3, 22, 2, 5, .15 * (I + 1)); // лестница
+        Brick(45, 46, -6, 6, 3);                  // стена
+        Walls.Last()->SetActorScale3D(FVector(1, 12, 6)); // от пола и ниже
+        Me()->SetActorLocation(Track(-8, 0, 1), false, nullptr, ETeleportType::TeleportPhysics);
+    }, After(.6f));
+
+    for (const EObolonMountKind Kind : {EObolonMountKind::Scooter, EObolonMountKind::Horse})
+    {
+        const FString N = FString(NameOf(Kind)) + TEXT(": ");
+        const bool bHorse = Kind == EObolonMountKind::Horse;
+        auto Start = [this, Kind, After](double X, double Y, double Z = 0)
+        {
+            Then([this, Kind, X, Y, Z] { Mounted(Id, Kind, X, Y, Z); }, After(.5f));
+            Then([this] { bAir = Me()->Mount->Restore(Find(this, Id)); }, After(.3f));
+        };
+        auto Go = [this, bHorse, After](float Seconds)
+        {
+            Then([this] { Key(EKeys::W, true); }, After(.4f));
+            if (!bHorse) Then([this] { Key(EKeys::LeftShift, true); }, After(Seconds));
+            else
+            {
+                // Два нажатия Shift: рысь, галоп.
+                Then([this] { Key(EKeys::LeftShift, true); }, After(.2f));
+                Then([this] { Key(EKeys::LeftShift, false); }, After(.2f));
+                Then([this] { Key(EKeys::LeftShift, true); }, After(Seconds));
+            }
+        };
+
+        Start(8, -3.5);
+        Then([this] { Key(EKeys::W, true); }, [this, Along](float T) { return Along() > 24 || T > 14; });
+        Then([this, N, Along] { Check(N + TEXT("бордюр 12 см переезжает"), bAir && Me()->Mount->IsMounted() && Along() > 23, FString::Printf(TEXT("доехал до %.1f м из 24"), Along())); }, [this](float T) { return T > 9; });
+        Then([this, N, Along, Rise]
+        {
+            Check(N + TEXT("пандус 10°, с обрыва не падает"), Me()->Mount->IsMounted() && Rise() > 60 && Along() < 35.6, FString::Printf(TEXT("%.1f м, высота %.0f см"), Along(), Rise()));
+            ReleaseAll();
+        }, Now);
+
+        Start(10, 3.5);
+        Then([this] { Key(EKeys::W, true); }, After(6));
+        Then([this, N, Along, Rise]
+        {
+            Check(N + TEXT("на лестницу не заезжает"), bAir && Along() < 16.2 && Rise() < 40, FString::Printf(TEXT("%.1f м, высота %.0f см"), Along(), Rise()));
+            ReleaseAll();
+        }, Now);
+
+        Start(5, 0);
+        Then([this] { Low = High = 0; Seen.Reset(); }, Now);
+        Go(.1f);
+        Then([] {}, [this, Along](float T)
+        {
+            const IObolonMountable* F = Face(this, Id);
+            if (F) { High = FMath::Max(High, F->GetMountSpeed()); FString Gait; F->GetMountStatus().ToString().Split(TEXT(","), &Gait, nullptr); Seen.Add(Gait); }
+            Low = FMath::Max(Low, float(Along()));
+            return T > 11;
+        });
+        if (bHorse) Then([this, N, Along]
+        {
+            Check(N + TEXT("шаг, рысь и галоп"), Seen.Contains(TEXT("Шаг")) && Seen.Contains(TEXT("Рысь")) && Seen.Contains(TEXT("Галоп")), FString::Printf(TEXT("%s; до %.0f км/ч"), *FString::Join(Seen, TEXT(", ")), High * .036f));
+            Check(N + TEXT("перед стеной останавливается"), Me()->Mount->IsMounted() && Low < 44.2f && Low > 38 && Face(this, Id) && FMath::Abs(Face(this, Id)->GetMountSpeed()) < 5, FString::Printf(TEXT("%.1f м, стена на 45"), Low));
+            ReleaseAll();
+        }, Now);
+        else
+        {
+            Then([this, N, Along]
+            {
+                const AObolonScooterPawn* S = Cast<AObolonScooterPawn>(Find(this, Id));
+                const float Limit = S ? S->Movement->MaxSpeed : 0;
+                Check(N + TEXT("предел скорости"), High > Limit * .95f && High <= Limit + 1, FString::Printf(TEXT("%.1f км/ч из %.1f"), High * .036f, Limit * .036f));
+                Check(N + TEXT("сильный удар: игрок упал, сквозь стену не прошёл"), OnFeet() && S && S->IsToppled() && Low < 44.5f && Low > 40, FString::Printf(TEXT("самокат на %.1f м, игрок на %.1f м, стена на 45"), Low,
+                    FVector::DotProduct(Me()->GetActorLocation() - Track(0, 0), FRotator(0, -89, 0).Vector()) / 100));
+                ReleaseAll();
+                PC->SetControlRotation(FRotator(0, 91, 0)); // от стены
+            }, Now);
+            AddWalkCheck(N + TEXT("после падения управление работает"));
+        }
+
+        // Прыжок на месте.
+        Start(5, 0);
+        Then([this] { High = 0; bAir = Me()->Mount->IsMounted(); Key(EKeys::SpaceBar, true); }, [this, Rise](float T) { High = FMath::Max(High, float(Rise())); return T > .25f; });
+        Then([this] { bAir = bAir && !Me()->Mount->TryDismount(); }, [this, Rise](float T) { High = FMath::Max(High, float(Rise())); return T > 1.2f; });
+        Then([this, N, Rise, bHorse]
+        {
+            const AObolonScooterPawn* S = Cast<AObolonScooterPawn>(Find(this, Id));
+            const AObolonHorseCharacter* H = Cast<AObolonHorseCharacter>(Find(this, Id));
+            const float Want = bHorse ? (H ? H->JumpHeight : 0) : S ? S->Movement->JumpHeight : 0;
+            Check(N + TEXT("прыжок на месте, в воздухе не сойти"), bAir && Me()->Mount->IsMounted() && Want > 0 && FMath::Abs(High - Want) < Want * .12f && FMath::Abs(Rise()) < 4, FString::Printf(TEXT("%.0f см из %.0f, после прыжка %.0f см, не сошёл: %s"), High, Want, Rise(), Yes(bAir)));
+            ReleaseAll();
+        }, Now);
+
+        // Узкий проход с ямой: съехать в неё можно, а выехать — только прыжком. Отдельный мостик в 12 м над трассой.
+        constexpr double Deck = 12;
+        const double Long = bHorse ? 3.5 : 2, Deep = bHorse ? .6 : .25, Half = bHorse ? .8 : .6;
+        Then([this, Long, Deep, Half]
+        {
+            Tries = Walls.Num();
+            Brick(-2, 10, -2, 2, Deck);
+            Brick(10, 10 + Long, -2, 2, Deck - Deep);
+            Brick(10 + Long, 32, -2, 2, Deck);
+            for (double Side : {-1., 1.})
+            {
+                Brick(7, 13 + Long, Side * (Half + .1) - .1, Side * (Half + .1) + .1, Deck + 3);
+                Walls.Last()->SetActorScale3D(Walls.Last()->GetActorScale3D() * FVector(1, 1, 6));
+            }
+        }, After(.3f));
+        Start(10 + Long / 2, 0, Deck);
+        Then([this] { Key(EKeys::W, true); }, After(2));
+        Then([this, Along, Long] { bAir = Me()->Mount->IsMounted() && Along() < 10 + Long; }, [this, Along, Long](float T)
+        {
+            const bool bPress = FMath::Fmod(T, 1.3f) < .15f;
+            if (bPress != Held.Contains(EKeys::SpaceBar)) Key(EKeys::SpaceBar, bPress);
+            return Along() > 11.5 + Long || T > 9;
+        });
+        Then([this, N, Along, Rise, Long]
+        {
+            Check(N + TEXT("из ямы в узком проходе выбирается прыжком"), bAir && Me()->Mount->IsMounted() && Along() > 11.5 + Long, FString::Printf(TEXT("%.1f м, край ямы на %.1f, высота %.0f см, без прыжка держала: %s"), Along(), 10 + Long, Rise() - Deck * 100, Yes(bAir)));
+            ReleaseAll();
+            Me()->Mount->Abort();
+            Me()->SetActorLocation(Track(-8, 0, 1), false, nullptr, ETeleportType::TeleportPhysics);
+            while (Walls.Num() > Tries) Walls.Pop()->Destroy();
+        }, After(.3f));
+
+        if (bHorse)
+        {
+            Then([this] { Tries = Walls.Num(); Brick(30, 30.2, -1.5, 1.5, .8); }, After(.3f));
+            Start(5, 0);
+            Go(.1f);
+            Then([] {}, [Along](float T) { return Along() > 25.8 || T > 12; });
+            Then([this] { Key(EKeys::SpaceBar, true); }, After(1.6f));
+            Then([this, N, Along, Rise]
+            {
+                Check(N + TEXT("забор 80 см перепрыгивает"), bAir && Me()->Mount->IsMounted() && Along() > 31.5 && FMath::Abs(Rise()) < 5, FString::Printf(TEXT("%.1f м, забор на 30, высота %.0f см"), Along(), Rise()));
+                ReleaseAll();
+                while (Walls.Num() > Tries) Walls.Pop()->Destroy();
+            }, After(.3f));
+        }
+
+        // Выйти некуда, потом есть куда.
+        Start(5, 0);
+        Then([this]
+        {
+            const IObolonMountable* F = Face(this, Id);
+            const FVector S = F ? F->GetSeat()->HalfSize / 100 : FVector(1);
+            Tries = Walls.Num();
+            Brick(5 - S.X - .4, 5 - S.X - .2, -2, 2, 3);
+            Brick(5 + S.X + .2, 5 + S.X + .4, -2, 2, 3);
+            Brick(3, 7, -S.Y - .4, -S.Y - .2, 3);
+            Brick(3, 7, S.Y + .2, S.Y + .4, 3);
+            for (int32 I = Tries; I < Walls.Num(); ++I) Walls[I]->SetActorScale3D(Walls[I]->GetActorScale3D() * FVector(1, 1, 4)); // до самого пола
+        }, After(.3f));
+        Then([this, N]
+        {
+            const bool bLeave = Me()->Mount->TryDismount();
+            Check(N + TEXT("сойти некуда: остаётся в седле"), bAir && !bLeave && Me()->Mount->IsMounted(), Yes(!bLeave));
+            while (Walls.Num() > Tries) Walls.Pop()->Destroy();
+        }, After(.3f));
+        Then([this] { Brick(3, 7, -1.1, -.9, 3); Walls.Last()->SetActorScale3D(FVector(4, .2, 4)); }, After(.3f)); // стена только слева
+        Then([this] { Me()->Mount->TryDismount(); }, After(1));
+        Then([this, N]
+        {
+            Check(N + TEXT("у стены сходит на свободную сторону"), OnFeet(), Yes(OnFeet()));
+            Walls.Pop()->Destroy();
+        }, Now);
+
+        // Транспорт исчезает в поездке.
+        Start(5, 0);
+        Then([this] { if (AActor* M = Find(this, Id)) M->Destroy(); }, After(2));
+        Then([this, N] { Check(N + TEXT("уничтожен в поездке: игрок на ногах"), bAir && OnFeet(), FString::Printf(TEXT("был в седле: %s, состояние %d"), Yes(bAir), int32(Me()->Mount->GetState()))); }, Now);
+        AddWalkCheck(N + TEXT("после потери транспорта управление работает"));
+    }
+
+    // Исчезает, пока игрок садится.
+    Then([this] { Mounted(Id, EObolonMountKind::Scooter, 5, 0); Me()->SetActorLocation(Track(5, -1.2, 1), false, nullptr, ETeleportType::TeleportPhysics); }, After(.8f));
+    Then([this] { bAir = Me()->Mount->TryMount(Find(this, Id)); }, After(.1f));
+    Then([this]
+    {
+        bAir &= Me()->Mount->GetState() == EObolonMountState::Mounting;
+        if (AActor* M = Find(this, Id)) M->Destroy();
+    }, After(2));
+    Then([this] { Check(TEXT("Посадка прервана: игрок на ногах"), bAir && OnFeet(), FString::Printf(TEXT("посадка шла: %s, состояние %d"), Yes(bAir), int32(Me()->Mount->GetState()))); }, Now);
+    AddWalkCheck(TEXT("После прерванной посадки управление работает"));
+    Then([this]
+    {
+        for (AStaticMeshActor* A : Walls) if (A) A->Destroy();
+        Walls.Reset();
+        UObolonWorldRegistrySubsystem::Get(this)->UnregisterCellObject(Id);
+    }, Now);
+}
+
+// ---------------------------------------------------------------- Сохранение в поездке
+
+void AObolonProbe::AddSaveChecks()
+{
+    using namespace ObolonProbeMount;
+    // Только в отдельный слот: сохранение игрока не трогаем.
+    FString Slot;
+    if (!FParse::Value(FCommandLine::Get(), TEXT("ObolonSlot="), Slot)) return;
+    auto Now = [](float) { return true; };
+    auto Settled = [this](float T) { return (!City->IsHolding() && T > .8f) || T > 60; };
+    for (const EObolonMountKind Kind : {EObolonMountKind::Scooter, EObolonMountKind::Horse})
+    {
+        const FName Id(Kind == EObolonMountKind::Horse ? TEXT("Test.SaveHorse") : TEXT("Test.SaveScooter"));
+        const FString N = FString(NameOf(Kind)) + TEXT(": ");
+        Then([this, Id, Kind]
+        {
+            const FVector2D P = City->GetPlaces()[0];
+            City->PlaceOnFoot(Me(), P - FVector2D(1.7, 0), 0);
+            UObolonMountSubsystem::Get(this)->Put(Id, ClassOf(Kind), P, -89);
+        }, Settled);
+        Then([this, Id] { Me()->Mount->Restore(Find(this, Id)); }, [](float T) { return T > .5f; });
+        Then([this, Id]
+        {
+            Mark = Spot(Find(this, Id));
+            AObolonPlayer* Player = Cast<AObolonPlayer>(PC);
+            bAir = Me()->Mount->IsMounted() && Player && Player->SaveGame();
+            Me()->Mount->Abort();
+            if (const IObolonMountable* F = Face(this, Id)) F->GetSeat()->MoveTo(City->GetPlaces()[1], 0); // увели в другой конец района
+            bAir = bAir && Player->LoadGame();
+        }, [this, Settled](float T) { return (Settled(T) && Me()->Mount->IsMounted()) || T > 60; });
+        Then([this, Id, N]
+        {
+            const AActor* M = Find(this, Id);
+            const double Off = FVector2D::Distance(Spot(M), Mark);
+            const int32 C = Copies(GetWorld(), Id);
+            Check(N + TEXT("сохранился в поездке, загрузился в седле"), bAir && M && Me()->Mount->GetMount() == M && Me()->Mount->IsMounted() && PC->GetViewTarget() == M && Off < 2 && C == 1, FString::Printf(TEXT("до места %.2f м, акторов %d"), Off, C));
+            Me()->Mount->TryDismount();
+        }, [](float T) { return T > 1.2f; });
+        Then([this, N] { Check(N + TEXT("после загрузки сходит"), OnFeet(), Yes(OnFeet())); }, Now);
+        Then([this, Id] { UObolonWorldRegistrySubsystem::Get(this)->UnregisterCellObject(Id); }, Now);
+    }
+}
+
+void AObolonProbe::AddMountChecks()
+{
+    using namespace ObolonProbeMount;
+    Then([this]
+    {
+        int32 Cars = 0, Known = 0;
+        const UClass* Legacy = FindObject<UClass>(nullptr, TEXT("/Script/Obolon.ObolonPawn"));
+        for (TActorIterator<APawn> It(GetWorld()); It; ++It) Cars += Legacy && It->IsA(Legacy);
+        const AGameModeBase* Mode = GetWorld()->GetAuthGameMode();
+        Check(TEXT("Машин в игре нет, игрок появляется пешком"), Legacy && !Cars && Mode && Mode->DefaultPawnClass.Get() == AObolonCharacter::StaticClass(), FString::Printf(TEXT("машин %d"), Cars));
+
+        // Транспорт из списка мест: все записи есть, ближние стоят на земле и доступны.
+        const auto* Registry = UObolonWorldRegistrySubsystem::Get(this);
+        const auto* Mounts = UObolonMountSubsystem::Get(this);
+        int32 Live = 0, Wrong = 0;
+        for (const FObolonMountSpot& S : Mounts->Spots)
+        {
+            FTransform At;
+            Known += Registry->GetObjectPlace(S.Id, At);
+            const AActor* A = Registry->GetCellObjectActor(S.Id);
+            const IObolonMountable* M = Cast<IObolonMountable>(A);
+            if (!M) continue;
+            ++Live;
+            const FVector G = M->GetSeat()->GetGround();
+            double Z = 0;
+            const bool bOk = City->Allows(FVector2D(G) / 100) && M->GetSeat()->FindFloor(G, 40, 40, Z) && FMath::Abs(Z - G.Z) < 12;
+            Wrong += !bOk;
+            if (!bOk) UE_LOG(LogTemp, Warning, TEXT("ObolonProbe bad mount %s at %s, floor %.0f"), *S.Id.ToString(), *G.ToString(), Z);
+        }
+        Check(TEXT("Самокаты и лошади в городе"), Mounts->Spots.Num() > 0 && Known == Mounts->Spots.Num() && Live > 0 && !Wrong, FString::Printf(TEXT("мест %d, известно %d, сейчас стоят %d, плохих %d"), Mounts->Spots.Num(), Known, Live, Wrong));
+    }, [](float) { return true; });
+    // Дальние лошади: ячейки только что загружены, коллизия земли появляется позже.
+    static const TCHAR* Far[] = {TEXT("Mount.Horse.02"), TEXT("Mount.Horse.04"), TEXT("Mount.Horse.05")}; // у мест 7, 8, 9
+    for (int32 I = 0; I < 3; ++I)
+    {
+        const int32 Place = 6 + I;
+        const FName Id(Far[I]);
+        Then([this, Place] { City->PlaceOnFoot(Me(), City->GetPlaces()[Place], 0); }, [this](float T) { return (!City->IsHolding() && T > 3) || T > 60; });
+        Then([this, Id]
+        {
+            const IObolonMountable* M = Face(this, Id);
+            const FVector G = M ? M->GetSeat()->GetGround() : FVector::ZeroVector;
+            double Z = -1e6;
+            const bool bFloor = M && M->GetSeat()->Settle() && M->GetSeat()->FindFloor(G, 40, 40, Z);
+            Check(FString(TEXT("Стоит на земле: ")) + Id.ToString(), bFloor && FMath::Abs(Z - G.Z) < 12, FString::Printf(TEXT("актор: %s, пол найден: %s, до пола %.1f см"), Yes(M != nullptr), Yes(bFloor), bFloor ? G.Z - Z : 0.));
+        }, [](float) { return true; });
+    }
+    AddMountCycle(EObolonMountKind::Scooter);
+    AddMountCycle(EObolonMountKind::Horse);
+    AddTrackChecks();
+    AddSaveChecks();
+    Then([this] { City->PlaceOnFoot(Me(), City->GetPlaces()[0] - FVector2D(3.5, 0), -89); }, [this](float T) { return (!City->IsHolding() && T > .5f) || T > 60; });
+}
