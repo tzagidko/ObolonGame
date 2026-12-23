@@ -1,0 +1,42 @@
+Site,What,Source,Cell,Note
+Courtyard,hidden: box of the city,w108953118,c08_05,"slot 2, 48 triangles"
+Courtyard,hidden: box of the city,w108953118,c08_05,"slot 7, 122 triangles"
+,added: geometry,,c08_05,"6291 triangles, solid 3680"
+Courtyard,hidden: box of the city,w108953118,c08_06,"slot 2, 8 triangles"
+Courtyard,hidden: box of the city,w108953118,c08_06,"slot 7, 16 triangles"
+Courtyard,hidden: box of the city,w23685971,c08_06,"slot 3, 12 triangles"
+Courtyard,hidden: box of the city,w23685971,c08_06,"slot 5, 12 triangles"
+Courtyard,hidden: box of the city,w23685971,c08_06,"slot 7, 28 triangles"
+,hidden: schematic things,w23685971,c08_06,2
+,added: geometry,,c08_06,"1420 triangles, solid 806"
+RiversideHomes,hidden: box of the city,w1093120304,c09_08,"slot 7, 176 triangles"
+RiversideHomes,hidden: box of the city,w1093120304,c09_08,"slot 8, 42 triangles"
+RiversideHomes,hidden: balconies and belts of the box,w1093120304,c09_08,421 blocks
+RiversideHomes,hidden: box of the city,w1093120305,c09_08,"slot 3, 42 triangles"
+RiversideHomes,hidden: box of the city,w1093120305,c09_08,"slot 7, 112 triangles"
+,hidden: schematic things,w1093120305,c09_08,1
+,added: geometry,,c09_08,"12084 triangles, solid 3779"
+Sobor,hidden: box of the city,w108152030,c10_08,"slot 7, 58 triangles"
+Chapel,hidden: box of the city,w509623091,c10_08,"slot 7, 31 triangles"
+RiversideHomes,hidden: box of the city,w108518973,c10_08,"slot 7, 172 triangles"
+RiversideHomes,hidden: box of the city,w108518973,c10_08,"slot 10, 44 triangles"
+RiversideHomes,hidden: balconies and belts of the box,w108518973,c10_08,474 blocks
+RiversideHomes,hidden: box of the city,w108518976,c10_08,"slot 2, 44 triangles"
+RiversideHomes,hidden: box of the city,w108518976,c10_08,"slot 7, 108 triangles"
+RiversideHomes,hidden: box of the city,w1093120304,c10_08,"slot 7, 68 triangles"
+RiversideHomes,hidden: box of the city,w1093120304,c10_08,"slot 8, 18 triangles"
+RiversideHomes,hidden: balconies and belts of the box,w1093120304,c10_08,176 blocks
+RiversideHomes,hidden: box of the city,w1093120305,c10_08,"slot 3, 18 triangles"
+RiversideHomes,hidden: box of the city,w1093120305,c10_08,"slot 7, 36 triangles"
+,hidden: schematic things,w108518976,c10_08,2
+,added: geometry,,c10_08,"64140 triangles, solid 16157"
+RiverWalk,hidden: box of the city,w1246161144,c11_08,"slot 7, 10 triangles"
+RiverWalk,hidden: box of the city,w1246161145,c11_08,"slot 7, 10 triangles"
+RiverWalk,hidden: box of the city,w1246161146,c11_08,"slot 7, 10 triangles"
+RiverWalk,hidden: box of the city,w1246161147,c11_08,"slot 7, 10 triangles"
+,added: geometry,,c11_08,"456 triangles, solid 392"
+,added: geometry,,c12_12,"179 triangles, solid 0"
+Natalka,hidden: box of the city,w113233794,c13_12,"slot 7, 10 triangles"
+,added: geometry,,c13_12,"16473 triangles, solid 1860"
+Sobor,grid: fence,w108518986,,619 squares
+RiverWalk,grid: open canopies,,,114 squares

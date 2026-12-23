@@ -3,6 +3,7 @@
 #include "ObolonEnvironment.h"
 #include "ObolonExplore.h"
 #include "ObolonInterior.h"
+#include "ObolonLandmarks.h"
 #include "ObolonProbe.h"
 #include "ObolonStats.h"
 #include "ObolonWeapon.h"
@@ -74,9 +75,10 @@ namespace
     UMaterialInterface* Mat(int Slot,AObolonCity* City=nullptr)
     {
         // Слот 7 — простые стены и крыши. Без M_Walls они, как раньше, в M_Solid.
-        static const TCHAR* Names[]={TEXT("Solid"),TEXT("River"),TEXT("Panels"),TEXT("Glass"),TEXT("Asphalt"),TEXT("Signs"),TEXT("Solid"),TEXT("Walls"),TEXT("P01"),TEXT("P02"),TEXT("P03"),TEXT("P04"),TEXT("P05"),TEXT("P06"),TEXT("P07"),TEXT("Tint")};
+        static const TCHAR* Names[]={TEXT("Solid"),TEXT("River"),TEXT("Panels"),TEXT("Glass"),TEXT("Asphalt"),TEXT("Signs"),TEXT("Solid"),TEXT("Walls"),TEXT("P01"),TEXT("P02"),TEXT("P03"),TEXT("P04"),TEXT("P05"),TEXT("P06"),TEXT("P07"),TEXT("Tint"),
+            TEXT("Walls"),TEXT("Gilding"),TEXT("Light"),TEXT("Lettering"),TEXT("Detail"),TEXT("Night"),TEXT("Walls")}; // 16–22 — слой Sites (ObolonLandmarks.h)
         UMaterialInterface* M=FindMaterial(Names[Slot],City);
-        if(!M&&Slot==7)M=FindMaterial(TEXT("Solid"),City);
+        if(!M&&(Slot==7||Slot>15))M=FindMaterial(TEXT("Solid"),City);
         return M?M:UMaterial::GetDefaultMaterial(MD_Surface);
     }
     UStaticMesh* Primitive(int Type)
@@ -252,7 +254,14 @@ namespace
         const TSharedPtr<ObolonEnv::FCell> Layer=bLayer?ObolonEnv::LoadCell(I,J,Data):nullptr;
         Out->Layer=Layer;
         // Дома, которые этап 2 заменил своими моделями: их треугольники и предметы не строятся (Docs/Interiors/BuildingAccess.md).
-        const FReplaced Gone=bLayer?ReadReplaced(I,J,Data):FReplaced();
+        FReplaced Gone=bLayer?ReadReplaced(I,J,Data):FReplaced();
+        // Здания из Ink 0.6 (Docs/Art/Landmarks06.md): вместо старых коробок, исходный файл ячейки тоже не меняется.
+        const TSharedPtr<ObolonSites::FCell> Site=ObolonSites::LoadCell(I,J,Data,O);
+        if(Site)
+        {
+            Gone.Instances.Append(Site->Instances);
+            if(Layer)ObolonSites::Clear(*Site,*Layer,Out->Tile);
+        }
         auto Point=[&](){float X=0,Y=0,Z=0; R<<X<<Y<<Z;return FVector(X*100.,Y*100.,Z*100.)-O;};
         for(uint32 Section=0;Section<N;++Section)
         {
@@ -267,6 +276,10 @@ namespace
             }
             const TArray<FIntPoint>* Cut=Gone.Tris.Find(Slot);
             int32 NextCut=0;
+            // Стены под слоем Sites остаются в списке до расчёта декалей износа, чтобы декали остальных домов ячейки не сдвинулись.
+            const TArray<FIntPoint>* Old=Site?Site->Tris.Find(Slot):nullptr;
+            int32 NextOld=0,NextDrop=0;
+            TArray<int32> Drop;
             for(uint32 U=0;U<L;U+=3)
             {
                 uint32 A=0,B=0,D=0;R<<A<<B<<D;if(A>=V||B>=V||D>=V)return Bad();
@@ -274,6 +287,15 @@ namespace
                 {
                     while(NextCut<Cut->Num()&&int32(U/3)>=(*Cut)[NextCut].Y)++NextCut;
                     if(NextCut<Cut->Num()&&int32(U/3)>=(*Cut)[NextCut].X)continue;
+                }
+                if(Old)
+                {
+                    while(NextOld<Old->Num()&&int32(U/3)>=(*Old)[NextOld].Y)++NextOld;
+                    if(NextOld<Old->Num()&&int32(U/3)>=(*Old)[NextOld].X)
+                    {
+                        if(Slot==5)continue; // вывески: декалей на них нет, а их список ниже может перестроить ObolonEnv::Cut
+                        Drop.Add(Tris.Num());
+                    }
                 }
                 FVector Face=FVector::CrossProduct(P[B]-P[A],P[D]-P[A]).GetSafeNormal();
                 Normals[A]+=Face;Normals[B]+=Face;Normals[D]+=Face;
@@ -304,10 +326,17 @@ namespace
             Part.Mesh.ProcIndexBuffer.Reserve(Tris.Num());
             for(int32 U=0;U<Tris.Num();U+=3)
             {
+                if(NextDrop<Drop.Num()&&Drop[NextDrop]==U){++NextDrop;continue;}
                 const uint32 A=Tris[U],B=Tris[U+1],D=Tris[U+2];
                 if(A!=B&&A!=D&&B!=D)Part.Mesh.ProcIndexBuffer.Append({A,B,D});
             }
             WearDecals(*Out,Ground,Slot,P,Tris,UV,C,O);
+        }
+        if(Site)for(auto& New:Site->Parts)
+        {
+            auto& Part=Out->Parts.AddDefaulted_GetRef();
+            Part.Slot=New.Section;
+            Part.Mesh=MoveTemp(New.Mesh);
         }
         TMap<uint32,int32> Batches;
         for(uint32 U=0;U<K;++U)
@@ -539,6 +568,7 @@ bool AObolonCity::Load()
 {
     auto Grid = MakeShared<FObolonGround>();
     FFileHelper::LoadFileToArray(Grid->Data, *CityPath(TEXT("Runtime/Ground.bin")));
+    ObolonSites::PatchGround(Grid->Data);
     Ground = Grid;
     Stops = ReadPoints(TEXT("Stops.txt"));
     Boundary = ReadPoints(TEXT("Boundary.txt"));
@@ -1121,12 +1151,12 @@ AObolonPawn::AObolonPawn()
 void AObolonPawn::BeginPlay()
 {
     Super::BeginPlay();
-    auto Model = [&](int32 Shape, FVector P, FVector Size, uint32 RGB, FRotator Rot = FRotator::ZeroRotator)
+    auto Model = [&](int32 Shape, FVector P, FVector Size, uint32 RGB, double Roll = 0)
     {
         UStaticMeshComponent* C = AddComp<UStaticMeshComponent>(this, Vehicle);
         C->SetStaticMesh(Primitive(Shape));
         C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-        C->SetRelativeTransform(FTransform(Rot, P, Size));
+        C->SetRelativeTransform(FTransform(FRotator(0, 0, Roll), P, Size));
         C->bReceivesDecals = false;
         Colour(C, RGB);
         C->RegisterComponent();
@@ -1136,7 +1166,7 @@ void AObolonPawn::BeginPlay()
     Model(0, {-24, 0, 150}, {2.33, 1.69, .09}, 0xdc643b);
     for (int32 I : {-1, 1})
     {
-        for (int32 J : {-1, 1}) Model(1, {I * 142., J * 89., 37}, {.72, .72, .23}, 0x222831, FRotator(0, 0, 90));
+        for (int32 J : {-1, 1}) Model(1, {I * 142., J * 89., 37}, {.72, .72, .23}, 0x222831, 90);
         Model(0, {-216, I * 62., 75}, {.04, .47, .16}, 0xffb265);
         Model(0, {216, I * 62., 75}, {.04, .47, .16}, 0xfff0cb);
     }

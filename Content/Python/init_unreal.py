@@ -1,6 +1,7 @@
 """Obolon: first-run setup. Unreal Editor runs this file automatically at startup.
 
 1. Creates /Game/CityMaterials with Tools/UE_Materials.py if any material is missing.
+   Adds the five materials of Content/Obolon/Sites with Tools/Landmarks/UE_SiteMaterials.py the same way.
 2. Creates sounds, effects and weapon settings in /Game/Weapons with Tools/UE_Weapons.py.
    Creates the empty test level /Game/Maps/Obolon_Test once.
 3. When the editor starts on the stub map /Engine/Maps/Entry, opens Obolon_Test.
@@ -36,6 +37,14 @@ def _materials():
     runpy.run_path(os.path.join(PROJECT, 'Tools', 'UE_Materials.py'), run_name='__main__')
 
 
+def _site_materials():
+    lib = u.EditorAssetLibrary
+    if all(lib.does_asset_exist(MAT_DIR + '/M_' + m) for m in ('Gilding', 'Light', 'Lettering', 'Detail', 'Night')):
+        return
+    u.log('Obolon setup: creating materials of the buildings from Ink 0.6')
+    runpy.run_path(os.path.join(PROJECT, 'Tools', 'Landmarks', 'UE_SiteMaterials.py'), run_name='__main__')
+
+
 def _weapons():
     if u.EditorAssetLibrary.does_asset_exist('/Game/Weapons/DA_Shotgun'):
         return
@@ -68,7 +77,7 @@ def _tick(_delta):
     except Exception:
         pass
     u.unregister_slate_post_tick_callback(_state['handle'])
-    for step in (_materials, _test_map, _weapons):
+    for step in (_materials, _site_materials, _test_map, _weapons):
         try:
             step()
         except Exception as error:
