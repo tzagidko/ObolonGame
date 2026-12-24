@@ -29,3 +29,6 @@ Build/Windows/FileOpenOrder/
 __pycache__/
 *.pyc
 .venv/
+
+# Road mask that Tools/height.py and Tools/build.py write for a look; nothing reads it.
+Geo/RoadMask.npy

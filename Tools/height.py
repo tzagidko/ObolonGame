@@ -17,14 +17,11 @@ if len(sys.argv)==3:
     np.savez_compressed(G/'Elevation.npz',cop=cop,srtm=srt)
 el=np.load(G/'Elevation.npz'); cop=el['cop']; srt=el['srtm']
 C=city(); A=border(); wet=water(C)
-# Low quantile suppresses rooftop outliers. Clamp only for the low floodplain prototype.
-s=nd.gaussian_filter(nd.percentile_filter(cop,24,size=7),4)
-s=np.clip(s-90.5,1.1,10.5)
-s=nd.gaussian_filter(s,3)
-y,x=np.mgrid[0:N,0:N].astype('f')
-floor=nd.map_coordinates(s,[12+y/8,12+x/8],order=3)*XY
-del x,y
-np.save(G/'Filtered.npy',floor)
+# Stage 4: the relief comes from its layers (Tools/Terrain, Docs/Terrain/TerrainGeneration.md). --keep takes the last one.
+if '--keep' not in sys.argv:
+    import subprocess
+    subprocess.run([sys.executable,str(Path(__file__).with_name('Terrain')/'terrain_build.py')],check=True)
+floor=np.load(G/'Filtered.npy')
 def raster(objs,n=N,step=STEP,offset=-PITCH):
     trans=Affine(step,0,X0+offset,0,step,Y0+offset)
     return rasterize(((g,1) for g in objs if not g.is_empty),out_shape=(n,n),transform=trans,fill=0,dtype='uint8')
@@ -68,11 +65,11 @@ for t,p in C:
         i,j,k,l=p.bounds
         if not wet.intersects(p):continue
         cut=r2([p.buffer(max(1.8,t['width']/2))]).astype(bool)
-        waterbit[cut]=0;h[cut]+=2.2
+        waterbit[cut]=0;arch=footbridge(p,load_z());jj,ii=np.nonzero(cut);h[jj,ii]=[arch(X0+(i+.5)*pitch,Y0+(j+.5)*pitch)+.119 for i,j in zip(ii,jj)]
 enc=(np.rint(h*100)+512).clip(0,4095).astype('<u2')
 for bitmask,flag in [(rb,4096),(walls,8192),(waterbit,16384),(1-aoi,32768)]:enc[bitmask>0]|=flag
 np.savez_compressed(G/'GroundBase.npz',grid=enc)          # Tools/build.py makes Runtime/Ground.bin of it
 np.save(G/'RoadMask.npy',rb.astype('uint8'))
-info=dict(x0=X0,y0=Y0,metres_per_quad=STEP,ue_scale_xyz=[150,150,100],xy_scale=XY,terrain_relief=XY,z_reference='relative to DSM water sample at 90.5 m. Bathymetry is synthetic.',min_max_m=[float(terrain.min()),float(terrain.max())],cop_median=float(np.median(cop)),srtm_median=float(np.median(srt)),median_abs_delta_m=float(np.median(abs(srt-cop))),ground_pitch=pitch,ground_side=m)
+info=dict(x0=X0,y0=Y0,metres_per_quad=STEP,ue_scale_xyz=[150,150,100],xy_scale=XY,terrain_relief=TERRAIN_VERTICAL_SCALE,z_reference='relative to DSM water sample at 90.5 m. Bathymetry is synthetic.',min_max_m=[float(terrain.min()),float(terrain.max())],cop_median=float(np.median(cop)),srtm_median=float(np.median(srt)),median_abs_delta_m=float(np.median(abs(srt-cop))),ground_pitch=pitch,ground_side=m)
 put(G/'Relief.json',info,True)
 print(info)

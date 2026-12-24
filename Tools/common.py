@@ -28,6 +28,8 @@ def parts(obj,kind='Polygon'):
         for g in obj.geoms:yield from parts(g,kind)
 # Georeference remains in real WGS84. Only the game plane is compressed.
 XY=.5
+# Heights have their own scale: houses, stairs and people are 1:1, and the plan is twice as short. Docs/Terrain/TerrainComparison.md
+TERRAIN_VERTICAL_SCALE=.85
 def game_local(g):return sh.transform(local(g),lambda a:a*XY)
 def game_ll(g):return ll(sh.transform(g,lambda a:a/XY))
 def border():return game_local(shape(read(G/'PlayArea.geojson')['geometry']))
@@ -57,3 +59,10 @@ def load_z():
         i,j=int(a),int(b); s,t=a-i,b-j
         return (1-t)*((1-s)*float(z[j,i])+s*float(z[j,i+1]))+t*((1-s)*float(z[j+1,i])+s*float(z[j+1,i+1]))
     return sample
+
+def footbridge(p,Z,lift=2.2,grade=.10):
+    """Height of the walk of a footbridge over water: straight between its two ends, rising to the full lift at both sides."""
+    a,b=p.coords[0][:2],p.coords[-1][:2]; za,zb=Z(*a),Z(*b); l=p.length; up=min(lift,grade*l/2)
+    def at(x,y):
+        s=p.project(Point(x,y)); return za+(zb-za)*s/l+min(up,grade*min(s,l-s))
+    return at

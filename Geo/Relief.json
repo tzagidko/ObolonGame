@@ -8,11 +8,11 @@
     100
   ],
   "xy_scale":0.5,
-  "terrain_relief":0.5,
+  "terrain_relief":0.85,
   "z_reference":"relative to DSM water sample at 90.5 m. Bathymetry is synthetic.",
   "min_max_m":[
-    -1.9,
-    5.250000476837158
+    -2.859969139099121,
+    52.97797775268555
   ],
   "cop_median":99.29888153076172,
   "srtm_median":97.918212890625,
