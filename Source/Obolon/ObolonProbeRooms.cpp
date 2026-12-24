@@ -8,9 +8,23 @@
 //   is ID Состояние            дверь: Open, Locked… контейнер: Open, Empty… предмет: Taken
 //   give Предмет               положить в сумку, если его там нет (только для сплошной проверки, sweep.py); empty — пустая сумка
 //   has Предмет n | found ID | room ID Состояние | cell i j 0/1
+//   most Предмет n             в сумке не больше n (предмет не удвоился)
+//   tap ID | away ID           удержание, отпущенное слишком рано; удержание, при котором игрок отвернулся: действие не должно выполниться
+//   break ID чем               удержание прерывает: back — шаг назад, destroy — объект исчез, far — игрока перенесли, tab — сумка,
+//                              load — загрузка, car — игрок уже за рулём, dead — смерть. Действие не выполняется, управление остаётся
+//   mash ID n                  n быстрых нажатий подряд
+//   crouch                     присесть или встать
+//   panel 0/1 | row столбец Строка 0/1 | pick столбец Строка [all] | close      окно хранилища, прилавка, отдыха
+//   use Car | drive с поворот | out     сесть в машину, ехать, выйти; carat x y yaw — поставить машину
+//   steer x y км/ч             проехать к точке, руль и газ теми же клавишами; brake — остановиться
+//   hidden ID                  объект за стеной: прицел на него ничего не находит
+//   says ID текст              подпись объекта под прицелом содержит текст
+//   mark | did n               сколько действий выполнено с отметки
+//   health n | health > n      поставить здоровье, проверить здоровье
 //   save | load                F6, F7
 //   wait с | jump | look yaw pitch | shot имя yaw pitch | torch
 #include "CoreMinimal.h"
+#include "ProceduralMeshComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
@@ -31,7 +45,10 @@
 #include "ObolonCharacter.h"
 #include "ObolonExplore.h"
 #include "ObolonInteract.h"
+#include "ObolonInteraction.h"
+#include "ObolonInteractionUI.h"
 #include "ObolonInterior.h"
+#include "ObolonStats.h"
 #include "ObolonWeapon.h"
 #include "ObolonWorldRegistrySubsystem.h"
 #include "RHI.h"
@@ -46,9 +63,19 @@ struct FObolonRooms : public FTickableGameObject
     TArray<TArray<FString>> Script;
     TArray<FString> Report;
     FString OutFile, Title;
-    int32 At = -1, Fails = 0, Phase = 0, Steps = 0, Hitches = 0;
+    int32 At = -1, Fails = 0, Phase = 0, Steps = 0, Hitches = 0, Marked = 0, Before = 0;
+    FVector2D CarFrom = FVector2D::ZeroVector;
+    double CarWay = 0, CarTop = 0;
+    /** Толчки машины: высота по времени за последние 0,3 с, наибольшее вертикальное ускорение и расхождение с асфальтом. */
+    TArray<FVector2D> CarZ;
+    double CarPush = 0, CarOff = 0, CarTurn = 0, LastPitch = 0;
+    FVector2D PushAt = FVector2D::ZeroVector, OffAt = FVector2D::ZeroVector;
+    int32 CarHits = 0, CarBacks = 0, Backs = 0, BackSide = 1;
+    float BackFor = 0;
     bool bReady = false, bDone = false, bRun = false, bStepBad = false;
-    float Clock = 0, Stuck = 0, Total = 0, StepTime = 0, Walked = 0;
+    /** Как идти: боком (W и D вместе), вприпрыжку, пригнувшись. */
+    bool bSlant = false, bHop = false, bSneak = false;
+    float Clock = 0, Stuck = 0, Held = 0, Total = 0, StepTime = 0, Walked = 0;
     double Best = 0, MaxRise = 0, WorstMs = 0, Calm = 0;
     TArray<float> Frame, Gpu, Calls; // замер по частям сценария: только в окне (-Render)
     FVector LastL = FVector::ZeroVector;
@@ -64,14 +91,20 @@ struct FObolonRooms : public FTickableGameObject
         return nullptr;
     }
     AObolonCharacter* Me() const { return PC.IsValid() ? Cast<AObolonCharacter>(PC->GetPawn()) : nullptr; }
+    /** Кнопка действия: E или та, что названа ключом -RoomsKey=. Так проверяются другая клавиша и геймпад. */
+    static const FKey& Hand() { static const FKey K = [] { FString N; return FParse::Value(FCommandLine::Get(), TEXT("RoomsKey="), N) ? FKey(*N) : EKeys::E; }(); return K; }
     void Key(FKey K, bool bDown) { if (PC.IsValid()) PC->InputKey(FInputKeyParams(K, bDown ? IE_Pressed : IE_Released, bDown ? 1. : 0.)); }
     double Feet() const { return Me()->GetActorLocation().Z - Me()->GetCapsuleComponent()->GetScaledCapsuleHalfHeight(); }
-    FString Here() const { const FVector L = Me()->GetActorLocation() / 100; return FString::Printf(TEXT("(%.2f, %.2f, %.2f)"), L.X, L.Y, Feet() / 100); }
+    FString Here() const { if (!Me()) return TEXT("(за рулём)"); const FVector L = Me()->GetActorLocation() / 100; return FString::Printf(TEXT("(%.2f, %.2f, %.2f)"), L.X, L.Y, Feet() / 100); }
 
     void EndStep()
     {
         if (Title.IsEmpty()) return;
         ++Steps;
+        if (CarWay > 0) Report.Add(FString::Printf(TEXT("      на машине %.0f м, до %.0f км/ч; вертикальное ускорение до %.1f м/с2 в (%.0f, %.0f); над асфальтом не более %.1f см в (%.0f, %.0f); остановок о препятствия %d, сдавал назад %d раз"), CarWay, CarTop, CarPush, PushAt.X, PushAt.Y, CarOff, OffAt.X, OffAt.Y, CarHits, CarBacks));
+        CarWay = CarTop = CarPush = CarOff = 0;
+        CarHits = CarBacks = 0;
+        CarZ.Reset();
         Report.Add(FString::Printf(TEXT("%s%s: %.0f с, пройдено %.0f м, наибольший рывок по высоте %.0f см"), bStepBad ? TEXT("FAIL  ") : TEXT("OK    "), *Title, StepTime, Walked, MaxRise));
         if (Frame.Num() > 30)
         {
@@ -85,7 +118,7 @@ struct FObolonRooms : public FTickableGameObject
         Title.Reset(); bStepBad = false; StepTime = Walked = 0; MaxRise = 0;
     }
     void Bad(const FString& Why) { ++Fails; bStepBad = true; Report.Add(FString::Printf(TEXT("      ! строка %d «%s»: %s, персонаж в %s"), At + 1, *FString::Join(Script[At], TEXT(" ")), *Why, *Here())); }
-    void Next() { ++At; Clock = 0; Phase = 0; Stuck = 0; Best = MAX_dbl; Key(EKeys::W, false); Key(EKeys::E, false); }
+    void Next() { ++At; Clock = 0; Phase = 0; Stuck = 0; Held = 0; Best = MAX_dbl; Key(EKeys::W, false); Key(Hand(), false); if (bSlant) Key(EKeys::D, false); if (bHop) Key(EKeys::SpaceBar, false); }
     /** Дальше идти некуда: продолжить со следующего места, куда персонажа ставит сам сценарий. */
     void Skip()
     {
@@ -108,7 +141,126 @@ struct FObolonRooms : public FTickableGameObject
     }
 
     /** Прицел на объект: середина его видимых размеров, а у открытой двери — сама створка. */
-    static FVector Aim(const AActor* A) { FVector C, E; A->GetActorBounds(true, C, E, false); return E.IsNearlyZero() ? A->GetActorLocation() + FVector(0, 0, 100) : C; }
+    static FVector Aim(const AActor* A)
+    {
+        FVector C, E;
+        A->GetActorBounds(true, C, E, false);
+        if (E.IsNearlyZero()) return A->GetActorLocation() + FVector(0, 0, 100);
+        // У распахнутых ворот посередине пусто: смотреть надо на ближнюю створку.
+        const APlayerController* PC = A->IsA<AObolonDoor>() ? A->GetWorld()->GetFirstPlayerController() : nullptr;
+        if (!PC || !PC->PlayerCameraManager) return C;
+        const FVector Eye = PC->PlayerCameraManager->GetCameraLocation();
+        double Best = MAX_dbl;
+        A->ForEachComponent<UStaticMeshComponent>(false, [&](const UStaticMeshComponent* M)
+        {
+            if (!M->GetStaticMesh() || M->GetCollisionResponseToChannel(ObolonUse::Target) == ECR_Ignore) return;
+            // Луч к центру створки, но не дальше полуметра от ближнего края.
+            const FBox B = M->Bounds.GetBox();
+            const FVector Near = B.GetClosestPointTo(Eye), To = Near + (B.GetCenter() - Near).GetClampedToMaxSize(50);
+            if (const double D = FVector::Dist(Eye, Near); D < Best) { Best = D; C = To; }
+        });
+        return C;
+    }
+    void Feel(const AObolonPawn* Car, float Dt)
+    {
+        const FVector At_ = Car->GetActorLocation();
+        const double T = CarZ.Num() ? CarZ.Last().X + Dt : 0;
+        const float V = FMath::Abs(Car->GetSpeed());
+        // Скорость пропала за один кадр, а тормоз не нажат: машина упёрлась.
+        if (CarTurn > 4 && V == 0) ++CarHits;
+        CarTurn = V;
+        if (V < 1 || City->IsHolding()) { CarZ.Reset(); return; }
+        CarZ.Add(FVector2D(T, At_.Z / 100));
+        while (CarZ.Num() > 3 && T - CarZ[0].X > .3) CarZ.RemoveAt(0);
+        if (T - CarZ[0].X > .27)
+        {
+            // Высоты в начале, середине и конце окна 0,3 с: вторая разность — ускорение, которое чувствует водитель.
+            const FVector2D A = CarZ[0], C = CarZ.Last(), M = CarZ[CarZ.Num() / 2];
+            const double Push = FMath::Abs((C.Y - M.Y) / (C.X - M.X) - (M.Y - A.Y) / (M.X - A.X)) / ((C.X - A.X) / 2);
+            if (Push > 20) UE_LOG(LogTemp, Verbose, TEXT("Толчок %.0f м/с2 в (%.2f, %.2f), высоты %.2f %.2f %.2f, скорость %.0f"), Push, Car->GetXY().X, Car->GetXY().Y, A.Y, M.Y, C.Y, V * 3.6);
+            if (Push > CarPush) { CarPush = Push; PushAt = Car->GetXY(); }
+        }
+        FHitResult Hit;
+        FCollisionQueryParams Q(TEXT("ObolonRooms"), true, Car);
+        // Только сама поверхность ячейки: завалы и заграждения на дороге в счёт не идут.
+        TArray<FHitResult> Hits;
+        GetTickableGameObjectWorld()->LineTraceMultiByObjectType(Hits, At_ + FVector(0, 0, 60), At_ - FVector(0, 0, 600), FCollisionObjectQueryParams(ECC_WorldStatic), Q);
+        if (const FHitResult* Road = Hits.FindByPredicate([](const FHitResult& H) { return Cast<UProceduralMeshComponent>(H.GetComponent()) != nullptr; }))
+            Hit = *Road;
+        if (Hit.bBlockingHit || Hit.GetComponent())
+            if (const double Off = FMath::Abs(At_.Z - 5 - Hit.ImpactPoint.Z); Off > CarOff) { CarOff = Off; OffAt = Car->GetXY(); }
+    }
+    /** Строки, которые выполняются за рулём. */
+    void InCar(const TArray<FString>& P, float Dt)
+    {
+        AObolonPawn* Car = City->GetCar();
+        if (!Car || PC->GetPawn() != Car) return;
+        LastL = FVector(Car->GetXY(), 0) * 100;
+        Feel(Car, Dt);
+        if (P[0] == TEXT("use")) { Key(Hand(), false); if (Clock > .5f) Next(); }
+        else if (P[0] == TEXT("drive"))
+        {
+            if (Phase == 0) { CarFrom = Car->GetXY(); Phase = 1; Clock = 0; Key(EKeys::W, true); if (const double Turn = FCString::Atod(*P[2])) Key(Turn > 0 ? EKeys::D : EKeys::A, true); return; }
+            if (Clock < FCString::Atof(*P[1])) return;
+            for (const FKey& K : {EKeys::W, EKeys::A, EKeys::D}) Key(K, false);
+            if (Phase == 1)
+            {
+                const double Way = FVector2D::Distance(CarFrom, Car->GetXY());
+                if (Way < 2) Bad(FString::Printf(TEXT("машина проехала %.1f м"), Way));
+                Report.Add(FString::Printf(TEXT("      машина: %.0f м, %.0f км/ч"), Way, Car->GetSpeed() * 3.6f));
+                Phase = 2; Clock = 0; Key(EKeys::SpaceBar, true);
+                return;
+            }
+            if (FMath::Abs(Car->GetSpeed()) > .3f && Clock < 8) return;
+            Key(EKeys::SpaceBar, false); Next();
+        }
+        else if (P[0] == TEXT("steer") || P[0] == TEXT("brake"))
+        {
+            const float Kmh = Car->GetSpeed() * 3.6f;
+            if (P[0] == TEXT("brake")) { Key(EKeys::W, false); Key(EKeys::A, false); Key(EKeys::D, false); Key(EKeys::SpaceBar, Kmh > 1); if (Kmh <= 1 || Clock > 8) Next(); return; }
+            const FVector2D To(FCString::Atod(*P[1]), FCString::Atod(*P[2])), D = To - Car->GetXY();
+            const double Left = D.Size();
+            // Следующая точка берётся чуть раньше, чем машина до неё доедет: на скорости — раньше.
+            // Точка уже позади или следующая ближе, чем она к этой: ехать дальше, а не кружить вокруг неё.
+            bool bPassed = false;
+            if (const TArray<FString> N = Script.IsValidIndex(At + 1) ? Script[At + 1] : TArray<FString>(); Phase != 2 && N.Num() >= 4 && N[0] == TEXT("steer"))
+            {
+                const FVector2D Next(FCString::Atod(*N[1]), FCString::Atod(*N[2]));
+                bPassed = Left < 7 && (FVector2D::Distance(Car->GetXY(), Next) < FVector2D::Distance(To, Next) || FVector2D::DotProduct(D, Next - To) < 0);
+            }
+            else bPassed = Left < 12 && Clock > 2 && FMath::Abs(FMath::FindDeltaAngleDegrees(double(Car->GetYaw()), FMath::RadiansToDegrees(FMath::Atan2(D.Y, D.X)))) > 50; // конец поездки сбоку
+            if (bPassed || Left < 2.2 + FMath::Abs(Kmh) * .05) { CarWay += FVector2D::Distance(CarFrom, Car->GetXY()); CarFrom = Car->GetXY(); ++At; Clock = 0; Phase = 0; Stuck = 0; Best = MAX_dbl; Key(EKeys::S, false); return; }
+            // Упёрлась: сдать назад с вывернутыми колёсами и ехать дальше, как сделал бы водитель.
+            if (Phase == 2)
+            {
+                Key(EKeys::W, false); Key(EKeys::SpaceBar, false); Key(EKeys::S, Kmh > -9); Key(EKeys::A, BackSide > 0); Key(EKeys::D, BackSide < 0);
+                BackFor += Dt;
+                if (BackFor > 2.2f) { Key(EKeys::S, false); Phase = 1; Best = Left; Stuck = 0; }
+                return;
+            }
+            if (Phase == 0) { Phase = 1; Backs = 0; if (CarFrom.IsZero() || FVector2D::Distance(CarFrom, Car->GetXY()) > 40) CarFrom = Car->GetXY(); }
+            const double Off = FMath::FindDeltaAngleDegrees(double(Car->GetYaw()), FMath::RadiansToDegrees(FMath::Atan2(D.Y, D.X)));
+            const double Want = FMath::Min(FCString::Atod(*P[3]), FMath::Abs(Off) > 40 ? 9. : FMath::Abs(Off) > 12 ? 18. : 200.);
+            Key(EKeys::D, Off > 1.5); Key(EKeys::A, Off < -1.5);
+            Key(EKeys::W, Kmh < Want); Key(EKeys::SpaceBar, Kmh > Want + 9);
+            CarTop = FMath::Max(CarTop, double(Kmh));
+            // Разворот вокруг точки — не остановка: время идёт втрое медленнее.
+            if (Left < Best - .3) { Best = Left; Stuck = 0; } else Stuck += Kmh > 3 && FMath::Abs(Off) > 30 ? Dt / 3 : Dt;
+            if (Stuck > .5 && FMath::Fmod(Clock, .5f) < Dt) UE_LOG(LogTemp, Verbose, TEXT("Водитель: строка %d, точка %.1f м под углом %.0f, машина (%.1f, %.1f) %.0f град., %.1f км/ч, попытка %d, часы %.1f"), At, Left, Off, Car->GetXY().X, Car->GetXY().Y, Car->GetYaw(), Kmh, Backs, Clock);
+            if (Stuck > .8 && Kmh < 1 && Backs < 5 && !City->IsHolding()) { ++Backs; ++CarBacks; BackFor = 0; BackSide = (Off > 0) == (Backs % 2 == 1) ? 1 : -1; Phase = 2; return; }
+            if (Stuck > 6 && !City->IsHolding()) { Bad(FString::Printf(TEXT("машина не едет: до точки %.1f м, стоит в (%.1f, %.1f)"), Left, Car->GetXY().X, Car->GetXY().Y)); ++At; Clock = 0; Phase = 0; Stuck = 0; Best = MAX_dbl; }
+        }
+        else if (P[0] == TEXT("wait")) { if (Clock > FCString::Atof(*P[1])) Next(); }
+        else if (P[0] == TEXT("cell")) { if (UObolonWorldRegistrySubsystem::Get(GetTickableGameObjectWorld())->IsCellLoaded(FIntPoint(FCString::Atoi(*P[1]), FCString::Atoi(*P[2]))) == (FCString::Atoi(*P[3]) > 0)) Next(); else if (Clock > 12) { Bad(TEXT("ячейка в другом состоянии")); Next(); } }
+        else if (P[0] == TEXT("out"))
+        {
+            if (Phase == 0) { Key(Hand(), true); Phase = 1; Clock = 0; }
+            else if (Clock > .1f) { Key(Hand(), false); if (Clock > 4) { Bad(TEXT("из машины не выйти")); Next(); } }
+        }
+        else if (P[0] == TEXT("shot") || P[0] == TEXT("step")) { if (P[0] == TEXT("step")) { EndStep(); TArray<FString> T = P; T.RemoveAt(0); Title = FString::Join(T, TEXT(" ")); } Next(); }
+        else { Bad(TEXT("персонаж в машине")); Next(); }
+    }
+
     FString StateOf(FName Id) const
     {
         auto* Registry = UObolonWorldRegistrySubsystem::Get(GetTickableGameObjectWorld());
@@ -117,6 +269,9 @@ struct FObolonRooms : public FTickableGameObject
             if (const auto* D = Cast<AObolonDoor>(A)) return StaticEnum<EObolonDoorState>()->GetNameStringByValue(int64(D->GetState()));
             if (const auto* C = Cast<AObolonLootContainer>(A)) return StaticEnum<EObolonContainerState>()->GetNameStringByValue(int64(C->GetState()));
             if (const auto* W = Cast<AObolonSwitch>(A)) return W->IsOn() ? TEXT("On") : TEXT("Off");
+            if (const auto* G = Cast<AObolonGenerator>(A)) return StaticEnum<EObolonGeneratorState>()->GetNameStringByValue(int64(G->GetState()));
+            if (const auto* V = Cast<AObolonDevice>(A)) return V->IsWorking() ? TEXT("Works") : V->IsOn() ? TEXT("Waits") : TEXT("Off");
+            if (const auto* N = Cast<AObolonNotice>(A)) return N->WasRead() ? TEXT("Read") : TEXT("New");
             return TEXT("Here");
         }
         const FObolonCellObjectState* S = Registry->PeekState(Id);
@@ -147,10 +302,10 @@ struct FObolonRooms : public FTickableGameObject
         Total += Dt; StepTime += Dt;
         const double Ms = FApp::GetDeltaTime() * 1000;
         if (Total > 3 && !City->IsHolding()) { WorstMs = FMath::Max(WorstMs, Ms); Hitches += Ms > 33; }
-        if (!Me()) return;
-        if (!Script.IsValidIndex(At)) { Finish(); return; }
+        if (!Script.IsValidIndex(At)) { if (Me()) Finish(); return; }
         const TArray<FString>& P = Script[At];
         const FString& Do = P[0];
+        if (!Me()) { InCar(P, Dt); return; }
         Calm = Do == TEXT("shot") || Do == TEXT("start") || Do == TEXT("load") || City->IsHolding() ? 0 : Calm + Dt; // снимок сам держит кадр
         if (Calm > .7 && FApp::CanEverRender()) { Frame.Add(Ms); Gpu.Add(FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles(0))); Calls.Add(GNumDrawCallsRHI[0]); }
         auto Num = [&P](int32 I) { return P.IsValidIndex(I) ? FCString::Atod(*P[I]) : 0.; };
@@ -165,6 +320,9 @@ struct FObolonRooms : public FTickableGameObject
         if (Do == TEXT("step")) { EndStep(); TArray<FString> T = P; T.RemoveAt(0); Title = FString::Join(T, TEXT(" ")); Next(); }
         else if (Do == TEXT("run")) { bRun = true; Next(); }
         else if (Do == TEXT("walk")) { bRun = false; Next(); }
+        else if (Do == TEXT("slant")) { Next(); bSlant = Num(1) > 0; }
+        else if (Do == TEXT("hop")) { Next(); bHop = Num(1) > 0; }
+        else if (Do == TEXT("sneak")) { Next(); bSneak = Num(1) > 0; Key(EKeys::C, bSneak); }
         else if (Do == TEXT("start"))
         {
             if (Phase == 0) { City->PlaceAt(Who, FVector(Num(1), Num(2), Num(3)) * 100, FRotator(0, Num(4), 0)); Phase = 1; Clock = 0; return; }
@@ -178,16 +336,19 @@ struct FObolonRooms : public FTickableGameObject
             const FVector To = FVector(Num(1), Num(2), Num(3)) * 100;
             const FVector2D Dir = FVector2D(To - L);
             const double Left = Dir.Size();
-            if (Left < (bRun ? 45 : 22))
+            if (Left < (bHop ? 160 : bRun ? 45 : 22)) // в прыжке не свернуть
             {
+                if (bHop && Who->GetCharacterMovement()->IsFalling()) { Next(); return; }
                 if (Who->GetCharacterMovement()->IsFalling() && Clock < 6) return; // спрыгнул: судить о высоте после приземления
                 if (const double Off = FMath::Abs(Feet() - To.Z); Off > 42) { Bad(FString::Printf(TEXT("пол на %.0f см не там, где должен"), Feet() - To.Z)); if (Off > 150) { Skip(); return; } }
                 Key(EKeys::LeftShift, false);
                 Next();
                 return;
             }
-            PC->SetControlRotation(FRotator(0, FMath::RadiansToDegrees(FMath::Atan2(Dir.Y, Dir.X)), 0));
+            PC->SetControlRotation(FRotator(0, FMath::RadiansToDegrees(FMath::Atan2(Dir.Y, Dir.X)) - (bSlant ? 45 : 0), 0));
             Key(EKeys::W, true);
+            if (bSlant) Key(EKeys::D, true);
+            if (bHop) Key(EKeys::SpaceBar, FMath::Fmod(Clock, 1.f) < .15f);
             if (bRun) Key(EKeys::LeftShift, true);
             if (Left < Best - 2) { Best = Left; Stuck = 0; } else Stuck += Dt;
             if (Stuck > 2.2f && !City->IsHolding())
@@ -196,14 +357,60 @@ struct FObolonRooms : public FTickableGameObject
                 FCollisionQueryParams Q(TEXT("ObolonRooms"), false, Who);
                 W->SweepSingleByChannel(Hit, L, L + FVector(Dir.GetSafeNormal() * 60, 0), FQuat::Identity, ECC_Pawn, FCollisionShape::MakeCapsule(30, 70), Q);
                 const auto* Inst = Cast<UStaticMeshComponent>(Hit.GetComponent());
+                FHitResult Foot;
+                W->SweepSingleByChannel(Foot, L, L + FVector(Dir.GetSafeNormal() * 30, 0), FQuat::Identity, ECC_Pawn, Who->GetCapsuleComponent()->GetCollisionShape(), Q);
+                const auto& Floor = Who->GetCharacterMovement()->CurrentFloor;
+                Report.Add(FString::Printf(TEXT("      ногой: %s нормаль %s на %.1f см над подошвой, через %.1f см%s; пол %.1f см нормаль %s, скорость %s"), *GetNameSafe(Foot.GetComponent()), *Foot.ImpactNormal.ToCompactString(), Foot.ImpactPoint.Z - Feet(), Foot.Distance,
+                    Foot.bStartPenetrating ? TEXT(", внутри") : TEXT(""), Floor.GetDistanceToFloor(), *Floor.HitResult.ImpactNormal.ToCompactString(), *Who->GetVelocity().ToCompactString()));
                 Bad(FString::Printf(TEXT("застрял, осталось %.1f м, мешает %s %s"), Left / 100, *GetNameSafe(Hit.GetActor()), Inst ? *GetNameSafe(Inst->GetStaticMesh()) : *GetNameSafe(Hit.GetComponent())));
                 Skip();
             }
         }
-        else if (Do == TEXT("use"))
+        else if (Do == TEXT("out")) { if (Clock > .5f && Who->GetCharacterMovement()->IsMovingOnGround()) Next(); else if (Clock > 5) { Bad(TEXT("после выхода из машины персонаж не стоит на земле")); Next(); } }
+        else if (Do == TEXT("carat")) { if (AObolonPawn* Car = City->GetCar()) Car->SetAt(FVector2D(Num(1), Num(2)), Num(3)); Next(); }
+        else if (Do == TEXT("crouch")) { if (Phase == 0) { Key(EKeys::C, true); Phase = 1; } else { Key(EKeys::C, false); if (Clock > .6f) Next(); } }
+        else if (Do == TEXT("mark")) { Marked = Who->Interaction->GetCompleted(); Next(); }
+        else if (Do == TEXT("did")) { if (const int32 N = Who->Interaction->GetCompleted() - Marked; N != int32(Num(1))) Bad(FString::Printf(TEXT("выполнено действий: %d"), N)); Next(); }
+        else if (Do == TEXT("most")) { const int32 N = Player ? Player->Inventory->Has(FName(*P[1])) : 0; if (N > int32(Num(2))) Bad(FString::Printf(TEXT("в инвентаре %d"), N)); Next(); }
+        else if (Do == TEXT("health"))
+        {
+            if (P[1] == TEXT(">")) { if (Who->Stats->GetHealth() <= Num(2)) Bad(FString::Printf(TEXT("здоровье %.0f"), Who->Stats->GetHealth())); }
+            else if (const float Cut = Who->Stats->GetHealth() - Num(1); Cut > 0) Who->Stats->Damage(Cut);
+            Next();
+        }
+        else if (Do == TEXT("panel")) { if (Player && Player->IsPanelOpen() == (Num(1) > 0)) Next(); else if (Clock > 3) { Bad(TEXT("окно в другом состоянии")); Next(); } }
+        else if (Do == TEXT("close"))
+        {
+            if (Phase == 0 && P.IsValidIndex(1) && Player && !Player->IsPanelOpen()) { Next(); return; } // close any: окна могло и не быть
+            if (Phase == 0) { Key(EKeys::Tab, true); Phase = 1; Clock = 0; return; }
+            Key(EKeys::Tab, false);
+            if (Clock < .15f) return;
+            if (Player && Player->IsPanelOpen()) Bad(TEXT("окно не закрылось"));
+            Next();
+        }
+        else if (Do == TEXT("row") || Do == TEXT("pick"))
+        {
+            // Нажатая клавиша отпускается первой: выбор мог закрыть окно или убрать строку.
+            if (Do == TEXT("pick")) for (const FKey& K : {EKeys::Left, EKeys::Right, EKeys::Down, Hand(), EKeys::X}) if (PC->IsInputKeyDown(K)) { if (Clock > .05f) { Key(K, false); Clock = 0; if (K == Hand() || K == EKeys::X) Next(); } return; }
+            const UObolonPanelWidget* Window = Player && Player->IsPanelOpen() ? Player->GetPanel() : nullptr;
+            if (!Window) { if (Clock > 2) { Bad(TEXT("окна нет")); Next(); } return; }
+            const int32 Side = int32(Num(1));
+            const FName Want(*P[2]);
+            const bool bThere = Window->GetPage().Rows[Side].ContainsByPredicate([&](const auto& R) { return R.Id == Want; });
+            if (Do == TEXT("row")) { if (bThere != (Num(3) > 0)) Bad(bThere ? TEXT("строка есть") : TEXT("строки нет")); Next(); return; }
+            if (!bThere) { Bad(TEXT("строки нет")); Next(); return; }
+            // По одной клавише за раз, как пальцем: сначала столбец, затем строка, затем выбор.
+            if (Clock < .05f) return;
+            if (++Held > 60) { Bad(TEXT("до строки не дойти")); Next(); return; }
+            if (Window->GetColumn() != Side) Key(Side ? EKeys::Right : EKeys::Left, true);
+            else if (Window->GetRow() != Want) Key(EKeys::Down, true);
+            else Key(P.IsValidIndex(3) ? EKeys::X : Hand(), true);
+            Clock = 0;
+        }
+        else if (Do == TEXT("use") || Do == TEXT("tap") || Do == TEXT("away") || Do == TEXT("says") || Do == TEXT("hidden") || Do == TEXT("break") || Do == TEXT("mash"))
         {
             const FName Id(*P[1]);
-            AActor* A = Registry->GetCellObjectActor(Id);
+            AActor* A = P[1] == TEXT("Car") ? City->GetCar() : Registry->GetCellObjectActor(Id);
             if (Phase == 0)
             {
                 if (!A) { if (Clock > 8) { Bad(TEXT("объекта нет")); Next(); } return; }
@@ -215,18 +422,97 @@ struct FObolonRooms : public FTickableGameObject
                 FVector To = Aim(A);
                 if (Try > 0) To += FVector(FMath::Sin(Try * 2.4f) * E.X, FMath::Cos(Try * 2.4f) * E.Y, FMath::Sin(Try * 1.1f) * E.Z) * FMath::Min(.85f, Try * .06f);
                 PC->SetControlRotation((To - Eye).Rotation());
+                if (Do == TEXT("hidden")) { if (Who->FindUsable() == A || Who->Interaction->GetFocusedObject() == A) { Bad(TEXT("виден сквозь стену")); Next(); } else if (Clock > 1.2f) Next(); return; }
                 if (Who->FindUsable() != A)
                 {
                     if (Clock > 2.5f) { FHitResult Hit; FCollisionQueryParams Q(TEXT("ObolonRooms"), false, Who); W->LineTraceSingleByChannel(Hit, Eye, Aim(A), ECC_Visibility, Q); Bad(FString::Printf(TEXT("не попадает под прицел: до него %.1f м, на луче %s"), FVector::Dist(Eye, Aim(A)) / 100, *GetNameSafe(Hit.GetActor()))); Next(); }
                     return;
                 }
-                Key(EKeys::E, true);
+                if (Do == TEXT("says"))
+                {
+                    if (Clock < .3f) return;
+                    TArray<FString> Q = P; Q.RemoveAt(0, 2);
+                    const FObolonInteractionData& D = Who->Interaction->GetCurrentInteractionData();
+                    const FString All = D.DisplayName.ToString() + TEXT(" ") + D.ActionText.ToString() + TEXT(" ") + D.FailureText.ToString();
+                    if (!All.Contains(FString::Join(Q, TEXT(" ")))) Bad(TEXT("подпись: ") + All);
+                    Next();
+                    return;
+                }
+                // «use ID left»: нажатие на ходу, персонаж уже идёт боком.
+                if (Do == TEXT("use") && P.IsValidIndex(2) && Who->GetVelocity().Size2D() < 120) { Key(EKeys::A, true); return; }
+                Before = Who->Interaction->GetCompleted();
+                Key(Hand(), true);
                 Phase = 1; Clock = 0;
                 return;
             }
-            if (Clock > .06f) Key(EKeys::E, false);
-            if (Clock < .35f) return;
+            if (Do == TEXT("mash"))
+            {
+                // Кадр нажата, кадр отпущена: быстрее руками не нажать.
+                const int32 Press = int32(Held); Held += 1;
+                if (Press < Num(2) * 2) { Key(Hand(), Press % 2 == 0); Clock = 0; return; }
+                Key(Hand(), false);
+                if (Clock > 2.5f) Next();
+                return;
+            }
+            if (Do == TEXT("break"))
+            {
+                const FString& How = P[2];
+                if (Clock < .3f) return;
+                if (How == TEXT("shot"))
+                {
+                    // Снимок посреди удержания, затем кнопка отпущена.
+                    FString Dir;
+                    if (Phase == 1 && Who->Interaction->GetProgress() > .55f) { if (FApp::CanEverRender() && FParse::Value(FCommandLine::Get(), TEXT("RoomsShots="), Dir)) FScreenshotRequest::RequestScreenshot(Dir / P[3] + TEXT(".png"), true, false); Phase = 2; Clock = .3f; return; }
+                    if (Phase == 2 && Clock > .4f) { Key(Hand(), false); Phase = 3; }
+                    if (Clock > 4 || (Phase == 3 && Clock > 1)) { Key(Hand(), false); Next(); }
+                    return;
+                }
+                if (Phase == 1)
+                {
+                    if (!Who->Interaction->IsInteracting()) Bad(TEXT("удержание не началось"));
+                    Phase = 2;
+                    if (How == TEXT("back")) Key(EKeys::S, true);
+                    else if (How == TEXT("destroy") && A) A->Destroy();
+                    else if (How == TEXT("far")) City->PlaceAt(Who, FVector(Num(3), Num(4), Num(5)) * 100, FRotator::ZeroRotator);
+                    else if (How == TEXT("tab")) Key(EKeys::Tab, true);
+                    else if (How == TEXT("load")) Key(EKeys::F7, true);
+                    else if (How == TEXT("dead")) Who->Stats->Damage(1000);
+                    return;
+                }
+                if (Clock < 1.6f || City->IsHolding()) return;
+                for (const FKey& K : {EKeys::S, EKeys::Tab, EKeys::F7}) Key(K, false);
+                if (Phase == 2)
+                {
+                    if (Who->Interaction->IsInteracting()) Bad(TEXT("действие продолжается"));
+                    if (Who->Interaction->GetProgress() > 0) Bad(TEXT("полоска не сброшена"));
+                    if (Who->Interaction->GetCompleted() != Before) Bad(TEXT("действие выполнилось"));
+                    Key(Hand(), false);
+                    if (How == TEXT("tab")) Key(EKeys::Tab, true); // сумку закрыть
+                    Phase = 3; Clock = 1.5f;
+                    return;
+                }
+                if (Clock > 1.9f) Next();
+                return;
+            }
+            if (Do != TEXT("use"))
+            {
+                // Прерванное удержание: ничего не должно случиться.
+                if (Clock < .3f) return;
+                if (Phase == 1) { if (!Who->Interaction->IsInteracting()) Bad(TEXT("удержание не началось")); Phase = 2; if (Do == TEXT("away")) PC->SetControlRotation(PC->GetControlRotation() + FRotator(0, 150, 0)); else Key(Hand(), false); }
+                if (Clock < 1) return;
+                if (Who->Interaction->IsInteracting()) Bad(TEXT("действие продолжается"));
+                if (Who->Interaction->GetCompleted() != Before) Bad(TEXT("действие выполнилось"));
+                Next();
+                return;
+            }
+            if (Clock > .1f && P.IsValidIndex(2)) Key(EKeys::A, false);
+            // Кнопка удерживается ровно столько, сколько требует объект.
+            const bool bBusy = Who->Interaction->IsInteracting();
+            if (Clock > .06f && !bBusy) Key(Hand(), false);
+            if (bBusy) Held = Clock;
+            if (Clock < .35f || bBusy || Clock - Held < .3f) return;
             if (Clock > 14) { Bad(TEXT("действие не закончилось")); Next(); return; }
+            if (const auto* C = Cast<AObolonLootContainer>(A); C && C->GetState() == EObolonContainerState::Opening) return;
             if (const auto* D = Cast<AObolonDoor>(A); D && (D->GetState() == EObolonDoorState::Opening || D->GetState() == EObolonDoorState::Closing)) return;
             if (const auto* D = Cast<AObolonDoor>(A)) { const auto* In = Registry->FindObject(Id); if (const FString* Way = In ? In->Params.Find(TEXT("Entrance")) : nullptr) if (const auto* Gate = Rooms->FindEntrance(FName(**Way)); Gate && Gate->IsBusy()) return; }
             if (const auto* Gate = Cast<AObolonInteriorEntrance>(A); Gate && (Gate->IsBusy() || Clock < 1.2f)) return;
@@ -234,7 +520,7 @@ struct FObolonRooms : public FTickableGameObject
         }
         else if (Do == TEXT("is")) { const FString S = StateOf(FName(*P[1])); if (S != P[2]) Bad(TEXT("на самом деле ") + S); Next(); }
         else if (Do == TEXT("has")) { const int32 N = Player ? Player->Inventory->Has(FName(*P[1])) : 0; if (N < int32(Num(2))) Bad(FString::Printf(TEXT("в инвентаре %d"), N)); Next(); }
-        else if (Do == TEXT("give")) { if (auto* Mine = AObolonPlayer::Get(W)) if (!Mine->Inventory->Has(FName(*P[1]))) Mine->Inventory->Add(FName(*P[1]), 1); Next(); } // ключ для сплошной проверки замков
+        else if (Do == TEXT("give")) { if (auto* Mine = AObolonPlayer::Get(W)) { const int32 Need = P.IsValidIndex(2) ? int32(Num(2)) : 1, Got = Mine->Inventory->Has(FName(*P[1])); if (Got < Need) Mine->Inventory->Add(FName(*P[1]), Need - Got); } Next(); } // ключ для сплошной проверки замков
         else if (Do == TEXT("empty")) { if (auto* Mine = AObolonPlayer::Get(W)) Mine->Inventory->SetItems({}); Next(); }
         else if (Do == TEXT("found")) { if (!Player || !Player->Discovery->Knows(FName(*P[1]))) Bad(TEXT("место не открыто")); Next(); }
         else if (Do == TEXT("room"))

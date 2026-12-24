@@ -185,6 +185,7 @@ bool UObolonWorldRegistrySubsystem::RegisterCellObject(const FObolonCellObject& 
     Objects.Add(Record.ObjectId, Record);
     ByCell.FindOrAdd(Record.Cell).AddUnique(Record.ObjectId);
     if (!Record.InteriorId.IsNone()) ByInterior.FindOrAdd(Record.InteriorId).AddUnique(Record.ObjectId);
+    if (const FString* Source = Record.Params.Find(TEXT("Power"))) ByPower.FindOrAdd(FName(**Source)).AddUnique(Record.ObjectId);
     FObolonCellObjectState& State = States.FindOrAdd(Record.ObjectId);
     State.ObjectId = Record.ObjectId;
     if (CanStand(Record) && !State.bRemoved) Spawn(Record);
@@ -198,6 +199,7 @@ bool UObolonWorldRegistrySubsystem::UnregisterCellObject(FName ObjectId)
     Despawn(ObjectId, false);
     if (TArray<FName>* List = ByCell.Find(Record->Cell)) List->Remove(ObjectId);
     if (TArray<FName>* List = ByInterior.Find(Record->InteriorId)) List->Remove(ObjectId);
+    if (const FString* Source = Record->Params.Find(TEXT("Power"))) if (TArray<FName>* List = ByPower.Find(FName(**Source))) List->Remove(ObjectId);
     Objects.Remove(ObjectId);
     States.Remove(ObjectId);
     return true;
@@ -353,10 +355,15 @@ void UObolonWorldRegistrySubsystem::SetAllStates(const TArray<FObolonCellObjectS
     TMap<FName, FObolonCellObjectState> Loaded;
     for (const FObolonCellObjectState& State : In) Loaded.Add(State.ObjectId, State);
     for (const auto& Pair : Objects) if (!Loaded.Contains(Pair.Key)) Loaded.Add(Pair.Key).ObjectId = Pair.Key;
+    // Кто изменился после сохранения, а в нём записан нетронутым: такого проще поставить заново, чем откатывать.
+    for (const auto& Pair : Live) Collect(Pair.Key);
+    TSet<FName> Fresh;
+    for (const auto& Pair : Loaded) if (Pair.Value.Values.IsEmpty() && !Pair.Value.bRemoved) if (const FObolonCellObjectState* Was = States.Find(Pair.Key); Was && Was->Values.Num()) Fresh.Add(Pair.Key);
     States = MoveTemp(Loaded);
 
     for (const auto& Pair : Objects)
     {
+        if (Fresh.Contains(Pair.Key)) Despawn(Pair.Key, false);
         const FObolonCellObjectState& State = States[Pair.Key];
         AActor* Actor = GetCellObjectActor(Pair.Key);
         if (State.bRemoved) { Despawn(Pair.Key, false); continue; }

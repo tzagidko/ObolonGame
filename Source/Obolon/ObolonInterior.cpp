@@ -288,7 +288,7 @@ bool AObolonInterior::HasCollision() const
 {
     for (const USceneComponent* C : Shell)
         if (const auto* M = Cast<UInstancedStaticMeshComponent>(C); M && M->GetCollisionEnabled() != ECollisionEnabled::NoCollision && M->GetStaticMesh() && M->GetStaticMesh()->GetBodySetup() && M->GetStaticMesh()->GetBodySetup()->AggGeom.GetElementCount() && !M->IsPhysicsStateCreated()) return false;
-    return Shell.Num() > 0;
+    return true; // у крыши рынка нет ни своих стен, ни вещей: только то, на что действует кнопка
 }
 
 int32 AObolonInterior::CountInstances() const
@@ -645,20 +645,43 @@ bool UObolonInteriorSubsystem::FindStand(const FVector& Feet, const AObolonChara
 bool UObolonInteriorSubsystem::HasPower(FName Id) const
 {
     const auto* Registry = UObolonWorldRegistrySubsystem::Get(this);
-    if (!Registry) return true;
-    if (const FObolonCellObjectState* S = Registry->PeekState(Id)) if (const FString* On = S->Values.Find(TEXT("On"))) return *On == TEXT("1");
-    const FObolonCellObject* O = Registry->FindObject(Id);
-    return !O || O->Param(TEXT("On")) == TEXT("1");
+    for (int32 Depth = 0; Registry && Depth < 8; ++Depth)
+    {
+        const FObolonCellObject* O = Registry->FindObject(Id);
+        const FObolonCellObjectState* S = Registry->PeekState(Id);
+        const FString* On = S ? S->Values.Find(TEXT("On")) : nullptr;
+        if (On ? *On != TEXT("1") : O && O->Param(TEXT("On")) != TEXT("1") && O->Param(TEXT("State")) != TEXT("Running")) return false;
+        const FString* Source = O ? O->Params.Find(TEXT("Power")) : nullptr;
+        if (!Source) return true;
+        Id = FName(**Source);
+    }
+    return true;
 }
 
 void UObolonInteriorSubsystem::RefreshPower()
 {
+    TArray<FName> Sources;
+    if (const auto* Registry = UObolonWorldRegistrySubsystem::Get(this)) Registry->GetPowerSources(Sources);
+    for (const FName Id : Sources) NotifyPower(Id);
     for (AObolonInterior* A : Actors) if (A) for (const FString& Id : A->GetPowerGroups()) A->SetPower(Id, HasPower(FName(*Id)));
 }
 
-void UObolonInteriorSubsystem::NotifyPower(FName Id, bool bOn)
+void UObolonInteriorSubsystem::NotifyPower(FName Id)
 {
-    for (AObolonInterior* A : Actors) if (A) A->SetPower(Id.ToString(), bOn);
+    const auto* Registry = UObolonWorldRegistrySubsystem::Get(this);
+    TArray<FName> Queue = {Id};
+    for (int32 I = 0; I < Queue.Num(); ++I)
+    {
+        const bool bOn = HasPower(Queue[I]);
+        for (AObolonInterior* A : Actors) if (A) A->SetPower(Queue[I].ToString(), bOn);
+        if (!Registry) continue;
+        for (const FName Next : Registry->GetPowered(Queue[I]))
+        {
+            if (Queue.Contains(Next)) continue;
+            Queue.Add(Next);
+            if (IObolonMechanism* M = Cast<IObolonMechanism>(Registry->GetCellObjectActor(Next))) M->PowerChanged();
+        }
+    }
 }
 
 void UObolonInteriorSubsystem::Listen(const FVector& Eye, float Dt)

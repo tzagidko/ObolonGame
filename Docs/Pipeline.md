@@ -77,6 +77,18 @@ py -3.12 -m venv .venv
 .venv\Scripts\python.exe Tools\Env\bake.py --out Saved\Env\city
 ```
 
+Дороги, земля и ячейки города — около 4,5 минуты, результат сначала в отдельной папке:
+
+```powershell
+.venv\Scripts\python.exe Tools\build.py --out Saved\Roads
+```
+
+```powershell
+.venv\Scripts\python.exe Tools\stage3_validate_roads.py --cells Saved\Roads\Cells --out Saved\Roads\check --jobs 8
+```
+
+Если критических мест нет, скопируйте `Cells` в `Content\Obolon\Cells`, а `Ground.bin` и `Under.bin` — в `Content\Obolon\Runtime`. Затем обновите оба слоя, которые стоят на ячейках: `Tools\Env\bake.py`, потом `Tools\Landmarks\bake.py`. Устройство генератора — в [RoadGeneration.md](Roads/RoadGeneration.md).
+
 Порядок после изменений:
 - **Пересобраны ячейки города** — заново запустить `bake.py`. Слой хранит контрольную сумму своей ячейки. Если она не совпала, слой этой ячейки не ставится и в лог пишется предупреждение.
 - **Изменены модели** — `Tools\Env\Import.ps1 -Step Meshes -Only имя`, затем `bake.py`.

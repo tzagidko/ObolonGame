@@ -75,7 +75,38 @@ def main():
     s = Snd(9.)   # loose cables: a slow swing, the sheath rubs, the end taps on the tray
     for at, k in ((.5, .8), (1.75, .5), (3.1, .9), (4.35, .55), (5.6, .7), (6.9, 1.), (8.1, .45)): s.slide(at, .55, .16 * k, 300, 1700, 6).hit(at + .5, .5 * k, 700, 3600, .011).ring(at + .5, .12 * k, g.uniform(700, 980), .06).hit(at + .5 + g.uniform(.07, .12), .22 * k, 900, 4200, .008)
     s.save('Cables', .4, True)
+    stage3()
     print(len(list(OUT.glob('*.wav'))), 'sounds')
+
+
+
+def pulses(sec, rate, lo, hi, decay):
+    """Engine: short thuds one after another; rate is a function of time, every other one is a little weaker."""
+    n = int(sec * R); f = np.array([rate(x) for x in np.linspace(0, 1, 200)]); f = np.interp(np.linspace(0, 1, n), np.linspace(0, 1, 200), f); ph = np.cumsum(f) / R; k = np.flatnonzero(np.diff(np.floor(ph)) > 0); tr = np.zeros(n); tr[k] = np.where(np.arange(len(k)) % 2, .8, 1.) * g.uniform(.85, 1., len(k))
+    m = int(6 * decay * R); one = band(m, lo, hi) * np.exp(-np.arange(m) / R / decay); return np.convolve(tr, one / abs(one).max())[:n]
+
+
+def stage3():
+    """Stage 3: gates, generators, storages, trade, search, items."""
+    Snd(.32).hit(0, .8, 110, 420, .035).hit(.1, .7, 100, 360, .04).hit(0, .25, 900, 2400, .01).save('Deny', .4)
+    s = Snd(1.5); [s.slide(at, L, k, lo, hi, w) for at, L, k, lo, hi, w in ((0, .5, .6, 700, 5200, 8), (.42, .4, .45, 500, 3600, 11), (.78, .6, .55, 900, 6000, 7))]; [s.hit(g.uniform(.05, 1.3), g.uniform(.15, .4), 600, 3800, .012) for _ in range(9)]; s.save('Search', .38)
+    Snd(.26).hit(0, .6, 500, 2600, .014).slide(.02, .14, .35, 900, 4200, 14).save('Handle', .35)
+    Snd(.7).hit(0, .5, 700, 3800, .012).slide(.02, .18, .3, 400, 1900, 9).hit(.2, 1, 120, 900, .05).ring(.2, .4, 310, .12).hit(.215, .4, 1500, 5200, .012).save('Lever', .7)
+    s = Snd(2.6).hit(0, .8, 300, 2200, .03).ring(0, .3, 240, .2).slide(.1, 2.2, .5, 130, 1100, 6).creak(.2, 1.9, .45, 26, 44, .6, 520); [s.hit(.15 + k * .19, g.uniform(.25, .5), 220, 1500, .022) for k in range(11)]; s.hit(2.32, .7, 90, 600, .07).save('GateOpen', .7)
+    Snd(1.).hit(0, 1, 55, 420, .11).ring(0, .5, 175, .3).hit(.01, .5, 700, 3200, .03).hit(.16, .5, 400, 2600, .02).ring(.16, .2, 520, .1).save('GateShut', .78)
+    s = Snd(2.5); [s.slide(k * .24, .22, .5, 350, 2100, 16) for k in range(3)]; s.add(.7, pulses(1.8, lambda x: 9 + 21 * min(1, x * 1.5), 45, 420, .03), .9).add(.7, pulses(1.8, lambda x: 9 + 21 * min(1, x * 1.5), 700, 2600, .006), .25).save('GeneratorStart', .72)
+    s = Snd(4.5); s.a = pulses(4.5, lambda x: 30., 45, 420, .03) + .22 * pulses(4.5, lambda x: 30., 700, 2600, .006) + band(int(4.5 * R), 120, 900) * .05; s.save('GeneratorRun', .55, True)
+    s = Snd(1.9); s.add(0, pulses(1.7, lambda x: 30 * (1 - x) ** 1.3 + 2, 45, 420, .03), .9).hit(1.6, .4, 200, 1200, .05).save('GeneratorStop', .6)
+    Snd(1.).hit(0, .6, 900, 4200, .012).ring(0, .2, 980, .05).creak(.12, .55, .5, 34, 58, .5, 640).hit(.72, .6, 90, 520, .05).save('Storage', .55)
+    s = Snd(.8); [s.ring(at, k, f, .09, ((1, 1), (2.32, .6), (4.25, .3))) for at, k, f in ((.0, .5, 2300), (.09, .4, 2750), (.17, .45, 2480), (.31, .3, 2900))]; s.slide(.05, .3, .12, 1500, 6000, 9).save('Trade', .38)
+    s = Snd(.7); [s.slide(at, L, k, 1800, 9000, w) for at, L, k, w in ((0, .22, .7, 17), (.2, .3, .5, 23), (.46, .2, .4, 13))]; s.save('Paper', .32)
+    s = Snd(.7); [s.ring(at, .4, f, .16, ((1, 1), (2, .2))) for at, f in ((0, 523), (.09, 784))]; s.save('Success', .26)
+    Snd(.45).slide(0, .15, .3, 1000, 5200, 10).ring(.1, .5, 1250, .05, ((1, 1), (2.1, .5))).hit(.1, .4, 200, 900, .03).hit(.2, .3, 300, 1200, .05).save('TakeBottle', .42)
+    s = Snd(.5); [s.ring(at, k, f, .06).hit(at, k * .8, 900, 5000, .008) for at, k, f in ((.0, .5, 860), (.08, .6, 1120), (.17, .35, 940))]; s.save('TakeMetal', .45)
+    s = Snd(.55); [s.ring(at, k, f, .1, ((1, 1), (2.6, .4))) for at, k, f in ((0, .5, 3100), (.07, .5, 3650), (.13, .4, 2900), (.24, .3, 3400))]; s.hit(0, .2, 2500, 8000, .01).save('TakeKey', .36)
+    Snd(.36).slide(0, .2, .7, 300, 2600, 9).hit(.14, .4, 120, 700, .03).save('TakeSoft', .4)
+    n = int(6.5 * R); t = np.arange(n) / R; s = Snd(6.5); s.a = band(n, 500, 3600) * (.55 + .3 * np.sin(2 * np.pi * .7 * t) * np.sin(2 * np.pi * .23 * t + 1)) + .16 * np.sin(2 * np.pi * (900 + 420 * np.sin(2 * np.pi * .31 * t)) * t / 1.) * (np.sin(2 * np.pi * .41 * t) > .55); s.save('RadioNoise', .26, True)
+    n = int(4.5 * R); t = np.arange(n) / R; s = Snd(4.5); s.a = band(n, 90, 900) * (.75 + .25 * np.sin(2 * np.pi * 11 * t)) + .25 * np.sin(2 * np.pi * 98 * t); s.save('FanRun', .4, True)
 
 
 main()

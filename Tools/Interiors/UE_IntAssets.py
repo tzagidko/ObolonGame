@@ -6,16 +6,27 @@ import unreal as u
 SRC = os.path.abspath(u.Paths.convert_relative_path_to_full(u.Paths.project_dir()))
 E = u.EditorAssetLibrary; tools = u.AssetToolsHelpers.get_asset_tools(); LOG = 'Obolon env: '
 AUDIO, DATA, MESH = '/Game/Obolon/Interiors/Audio', '/Game/Obolon/Interiors/Data', '/Game/Obolon/Interiors/'
-LOOPS = {'LampBuzz', 'Drip', 'CityWind', 'RoofWind', 'Draft', 'RoofCreak', 'MetalCreak', 'Sparks', 'Cables'}
+LOOPS = {'LampBuzz', 'Drip', 'CityWind', 'RoofWind', 'Draft', 'RoofCreak', 'MetalCreak', 'Sparks', 'Cables', 'GeneratorRun', 'RadioNoise', 'FanRun'}
 INFO = json.load(open(os.path.join(SRC, 'Tools', 'Interiors', 'meshes.json'), encoding='utf8'))
 ITEMS = (('Water', 'Питна вода', 'Їжа', 6, 'SM_Item_Water'), ('Canned', 'Консерви', 'Їжа', 10, 'SM_Item_Can'), ('Bandage', 'Бинт', 'Медицина', 10, 'SM_Item_Bandage'), ('Battery', 'Батарейки', 'Електрика', 12, 'SM_Item_Batteries'), ('Flashlight', 'Ліхтарик', 'Обладнання', 1, 'SM_Item_Flashlight'),
          ('KeyTech', 'Ключ від техприміщення', 'Ключі', 1, 'SM_Item_Key'), ('Metal', 'Металеві деталі', 'Матеріали', 40, 'SM_Item_Metal'), ('Tools', 'Інструменти', 'Обладнання', 5, 'SM_Item_Tools'), ('Electronics', 'Електронні компоненти', 'Матеріали', 30, 'SM_Item_Electronics'), ('Watch', 'Старовинний годинник', 'Цінне', 5, 'SM_Item_Watch'),
-         ('KeyFlat', 'Ключ від квартири 6', 'Ключі', 1, 'SM_Item_Key'), ('KeyHome', 'Ключі від квартири 71', 'Ключі', 1, 'SM_Item_Key'), ('KeyMarket', 'Ключ від складу ринку', 'Ключі', 1, 'SM_Item_Key'), ('KeyPlaza', 'Службовий ключ торгового центру', 'Ключі', 1, 'SM_Item_Key'))
-UNIQUE = {'KeyTech', 'KeyFlat', 'KeyHome', 'KeyMarket', 'KeyPlaza', 'Watch', 'Flashlight'}
+         ('KeyFlat', 'Ключ від квартири 6', 'Ключі', 1, 'SM_Item_Key'), ('KeyHome', 'Ключі від квартири 71', 'Ключі', 1, 'SM_Item_Key'), ('KeyMarket', 'Ключ від складу ринку', 'Ключі', 1, 'SM_Item_Key'), ('KeyPlaza', 'Службовий ключ торгового центру', 'Ключі', 1, 'SM_Item_Key'),
+         ('Medkit', 'Аптечка', 'Медицина', 5, 'SM_Item_Medkit'), ('Wires', 'Проводи', 'Матеріали', 20, 'SM_Item_Wires'), ('Tape', 'Ізолента', 'Матеріали', 10, 'SM_Item_Tape'), ('Board', 'Друкована плата', 'Матеріали', 10, 'SM_Item_Board'), ('Canister', 'Каністра з пальним', 'Обладнання', 2, 'SM_Item_Canister'), ('CanisterEmpty', 'Порожня каністра', 'Обладнання', 3, 'SM_Item_Canister'),
+         ('Coupon', 'Талон обміну', 'Гроші', 99, 'SM_Item_Coupon'), ('KeyWarehouse', 'Ключ від складу на подвір’ї', 'Ключі', 1, 'SM_Item_Key'))
+# id: (weight of one in kg, price in coupons, sound of taking it, description)
+MORE = dict(Water=(1., 3, 'TakeBottle', 'Пляшка чистої води.'), Canned=(.4, 4, 'TakeMetal', 'Банка тушкованого м’яса. Термін давно минув, але банка ціла.'), Bandage=(.05, 3, 'TakeSoft', 'Стерильний бинт у паперовій обгортці.'), Battery=(.05, 2, 'TakeSoft', 'Пара пальчикових батарейок.'), Flashlight=(.3, 12, 'Take', 'Кишеньковий ліхтарик.'),
+            KeyTech=(.03, 0, 'TakeKey', 'Ключ із биркою «Техн.».'), KeyFlat=(.03, 0, 'TakeKey', 'Ключ із номером квартири на бирці.'), KeyHome=(.05, 0, 'TakeKey', 'Зв’язка: домофон, замок, комірка.'), KeyMarket=(.03, 0, 'TakeKey', 'Ключ від закритої секції ринку.'), KeyPlaza=(.03, 0, 'TakeKey', 'Ключ персоналу торгового центру.'), KeyWarehouse=(.04, 0, 'TakeKey', 'Важкий ключ від навісного замка.'),
+            Metal=(.3, 1, 'TakeMetal', 'Болти, пластини й уламки, з яких ще можна щось зробити.'), Tools=(1.2, 8, 'TakeMetal', 'Молоток, викрутка й плоскогубці.'), Electronics=(.1, 3, 'Take', 'Резистори, конденсатори та інший дріб’язок.'), Watch=(.08, 25, 'TakeKey', 'Кишеньковий годинник, що досі цокає.'), Medkit=(.8, 14, 'TakeSoft', 'Аптечка з повним набором.'), Wires=(.2, 2, 'TakeSoft', 'Моток мідних проводів.'),
+            Tape=(.1, 2, 'TakeSoft', 'Сіра клейка стрічка.'), Board=(.05, 4, 'Take', 'Плата з робочими мікросхемами.'), Canister=(8., 15, 'TakeMetal', 'Повна каністра солярки. Вистачить, щоб запустити генератор.'), CanisterEmpty=(1.5, 2, 'TakeMetal', 'Порожня каністра: залишився тільки запах.'), Coupon=(.001, 0, 'Paper', 'Папірці, які беруть за товар на базарі. Перевірочна валюта.'))
+UNIQUE = {'KeyWarehouse', 'KeyTech', 'KeyFlat', 'KeyHome', 'KeyMarket', 'KeyPlaza', 'Watch', 'Flashlight'}
 # (item, weight, from, to); what a place would really hold
 LOOT = dict(Flat=(1, 3, (('Canned', 3, 1, 2), ('Water', 3, 1, 1), ('Bandage', 1, 1, 1), ('Battery', 2, 1, 2), ('Electronics', .6, 1, 1), ('Watch', .06, 1, 1))), Kitchen=(1, 3, (('Canned', 5, 1, 3), ('Water', 4, 1, 2), ('Battery', .5, 1, 1))), Pharmacy=(1, 3, (('Bandage', 6, 1, 3), ('Water', 2, 1, 1), ('Battery', .5, 1, 1))),
             Grocery=(1, 3, (('Canned', 6, 1, 3), ('Water', 5, 1, 2), ('Battery', 1, 1, 2))), Electro=(1, 3, (('Electronics', 5, 1, 3), ('Battery', 4, 1, 3), ('Metal', 1, 1, 1))), Hardware=(1, 3, (('Metal', 5, 1, 4), ('Tools', 3, 1, 1), ('Battery', 2, 1, 2), ('Electronics', 1, 1, 1))), Office=(1, 2, (('Battery', 3, 1, 2), ('Electronics', 2, 1, 1), ('Water', 2, 1, 1))),
             Workshop=(1, 3, (('Tools', 4, 1, 1), ('Metal', 5, 1, 5), ('Electronics', 1, 1, 2))), Clothes=(1, 2, (('Bandage', 2, 1, 1), ('Metal', 1, 1, 1), ('Battery', 1, 1, 1))), Guard=(1, 2, (('Battery', 4, 1, 2), ('Bandage', 2, 1, 1), ('Water', 2, 1, 1), ('Tools', 1, 1, 1))), Cache=(3, 4, (('Canned', 4, 2, 4), ('Water', 4, 1, 3), ('Bandage', 3, 1, 3), ('Battery', 3, 2, 4), ('Tools', 1, 1, 1), ('Electronics', 1, 1, 3))))
+
+# Stage 3: what the new things add to the tables
+EXTRA = dict(Flat=(('Coupon', 1.5, 1, 5), ('Tape', .7, 1, 1)), Kitchen=(('Coupon', 1, 2, 6),), Pharmacy=(('Medkit', 1.5, 1, 1),), Electro=(('Wires', 3, 1, 3), ('Board', 2.5, 1, 2)), Hardware=(('Tape', 2, 1, 2), ('Wires', 2, 1, 3), ('CanisterEmpty', .7, 1, 1)), Office=(('Coupon', 2, 2, 8), ('Tape', 1, 1, 1)),
+             Workshop=(('Wires', 2, 1, 3), ('Tape', 1.5, 1, 1), ('CanisterEmpty', .8, 1, 1)), Guard=(('Coupon', 1.5, 2, 8),), Cache=(('Medkit', 1.5, 1, 1), ('Coupon', 3, 5, 15)))
 
 
 def asset(name, where, cls, factory):
@@ -50,16 +61,20 @@ def main():
         for a, b in v.items(): r.set_editor_property(a, b)
         E.save_loaded_asset(r, False)
     d, new = data('DA_Items', u.ObolonItemSet)
-    if new or len(d.get_editor_property('items')) < len(ITEMS):
-        rows = []
-        for i, title, cat, stack, mesh in ITEMS:
-            m = E.load_asset(MESH + INFO[mesh]['cat'] + '/' + mesh)
-            if not m: raise RuntimeError('no mesh ' + mesh)
-            q = u.ObolonItemDefinition(); [q.set_editor_property(a, b) for a, b in dict(item_id=i, display_name=title, category=cat, max_stack=stack, mesh=m, unique=i in UNIQUE).items()]; rows.append(q)
-        d.set_editor_property('items', rows); E.save_loaded_asset(d, False)
+    rows = list(d.get_editor_property('items')); have = {str(q.get_editor_property('item_id')) for q in rows}; changed = False
+    for i, title, cat, stack, mesh in ITEMS:   # rows edited in the editor stay as they are
+        if i in have: continue
+        m = E.load_asset(MESH + INFO[mesh]['cat'] + '/' + mesh)
+        if not m: raise RuntimeError('no mesh ' + mesh)
+        q = u.ObolonItemDefinition(); [q.set_editor_property(a, b) for a, b in dict(item_id=i, display_name=title, category=cat, max_stack=stack, mesh=m, unique=i in UNIQUE).items()]; rows.append(q); changed = True
+    for q in rows:   # what Stage 3 added to an item is filled in once
+        w, price, sound, text = MORE.get(str(q.get_editor_property('item_id')), (None,) * 4)
+        if w is None or str(q.get_editor_property('description')): continue
+        [q.set_editor_property(a, b) for a, b in dict(weight=w, price=price, sound=sound, description=text).items()]; changed = True
+    if changed: d.set_editor_property('items', rows); E.save_loaded_asset(d, False)
     for name, (lo, hi, rows) in LOOT.items():
-        t, new = data('LT_' + name, u.ObolonLootTable)
-        if not new and len(t.get_editor_property('rows')): continue
+        t, new = data('LT_' + name, u.ObolonLootTable); rows = rows + EXTRA.get(name, ())
+        if not new and len(t.get_editor_property('rows')) >= len(rows): continue
         out = []
         for i, w, a, b in rows: q = u.ObolonLootRow(); [q.set_editor_property(x, y) for x, y in dict(item_id=i, weight=w, min=a, max=b).items()]; out.append(q)
         t.set_editor_property('rows', out); t.set_editor_property('min_rolls', lo); t.set_editor_property('max_rolls', hi); E.save_loaded_asset(t, False)

@@ -1,4 +1,9 @@
 ﻿#include "ObolonExplore.h"
+#include "GameFramework/PlayerInput.h"
+#include "ObolonInteract.h"
+#include "ObolonInteraction.h"
+#include "ObolonInteractionUI.h"
+#include "Blueprint/WidgetLayoutLibrary.h"
 #include "Obolon.h"
 #include "ObolonCharacter.h"
 #include "ObolonFx.h"
@@ -45,12 +50,17 @@ TMap<FName, int32> UObolonLootTable::Roll(int32 Seed) const
     return Out;
 }
 
-int32 UObolonInventory::Add(FName Id, int32 Count)
+int32 UObolonInventory::Room(FName Id) const
 {
     const UObolonItemSet* Set = UObolonItemSet::Get();
     const FObolonItemDefinition* D = Set ? Set->Find(Id) : nullptr;
-    if (Id.IsNone() || Count <= 0 || (!Items.Contains(Id) && Items.Num() >= Slots)) return 0;
-    const int32 Now = Items.FindRef(Id), Fits = FMath::Clamp((D ? D->MaxStack : 99) - Now, 0, Count);
+    if (Id.IsNone() || (!Items.Contains(Id) && Items.Num() >= Slots)) return 0;
+    return FMath::Max(0, (D ? D->MaxStack : 99) - Items.FindRef(Id));
+}
+
+int32 UObolonInventory::Add(FName Id, int32 Count)
+{
+    const int32 Now = Items.FindRef(Id), Fits = FMath::Min(Room(Id), Count);
     if (Fits <= 0) return 0;
     Items.Add(Id, Now + Fits);
     OnChanged.Broadcast();
@@ -117,6 +127,13 @@ FText ObolonText::Item(FName Id, int32 Count)
     return FText::FromString(Count > 1 ? FString::Printf(TEXT("%s ×%d"), *Name, Count) : Name);
 }
 
+FString ObolonText::ItemSound(FName Id)
+{
+    const UObolonItemSet* Set = UObolonItemSet::Get();
+    const FObolonItemDefinition* D = Set ? Set->Find(Id) : nullptr;
+    return D && !D->Sound.IsNone() ? D->Sound.ToString() : FString(TEXT("Take"));
+}
+
 // ---------------------------------------------------------------- Игрок
 
 AObolonPlayer::AObolonPlayer()
@@ -151,9 +168,98 @@ void AObolonPlayer::ShowDiscovery(FName, EObolonDiscoveryType Type, FText Title)
 void AObolonPlayer::PlayerTick(float Dt)
 {
     Super::PlayerTick(Dt);
-    if (WasInputKeyJustPressed(EKeys::Tab)) bInventory = !bInventory;
+    if (bPanel) { RunPanel(); return; }
+    if (WasInputKeyJustPressed(EKeys::Tab))
+    {
+        bInventory = !bInventory;
+        // Руки заняты сумкой: начатое удержание прерывается.
+        if (auto* Hands = bInventory ? UObolonInteractionComponent::Get(this) : nullptr; Hands && Hands->IsInteracting()) Hands->CancelInteraction(EObolonInteractionCancel::Menu);
+    }
     if (WasInputKeyJustPressed(EKeys::F6)) Say(FText::FromString(SaveGame() ? TEXT("Игра сохранена") : TEXT("Сейчас сохранить нельзя")));
     if (WasInputKeyJustPressed(EKeys::F7) && !LoadGame()) Say(FText::FromString(TEXT("Сохранения нет")));
+}
+
+bool AObolonPlayer::InputKey(const FInputKeyParams& Params)
+{
+    if (Params.Event == IE_Pressed) bGamepad = Params.Key.IsGamepadKey();
+    return Super::InputKey(Params);
+}
+
+// ---------------------------------------------------------------- Окно
+
+void AObolonPlayer::OpenPanel(AActor* Source)
+{
+    const IObolonPanelSource* S = Cast<IObolonPanelSource>(Source);
+    AObolonCharacter* Who = Cast<AObolonCharacter>(GetPawn());
+    if (!S || !Who || Who->Stats->IsDead()) return;
+    if (bPanel) ClosePanel();
+    if (!Panel) Panel = UObolonPanelWidget::Make(this);
+    bPanel = true;
+    PanelSource = Source;
+    PanelPawn = Who;
+    PanelFrame = GFrameCounter; // нажатие, которое открыло окно, в нём ничего не выбирает
+    Who->ReleaseKeys();
+    Who->DisableInput(this);
+    Who->Interaction->SetBlocked(true);
+    SetShowMouseCursor(true);
+    FInputModeGameAndUI Mode;
+    Mode.SetHideCursorDuringCapture(false);
+    SetInputMode(Mode);
+    FObolonPanelPage Page;
+    S->FillPage(Page);
+    if (Panel) Panel->Open(Page);
+}
+
+void AObolonPlayer::ClosePanel()
+{
+    if (!bPanel) return;
+    bPanel = false;
+    if (Panel) Panel->Close();
+    if (IObolonPanelSource* S = Cast<IObolonPanelSource>(PanelSource.Get())) S->PanelClosed();
+    PanelSource = nullptr;
+    SetShowMouseCursor(false);
+    SetInputMode(FInputModeGameOnly());
+    if (AObolonCharacter* Who = Cast<AObolonCharacter>(PanelPawn.Get()))
+    {
+        if (!Who->Stats->IsDead()) Who->EnableInput(this);
+        Who->Interaction->SetBlocked(false);
+    }
+    PanelPawn = nullptr;
+}
+
+void AObolonPlayer::PickRow(bool bAll)
+{
+    IObolonPanelSource* S = Cast<IObolonPanelSource>(PanelSource.Get());
+    if (!S || !Panel || Panel->GetRow().IsNone()) return;
+    if (!S->Pick(Panel->GetColumn(), Panel->GetRow(), bAll, GetPawn())) { ClosePanel(); return; }
+    if (!bPanel) return;
+    FObolonPanelPage Page;
+    S->FillPage(Page);
+    Panel->SetPage(Page);
+}
+
+void AObolonPlayer::RunPanel()
+{
+    const AObolonCharacter* Who = Cast<AObolonCharacter>(GetPawn());
+    const AActor* Source = PanelSource.Get();
+    // Объект выгружен, игрок умер или его перенесли: окно закрывается само.
+    if (!Source || !Who || Who != PanelPawn.Get() || Who->Stats->IsDead() || FVector::DistSquared(Who->GetActorLocation(), Source->GetActorLocation()) > FMath::Square(600)) { ClosePanel(); return; }
+    if (GFrameCounter == PanelFrame || !Panel) return;
+    const auto& Set = UObolonInteractionSettings::Get();
+    auto Any = [this](std::initializer_list<FKey> List) { for (const FKey& K : List) if (WasInputKeyJustPressed(K)) return true; return false; };
+    if (Set.JustPressed(this, Set.CancelKeys) || Any({EKeys::Tab})) { ClosePanel(); return; }
+    Panel->Move(int32(Any({EKeys::Right, EKeys::D, EKeys::Gamepad_DPad_Right})) - int32(Any({EKeys::Left, EKeys::A, EKeys::Gamepad_DPad_Left})),
+        int32(Any({EKeys::Down, EKeys::S, EKeys::MouseScrollDown, EKeys::Gamepad_DPad_Down})) - int32(Any({EKeys::Up, EKeys::W, EKeys::MouseScrollUp, EKeys::Gamepad_DPad_Up})));
+    float X, Y, DX, DY;
+    GetInputMouseDelta(DX, DY);
+    const bool bClick = Any({EKeys::LeftMouseButton});
+    if ((bClick || DX != 0 || DY != 0) && GetMousePosition(X, Y))
+    {
+        const bool bOver = Panel->Point(FVector2D(X, Y) / FMath::Max(.01f, UWidgetLayoutLibrary::GetViewportScale(this)));
+        if (bClick && bOver) { PickRow(IsInputKeyDown(EKeys::LeftShift)); return; }
+    }
+    if (Set.JustPressed(this, Set.InteractKeys) || Any({EKeys::Enter})) PickRow(false);
+    else if (Set.JustPressed(this, Set.AlternateKeys)) PickRow(true);
 }
 
 static FString SlotName()
@@ -181,6 +287,8 @@ bool AObolonPlayer::SaveGame()
     Save->ExitFeet = Rooms->GetLastExit().GetLocation();
     Save->ExitYaw = Rooms->GetLastExit().Rotator().Yaw;
     Save->Health = Who->Stats->GetHealth();
+    if (const AObolonPawn* Car = City->GetCar()) { Save->CarAt = Car->GetXY(); Save->CarYaw = Car->GetYaw(); Save->CarLevel = Car->GetLevel(); }
+    Save->Hours = City->GetHours();
     const bool bOk = UGameplayStatics::SaveGameToSlot(Save, SlotName(), 0);
     UE_LOG(LogObolonExplore, Display, TEXT("Save %s: %d objects, %d discoveries, %d items"), bOk ? TEXT("ok") : TEXT("FAILED"), Save->Objects.Num(), Save->Discoveries.Num(), Save->Items.Num());
     return bOk;
@@ -195,6 +303,9 @@ bool AObolonPlayer::LoadGame()
     if (!City || !Registry || !Rooms || !Who || Who->Stats->IsDead() || !UGameplayStatics::DoesSaveGameExist(SlotName(), 0)) return false;
     const UObolonSave* Save = Cast<UObolonSave>(UGameplayStatics::LoadGameFromSlot(SlotName(), 0));
     if (!Save || Save->Version != 1) return false;
+    ClosePanel();
+    Who->Interaction->CancelInteraction(EObolonInteractionCancel::PlayerState);
+    Who->Interaction->ClearFocusedObject();
     Registry->SetAllStates(Save->Objects);
     TMap<FName, int32> Visits;
     for (const auto& S : Save->Interiors) Visits.Add(S.InteriorID, S.Visits);
@@ -205,6 +316,8 @@ bool AObolonPlayer::LoadGame()
     Inventory->SetItems(Save->Items);
     Who->Stats->Refill();
     if (Save->Health < Who->Stats->MaxHealth) Who->Stats->Damage(Who->Stats->MaxHealth - Save->Health);
+    if (AObolonPawn* Car = City->GetCar(); Car && !Save->CarAt.IsZero()) Car->SetAt(Save->CarAt, Save->CarYaw, Save->CarLevel);
+    if (Save->Hours >= 0) City->SetHours(Save->Hours);
     City->PlaceAt(Who, Save->Feet, Save->View);
     UE_LOG(LogObolonExplore, Display, TEXT("Load ok: %d objects, %d discoveries, %d items"), Save->Objects.Num(), Save->Discoveries.Num(), Save->Items.Num());
     Say(FText::FromString(TEXT("Игра загружена")));

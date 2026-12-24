@@ -83,9 +83,9 @@ def market():
     R.step('продуктовый ряд'); R.walk(mid(9) + .2, 19.6); R.use('MKT.Hall.Item.Can', 'Taken'); R.use('MKT.Hall.Box.Meat', 'Open'); R.add('use', 'MKT.Hall.Box.Meat'); R.walk(mid(7) + 1.4, 19.4)
     R.step('инструменты, техника, одежда'); R.walk(mid(5), 26.8); R.use('MKT.Hall.Item.Tools', 'Taken'); R.use('MKT.Hall.Box.Electro', 'Open'); R.add('use', 'MKT.Hall.Box.Electro'); R.use('MKT.Hall.Box.Clothes', 'Open'); R.walk(-93.4, 26.8)
     R.step('овощной ряд и задний проход'); R.walk(mid(2), 33.9); R.walk(mid(7), 34.); R.walk(mid(5), 38.8); R.door('MKT.Store.Door.Store')
-    R.step('склад и тайник'); R.use('MKT.Store.Item.Water', 'Taken'); R.use('MKT.Store.Box.Crate1', 'Open'); R.walk(-60.2, 47.4); R.go(-58.4, 47.4, F); R.use('MKT.Store.Box.Hidden', 'Open'); R.add('use', 'MKT.Store.Box.Hidden'); R.add('found', 'D.MKT.Hidden'); R.walk(-58.4, 47.4); R.go(-60.2, 47.4, F); R.walk(-62.6, 42.3); R.go(-62.6, 40., F)
-    R.step('щитовая'); R.walk(-58.3, 40.4); R.go(-58.3, 42.2, F); R.use('MKT.Switch.Main'); R.walk(-58.3, 42.2); R.go(-58.3, 40., F)
-    R.step('южный зал и выход'); R.walk(-46., 39.6); R.walk(-46.1, 47.2); R.go(-46.1, 48.6, F); R.go(-46.1, 50.2, F - .05); R.go(-46.1, 53., top(-46.1, 53.))
+    R.step('склад и тайник'); R.use('MKT.Store.Item.Water', 'Taken'); R.use('MKT.Store.Box.Crate1', 'Open'); R.use('MKT.Generator'); R.add('wait', 2.6); R.add('is', 'MKT.Generator', 'Running'); R.walk(-60.2, 47.4); R.go(-58.4, 47.4, F); R.use('MKT.Store.Box.Hidden', 'Open'); R.add('use', 'MKT.Store.Box.Hidden'); R.add('found', 'D.MKT.Hidden'); R.walk(-58.4, 47.4); R.go(-60.2, 47.4, F); R.walk(-62.6, 42.3); R.go(-62.6, 40., F)
+    R.step('щитовая'); R.walk(-58.3, 40.4); R.go(-58.3, 42.2, F); R.use('MKT.Switch.Main', 'On'); R.walk(-58.3, 42.2); R.go(-58.3, 40., F)
+    R.step('южный зал и выход'); R.walk(-46., 39.6); R.walk(-46.1, 46.); R.use('MKT.Button.In'); R.add('wait', 4.5); R.add('is', 'MKT.Gate.South', 'Open'); R.walk(-46.1, 47.2); R.go(-46.1, 48.6, F); R.go(-46.1, 50.2, F - .05); R.go(-46.1, 53., top(-46.1, 53.))
     return R
 
 

@@ -171,7 +171,7 @@ def residences():
     CITY.put('SM_Sign_Residences', X - 2.62, door_y, F0 + 4.1, 180, 1., LARGE)
     for b in (13.2, 24.6): y = Y + b; CITY.put('SM_Shop_Planter_Dead' if b < 20 else 'SM_Shop_Planter', X - 1.1, y, top(X - 1.1, y), 0)
     CITY.light(X - 1.6, door_y, F0 + 3.2, AMBER, 9, 8, flicker=True); CITY.put('SM_Light_Emergency', X - .05, door_y + 1.6, F0 + 2.9, 180)
-    for n, x, y, yaw in (('SM_Debris_Rubble_L', 78.3, -62, 90), ('SM_Debris_PanelCorner', 77.6, -65.6, 40), ('SM_Debris_Rebar', 78.6, -58.6, 20), ('SM_Debris_Chunk_B', 80.2, -60, 0)): CITY.put(n, x, y, top(x, y) - .02, yaw)
+    for n, x, y, yaw in (('SM_Debris_Rubble_L', 78.3, -62, 90), ('SM_Debris_PanelCorner', 77.6, -65.6, 40), ('SM_Debris_Rebar', 78.6, -58.6, 20), ('SM_Debris_Chunk_B', 80.2, -60, 0)): CITY.put(n, x, y, top(x, y) - .02, yaw, 1., 32)   # fell out of the holes onto the drive: bIntentionalRoadObstacle
     for n, x, y, yaw in (('SM_Debris_Rubble_M', 52.6, -42.4, 90), ('SM_Debris_Chunk_D', 51.2, -40.6, 30), ('SM_Debris_Rebar', 53.2, -44.4, 80)): CITY.put(n, x, y, F0 + 4.5, yaw)
     for x, y, y2 in ((34.6, -83.5, 0), (34.8, -76.4, 180), (47, -64.4, 90)): CITY.put('SM_Street_Bench_B', x, y, F0 + 4.5, y2)
     for o in ('w1221945662', 'w469922258', 'w469925039', 'w23688125', 'w545917691', 'w739591773', 'r7804478'): CITY.gone.append((o, Polygon(OUT_[o]['pts'])))

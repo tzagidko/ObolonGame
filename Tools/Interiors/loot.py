@@ -14,7 +14,7 @@ TURN = {
     'MKT.Hall': (('SM_Shop_Showcase', 0, 'Showcase', 'showcase', 'Kitchen', {}), ('SM_Shop_Showcase', 2, 'Showcase2', 'showcase', 'Electro', {})),
     'MKT.Store': (('SM_Shop_Showcase', 0, 'Showcase', 'showcase', 'Clothes', dict(State='Locked', Key='KeyMarket')),),
     'BRK.Flat5': (('SM_App_Fridge', 0, 'Fridge', 'fridge', 'Kitchen', {}), ('SM_Furn_Wardrobe', 0, 'Wardrobe', 'wardrobe', 'Clothes', {}), ('SM_Furn_Nightstand', 0, 'Nightstand', 'nightstand', 'Flat', {})),
-    'BRN.Flat5': (('SM_Furn_Nightstand', 0, 'Nightstand', 'nightstand', '', dict(State='Empty')),),
+    'BRN.Flat5': (('SM_Furn_Nightstand', 0, 'Nightstand', 'nightstand', '', dict(State='Empty')), ('SM_Furn_Nightstand', 0, 'Nightstand2', 'nightstand', 'Flat', {})),
     'BRN.Flat6': (('SM_App_Fridge_Old', 0, 'Fridge', 'fridge', 'Kitchen', {}), ('SM_Furn_Wardrobe', 0, 'Wardrobe', 'wardrobe', 'Clothes', {})),
     'OFC.Floor': (('SM_App_Fridge_Old', 0, 'Fridge', 'fridge', '', dict(State='Empty')),),
     'COM.Shop': (('SM_App_Fridge_Old', 0, 'Fridge', 'fridge', 'Kitchen', {}),),

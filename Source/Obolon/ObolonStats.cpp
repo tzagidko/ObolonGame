@@ -53,6 +53,11 @@ void UObolonStats::Heal(float Amount)
     if (Amount > 0 && !IsDead()) SetHealth(Health + Amount);
 }
 
+void UObolonStats::Recover(float Amount)
+{
+    if (Amount > 0 && !IsDead()) SetStamina(Stamina + Amount);
+}
+
 bool UObolonStats::SpendStamina(float Amount)
 {
     SinceSpent = 0;

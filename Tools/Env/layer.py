@@ -14,7 +14,7 @@ from cells import scan
 HERE = Path(__file__).resolve().parent
 INFO = json.loads((HERE / 'meshes.json').read_text(encoding='utf8'))
 VEG = {'Trees', 'Bushes', 'Grass', 'Weeds', 'DeadVegetation'}
-NEAR, NOCOL, NOSHADOW, UNDER, LARGE = 1, 2, 4, 8, 16
+NEAR, NOCOL, NOSHADOW, UNDER, LARGE, OBSTACLE = 1, 2, 4, 8, 16, 32   # OBSTACLE: put on the carriageway on purpose
 GRID = 4032
 ROAD, BUILT, WATER, OUTSIDE = 0x1000, 0x2000, 0x4000, 0x8000
 ground = np.fromfile(OUT / 'Runtime' / 'Ground.bin', '<u2').reshape(GRID, GRID)
@@ -137,8 +137,11 @@ class Layer:
     def occupy(self, poly):
         for k in self._keys(poly.bounds): self.bins[k].append(poly)
 
-    def place(self, name, x, y, yaw=0, s=1., pad=.05, z=None, ban=BUILT | WATER | OUTSIDE | ROAD, sink=.015, flags=0, tilt=0., force=False, paths=True):
-        """Checks the place, sets the model on the real surface. Returns the reason of refusal or ''."""
+    def place(self, name, x, y, yaw=0, s=1., pad=.05, z=None, ban=BUILT | WATER | OUTSIDE | ROAD, sink=.015, flags=0, tilt=0., force=False, paths=True, bAllowRoadPlacement=False, bIntentionalRoadObstacle=False, bIgnoreRoadExclusion=False):
+        """Checks the place, sets the model on the real surface. Returns the reason of refusal or ''.
+        The road exclusion mask is the bit ROAD of Ground.bin, drawn from the polygons of the asphalt: nothing stands there unless one of the three flags says so."""
+        if bAllowRoadPlacement or bIntentionalRoadObstacle or bIgnoreRoadExclusion: ban &= ~ROAD
+        if bIntentionalRoadObstacle: flags |= OBSTACLE
         if self.only is not None and cell_of(x, y) not in self.only: return 'other cell'
         p = self.footprint(name, x, y, yaw, s, pad); why = '' if force else self.blocked(p, ban, paths=paths)
         if not why and not force and self.ways is not None and self.on_way(name, p): why = 'way of people'

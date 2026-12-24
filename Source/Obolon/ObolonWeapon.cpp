@@ -280,12 +280,13 @@ AObolonPickup::AObolonPickup()
     Thing->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
     Thing->SetCollisionResponseToAllChannels(ECR_Ignore);
     Thing->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block); // луч «действие» видит, ноги не цепляются
+    ObolonUse::Mark(Thing);
 }
 
 void AObolonPickup::Setup(const FObolonCellObject& O)
 {
     ItemId = FName(*O.Param(TEXT("Item")));
-    Count = FMath::Max(1, FMath::RoundToInt32(O.Number(TEXT("Count"), 1)));
+    First = Count = FMath::Max(1, FMath::RoundToInt32(O.Number(TEXT("Count"), 1)));
     const UObolonItemSet* Set = UObolonItemSet::Get();
     const FObolonItemDefinition* D = Set ? Set->Find(ItemId) : nullptr;
     if (D) Thing->SetStaticMesh(D->Mesh.LoadSynchronous());
@@ -293,26 +294,47 @@ void AObolonPickup::Setup(const FObolonCellObject& O)
     Trigger->SetSphereRadius(14);
     Trigger->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
     Trigger->SetCollisionResponseToAllChannels(ECR_Ignore);
-    Trigger->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
+    ObolonUse::Mark(Trigger, false); // запас помогает прицелу, но сам ничего не заслоняет
     SetActorTickEnabled(false);
     RespawnTime = 0;
 }
 
-EObolonPrompt AObolonPickup::GetPrompt(const AActor*, FText& Name) const
+void AObolonPickup::GetInteractionData(const AActor*, FObolonInteractionData& D) const
 {
-    if (ItemId.IsNone()) return EObolonPrompt::None;
-    Name = ObolonText::Item(ItemId, Count);
-    return EObolonPrompt::Take;
+    if (ItemId.IsNone()) return; // оружие берётся само, на ходу
+    const auto& S = UObolonInteractionSettings::Get();
+    const UObolonItemSet* Set = UObolonItemSet::Get();
+    const FObolonItemDefinition* Def = Set ? Set->Find(ItemId) : nullptr;
+    const AObolonPlayer* P = AObolonPlayer::Get(this);
+    D.DisplayName = ObolonText::Item(ItemId, Count);
+    D.MaxDistance = S.ItemDistance;
+    D.Priority = S.PriorityItem;
+    ObolonUse::Fill(D, TEXT("Item.Take"), EObolonInteractionType::Pickup, FText::FromString(TEXT("Подобрать")));
+    if (Def) { D.Icon = Def->Icon; D.Details = Def->Description; }
+    if (P && !P->Inventory->Room(ItemId)) ObolonUse::Deny(D, FText::FromString(TEXT("Нет места")));
 }
+
+void AObolonPickup::GetHighlightParts(TArray<UMeshComponent*>& Parts) const { Parts.Add(Thing); }
+FVector AObolonPickup::GetInteractionPoint(const FVector& Hit) const { return Thing->GetStaticMesh() ? Thing->Bounds.Origin : Hit; }
 
 void AObolonPickup::OnUsed_Implementation(AActor*)
 {
     AObolonPlayer* P = AObolonPlayer::Get(this);
-    if (ItemId.IsNone() || !P) return;
-    const int32 N = P->Inventory->Add(ItemId, Count);
+    if (ItemId.IsNone() || !P || IsActorBeingDestroyed()) return;
+    const int32 N = P->Inventory->Add(ItemId, Count); // сначала в сумку, потом с полки
     if (N <= 0) { P->Say(FText::FromString(TEXT("Нет места"))); return; }
-    ObolonState::Play(this, TEXT("Take"), .7f);
+    ObolonState::Play(this, ObolonText::ItemSound(ItemId), .7f);
     if ((Count -= N) <= 0) Destroy(); // реестр запоминает: подобран
+}
+
+void AObolonPickup::LoadCellState(const FObolonCellObjectState& Saved)
+{
+    if (const FString* Left = Saved.Values.Find(TEXT("Count"))) Count = FMath::Max(1, FCString::Atoi(**Left));
+}
+
+void AObolonPickup::SaveCellState(FObolonCellObjectState& Saved) const
+{
+    if (Count != First && Count > 0) Saved.Values.Add(TEXT("Count"), FString::FromInt(Count));
 }
 
 void AObolonPickup::OnConstruction(const FTransform& Transform)

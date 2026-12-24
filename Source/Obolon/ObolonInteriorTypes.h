@@ -4,6 +4,7 @@
 #include "ObolonInteriorTypes.generated.h"
 
 class UStaticMesh;
+class UTexture2D;
 class UWorld;
 
 /**
@@ -36,7 +37,10 @@ UENUM(BlueprintType)
 enum class EObolonDoorState : uint8 { Closed, Opening, Open, Closing, Locked, Blocked, Broken };
 
 UENUM(BlueprintType)
-enum class EObolonContainerState : uint8 { Closed, Open, Locked, Empty, Searched };
+enum class EObolonContainerState : uint8 { Closed, Opening, Open, Locked, Empty, Searched, Blocked };
+
+UENUM(BlueprintType)
+enum class EObolonGeneratorState : uint8 { Off, Starting, Running, Damaged, NoFuel, Unavailable };
 
 UENUM(BlueprintType)
 enum class EObolonDiscoveryType : uint8 { Landmark, Interior, Rooftop, HiddenRoom, HiddenRoute, LootCache, Container, SpecialLocation };
@@ -130,6 +134,14 @@ struct OBOLON_API FObolonItemDefinition
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon") FName Category;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon", meta=(ClampMin=1)) int32 MaxStack = 99;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon") TSoftObjectPtr<UStaticMesh> Mesh;
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon", meta=(MultiLine=true)) FText Description;
+    /** Килограммы одной штуки: для будущей системы веса. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon", meta=(ClampMin=0)) float Weight = .1f;
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon") TSoftObjectPtr<UTexture2D> Icon;
+    /** Имя звука подбора: Take, TakeBottle, TakeMetal, TakeKey, TakeSoft. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon") FName Sound = TEXT("Take");
+    /** Цена в пробной торговле, в талонах. 0 — не продаётся. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon", meta=(ClampMin=0)) int32 Price = 0;
     /** Редкий предмет: подбор считается находкой. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon") bool bUnique = false;
 };
@@ -199,6 +211,24 @@ struct OBOLON_API FObolonContainerSaveState
     UPROPERTY(SaveGame) bool bUnlocked = false;
     /** Что осталось внутри. Пусто и State = Closed — ещё не открывали. */
     UPROPERTY(SaveGame) TMap<FName, int32> Items;
+};
+
+/** Хранилище и торговая точка: что лежит внутри. */
+USTRUCT(BlueprintType)
+struct OBOLON_API FObolonStoreSaveState
+{
+    GENERATED_BODY()
+    UPROPERTY(SaveGame) FName StoreID;
+    UPROPERTY(SaveGame) bool bAvailable = true;
+    UPROPERTY(SaveGame) TMap<FName, int32> Items;
+};
+
+USTRUCT(BlueprintType)
+struct OBOLON_API FObolonGeneratorSaveState
+{
+    GENERATED_BODY()
+    UPROPERTY(SaveGame) FName GeneratorID;
+    UPROPERTY(SaveGame) EObolonGeneratorState State = EObolonGeneratorState::Off;
 };
 
 USTRUCT(BlueprintType)

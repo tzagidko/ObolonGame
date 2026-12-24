@@ -3,7 +3,8 @@
 # Файл с окончанием _2 запускается после первого и продолжает его сохранение: это перезапуск игры.
 # -Game: в собранной игре (сначала Tools\Package.ps1), а не в редакторе.
 # -Render: то же в окне 1920 x 1080 в настоящем времени, строки shot дают снимки в Saved\Stage2\Route.
-param([string[]]$Only = @(), [int]$Jobs = 4, [switch]$Render, [switch]$Game, [int]$Minutes = 6)
+# -Extra: ещё ключи игры. Другая кнопка действия: -Extra '-RoomsKey=J "-ini:Game:[/Script/Obolon.ObolonInteractionSettings]:+InteractKeys=J"'
+param([string[]]$Only = @(), [int]$Jobs = 4, [switch]$Render, [switch]$Game, [int]$Minutes = 6, [string]$Extra = '')
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
@@ -21,6 +22,7 @@ function Start-Walk([string]$name) {
     $out = Join-Path $dir "$name.out"; if (Test-Path -LiteralPath $out) { Remove-Item -LiteralPath $out }
     $list = @(if (-not $Game) { "`"$(Join-Path $root 'Obolon.uproject')`"" }) + @('/Game/Maps/Obolon_Test', '-game', "-ObolonRooms=`"$(Join-Path $dir "$name.txt")`"", "-RoomsOut=`"$out`"", "-ObolonSlot=$slot", '-nosound', '-unattended', "-abslog=`"$(Join-Path $root "Saved\Logs\Rooms_$name.log")`"")
     if ($Render) { $list += @('-windowed', '-ResX=1920', '-ResY=1080', "-RoomsShots=`"$shots`"", '-ExecCmds="DisableAllScreenMessages, r.VSync 0"') } else { $list += @('-nullrhi', '-benchmark', '-fps=60') }
+    if ($Extra) { $list += $Extra }
     Start-Process $exe -PassThru -NoNewWindow -RedirectStandardOutput (Join-Path $env:TEMP "ObolonRooms_$name.out") -ArgumentList $list
 }
 $fail = 0

@@ -1,5 +1,7 @@
 # Взаимодействие
 
+> С этапа 3 действует общая система: [InteractionSystem.md](../Interaction/InteractionSystem.md). Здесь описаны двери, ключи и контейнеры этапа 2, они работают как раньше.
+
 Код — [ObolonInteract.cpp](../../Source/Obolon/ObolonInteract.cpp). Клавиша `E`, дальность 2,2 м, объект выбирается по прицелу.
 
 | Клавиша | Действие |

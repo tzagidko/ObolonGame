@@ -75,9 +75,10 @@ namespace
     UMaterialInterface* Mat(int Slot,AObolonCity* City=nullptr)
     {
         // Слот 7 — простые стены и крыши. Без M_Walls они, как раньше, в M_Solid.
-        static const TCHAR* Names[]={TEXT("Solid"),TEXT("River"),TEXT("Panels"),TEXT("Glass"),TEXT("Asphalt"),TEXT("Signs"),TEXT("Solid"),TEXT("Walls"),TEXT("P01"),TEXT("P02"),TEXT("P03"),TEXT("P04"),TEXT("P05"),TEXT("P06"),TEXT("P07"),TEXT("Tint"),
+        static const TCHAR* Names[]={TEXT("Solid"),TEXT("River"),TEXT("Panels"),TEXT("Glass"),TEXT("ObolonAsphaltClean"),TEXT("Signs"),TEXT("Solid"),TEXT("Walls"),TEXT("P01"),TEXT("P02"),TEXT("P03"),TEXT("P04"),TEXT("P05"),TEXT("P06"),TEXT("P07"),TEXT("Tint"),
             TEXT("Walls"),TEXT("Gilding"),TEXT("Light"),TEXT("Lettering"),TEXT("Detail"),TEXT("Night"),TEXT("Walls")}; // 16–22 — слой Sites (ObolonLandmarks.h)
         UMaterialInterface* M=FindMaterial(Names[Slot],City);
+        if(!M&&Slot==4)M=FindMaterial(TEXT("Asphalt"),City); // до Tools/UE_RoadMaterials.py — материал этапа 1
         if(!M&&(Slot==7||Slot>15))M=FindMaterial(TEXT("Solid"),City);
         return M?M:UMaterial::GetDefaultMaterial(MD_Surface);
     }
@@ -133,85 +134,40 @@ struct FObolonCellData
 namespace
 {
     // Этап 1: декали износа (атлас T_Decals). Место берётся из треугольников самой ячейки, то есть из данных генератора.
-    // На ячейку не больше 2 декалей на слот фасада, 3 на простые стены и 6 на асфальт.
+    // На ячейку не больше 2 декалей на слот фасада, 3 на простые стены. На дорогах декалей нет (этап 3).
     void WearDecals(FObolonCellData& Cell,const FObolonGround* City,int32 Slot,const TArray<FVector>& P,const TArray<int32>& Tris,const TArray<FVector2D>& UV,const TArray<FColor>& Col,const FVector& Origin)
     {
-        const bool bRoad=Slot==4, bWall=Slot==2||Slot==7||(Slot>=8&&Slot<=14);
-        if(!bRoad&&!bWall)return;
-        // Асфальт Этапа 1 (Tools/roads.py): у вершин полос в альфе полуширина дороги в дециметрах (до 250), UV.Y*5 —
-        // смещение от оси в метрах, UV.X растёт вдоль дороги; 251 — многоугольник перекрёстка, на нём декалей нет.
-        // Альфа 255 — ячейки до Этапа 1: асфальт четырёхугольниками на всю ширину (6 индексов). Стены — треугольниками, крыши не берём.
-        bool bLegacy=false;
-        if(bRoad)for(const FColor& X:Col)if(X.A==255){bLegacy=true;break;}
-        auto Strip=[&](int32 I){return Col[Tris[I]].A<=250&&Col[Tris[I+1]].A<=250&&Col[Tris[I+2]].A<=250;};
-        const int32 Step=bRoad&&bLegacy?6:3;
+        // Этап 3: на дороги декали не ложатся — асфальт чистый и одинаковый (M_ObolonAsphaltClean, Docs/Roads/RoadMaterials.md).
+        if(!(Slot==2||Slot==7||(Slot>=8&&Slot<=14)))return;
         TArray<double> Sum; double Total=0;
-        for(int32 I=0;I+Step<=Tris.Num();I+=Step)
+        for(int32 I=0;I+3<=Tris.Num();I+=3)
         {
             const FVector N=FVector::CrossProduct(P[Tris[I+1]]-P[Tris[I]],P[Tris[I+2]]-P[Tris[I]]);
-            if(bRoad&&bLegacy)Total+=N.Size();
-            else if(bRoad?Strip(I):FMath::Abs(N.GetSafeNormal().Z)<.3)Total+=N.Size()*.5;
+            if(FMath::Abs(N.GetSafeNormal().Z)<.3)Total+=N.Size()*.5; // крыши не берём
             Sum.Add(Total);
         }
-        const int32 Count=FMath::Min(bRoad?6:(Slot==7?3:2),FMath::RoundToInt32(Total/(bRoad?3.0e6:4.0e6)));
+        const int32 Count=FMath::Min(Slot==7?3:2,FMath::RoundToInt32(Total/4.0e6));
         if(Count<=0)return;
         FRandomStream Rng(int32(HashCombine(GetTypeHash(Cell.Tile),uint32(Slot)*7919u)));
-        static const int32 RoadTiles[]={10,10,11,11,12,13,14,2,0};
         static const int32 WallTiles[]={0,1,2,3,4,5,6,9,15};
         for(int32 K=0;K<Count;++K)
         {
-            const int32 I=FMath::Min(Sum.Num()-1,int32(Algo::LowerBound(Sum,Rng.FRand()*Total)))*Step;
+            const int32 I=FMath::Min(Sum.Num()-1,int32(Algo::LowerBound(Sum,Rng.FRand()*Total)))*3;
             FVector Where; FRotator Rot; float HalfY=0,HalfZ=0; int32 Look=0;
-            if(bRoad&&!bLegacy)
-            {
-                const int32 A=Tris[I],B=Tris[I+1],C=Tris[I+2];
-                const FVector E1=P[B]-P[A],E2=P[C]-P[A];
-                const FVector2D T1=UV[B]-UV[A],T2=UV[C]-UV[A];
-                const double Det=T1.X*T2.Y-T2.X*T1.Y;
-                if(FMath::Abs(Det)<1e-9)continue;
-                FVector Along=(E1*T2.Y-E2*T1.Y)/Det; Along.Z=0;
-                if(!Along.Normalize())continue;
-                float U=Rng.FRand(),V=Rng.FRand();
-                if(U+V>1){U=1-U;V=1-V;}
-                Where=P[A]+E1*U+E2*V;
-                // Декаль целиком на полосе: от точки до края не меньше половины её ширины и 20 см запаса.
-                const double Lat=FMath::Abs(UV[A].Y+T1.Y*U+T2.Y*V)*500.;
-                const double Half=(Col[A].A+(Col[B].A-Col[A].A)*U+(Col[C].A-Col[A].A)*V)*10.;
-                const double Room=Half-Lat-20.;
-                if(Room<60.)continue;
-                Rot=FRotationMatrix::MakeFromXY(FVector::DownVector,FVector::CrossProduct(FVector::UpVector,Along)).Rotator();
-                HalfY=FMath::Min(Rng.FRandRange(90.f,200.f),float(Room));
-                HalfZ=Rng.FRandRange(90.f,220.f);
-                Look=RoadTiles[Rng.RandHelper(UE_ARRAY_COUNT(RoadTiles))];
-            }
-            else if(bRoad)
-            {
-                // Вершины полосы (Tools/build.py strip): 0 и 1 на одном краю, 2 и 3 на другом.
-                const FVector& V0=P[Tris[I]]; const FVector& V2=P[Tris[I+1]]; const FVector& V1=P[Tris[I+2]]; const FVector& V3=P[Tris[I+4]];
-                const FVector Across=(V2+V3-V0-V1)*.5;
-                Where=(V0+V1+V2+V3)*.25;
-                Rot=FRotationMatrix::MakeFromXY(FVector::DownVector,Across).Rotator();
-                HalfY=FMath::Min(Rng.FRandRange(90.f,200.f),float(Across.Size())*.4f);
-                HalfZ=Rng.FRandRange(90.f,220.f);
-                Look=RoadTiles[Rng.RandHelper(UE_ARRAY_COUNT(RoadTiles))];
-            }
-            else
-            {
-                const FVector& A=P[Tris[I]]; const FVector& B=P[Tris[I+1]]; const FVector& C=P[Tris[I+2]];
-                float U=Rng.FRand(),V=Rng.FRand();
-                if(U+V>1){U=1-U;V=1-V;}
-                Where=A+(B-A)*U+(C-A)*V;
-                Rot=FRotationMatrix::MakeFromXZ(-FVector::CrossProduct(B-A,C-A).GetSafeNormal(),FVector::UpVector).Rotator();
-                HalfY=Rng.FRandRange(60.f,150.f); HalfZ=Rng.FRandRange(60.f,170.f);
-                Look=WallTiles[Rng.RandHelper(UE_ARRAY_COUNT(WallTiles))];
-                // Граффити только у земли: на высоте человека над сеткой высот.
-                const double Ground=City?City->Z(FVector2D(Where+Origin)/100):Where.Z+Origin.Z;
-                if(Where.Z+Origin.Z-Ground<260&&Rng.FRand()<.45){Look=Rng.FRand()<.6f?7:8;Where.Z=Ground-Origin.Z+Rng.FRandRange(120.f,170.f);HalfZ=FMath::Min(HalfZ,100.f);}
-            }
+            const FVector& A=P[Tris[I]]; const FVector& B=P[Tris[I+1]]; const FVector& C=P[Tris[I+2]];
+            float U=Rng.FRand(),V=Rng.FRand();
+            if(U+V>1){U=1-U;V=1-V;}
+            Where=A+(B-A)*U+(C-A)*V;
+            Rot=FRotationMatrix::MakeFromXZ(-FVector::CrossProduct(B-A,C-A).GetSafeNormal(),FVector::UpVector).Rotator();
+            HalfY=Rng.FRandRange(60.f,150.f); HalfZ=Rng.FRandRange(60.f,170.f);
+            Look=WallTiles[Rng.RandHelper(UE_ARRAY_COUNT(WallTiles))];
+            // Граффити только у земли: на высоте человека над сеткой высот.
+            const double Ground=City?City->Z(FVector2D(Where+Origin)/100):Where.Z+Origin.Z;
+            if(Where.Z+Origin.Z-Ground<260&&Rng.FRand()<.45){Look=Rng.FRand()<.6f?7:8;Where.Z=Ground-Origin.Z+Rng.FRandRange(120.f,170.f);HalfZ=FMath::Min(HalfZ,100.f);}
             auto& D=Cell.Wear.AddDefaulted_GetRef();
-            D.Where=Where; D.Rot=Rot; D.Size=FVector(bRoad?40.f:30.f,HalfY,HalfZ);
+            D.Where=Where; D.Rot=Rot; D.Size=FVector(30.f,HalfY,HalfZ);
             D.Look=FLinearColor(Look/15.f,Rng.FRandRange(.3f,.7f),0,Rng.FRandRange(.75f,1.f));
-            D.Order=bRoad?1:0;
+            D.Order=0;
         }
     }
 
@@ -569,6 +525,17 @@ bool AObolonCity::Load()
     auto Grid = MakeShared<FObolonGround>();
     FFileHelper::LoadFileToArray(Grid->Data, *CityPath(TEXT("Runtime/Ground.bin")));
     ObolonSites::PatchGround(Grid->Data);
+    TArray<uint8> Low;
+    if (const FString File = CityPath(TEXT("Runtime/Under.bin")); FPaths::FileExists(File) && FFileHelper::LoadFileToArray(Low, *File))
+    {
+        FMemoryReader R(Low);
+        uint32 Magic = 0, N = 0;
+        R << Magic << N;
+        const bool bGood = Magic == 0x314E554F && int64(N) * 6 == R.TotalSize() - R.Tell();
+        if (!bGood) { UE_LOG(LogTemp, Error, TEXT("%s: damaged file"), *File); N = 0; }
+        for (uint32 K = 0; K < N; ++K) { uint32 At = 0; uint16 Z = 0; R << At << Z; Grid->Under.Add(int32(At), Z); }
+        UE_LOG(LogTemp, Display, TEXT("Under flyovers: %d squares of the second level"), Grid->Under.Num());
+    }
     Ground = Grid;
     Stops = ReadPoints(TEXT("Stops.txt"));
     Boundary = ReadPoints(TEXT("Boundary.txt"));
@@ -712,6 +679,25 @@ uint16 FObolonGround::Read(FVector2D P) const
     return Data[Idx] | (uint16(Data[Idx + 1]) << 8);
 }
 
+double FObolonGround::ZNear(FVector2D P, double Ref) const
+{
+    auto At = [&](int32 I, int32 J)
+    {
+        I = FMath::Clamp(I, 0, 4031);
+        J = FMath::Clamp(J, 0, 4031);
+        const int32 K = J * 4032 + I;
+        const double Top = double((Data[2 * K] | (uint16(Data[2 * K + 1]) << 8)) & 4095) - 512;
+        const uint16* Low = Under.Find(K);
+        const double Other = Low ? double(*Low & 4095) - 512 : Top;
+        return FMath::Abs(Other - Ref) < FMath::Abs(Top - Ref) ? Other : Top;
+    };
+    const double U = (P.X - GridX) / GridStep - .5, V = (P.Y - GridY) / GridStep - .5;
+    const int32 I = FMath::FloorToInt(U), J = FMath::FloorToInt(V);
+    const double A = U - I, B = V - J, Own = At(FMath::RoundToInt(U), FMath::RoundToInt(V));
+    auto Near = [&](int32 X, int32 Y) { const double Z = At(X, Y); return FMath::Abs(Z - Own) > 30 ? Own : Z; };
+    return FMath::Lerp(FMath::Lerp(Near(I, J), Near(I + 1, J), A), FMath::Lerp(Near(I, J + 1), Near(I + 1, J + 1), A), B);
+}
+
 bool AObolonCity::InsideArea(FVector2D P) const
 {
     if (ReadGrid(P) & 0x8000) return false;
@@ -754,8 +740,9 @@ void AObolonCity::Arrive(FVector2D P, float Yaw)
     PlaceOnFoot(Who, Spot, Yaw);
 }
 
-void AObolonCity::PlaceOnFoot(AObolonCharacter* Who, FVector2D P, float Yaw)
+void AObolonCity::PlaceOnFoot(AObolonCharacter* Who, FVector2D P, float Yaw, double NearZ)
 {
+    HoldNear = NearZ;
     Foot = Who;
     HoldAt = LastInside = P;
     HoldFeet.Reset();
@@ -767,7 +754,7 @@ void AObolonCity::PlaceOnFoot(AObolonCharacter* Who, FVector2D P, float Yaw)
 
 void AObolonCity::PlaceAt(AObolonCharacter* Who, FVector Feet, FRotator View)
 {
-    PlaceOnFoot(Who, FVector2D(Feet) / 100, View.Yaw);
+    PlaceOnFoot(Who, FVector2D(Feet) / 100, View.Yaw, Feet.Z);
     HoldFeet = {Feet};
     if (const auto* Rooms = UObolonInteriorSubsystem::Get(this); Rooms && !Rooms->GetLastExit().GetLocation().IsNearlyZero()) HoldFeet.Add(Rooms->GetLastExit().GetLocation());
     HoldUntil = FPlatformTime::Seconds() + 25;
@@ -810,7 +797,7 @@ bool AObolonCity::HoldInside()
 void AObolonCity::Hold()
 {
     UCharacterMovementComponent* M = Foot->GetCharacterMovement();
-    const double Z = GroundZ(HoldAt), Half = Foot->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+    const double Z = GroundZ(HoldAt, HoldNear), Half = Foot->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
     const FVector Column(HoldAt.X * 100, HoldAt.Y * 100, 0);
     M->StopMovementImmediately();
     if (M->MovementMode != MOVE_None) M->DisableMovement();
@@ -1136,6 +1123,7 @@ AObolonPawn::AObolonPawn()
     Hull->SetCollisionResponseToAllChannels(ECR_Ignore);
     Hull->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
     Hull->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
+    ObolonUse::Mark(Hull);
     Headlamps = CreateDefaultSubobject<USpotLightComponent>(TEXT("Headlamps"));
     Headlamps->SetupAttachment(RootComponent);
     Headlamps->SetRelativeLocationAndRotation(FVector(232, 0, 86), FRotator(-6, 0, 0));
@@ -1174,8 +1162,9 @@ void AObolonPawn::BeginPlay()
 
 void AObolonPawn::SetHeadlamps(float Intensity) { Headlamps->SetIntensity(Intensity); }
 
-void AObolonPawn::SetAt(FVector2D P, float NewYaw)
+void AObolonPawn::SetAt(FVector2D P, float NewYaw, double NearZ)
 {
+    Level = NearZ;
     XY = P;
     Yaw = NewYaw;
     Look = Speed = 0;
@@ -1186,7 +1175,15 @@ void AObolonPawn::Reposition()
 {
     const AObolonCity* City = AObolonCity::Get(this);
     if (!City) return;
-    SetActorLocationAndRotation(FVector(XY.X * 100, XY.Y * 100, City->GroundZ(XY) + 5), FRotator(0, Yaw, 0));
+    // Высота и наклон — по четырём колёсам, а не по одной точке под серединой.
+    const FVector2D Ahead(FMath::Cos(FMath::DegreesToRadians(Yaw)), FMath::Sin(FMath::DegreesToRadians(Yaw))), Right(-Ahead.Y, Ahead.X);
+    double Z[2][2];
+    for (int32 I : {0, 1}) for (int32 J : {0, 1}) Z[I][J] = City->GroundZ(XY + Ahead * (I ? 1.42 : -1.42) + Right * (J ? .89 : -.89), Level);
+    Level = (Z[0][0] + Z[0][1] + Z[1][0] + Z[1][1]) / 4;
+    SetActorLocationAndRotation(FVector(XY.X * 100, XY.Y * 100, Level + 5), FRotator(0, Yaw, 0));
+    const FRotator Tilt(FMath::RadiansToDegrees(FMath::Atan2((Z[1][0] + Z[1][1] - Z[0][0] - Z[0][1]) / 2, 284.)), 0, FMath::RadiansToDegrees(FMath::Atan2((Z[0][0] + Z[1][0] - Z[0][1] - Z[1][1]) / 2, 178.)));
+    Lean = Speed == 0 ? Tilt : FMath::RInterpTo(Lean, Tilt.GetNormalized(), GetWorld()->GetDeltaSeconds(), 9);
+    Vehicle->SetRelativeRotation(FRotator(FMath::Clamp(Lean.Pitch, -14, 14), 0, FMath::Clamp(-Lean.Roll, -10, 10)));
     Arm->SetRelativeRotation(FRotator(-13, Look, 0));
 }
 
@@ -1194,13 +1191,40 @@ void AObolonPawn::OnUsed_Implementation(AActor* User)
 {
     // Пересаживаемся в следующем кадре: сейчас движок ещё разбирает ввод персонажа.
     TWeakObjectPtr<AObolonCharacter> Who = Cast<AObolonCharacter>(User);
-    GetWorldTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(this, [this, Who] { if (Who.IsValid()) Enter(Who.Get()); }));
+    GetWorldTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(this, [this, Who] { if (Who.IsValid()) EnterVehicle(Who.Get()); }));
 }
 
-void AObolonPawn::Enter(AObolonCharacter* Who)
+void AObolonPawn::GetInteractionData(const AActor* User, FObolonInteractionData& D) const
 {
+    const auto& S = UObolonInteractionSettings::Get();
+    FText Why;
+    D.DisplayName = FText::FromString(TEXT("Машина"));
+    D.ObjectID = TEXT("Car");
+    D.MaxDistance = S.VehicleDistance;
+    D.Priority = S.PriorityVehicle;
+    ObolonUse::Fill(D, TEXT("Car.Enter"), EObolonInteractionType::Drive, FText::FromString(TEXT("Сесть за руль")));
+    if (!CanEnterVehicle(Cast<AObolonCharacter>(User), Why)) ObolonUse::Deny(D, Why);
+}
+
+void AObolonPawn::GetExitData(FObolonInteractionData& D) const
+{
+    FText Why;
+    D.DisplayName = FText::FromString(TEXT("Машина"));
+    D.ObjectID = TEXT("Car");
+    ObolonUse::Fill(D, TEXT("Car.Exit"), EObolonInteractionType::Exit, FText::FromString(TEXT("Выйти")));
+}
+
+bool AObolonPawn::CanEnterVehicle(const AObolonCharacter* Who, FText& Why) const
+{
+    if (Driver) { Why = FText::FromString(TEXT("Занято")); return false; }
+    return Who && Cast<APlayerController>(Who->GetController()) && !Who->Stats->IsDead();
+}
+
+bool AObolonPawn::EnterVehicle(AObolonCharacter* Who)
+{
+    FText Why;
+    if (!CanEnterVehicle(Who, Why)) return false;
     APlayerController* PC = Cast<APlayerController>(Who->GetController());
-    if (!PC || Who->Stats->IsDead()) return;
     Driver = Who;
     Who->SetActorHiddenInGame(true);
     Who->SetActorEnableCollision(false);
@@ -1209,13 +1233,13 @@ void AObolonPawn::Enter(AObolonCharacter* Who)
     Who->GetCharacterMovement()->StopMovementImmediately();
     Who->GetCharacterMovement()->DisableMovement();
     EnterTime = GetWorld()->GetTimeSeconds();
+    return true;
 }
 
-bool AObolonPawn::Leave()
+bool AObolonPawn::GetExitTransform(FTransform& Out) const
 {
-    AObolonCity* City = AObolonCity::Get(this);
-    AController* PC = GetController();
-    if (!City || !PC || !Driver) return false;
+    const AObolonCity* City = AObolonCity::Get(this);
+    if (!City || !Driver) return false;
     const FVector2D Dir(FMath::Cos(FMath::DegreesToRadians(Yaw)), FMath::Sin(FMath::DegreesToRadians(Yaw))), Side(-Dir.Y, Dir.X);
     FCollisionQueryParams Q(TEXT("ObolonExit"), true, this);
     Q.AddIgnoredActor(Driver);
@@ -1228,18 +1252,36 @@ bool AObolonPawn::Leave()
         if (!City->Allows(P) || GetWorld()->LineTraceSingleByChannel(Wall, From, Over, ECC_Pawn, Q)) continue;
         if (!GetWorld()->LineTraceSingleByChannel(Floor, Over, Over - FVector(0, 0, 300), ECC_Pawn, Q)) continue;
         if (GetWorld()->OverlapBlockingTestByChannel(Floor.ImpactPoint + FVector(0, 0, 97), FQuat::Identity, ECC_Pawn, FCollisionShape::MakeCapsule(34, 90), Q)) continue;
-        AObolonCharacter* Who = Driver;
-        Driver = nullptr;
-        Headlamps->SetVisibility(false);
-        Speed = Look = 0;
-        Reposition();
-        Who->SetActorHiddenInGame(false);
-        Who->SetActorEnableCollision(true);
-        PC->Possess(Who);
-        City->PlaceOnFoot(Who, P, Yaw);
+        Out = FTransform(FRotator(0, Yaw, 0), Floor.ImpactPoint);
         return true;
     }
     return false;
+}
+
+bool AObolonPawn::CanExitVehicle(FText& Why) const
+{
+    FTransform At;
+    if (Driver && GetExitTransform(At)) return true;
+    Why = FText::FromString(TEXT("Выйти некуда"));
+    return false;
+}
+
+bool AObolonPawn::ExitVehicle()
+{
+    AObolonCity* City = AObolonCity::Get(this);
+    AController* PC = GetController();
+    FTransform At;
+    if (!City || !PC || !GetExitTransform(At)) return false;
+    AObolonCharacter* Who = Driver;
+    Driver = nullptr;
+    Headlamps->SetVisibility(false);
+    Speed = Look = 0;
+    Reposition();
+    Who->SetActorHiddenInGame(false);
+    Who->SetActorEnableCollision(true);
+    PC->Possess(Who);
+    City->PlaceOnFoot(Who, FVector2D(At.GetLocation()) / 100, Yaw, At.GetLocation().Z);
+    return true;
 }
 
 void AObolonPawn::Tick(float Dt)
@@ -1250,7 +1292,13 @@ void AObolonPawn::Tick(float Dt)
     if (!PC || !City) return;
     Dt = FMath::Min(Dt, .1f);
     // Пауза, чтобы нажатие, которым сели, не высадило сразу же.
-    if (PC->WasInputKeyJustPressed(EKeys::E) && GetWorld()->GetTimeSeconds() - EnterTime > .2 && Leave()) return;
+    const auto& Hands = UObolonInteractionSettings::Get();
+    if (Hands.JustPressed(PC, Hands.InteractKeys) && GetWorld()->GetTimeSeconds() - EnterTime > .2)
+    {
+        FText Why;
+        if (CanExitVehicle(Why) && ExitVehicle()) return;
+        if (AObolonPlayer* Me = Cast<AObolonPlayer>(PC)) Me->Say(Why);
+    }
     if (PC->WasInputKeyJustPressed(EKeys::R)) { City->ResetRun(); return; }
 
     auto Down = [&](FKey Key) { return PC->IsInputKeyDown(Key) ? 1.f : 0.f; };
@@ -1258,16 +1306,33 @@ void AObolonPawn::Tick(float Dt)
     const bool bBrake = PC->IsInputKeyDown(EKeys::SpaceBar);
     const float Max = (City->ReadGrid(XY) & 4096) ? 29.f : 9.f;
     Speed = FMath::FInterpConstantTo(Speed, bBrake ? 0.f : Throttle * (Throttle < 0 ? 10.f : Max), Dt, bBrake ? 24.f : Throttle == 0 ? 4.f : 9.f);
-    Yaw += Steer * Dt * FMath::Clamp(Speed * 13.f, -74.f, 74.f) / (1 + FMath::Abs(Speed) * .025f);
+    // Углы кузова: можно ли им попасть из одного положения в другое. Ступень выше 35 см — подпорная стена, ограждение
+    // путепровода или его опора: на неё не заехать и с неё не упасть.
+    auto Fits = [&](const FVector2D& From, float FromYaw, const FVector2D& To, float ToYaw)
+    {
+        const FVector2D A(FMath::Cos(FMath::DegreesToRadians(FromYaw)), FMath::Sin(FMath::DegreesToRadians(FromYaw))), B(FMath::Cos(FMath::DegreesToRadians(ToYaw)), FMath::Sin(FMath::DegreesToRadians(ToYaw)));
+        for (double U : {-2.25, 2.25}) for (double V : {-1.06, 1.06})
+        {
+            const FVector2D Old = From + A * U + FVector2D(-A.Y, A.X) * V, New = To + B * U + FVector2D(-B.Y, B.X) * V;
+            if (!City->Allows(New) || FMath::Abs(City->GroundZ(New, Level) - City->GroundZ(Old, Level)) >= 35) return false;
+        }
+        return true;
+    };
+    // Поворот, при котором угол кузова зашёл бы в стену, не выполняется: иначе машину заклинивало насовсем.
+    if (const float Turned = Yaw + Steer * Dt * FMath::Clamp(Speed * 13.f, -74.f, 74.f) / (1 + FMath::Abs(Speed) * .025f); Turned != Yaw && Fits(XY, Yaw, XY, Turned)) Yaw = Turned;
     Look = (Down(EKeys::Right) - Down(EKeys::Left)) * 78;
 
-    const FVector2D Dir(FMath::Cos(FMath::DegreesToRadians(Yaw)), FMath::Sin(FMath::DegreesToRadians(Yaw))), Side(-Dir.Y, Dir.X);
+    const FVector2D Dir(FMath::Cos(FMath::DegreesToRadians(Yaw)), FMath::Sin(FMath::DegreesToRadians(Yaw)));
     const int32 Steps = FMath::Max(1, FMath::CeilToInt(FMath::Abs(Speed) * Dt / .34f));
+    // Стены и воду знает сетка карты, а ворота и шлагбаумы бывают открыты и закрыты: их видит отдельный канал.
+    const FCollisionQueryParams Q(TEXT("ObolonDrive"), false, this);
+    auto Gate = [&](const FVector2D& P) { return GetWorld()->OverlapBlockingTestByChannel(FVector(P.X * 100, P.Y * 100, GetActorLocation().Z + 85), FRotator(0, Yaw, 0).Quaternion(), ObolonUse::Drive, FCollisionShape::MakeBox(FVector(222, 100, 60)), Q); };
+    const bool bInGate = Speed != 0 && Gate(XY);
     for (int32 I = 0; I < Steps; ++I)
     {
         const FVector2D P = XY + Dir * (Speed * Dt / Steps);
-        bool bOk = City->Allows(P);
-        for (int32 U : {-1, 1}) for (int32 V : {-1, 1}) bOk = bOk && City->Allows(P + Dir * (U * 2.25) + Side * (V * 1.06));
+        bool bOk = City->Allows(P) && Fits(XY, Yaw, P, Yaw);
+        if (bOk && !bInGate && Speed != 0) bOk = !Gate(P);
         if (!bOk) { Speed = 0; break; }
         XY = P;
     }

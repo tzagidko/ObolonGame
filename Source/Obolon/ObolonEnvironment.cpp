@@ -648,7 +648,8 @@ TArray<FPCGPinProperties> UPCGObolonPointsSettings::OutputPinProperties() const
 FPCGElementPtr UPCGObolonPointsSettings::CreateElement() const { return MakeShared<FPCGObolonPointsElement>(); }
 
 ObolonEnv::FPointQuery::FPointQuery(const UPCGObolonPointsSettings& S)
-    : Source(S.Source), Spacing(S.Spacing), Lift(S.Lift), NominalHeight(S.NominalHeight), Salt(S.Salt), Surfaces(S.Surfaces) {}
+    : Source(S.Source), Spacing(S.Spacing), Lift(S.Lift), NominalHeight(S.NominalHeight), Salt(S.Salt), Surfaces(S.Surfaces),
+      bOffRoad(!S.bAllowRoadPlacement && !S.bIntentionalRoadObstacle && !S.bIgnoreRoadExclusion) {}
 
 TSharedPtr<ObolonEnv::FPointSet> ObolonEnv::MakePoints(const FPointQuery& Query, const FCell& Data, FIntPoint Tile, const FObolonGround& City)
 {
@@ -682,7 +683,7 @@ TSharedPtr<ObolonEnv::FPointSet> ObolonEnv::MakePoints(const FPointQuery& Query,
             FTransform At(FRotator(0, Rng.FRandRange(0.f, 360.f), 0), FVector(T.P.X, T.P.Y, GroundZ(City, P) + Query.Lift), FVector(T.Height / Query.NominalHeight));
             const uint16 Grid = City.Read(P);
             const uint8 Surface = Sample(P) & 15;
-            const FName Reason = Grid & 0x8000 ? TEXT("outside") : Grid & 0x2000 ? TEXT("building") : Grid & 0x4000 ? TEXT("water") : Grid & 0x1000 ? TEXT("road")
+            const FName Reason = Grid & 0x8000 ? TEXT("outside") : Grid & 0x2000 ? TEXT("building") : Grid & 0x4000 ? TEXT("water") : Grid & 0x1000 && Query.bOffRoad ? TEXT("road")
                 : InOpening(P, 1.5) ? TEXT("opening") : Surface == Blocked ? TEXT("reserved") : TEXT("");
             if (!Reason.IsNone()) { Reject(At, T.Id, Reason); continue; }
             Out->Good.Emplace(At, Rng.FRandRange(.001f, 1.f), int32(H & 0x7fffffff));
@@ -697,6 +698,7 @@ TSharedPtr<ObolonEnv::FPointSet> ObolonEnv::MakePoints(const FPointQuery& Query,
     uint32 Mask = 0;
     for (int32 S : Query.Surfaces) Mask |= 1u << S;
     if (!Mask) Mask = ~(1u << None | 1u << Road | 1u << Building | 1u << Water | 1u << Blocked);
+    if (Query.bOffRoad) Mask &= ~(1u << Road);
     const double Gap = FMath::Max(.4f, Query.Spacing);
     // Решётка общая для всего города, поэтому на стыке ячеек точки не двоятся и не пропадают.
     const int32 I0 = FMath::FloorToInt32(Corner.X / Gap) - 1, I1 = FMath::CeilToInt32((Corner.X + Side) / Gap) + 1;
@@ -714,7 +716,7 @@ TSharedPtr<ObolonEnv::FPointSet> ObolonEnv::MakePoints(const FPointQuery& Query,
         const FTransform At(FRotator(0, Rng.FRandRange(0.f, 360.f), 0), FVector(P * 100, GroundZ(City, P) + Query.Lift));
         // Карта шагом 0,75 м грубее настоящих границ: проверяем ещё раз по сетке города.
         const FName Reason = Grid & 0x8000 ? TEXT("outside") : Grid & 0x2000 ? TEXT("building") : Grid & 0x4000 ? TEXT("water")
-            : Grid & 0x1000 && (V & 15) != Road ? TEXT("road") : InOpening(P, .6) ? TEXT("opening") : TEXT("");
+            : Grid & 0x1000 && Query.bOffRoad ? TEXT("road") : InOpening(P, .6) ? TEXT("opening") : TEXT("");
         if (!Reason.IsNone()) { Reject(At, PointId, Reason); continue; }
         // Плотность — пятна из шума: граф отсекает её порогом, трава растёт островами.
         const float Noise = .5f + .5f * FMath::PerlinNoise2D(P * .11 + FVector2D(Query.Salt * 13.7)) + .22f * FMath::PerlinNoise2D(P * .41);

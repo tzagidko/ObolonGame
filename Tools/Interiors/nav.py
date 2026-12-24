@@ -91,7 +91,7 @@ class Script:
         ok = ok.copy(); H, W = ok.shape; self.shut = []
         for id, o in OBJ.items():
             t, p = o['Transform']['Translation'], o['Params']
-            if not o['ActorClass'].endswith('Door') or abs(t['Z'] / 100 - z) > .4: continue
+            if not o['ActorClass'].endswith(('Door', 'Gate')) or abs(t['Z'] / 100 - z) > .4: continue
             q = o['Transform']['Rotation']; yaw = 2 * math.atan2(q['Z'], q['W']); c, s = math.cos(yaw), math.sin(yaw); x, y, w = t['X'] / 100, t['Y'] / 100, float(p.get('Width', 90)) / 100; way = self.leaf.get(id); swing = p.get('Kind', 'Swing') in ('Swing', 'Double')
             if way is None and p.get('State') in ('Broken', 'Open'): continue
             if way is None: ends = [((-w / 2) * -s, (-w / 2) * c, (w / 2) * -s, (w / 2) * c)]
@@ -114,10 +114,13 @@ class Script:
         self.go(x - c * side * through, y - s * side * through, self.pos[2] if z is None else z)
 
     # -- outside
-    def street(self, x, y, run=False, pad=.55, area=None):
+    def street(self, x, y, run=False, pad=.55, area=None, road=False):
         if area: self.out = AREAS.setdefault(area, None) or AREAS.__setitem__(area, outside(*area)) or AREAS[area]
         if self.out is None or not area and self.out[5] != NEAR: self.out = AREAS.get(NEAR) or outside(*NEAR); AREAS[NEAR] = self.out
-        ok, near, ox, oy, st, _ = self.out; at = lambda x, y: (int((y - oy) / st), int((x - ox) / st)); a, b = snap(ok, at(*self.pos[:2]), 8), snap(ok, at(x, y), 8); assert a and b, ('no place', self.pos, x, y)
+        ok, near, ox, oy, st, _ = self.out
+        if road:          # only over the carriageway
+            Y, X = np.mgrid[:ok.shape[0], :ok.shape[1]]; ok = ok & ((ENV.ground[((oy + (Y + .5) * st - Y0) / PITCH).astype(int), ((ox + (X + .5) * st - X0) / PITCH).astype(int)] & 0x1000) > 0)
+        at = lambda x, y: (int((y - oy) / st), int((x - ox) / st)); a, b = snap(ok, at(*self.pos[:2]), 8), snap(ok, at(x, y), 8); assert a and b, ('no place', self.pos, x, y)
         way = astar(ok, 1 + 3 / np.maximum(near, .5), a, b); assert way, 'no way outside to (%.1f, %.1f) from %s' % (x, y, self.pos)
         if run: self.add('run')
         pts = straight(ok, way)
@@ -145,7 +148,7 @@ def outside(x0, y0, x1, y1, st):
             if not d['hulls']: continue
             g = top(p[0], p[1]); lo, hi = p[2] + d['min'][2] * s[2] - g, p[2] + d['max'][2] * s[2] - g
             if fl & 8 and hi < .3 or hi < .3 or lo > 1.9: continue
-            fill(L.footprint(n, p[0], p[1], r[1], s))
+            fill(L.footprint(n, p[0], p[1], r[1], s, st * .45))   # a fence is thinner than a square of the grid
     import world2
     for z in world2.CITY.clear: fill(Box(0, 0, 0, 0)) if 0 else None
     (i0, j0), (i1, j1) = cell_of(x0, y0), cell_of(x1, y1)

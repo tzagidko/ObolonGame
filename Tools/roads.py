@@ -36,6 +36,7 @@ STEP, NEAR, NEAR_D, TURN = 3.0, 1.5, 12.0, math.radians(5)
 FLAT = 12.0                                                  # sidewalks and markings: longest straight piece
 UV_RUN = 78.            # metres of road per UV.x restart: 30 x 2.6 m patches, 13 x 6 m dashes
 DECK, PARAPET = 1.1, .85
+EDGE = 'ece9d8fe'          # an edge line: road_surface.py keeps it only beside a real edge
 LINE, ZEBRA, CURB, PAVE, SIDE = 'ece9d8', 'f2e7c8', 'e2d9be', 'dbbf90', '9a9c96'
 UP, DOWN = (0., 0., 1.), (0., 0., -1.)
 DEBUG = None        # set to a list to collect the outlines of junctions that fall back to the union shape
@@ -43,7 +44,7 @@ DEBUG = None        # set to a list to collect the outlines of junctions that fa
 
 def klass(t): return 'main' if t['kind'] in MAIN else 'track' if t['kind'] == 'track' else 'other'
 def key(p): return (round(p[0], 2), round(p[1], 2))
-def c4(h, a=255): return bytes.fromhex(h) + bytes((a,))
+def c4(h, a=255): return bytes.fromhex(h[:6]) + bytes((int(h[6:8], 16) if len(h) == 8 else a,))
 
 
 def unit(x, y):
@@ -203,11 +204,69 @@ class Chain:
         s.rows = None
 
 
-GROUND = []   # ground-level carriageway polygons, filled by build()
+RAMP = 80.    # metres of road over which a bridge approach comes down to the ground (5.5 %)
 
 
-def build(C, Z, emit, block, count):
-    """Draw the road network through emit(slot, V, UV, colours, triangles, facing). Returns the fixes list."""
+def ramps(chains, deg, count):
+    """Heights of the approaches to bridges. The deck keeps its height, a road under a bridge and everything RAMP metres away stay on the
+    ground, and in between every road and node takes the height that makes the slopes even (a solution without dips and humps of its own).
+    prepare.py only counts metres to the nearest bridge, which makes a pit between two bridges that stand close together."""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.linalg import spsolve
+    from scipy.sparse.csgraph import dijkstra
+    decks = [(LineString([a, b]), t['width'] / 2, max(la, lb)) for ch in chains for a, b, la, lb, (t, _) in zip(ch.P, ch.P[1:], ch.lift, ch.lift[1:], ch.seg) if t['bridge'] and math.dist(a, b) > .02]
+    if not decks: return
+    tree = sh.STRtree([d[0] for d in decks]); near = [ch for ch in chains if len(tree.query(LineString(ch.P), 'dwithin', 130))]
+    for ch in near:
+        P, L, S = [ch.P[0]], [ch.lift[0]], []
+        for k, sg in enumerate(ch.seg):
+            m = max(1, math.ceil(math.dist(ch.P[k], ch.P[k + 1]) / 6.))
+            for q in range(1, m + 1):
+                f = q / m; P.append(ch.P[k + 1] if q == m else tuple(ch.P[k][a] + f * (ch.P[k + 1][a] - ch.P[k][a]) for a in (0, 1))); L.append(ch.lift[k] + f * (ch.lift[k + 1] - ch.lift[k])); S.append(sg)
+        ch.P, ch.lift, ch.seg = P, L, S; ch.c = lengths(P); ch.L = ch.c[-1]
+    name = {}; at = []; edge = []; fixed = {}
+    for ci, ch in enumerate(near):
+        ids = []; n = len(ch.P)
+        for k, p in enumerate(ch.P):
+            q = key(p) if k in (0, n - 1) else (ci, k); ids.append(name.setdefault(q, len(name)))
+            if ids[-1] == len(at): at.append(p)
+        at_ = ids; ch.ids = ids
+        for k, (t, _) in enumerate(ch.seg):
+            d = max(math.dist(ch.P[k], ch.P[k + 1]), .01); edge.append((ids[k], ids[k + 1], d, 3. if klass(t) == 'main' else 1.))
+            if t['bridge']:
+                for i in (ids[k], ids[k + 1]): fixed[i] = 4.4
+    # two carriageways side by side climb together
+    from scipy.spatial import cKDTree
+    inner = [(ci, k) for ci, ch in enumerate(near) for k in range(1, len(ch.P) - 1) if max(ch.lift[k], .01) > .05]
+    if inner:
+        Q = np.array([near[c].P[k][:2] for c, k in inner]); D = np.array([unit(near[c].P[k + 1][0] - near[c].P[k - 1][0], near[c].P[k + 1][1] - near[c].P[k - 1][1]) for c, k in inner]); W = np.array([near[c].seg[k][0]['width'] / 2 for c, k in inner]); lf = np.array([near[c].lift[k] for c, k in inner]); ids_ = np.array([near[c].ids[k] for c, k in inner])
+        for a, b in cKDTree(Q).query_pairs(9.):
+            if inner[a][0] == inner[b][0] or abs(D[a] @ D[b]) < .97 or abs(lf[a] - lf[b]) > 1.6 or math.dist(Q[a], Q[b]) > W[a] + W[b] + 1.6 or abs((Q[b] - Q[a]) @ D[a]) > 3.2: continue
+            edge.append((ids_[a], ids_[b], 1., 3.)); count['ramp_pairs'] += 1
+    pairs_from = len(edge) - count['ramp_pairs']
+    i, j, d, w = map(np.array, zip(*edge)); n = len(at); G = coo_matrix((np.r_[d, d][np.r_[np.arange(len(d)) < pairs_from, np.arange(len(d)) < pairs_from]], (np.r_[i[:pairs_from], j[:pairs_from]], np.r_[j[:pairs_from], i[:pairs_from]])), (n, n)).tocsr(); far = dijkstra(G, indices=[k for k in fixed], min_only=True)
+    for ch in near:
+        for k, p in enumerate(ch.P):
+            me = ch.ids[k]
+            if me in fixed: continue
+            half = ch.seg[min(k, len(ch.seg) - 1)][0]['width'] / 2
+            if ch.lift[k] < 1.2 or far[me] > 30:          # under a deck: on the ground
+                for q in tree.query(Point(p), 'dwithin', half + 6):
+                    if decks[int(q)][0].distance(Point(p)) < half + decks[int(q)][1] + 1.: fixed[me] = 0.; break
+            if far[me] >= RAMP: fixed[me] = 0.
+            elif k in (0, len(ch.P) - 1) and deg[key(p)] == 1: fixed.setdefault(me, ch.lift[k])
+    know = np.zeros(n, bool); val = np.zeros(n); ks = np.array(list(fixed)); know[ks] = True; val[ks] = [fixed[k] for k in fixed]
+    c = w / d; A = coo_matrix((np.r_[c, c, -c, -c], (np.r_[i, j, i, j], np.r_[i, j, j, i])), (n, n)).tocsr(); free = np.nonzero(~know)[0]
+    if len(free): val[free] = spsolve((A[free][:, free] + 1e-9 * __import__('scipy.sparse', fromlist=['eye']).eye(len(free))).tocsc(), -A[free][:, ks] @ val[ks])
+    for ch in near: ch.lift = [max(0., float(val[q])) if val[q] > .02 else 0. for q in ch.ids]
+    count['ramp_points'] = len(free); slope = np.abs(val[i] - val[j]) / d; count['ramp_slope_max_permille'] = round(1000 * float(slope[:pairs_from][d[:pairs_from] > 1].max()))
+
+
+GROUND = []   # ground-level carriageway in pieces, filled by road_surface.py
+
+
+def network(C, Z, count):
+    """Steps 1-5: road lines joined into chains, junction nodes, smoothed samples of every chain."""
     fixes = []
     rings = {u for u, t, g in raw()['features'] if t.get('junction') in ('roundabout', 'circular')}
     signals = [p.coords[0] for t, p in C if t['group'] == 'traffic_signals' and not t['outside']]
@@ -337,7 +396,7 @@ def build(C, Z, emit, block, count):
         chains.append(Chain(P, Lf, S, closed))
     for ch in chains: ch.ring = any(t['osm'] in rings for t, f in ch.seg)
     count['ring_chains'] = sum(ch.ring for ch in chains)
-    count['road_chains'] = len(chains)
+    count['road_chains'] = len(chains); ramps(chains, deg, count)
 
     # 4. Junctions: branches sorted by angle, curb-radius corners, trims.
     junctions = defaultdict(list)
@@ -420,7 +479,67 @@ def build(C, Z, emit, block, count):
         cols = [unfold([(x - ty * f * r, y + tx * f * r) for (x, y), (tx, ty), r in zip(Q, T, R)], T) for f in fr]
         ch.rows = dict(P=Q, T=T, N=[(-ty, tx) for tx, ty in T], S=[s0 + s for s in c], L=Lq, R=R, seg=segs, fr=fr, cols=cols,
                        Z=[[Z(*cols[j][k]) + ch.base + Lq[k] for j in range(len(fr))] for k in range(len(Q))])
+    through(chains, junctions, count)
     side_by_side(chains, Z, count)
+    return dict(fixes=fixes, lines=lines, chains=chains, junctions=junctions, signals=signals, crossings=crossings)
+
+
+def through(chains, junctions, count):
+    """A road that goes on through a junction keeps one width there: both ends move to the mean over 15 m."""
+    for B in junctions.values():
+        best = None
+        for i, b in enumerate(B):
+            for c in B[i + 1:]:
+                dot = b['u'][0] * c['u'][0] + b['u'][1] * c['u'][1]
+                if b['cl'] == c['cl'] and dot < -.9 and (best is None or dot < best[0]): best = (dot, b, c)
+        if not best: continue
+        ends = [(chains[b['ci']].rows, b['e']) for b in best[1:]]
+        if any(len(rw['P']) < 2 for rw, e in ends): continue
+        r = sum(rw['R'][0 if e == 0 else -1] for rw, e in ends) / 2
+        for rw, e in ends:
+            S, R = rw['S'], rw['R']; dr = r - R[0 if e == 0 else -1]
+            if abs(dr) < .02: continue
+            count['width_tapers'] += 1
+            for k in range(len(R)):
+                u = min(1., (S[k] - S[0] if e == 0 else S[-1] - S[k]) / min(15., S[-1] - S[0] + 1e-6)); R[k] += dr * (1 - u * u * (3 - 2 * u))
+            rw['cols'] = [unfold([(x - ty * f * q, y + tx * f * q) for (x, y), (tx, ty), q in zip(rw['P'], rw['T'], R)], rw['T']) for f in rw['fr']]
+
+
+def zebra_places(net, count):
+    """Pedestrian crossings: per chain the arc lengths, and those that lie inside a junction."""
+    chains, crossings = net['chains'], net['crossings']
+    # Zebra positions per chain (OSM crossing nodes within 1.8 m of a carriageway, not on bridges).
+    lines_s = [LineString(ch.rows['P']) if len(ch.rows['P']) > 1 else None for ch in chains]
+    raw_s = sh.STRtree([LineString(ch.P) for ch in chains])
+    zebras = defaultdict(list); jzebra = []
+    for p in crossings:
+        q = Point(p); best = None
+        for j in raw_s.query(q.buffer(2.5)):
+            j = int(j); ch = chains[j]
+            d = LineString(ch.P).distance(q)
+            if d <= 1.8 and (best is None or d < best[0]): best = (d, j)
+        if not best: continue
+        ch = chains[best[1]]
+        s_raw = LineString(ch.P).project(q)
+        seg = ch.seg[locate(ch.c, s_raw)[0]][0]
+        if seg['bridge']: continue
+        rw = ch.rows
+        if lines_s[best[1]] is not None and ch.trim[0] + 1.8 < s_raw < ch.L - ch.trim[1] - 1.8:
+            s = lines_s[best[1]].project(q) + rw['S'][0]
+            zebras[best[1]].append(s)
+        else:
+            e = 0 if s_raw < ch.L / 2 else 1
+            b = ch.node[e]
+            if b is None: continue
+            jzebra.append((p, b))
+    count['zebra'] = sum(len(v) for v in zebras.values()) + len(jzebra)
+    return zebras, jzebra, lines_s
+
+
+def structures(net, Z, emit, block, count):
+    """Bridges and the parts of ramps higher than LEVEL: strips with deck, sides, parapet and pillars, as in Stage 1.
+    chains holds only those parts; junctions only the nodes that high."""
+    fixes, chains, junctions = net['fixes'], net['chains'], net['high_nodes']
 
     # 6. Junction polygons (also gives the curb lines round the corners).
     corners = []; jpolys = []; jground = []
@@ -546,36 +665,11 @@ def build(C, Z, emit, block, count):
             corners.append((node, b, c, path, zat))
         jz[k] = zat
 
-    # 7. Zebra positions per chain (OSM crossing nodes within 1.8 m of a carriageway, not on bridges).
-    lines_s = [LineString(ch.rows['P']) if len(ch.rows['P']) > 1 else None for ch in chains]
-    raw_s = sh.STRtree([LineString(ch.P) for ch in chains])
-    zebras = defaultdict(list); jzebra = []
-    for p in crossings:
-        q = Point(p); best = None
-        for j in raw_s.query(q.buffer(2.5)):
-            j = int(j); ch = chains[j]
-            d = LineString(ch.P).distance(q)
-            if d <= 1.8 and (best is None or d < best[0]): best = (d, j)
-        if not best: continue
-        ch = chains[best[1]]
-        s_raw = LineString(ch.P).project(q)
-        seg = ch.seg[locate(ch.c, s_raw)[0]][0]
-        if seg['bridge']: continue
-        rw = ch.rows
-        if lines_s[best[1]] is not None and ch.trim[0] + 1.8 < s_raw < ch.L - ch.trim[1] - 1.8:
-            s = lines_s[best[1]].project(q) + rw['S'][0]
-            zebras[best[1]].append(s)
-        else:
-            e = 0 if s_raw < ch.L / 2 else 1
-            b = ch.node[e]
-            if b is None or ch.k[e] not in jz: continue
-            jzebra.append((p, b, jz[ch.k[e]]))
-    count['zebra'] = sum(len(v) for v in zebras.values()) + len(jzebra)
-
     # 8. Emit chains: asphalt, sidewalks or side faces, decks, markings.
+    lines_s = [LineString(ch.rows['P']) if len(ch.rows['P']) > 1 else None for ch in chains]
     pillars = sh.STRtree([g for g in lines_s if g is not None]) if any(g is not None for g in lines_s) else None
     idx_of = [i for i, g in enumerate(lines_s) if g is not None]
-    for ci, ch in enumerate(chains):
+    for ch in net['high']:
         rw = ch.rows
         n = len(rw['P'])
         if n < 2: continue
@@ -602,10 +696,6 @@ def build(C, Z, emit, block, count):
             count['tris_asphalt'] += emit(4, M.V, M.UV, M.C, M.T, M.F)
         # Curb heights: lowered at zebras.
         H = [CURB_H] * n
-        for s in zebras.get(ci, ()):
-            for k in range(n):
-                d = abs(rw['S'][k] - s)
-                if d < 2.4: H[k] = min(H[k], CURB_LOW + (CURB_H - CURB_LOW) * max(0., (d - 1.6) / .8))
         walk = [klass(t) == 'main' and not t['outside'] for t, f in rw['seg']]
         bridge = [t['bridge'] for t, f in rw['seg']]
         # Per side: 2 curb and sidewalk, 1 curb only (the gap to a carriageway alongside is too narrow for a
@@ -651,7 +741,7 @@ def build(C, Z, emit, block, count):
                     if pillars is not None:
                         for j in pillars.query(Point(x, y).buffer(16)):
                             other = chains[idx_of[int(j)]]
-                            if other is ch: continue
+                            if other is ch.whole: continue
                             d = lines_s[idx_of[int(j)]].distance(Point(x, y))
                             olift = value(other.rows['L'], [s2 - other.rows['S'][0] for s2 in other.rows['S']], lines_s[idx_of[int(j)]].project(Point(x, y)))
                             if olift < lift - 1 and d < max(other.rows['R']) + 1.4: clear = False; break
@@ -662,23 +752,10 @@ def build(C, Z, emit, block, count):
                 if not placed:
                     count['pillars_skipped'] += 1
                 s_next += 31
-        markings(emit, count, ch, ci, chains, zebras.get(ci, []), signals, Z)
     # 9. Corner sidewalks and side faces round junctions.
     # All asphalt (junctions and strips), so that no corner sidewalk is laid on a carriageway.
-    polys = jpolys + [g for g in (Polygon(ch.rows['cols'][0] + ch.rows['cols'][-1][::-1]).buffer(0) for ch in chains if len(ch.rows['P']) > 1) if not g.is_empty]
+    polys = jpolys + list(net['asphalt']) + [g for g in (Polygon(ch.rows['cols'][0] + ch.rows['cols'][-1][::-1]).buffer(0) for ch in net['high'] if len(ch.rows['P']) > 1) if not g.is_empty]
     atree = sh.STRtree(polys)
-    # Carriageway at ground level (lift under 1 m): Tools/build.py keeps street objects off it.
-    GROUND[:] = [g for g, low in zip(jpolys, jground) if low]
-    for ch in chains:
-        rw = ch.rows; n = len(rw['P']); k = 0
-        while k < n:
-            if rw['L'][k] >= 1.: k += 1; continue
-            k1 = k
-            while k1 + 1 < n and rw['L'][k1 + 1] < 1.: k1 += 1
-            if k1 > k:
-                g = Polygon(rw['cols'][0][k:k1 + 1] + rw['cols'][-1][k:k1 + 1][::-1]).buffer(0)
-                if not g.is_empty: GROUND.append(g)
-            k = k1 + 1
     for node, b, c, path, zat in corners:
         if b['out'] and c['out']: continue
         main = (b['cl'] == 'main' and not b['out']) or (c['cl'] == 'main' and not c['out'])
@@ -706,10 +783,7 @@ def build(C, Z, emit, block, count):
         kerb(emit, count, clean, O, ZR, [CURB_H] * len(clean), S, [False] * len(clean), lift, Z, True, T, face_only=True)
         reach = LineString(clean).buffer(CURB_W + WALK + .1)
         corner_walk(emit, count, clean, zat, Z, sh.union_all([polys[i] for i in atree.query(reach)]))
-    for p, b, zat in jzebra:
-        zebra_at(emit, p, b['u'], b['r'], lambda q: zat(q) + .03)
-    count['tris_roads'] = sum(v for k, v in count.items() if k.startswith('tris_'))
-    return fixes
+    return jpolys
 
 
 def stub(rw, e, length=15.):
@@ -775,7 +849,7 @@ def side_by_side(chains, Z, count):
         rw['free'] = [[99.] * n, [99.] * n]
         if n < 2: continue
         near = [ids[j] for j in tree.query(lines[ci].buffer(max(rw['R']) + maxR + 4)) if ids[j] != ci]
-        if not near: continue
+        if not near or (n and lengths(rw['P'])[-1] < 25 and not rw['seg'][0][0]['bridge']): continue           # a short link keeps its width
         cap = [1e9] * n
         for k in range(n):
             p = rw['P'][k]; N = rw['N'][k]; T = rw['T'][k]; Rs = rw['R'][k]
@@ -794,7 +868,7 @@ def side_by_side(chains, Z, count):
                 Ro = value(o['R'], cum[j], s)
                 side = 1 if (q[0] - p[0]) * N[0] + (q[1] - p[1]) * N[1] > 0 else 0
                 if d < Rs + Ro + .06:
-                    cap[k] = min(cap[k], (d - .06) * Rs / (Rs + Ro))
+                    cap[k] = min(cap[k], max((d - .06) * Rs / (Rs + Ro), 0. if rw['seg'][k][0]['bridge'] else .62 * Rs))      # on the ground one outline joins what still overlaps
                     count['side_by_side_samples'] += 1
                 rs, ro = min(Rs, (d - .06) * Rs / (Rs + Ro)), min(Ro, (d - .06) * Ro / (Rs + Ro))
                 rw['free'][side][k] = min(rw['free'][side][k], d - rs - ro)
@@ -1109,28 +1183,29 @@ def markings(emit, count, ch, ci, chains, zebras, signals, Z):
                 if g1 < x1: nxt.append((g1, x1))
             out = nxt
         return out
-    def line(a, b, f, w, dash):
+    def line(a, b, f, w, dash, col=LINE):
         for x0, x1 in open_parts(a, b):
             if dash:
                 j = math.floor(x0 / 6)
                 while j * 6 < x1:
                     d0, d1 = max(x0, j * 6), min(x1, j * 6 + 2.42)
-                    if d1 > d0: band(M, rw, ch.base, d0, d1, lambda r: f(r) - w / 2, lambda r: f(r) + w / 2, .015, LINE, Z)
+                    if d1 > d0: band(M, rw, ch.base, d0, d1, lambda r: f(r) - w / 2, lambda r: f(r) + w / 2, .015, col, Z)
                     j += 1
             else:
-                band(M, rw, ch.base, x0, x1, lambda r: f(r) - w / 2, lambda r: f(r) + w / 2, .015, LINE, Z)
+                band(M, rw, ch.base, x0, x1, lambda r: f(r) - w / 2, lambda r: f(r) + w / 2, .015, col, Z)
+    tiny = S[-1] - S[0] < 9 and ch.node[0] is not None and ch.node[1] is not None      # a stub between two junctions
     flags = [(klass(t) == 'main' and not t['outside'], int(t.get('lanes') or 1),
               t['oneway'] in ('yes', '1', 'true', '-1')) for t, f in rw['seg']]
     for k0, k1, spec in runs(flags):
         main, lanes, oneway = spec
-        if not main: continue
+        if not main or tiny: continue
         a, b = S[k0], S[k1]
         lanes = max(1, min(6, lanes))
         r_mid = sorted(rw['R'][k0:k1 + 1])[(k1 - k0) // 2]
         if ch.ring:
-            for side in (-1, 1): line(a, b, lambda r, side=side: side * (r - .3), .12, False)
+            for side in (-1, 1): line(a, b, lambda r, side=side: side * (r - .3), .12, False, EDGE)
         elif r_mid >= 3.0:
-            for side in (-1, 1): line(a, b, lambda r, side=side: side * (r - .3), .1, False)
+            for side in (-1, 1): line(a, b, lambda r, side=side: side * (r - .3), .1, False, EDGE)
         for i in range(1, lanes):
             f = 2 * i / lanes - 1
             centre = not oneway and not ch.ring and 2 * i == lanes
@@ -1140,7 +1215,7 @@ def markings(emit, count, ch, ci, chains, zebras, signals, Z):
         for side, fs in ((0, -1), (1, 1)):
             free = rw['free'][side]
             for m0, m1, touch in runs([free[k] < .3 for k in range(k0, k1 + 1)]):
-                if touch and S[k0 + m1] - S[k0 + m0] > 2:
+                if touch and S[k0 + m1] - S[k0 + m0] > 8:
                     line(S[k0 + m0], S[k0 + m1], lambda r, fs=fs: fs * (r - .16), .12, False)
                     count['double_line_m'] += S[k0 + m1] - S[k0 + m0]
     # Stop lines before signalised junctions and zebras near the end, give-way lines at roundabout entries.

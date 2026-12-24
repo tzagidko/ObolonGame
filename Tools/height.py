@@ -71,7 +71,7 @@ for t,p in C:
         waterbit[cut]=0;h[cut]+=2.2
 enc=(np.rint(h*100)+512).clip(0,4095).astype('<u2')
 for bitmask,flag in [(rb,4096),(walls,8192),(waterbit,16384),(1-aoi,32768)]:enc[bitmask>0]|=flag
-enc.tofile(OUT/'Runtime'/'Ground.bin')
+np.savez_compressed(G/'GroundBase.npz',grid=enc)          # Tools/build.py makes Runtime/Ground.bin of it
 np.save(G/'RoadMask.npy',rb.astype('uint8'))
 info=dict(x0=X0,y0=Y0,metres_per_quad=STEP,ue_scale_xyz=[150,150,100],xy_scale=XY,terrain_relief=XY,z_reference='relative to DSM water sample at 90.5 m. Bathymetry is synthetic.',min_max_m=[float(terrain.min()),float(terrain.max())],cop_median=float(np.median(cop)),srtm_median=float(np.median(srt)),median_abs_delta_m=float(np.median(abs(srt-cop))),ground_pitch=pitch,ground_side=m)
 put(G/'Relief.json',info,True)

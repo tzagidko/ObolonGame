@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "ObolonFx.generated.h"
@@ -21,7 +21,9 @@ public:
     /** Искры, след и (по желанию) звук удара. bTarget — попали в цель, а не в стену. */
     void Impact(const FHitResult& Hit, bool bTarget, bool bSound);
     /** Звук в точке мира. Затихает с расстоянием, высота тона чуть меняется. */
-    void Play(USoundBase* Sound, FVector At, float Volume);
+    void Play(USoundBase* Sound, FVector At, float Volume, bool bNear = false);
+    /** Затухание звуков от предметов: слышно метров на двадцать. */
+    USoundAttenuation* GetNear() const { return Near; }
 
     int32 NumBits() const { return Bits.Num(); }
     int32 NumMarks() const { return Marks.Num(); }
@@ -45,6 +47,7 @@ private:
     UPROPERTY() TObjectPtr<UMaterialInterface> Hole;
     UPROPERTY() TObjectPtr<USoundBase> ImpactSound;
     UPROPERTY() TObjectPtr<USoundAttenuation> Falloff;
+    UPROPERTY() TObjectPtr<USoundAttenuation> Near;
     TArray<FBit> Bits;
     TArray<TWeakObjectPtr<UDecalComponent>> Marks;
 };

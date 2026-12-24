@@ -131,6 +131,65 @@
   }
  },
  {
+  "ObjectId": "P9.StairsA.Board",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonNotice",
+  "InteriorId": "P9.StairsA",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Decorations/SM_Deco_NoticeBoard",
+   "Name": "Дошка оголошень",
+   "Type": "Read",
+   "Text": "Шановні мешканці!|Ліфт не працює. Дах — через останній поверх.|У підвал без ліхтаря не ходити."
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.712677,
+    "W": 0.701492
+   },
+   "Translation": {
+    "X": -3596.1,
+    "Y": 7587.9,
+    "Z": 674.0
+   },
+   "Scale3D": {
+    "X": 0.9,
+    "Y": 0.9,
+    "Z": 0.9
+   }
+  }
+ },
+ {
+  "ObjectId": "P9.StairsA.Mail",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonNotice",
+  "InteriorId": "P9.StairsA",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Decorations/SM_Deco_Mailboxes",
+   "Name": "Поштові скриньки",
+   "Text": "Квитанції за воду, листівка з рекламою піци|і ключ, що ні до чого не підходить."
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.712677,
+    "W": 0.701492
+   },
+   "Translation": {
+    "X": -3416.1,
+    "Y": 7590.7,
+    "Z": 524.0
+   },
+   "Scale3D": {
+    "X": 1.0,
+    "Y": 1.0,
+    "Z": 0.92
+   }
+  }
+ },
+ {
   "ObjectId": "P9.StairsB.Door.Entry",
   "Category": "Interactable",
   "ActorClass": "/Script/Obolon.ObolonDoor",
@@ -260,6 +319,36 @@
     "X": 1,
     "Y": 1,
     "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "P9.StairsB.Board",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonNotice",
+  "InteriorId": "P9.StairsB",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Decorations/SM_Deco_NoticeBoard",
+   "Name": "Дошка оголошень",
+   "Type": "Read",
+   "Text": "Під’їзд Б.|Вихід на дах зачинено зсередини.|Обходьте через сусідній під’їзд."
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.712677,
+    "W": 0.701492
+   },
+   "Translation": {
+    "X": -3667.8,
+    "Y": 12118.1,
+    "Z": 674.0
+   },
+   "Scale3D": {
+    "X": 0.9,
+    "Y": 0.9,
+    "Z": 0.9
    }
   }
  },
@@ -704,6 +793,196 @@
     "X": 1,
     "Y": 1,
     "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "P9.Flat18.Switch.Living",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonSwitch",
+  "InteriorId": "P9.Flat18",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Electrical/SM_Elec_WallSwitch",
+   "Handle": "/Game/Obolon/Interiors/Electrical/SM_Elec_WallKey",
+   "HandleAt": "1.2 0 0",
+   "HandleTurn": "16 0 0",
+   "Name": "Світло у вітальні",
+   "Verb": "Включить свет|Выключить свет",
+   "On": "1"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.701492,
+    "W": -0.712677
+   },
+   "Translation": {
+    "X": -3546.5,
+    "Y": 7295.4,
+    "Z": 1828.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "P9.Flat18.Switch.Kitchen",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonSwitch",
+  "InteriorId": "P9.Flat18",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Electrical/SM_Elec_WallSwitch",
+   "Handle": "/Game/Obolon/Interiors/Electrical/SM_Elec_WallKey",
+   "HandleAt": "1.2 0 0",
+   "HandleTurn": "16 0 0",
+   "Name": "Світло",
+   "Verb": "Включить свет|Выключить свет",
+   "On": "1"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.999969,
+    "W": -0.007909
+   },
+   "Translation": {
+    "X": -3519.8,
+    "Y": 7432.0,
+    "Z": 1828.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "P9.Flat18.Rest",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonRestPoint",
+  "InteriorId": "P9.Flat18",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Furniture/Residential/SM_Furn_Bed_Double",
+   "Name": "Двоспальне ліжко",
+   "Heal": "25"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.007909,
+    "W": 0.999969
+   },
+   "Translation": {
+    "X": -3408.0,
+    "Y": 6920.8,
+    "Z": 1724.0
+   },
+   "Scale3D": {
+    "X": 1.0,
+    "Y": 1.0,
+    "Z": 1.0
+   }
+  }
+ },
+ {
+  "ObjectId": "P9.Flat18.Radio",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonDevice",
+  "InteriorId": "P9.Flat18",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Appliances/SM_App_Radio",
+   "Name": "Радіоприймач",
+   "Use": "1",
+   "On": "0",
+   "Sound": "RadioNoise"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.007909,
+    "W": 0.999969
+   },
+   "Translation": {
+    "X": -3411.4,
+    "Y": 7136.6,
+    "Z": 1809.0
+   },
+   "Scale3D": {
+    "X": 1.0,
+    "Y": 1.0,
+    "Z": 1.0
+   }
+  }
+ },
+ {
+  "ObjectId": "P9.Flat18.Lamp",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonDevice",
+  "InteriorId": "P9.Flat18",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Lighting/SM_Light_FloorLamp",
+   "Name": "Торшер",
+   "Use": "1",
+   "On": "1",
+   "Glow": "1",
+   "LightAt": "0 0 150",
+   "Light": "0.9",
+   "Radius": "296",
+   "Color": "def3ff"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.701492,
+    "W": -0.712677
+   },
+   "Translation": {
+    "X": -3450.6,
+    "Y": 7275.6,
+    "Z": 1724.0
+   },
+   "Scale3D": {
+    "X": 1.0,
+    "Y": 1.0,
+    "Z": 1.0
+   }
+  }
+ },
+ {
+  "ObjectId": "P9.Flat18.Clock",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonNotice",
+  "InteriorId": "P9.Flat18",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Decorations/SM_Deco_Clock",
+   "Name": "Настінний годинник",
+   "Text": "Стрілки стоять на 4:17."
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.701492,
+    "W": -0.712677
+   },
+   "Translation": {
+    "X": -3694.4,
+    "Y": 7291.8,
+    "Z": 1924.0
+   },
+   "Scale3D": {
+    "X": 1.0,
+    "Y": 1.0,
+    "Z": 1.0
    }
   }
  },
@@ -1868,6 +2147,94 @@
   }
  },
  {
+  "ObjectId": "RES.Lobby.Board",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonNotice",
+  "InteriorId": "RES.Lobby",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Decorations/SM_Deco_NoticeBoard",
+   "Name": "Дошка оголошень",
+   "Type": "Read",
+   "Text": "ОСББ «Оболонь Резиденс»|Воду вмикають з 19:00 до 20:00.|Ключі від технічного поверху — у вартового."
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.707107,
+    "W": -0.707107
+   },
+   "Translation": {
+    "X": 4476.0,
+    "Y": -6682.5,
+    "Z": 605.0
+   },
+   "Scale3D": {
+    "X": 1.0,
+    "Y": 1.0,
+    "Z": 1.0
+   }
+  }
+ },
+ {
+  "ObjectId": "RES.Lobby.ATM",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonNotice",
+  "InteriorId": "RES.Lobby",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Furniture/Commercial/SM_Shop_ATM_Broken",
+   "Name": "Розбитий банкомат",
+   "Text": "Його відкрили давно й без ключа."
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.707107,
+    "W": 0.707107
+   },
+   "Translation": {
+    "X": 3851.3,
+    "Y": -7767.5,
+    "Z": 455.0
+   },
+   "Scale3D": {
+    "X": 1.0,
+    "Y": 1.0,
+    "Z": 1.0
+   }
+  }
+ },
+ {
+  "ObjectId": "RES.Lobby.Notice.Generator",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonNotice",
+  "InteriorId": "RES.Lobby",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Electrical/SM_Elec_Generator",
+   "Name": "Переносний генератор",
+   "Text": "Тросик стартера обірваний."
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.649727,
+    "W": 0.760167
+   },
+   "Translation": {
+    "X": 4445.0,
+    "Y": -8435.0,
+    "Z": 455.0
+   },
+   "Scale3D": {
+    "X": 1.0,
+    "Y": 1.0,
+    "Z": 1.0
+   }
+  }
+ },
+ {
   "ObjectId": "RES.Floor7.Door.Stairs",
   "Category": "Interactable",
   "ActorClass": "/Script/Obolon.ObolonDoor",
@@ -2488,6 +2855,126 @@
   }
  },
  {
+  "ObjectId": "RES.Flat71.Storage",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonStorage",
+  "InteriorId": "RES.Flat71",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Furniture/Industrial/SM_Store_Trunk",
+   "Name": "Домашня скриня",
+   "Lid": "/Game/Obolon/Interiors/Furniture/Industrial/SM_Store_Trunk_Lid",
+   "LidAt": "-31 0 50",
+   "LidMove": "0 0 0",
+   "LidTurn": "105 0 0"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.0,
+    "W": 1.0
+   },
+   "Translation": {
+    "X": 4648.5,
+    "Y": -7791.5,
+    "Z": 2255.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "RES.Flat71.Item.Medkit",
+  "Category": "Loot",
+  "ActorClass": "/Script/Obolon.ObolonPickup",
+  "InteriorId": "RES.Flat71",
+  "Params": {
+   "Item": "Medkit",
+   "Count": "1",
+   "Mesh": "/Game/Obolon/Interiors/Decorations/SM_Item_Medkit"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.919822,
+    "W": 0.392336
+   },
+   "Translation": {
+    "X": 4491.8,
+    "Y": -8062.2,
+    "Z": 2255.5
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "RES.Flat71.Item.Coupon",
+  "Category": "Loot",
+  "ActorClass": "/Script/Obolon.ObolonPickup",
+  "InteriorId": "RES.Flat71",
+  "Params": {
+   "Item": "Coupon",
+   "Count": "5",
+   "Mesh": "/Game/Obolon/Interiors/Decorations/SM_Item_Coupon"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.772758,
+    "W": 0.634701
+   },
+   "Translation": {
+    "X": 4681.6,
+    "Y": -8898.0,
+    "Z": 2255.5
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "RES.Flat71.PC",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonNotice",
+  "InteriorId": "RES.Flat71",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Appliances/SM_App_PC_Old",
+   "Name": "Комп’ютер",
+   "Type": "Use",
+   "Text": "Не вмикається. На рамці записка: «Код від сейфа не міняти!»"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.707107,
+    "W": -0.707107
+   },
+   "Translation": {
+    "X": 4523.0,
+    "Y": -8622.5,
+    "Z": 2330.0
+   },
+   "Scale3D": {
+    "X": 1.0,
+    "Y": 1.0,
+    "Z": 1.0
+   }
+  }
+ },
+ {
   "ObjectId": "RES.Flat72.Door.Entry",
   "Category": "Interactable",
   "ActorClass": "/Script/Obolon.ObolonDoor",
@@ -3029,6 +3516,237 @@
   }
  },
  {
+  "ObjectId": "RES.Flat72.Switch.Living",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonSwitch",
+  "InteriorId": "RES.Flat72",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Electrical/SM_Elec_WallSwitch",
+   "Handle": "/Game/Obolon/Interiors/Electrical/SM_Elec_WallKey",
+   "HandleAt": "1.2 0 0",
+   "HandleTurn": "16 0 0",
+   "Name": "Світло у вітальні",
+   "Verb": "Включить свет|Выключить свет",
+   "On": "1",
+   "Power": "RES.Switch.Main"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.707107,
+    "W": 0.707107
+   },
+   "Translation": {
+    "X": 4290.0,
+    "Y": -7078.8,
+    "Z": 2359.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "RES.Flat72.Switch.Second",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonSwitch",
+  "InteriorId": "RES.Flat72",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Electrical/SM_Elec_WallSwitch",
+   "Handle": "/Game/Obolon/Interiors/Electrical/SM_Elec_WallKey",
+   "HandleAt": "1.2 0 0",
+   "HandleTurn": "16 0 0",
+   "Name": "Світло",
+   "Verb": "Включить свет|Выключить свет",
+   "On": "1",
+   "Power": "RES.Switch.Main"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 1.0,
+    "W": 0.0
+   },
+   "Translation": {
+    "X": 4143.8,
+    "Y": -7155.0,
+    "Z": 2359.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "RES.Flat72.TV",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonDevice",
+  "InteriorId": "RES.Flat72",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Appliances/SM_App_TV_Flat",
+   "Name": "Телевізор",
+   "Use": "1",
+   "On": "0",
+   "Glow": "1",
+   "Sound": "RadioNoise",
+   "Power": "RES.Switch.Main",
+   "Light": "1.6",
+   "Radius": "350",
+   "Color": "9fc4ff",
+   "LightAt": "30 0 35"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 1.0,
+    "W": 0.0
+   },
+   "Translation": {
+    "X": 4292.5,
+    "Y": -6915.1,
+    "Z": 2310.0
+   },
+   "Scale3D": {
+    "X": 1.0,
+    "Y": 1.0,
+    "Z": 1.0
+   }
+  }
+ },
+ {
+  "ObjectId": "RES.Flat72.Radio",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonDevice",
+  "InteriorId": "RES.Flat72",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Appliances/SM_App_Radio",
+   "Name": "Радіоприймач",
+   "Use": "1",
+   "On": "0",
+   "Sound": "RadioNoise"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.707107,
+    "W": 0.707107
+   },
+   "Translation": {
+    "X": 4626.3,
+    "Y": -7077.5,
+    "Z": 2340.0
+   },
+   "Scale3D": {
+    "X": 1.0,
+    "Y": 1.0,
+    "Z": 1.0
+   }
+  }
+ },
+ {
+  "ObjectId": "RES.Flat72.Rest",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonRestPoint",
+  "InteriorId": "RES.Flat72",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Furniture/Residential/SM_Furn_Bed_Single",
+   "Name": "Ліжко",
+   "Heal": "25"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 1.0,
+    "W": 0.0
+   },
+   "Translation": {
+    "X": 4842.5,
+    "Y": -6761.0,
+    "Z": 2255.0
+   },
+   "Scale3D": {
+    "X": 1.0,
+    "Y": 1.0,
+    "Z": 1.0
+   }
+  }
+ },
+ {
+  "ObjectId": "RES.Flat72.Lamp",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonDevice",
+  "InteriorId": "RES.Flat72",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Lighting/SM_Light_FloorLamp",
+   "Name": "Торшер",
+   "Use": "1",
+   "On": "1",
+   "Glow": "1",
+   "LightAt": "0 0 150",
+   "Power": "RES.Switch.Main",
+   "Light": "2.4",
+   "Radius": "600",
+   "Color": "ffe6c2"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.707107,
+    "W": -0.707107
+   },
+   "Translation": {
+    "X": 3898.8,
+    "Y": -6726.5,
+    "Z": 2255.0
+   },
+   "Scale3D": {
+    "X": 1.0,
+    "Y": 1.0,
+    "Z": 1.0
+   }
+  }
+ },
+ {
+  "ObjectId": "RES.Flat72.Sink",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonNotice",
+  "InteriorId": "RES.Flat72",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Furniture/Residential/SM_Kit_Sink",
+   "Name": "Кухонний кран",
+   "Type": "Use",
+   "Text": "Кран сичить, води немає."
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 1.0,
+    "W": 0.0
+   },
+   "Translation": {
+    "X": 4142.5,
+    "Y": -7343.4,
+    "Z": 2255.0
+   },
+   "Scale3D": {
+    "X": 1.0,
+    "Y": 1.0,
+    "Z": 1.0
+   }
+  }
+ },
+ {
   "ObjectId": "RES.Machine.Door",
   "Category": "Interactable",
   "ActorClass": "/Script/Obolon.ObolonDoor",
@@ -3248,6 +3966,35 @@
     "X": 1,
     "Y": 1,
     "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "RES.Roof.Rest",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonRestPoint",
+  "InteriorId": "RES.Roof",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Decorations/SM_Deco_Bedroll",
+   "Name": "Спальний мішок на даху",
+   "Heal": "10"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.087156,
+    "W": 0.996195
+   },
+   "Translation": {
+    "X": 5170.0,
+    "Y": -6815.0,
+    "Z": 7655.0
+   },
+   "Scale3D": {
+    "X": 1.0,
+    "Y": 1.0,
+    "Z": 1.0
    }
   }
  },
@@ -3612,6 +4359,37 @@
     "X": 1,
     "Y": 1,
     "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "PLZ.Mall.ATM",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonNotice",
+  "InteriorId": "PLZ.Mall",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Furniture/Commercial/SM_Shop_ATM",
+   "Name": "Банкомат",
+   "Type": "Use",
+   "Text": "Екран темний. Лоток для купюр порожній.",
+   "Sound": "Deny"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.707107,
+    "W": 0.707107
+   },
+   "Translation": {
+    "X": -3920.0,
+    "Y": -4505.0,
+    "Z": 460.0
+   },
+   "Scale3D": {
+    "X": 1.0,
+    "Y": 1.0,
+    "Z": 1.0
    }
   }
  },
@@ -4114,6 +4892,160 @@
     "X": -4840.0,
     "Y": -3260.0,
     "Z": 460.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "PLZ.Shops.Trade",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonTradePoint",
+  "InteriorId": "PLZ.Shops",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Furniture/Commercial/SM_Shop_Counter",
+   "Name": "Обмін: кав’ярня",
+   "ShopType": "General",
+   "Items": "Water:3 Canned:3 Coupon:20 Flashlight:1"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.707107,
+    "W": 0.707107
+   },
+   "Translation": {
+    "X": -2956.0,
+    "Y": -6314.5,
+    "Z": 460.0
+   },
+   "Scale3D": {
+    "X": 1.0,
+    "Y": 1.0,
+    "Z": 1.0
+   }
+  }
+ },
+ {
+  "ObjectId": "PLZ.Shops.TV",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonDevice",
+  "InteriorId": "PLZ.Shops",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Appliances/SM_App_TV_Flat",
+   "Name": "Телевізор на вітрині",
+   "Use": "1",
+   "On": "0",
+   "Glow": "1",
+   "Sound": "RadioNoise",
+   "Power": "PLZ.Switch.Main",
+   "Light": "1.6",
+   "Radius": "350",
+   "Color": "9fc4ff",
+   "LightAt": "30 0 35"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.707107,
+    "W": 0.707107
+   },
+   "Translation": {
+    "X": -4937.0,
+    "Y": -3472.5,
+    "Z": 580.0
+   },
+   "Scale3D": {
+    "X": 1.0,
+    "Y": 1.0,
+    "Z": 1.0
+   }
+  }
+ },
+ {
+  "ObjectId": "PLZ.Shops.Item.Medkit",
+  "Category": "Loot",
+  "ActorClass": "/Script/Obolon.ObolonPickup",
+  "InteriorId": "PLZ.Shops",
+  "Params": {
+   "Item": "Medkit",
+   "Count": "1",
+   "Mesh": "/Game/Obolon/Interiors/Decorations/SM_Item_Medkit"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.751665,
+    "W": 0.659545
+   },
+   "Translation": {
+    "X": -3067.8,
+    "Y": -5849.8,
+    "Z": 460.5
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "PLZ.Shops.Item.Board",
+  "Category": "Loot",
+  "ActorClass": "/Script/Obolon.ObolonPickup",
+  "InteriorId": "PLZ.Shops",
+  "Params": {
+   "Item": "Board",
+   "Count": "2",
+   "Mesh": "/Game/Obolon/Interiors/Decorations/SM_Item_Board"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.854012,
+    "W": 0.520254
+   },
+   "Translation": {
+    "X": -4629.9,
+    "Y": -3346.7,
+    "Z": 460.5
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "PLZ.Shops.Item.Wires",
+  "Category": "Loot",
+  "ActorClass": "/Script/Obolon.ObolonPickup",
+  "InteriorId": "PLZ.Shops",
+  "Params": {
+   "Item": "Wires",
+   "Count": "2",
+   "Mesh": "/Game/Obolon/Interiors/Decorations/SM_Item_Wires"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.885927,
+    "W": 0.463825
+   },
+   "Translation": {
+    "X": -4935.7,
+    "Y": -3078.3,
+    "Z": 460.5
    },
    "Scale3D": {
     "X": 1,
@@ -4684,9 +5616,15 @@
   "ActorClass": "/Script/Obolon.ObolonSwitch",
   "InteriorId": "PLZ.Service",
   "Params": {
-   "Mesh": "/Game/Obolon/Interiors/Electrical/SM_Elec_Switch",
-   "Name": "Рубильник",
-   "On": "0"
+   "Mesh": "/Game/Obolon/Interiors/Electrical/SM_Elec_PanelBox",
+   "Name": "Головний щит центру",
+   "On": "0",
+   "Handle": "/Game/Obolon/Interiors/Electrical/SM_Elec_PanelLever",
+   "HandleAt": "11 36 0",
+   "HandleTurn": "180 0 0",
+   "Type": "Panel",
+   "Lamp": "21 -20 37",
+   "Verb": "Включить питание торгового центра|Выключить питание торгового центра"
   },
   "Transform": {
    "Rotation": {
@@ -4986,6 +5924,246 @@
     "X": -5922.5,
     "Y": -4958.3,
     "Z": 460.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "PLZ.Service.Notice.Generator",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonNotice",
+  "InteriorId": "PLZ.Service",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Electrical/SM_Elec_Generator",
+   "Name": "Старий генератор",
+   "Text": "Бак сухий, свічки викручені.|Живлення центру йде через головний щит."
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.055328,
+    "W": 0.998468
+   },
+   "Translation": {
+    "X": -5367.5,
+    "Y": -4805.0,
+    "Z": 460.0
+   },
+   "Scale3D": {
+    "X": 1.0,
+    "Y": 1.0,
+    "Z": 1.0
+   }
+  }
+ },
+ {
+  "ObjectId": "PLZ.Service.Rest",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonRestPoint",
+  "InteriorId": "PLZ.Service",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Furniture/Residential/SM_Furn_Mattress",
+   "Name": "Матрац вартового",
+   "Heal": "12"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.707107,
+    "W": -0.707107
+   },
+   "Translation": {
+    "X": -5618.3,
+    "Y": -4467.5,
+    "Z": 460.0
+   },
+   "Scale3D": {
+    "X": 1.0,
+    "Y": 1.0,
+    "Z": 1.0
+   }
+  }
+ },
+ {
+  "ObjectId": "PLZ.Service.Rest.Sofa",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonRestPoint",
+  "InteriorId": "PLZ.Service",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Furniture/Residential/SM_Furn_Sofa_Old",
+   "Name": "Диван у кімнаті персоналу",
+   "Heal": "14"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 1.0,
+    "W": 0.0
+   },
+   "Translation": {
+    "X": -5567.5,
+    "Y": -5050.1,
+    "Z": 460.0
+   },
+   "Scale3D": {
+    "X": 1.0,
+    "Y": 1.0,
+    "Z": 1.0
+   }
+  }
+ },
+ {
+  "ObjectId": "PLZ.Service.Storage",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonStorage",
+  "InteriorId": "PLZ.Service",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Furniture/Industrial/SM_Store_Trunk",
+   "Name": "Скриня персоналу",
+   "Lid": "/Game/Obolon/Interiors/Furniture/Industrial/SM_Store_Trunk_Lid",
+   "LidAt": "-31 0 50",
+   "LidMove": "0 0 0",
+   "LidTurn": "105 0 0"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.0,
+    "W": 1.0
+   },
+   "Translation": {
+    "X": -6169.5,
+    "Y": -4081.9,
+    "Z": 460.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "PLZ.Service.Item.Coupon",
+  "Category": "Loot",
+  "ActorClass": "/Script/Obolon.ObolonPickup",
+  "InteriorId": "PLZ.Service",
+  "Params": {
+   "Item": "Coupon",
+   "Count": "8",
+   "Mesh": "/Game/Obolon/Interiors/Decorations/SM_Item_Coupon"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.997385,
+    "W": -0.072266
+   },
+   "Translation": {
+    "X": -5875.1,
+    "Y": -3967.6,
+    "Z": 460.5
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "PLZ.Service.Item.Canister",
+  "Category": "Loot",
+  "ActorClass": "/Script/Obolon.ObolonPickup",
+  "InteriorId": "PLZ.Service",
+  "Params": {
+   "Item": "Canister",
+   "Count": "1",
+   "Mesh": "/Game/Obolon/Interiors/Decorations/SM_Item_Canister"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.556983,
+    "W": 0.830524
+   },
+   "Translation": {
+    "X": -4529.9,
+    "Y": -6110.4,
+    "Z": 460.5
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "PLZ.Service.Item.Tape",
+  "Category": "Loot",
+  "ActorClass": "/Script/Obolon.ObolonPickup",
+  "InteriorId": "PLZ.Service",
+  "Params": {
+   "Item": "Tape",
+   "Count": "2",
+   "Mesh": "/Game/Obolon/Interiors/Decorations/SM_Item_Tape"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.965878,
+    "W": -0.258999
+   },
+   "Translation": {
+    "X": -4661.9,
+    "Y": -6678.3,
+    "Z": 460.5
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "PLZ.Service.Button.Gate",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonSwitch",
+  "InteriorId": "PLZ.Service",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Electrical/SM_Elec_ButtonBox",
+   "Handle": "/Game/Obolon/Interiors/Electrical/SM_Elec_ButtonCap",
+   "HandleAt": "8 0 -4.5",
+   "Type": "Button",
+   "Targets": "PLZ.Service.Door.Gate",
+   "Name": "Кнопка ролета складу",
+   "Verb": "Поднять рольставни|Опустить рольставни",
+   "Lamp": "8.8 0 7"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.707107,
+    "W": 0.707107
+   },
+   "Translation": {
+    "X": -4885.0,
+    "Y": -6385.6,
+    "Z": 585.0
    },
    "Scale3D": {
     "X": 1,
@@ -5345,6 +6523,70 @@
     "X": 1,
     "Y": 1,
     "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "PLZ.Upper.Switch.Director",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonSwitch",
+  "InteriorId": "PLZ.Upper",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Electrical/SM_Elec_WallSwitch",
+   "Handle": "/Game/Obolon/Interiors/Electrical/SM_Elec_WallKey",
+   "HandleAt": "1.2 0 0",
+   "HandleTurn": "16 0 0",
+   "Name": "Світло в кабінеті",
+   "Verb": "Включить свет|Выключить свет",
+   "On": "1",
+   "Power": "PLZ.Switch.Main"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.707107,
+    "W": -0.707107
+   },
+   "Translation": {
+    "X": -3395.0,
+    "Y": -5716.2,
+    "Z": 961.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "PLZ.Upper.PC",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonNotice",
+  "InteriorId": "PLZ.Upper",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Appliances/SM_App_PC_Old",
+   "Name": "Робочий комп’ютер",
+   "Type": "Use",
+   "Text": "Останній лист: «Завтра працюємо як завжди».|Далі екран гасне."
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.707107,
+    "W": 0.707107
+   },
+   "Translation": {
+    "X": -2923.0,
+    "Y": -5692.5,
+    "Z": 932.0
+   },
+   "Scale3D": {
+    "X": 1.0,
+    "Y": 1.0,
+    "Z": 1.0
    }
   }
  },
@@ -5861,6 +7103,262 @@
   }
  },
  {
+  "ObjectId": "MKT.Gate.South",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonGate",
+  "InteriorId": "None",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Architecture/Gates/SM_Gate_Leaf_Sheet",
+   "Kind": "SlideDouble",
+   "Width": "496",
+   "Height": "324",
+   "Name": "Південні ворота ринку",
+   "Power": "MKT.Switch.Main",
+   "Remote": "1"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.707107,
+    "W": 0.707107
+   },
+   "Translation": {
+    "X": -4612.5,
+    "Y": 4954.0,
+    "Z": 456.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "MKT.Button.In",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonSwitch",
+  "InteriorId": "MKT.Hall",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Electrical/SM_Elec_ButtonBox",
+   "Handle": "/Game/Obolon/Interiors/Electrical/SM_Elec_ButtonCap",
+   "HandleAt": "8 0 -4.5",
+   "Type": "Button",
+   "Targets": "MKT.Gate.South",
+   "Name": "Кнопка воріт",
+   "Verb": "Открыть ворота|Закрыть ворота",
+   "Lamp": "8.8 0 7",
+   "Power": "MKT.Switch.Main"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.707107,
+    "W": -0.707107
+   },
+   "Translation": {
+    "X": -4257.5,
+    "Y": 4900.0,
+    "Z": 581.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "MKT.Button.Out",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonSwitch",
+  "InteriorId": "None",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Electrical/SM_Elec_ButtonBox",
+   "Handle": "/Game/Obolon/Interiors/Electrical/SM_Elec_ButtonCap",
+   "HandleAt": "8 0 -4.5",
+   "Type": "Button",
+   "Targets": "MKT.Gate.South",
+   "Name": "Кнопка воріт",
+   "Verb": "Открыть ворота|Закрыть ворота",
+   "Lamp": "8.8 0 7",
+   "Power": "MKT.Switch.Main"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.707107,
+    "W": 0.707107
+   },
+   "Translation": {
+    "X": -4077.5,
+    "Y": 4940.0,
+    "Z": 581.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "MKT.Gate.Arch",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonGate",
+  "InteriorId": "None",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Architecture/Gates/SM_Gate_Leaf_Bars",
+   "Kind": "Double",
+   "Width": "590",
+   "Height": "210",
+   "Name": "Ворота ринку",
+   "State": "Open",
+   "Swing": "-1",
+   "Angle": "90",
+   "Hold": "0.6"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.0,
+    "W": 1.0
+   },
+   "Translation": {
+    "X": -3340.0,
+    "Y": 2680.0,
+    "Z": 424.5
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "MKT.Hall.Trade.Food",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonTradePoint",
+  "InteriorId": "MKT.Hall",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Locations/MinskaMarket/SM_Mkt_Scales",
+   "Name": "Обмін: продукти",
+   "ShopType": "Food",
+   "Items": "Water:4 Canned:5 Bandage:2"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.707107,
+    "W": -0.707107
+   },
+   "Translation": {
+    "X": -4246.0,
+    "Y": 2125.0,
+    "Z": 548.0
+   },
+   "Scale3D": {
+    "X": 1.0,
+    "Y": 1.0,
+    "Z": 1.0
+   }
+  }
+ },
+ {
+  "ObjectId": "MKT.Hall.Trade.Tools",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonTradePoint",
+  "InteriorId": "MKT.Hall",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Locations/MinskaMarket/SM_Mkt_Scales",
+   "Name": "Обмін: інструменти",
+   "ShopType": "Hardware",
+   "Items": "Tape:3 Wires:4 Battery:4 Tools:1"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.707107,
+    "W": 0.707107
+   },
+   "Translation": {
+    "X": -5811.0,
+    "Y": 3235.0,
+    "Z": 548.0
+   },
+   "Scale3D": {
+    "X": 1.0,
+    "Y": 1.0,
+    "Z": 1.0
+   }
+  }
+ },
+ {
+  "ObjectId": "MKT.Hall.Item.Coupon",
+  "Category": "Loot",
+  "ActorClass": "/Script/Obolon.ObolonPickup",
+  "InteriorId": "MKT.Hall",
+  "Params": {
+   "Item": "Coupon",
+   "Count": "6",
+   "Mesh": "/Game/Obolon/Interiors/Decorations/SM_Item_Coupon"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.114355,
+    "W": -0.99344
+   },
+   "Translation": {
+    "X": -5464.7,
+    "Y": 3796.9,
+    "Z": 456.5
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "MKT.Hall.Item.Board",
+  "Category": "Loot",
+  "ActorClass": "/Script/Obolon.ObolonPickup",
+  "InteriorId": "MKT.Hall",
+  "Params": {
+   "Item": "Board",
+   "Count": "1",
+   "Mesh": "/Game/Obolon/Interiors/Decorations/SM_Item_Board"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.966407,
+    "W": -0.257017
+   },
+   "Translation": {
+    "X": -6640.0,
+    "Y": 4090.0,
+    "Z": 456.5
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
   "ObjectId": "MKT.Store.Door.Store",
   "Category": "Interactable",
   "ActorClass": "/Script/Obolon.ObolonDoor",
@@ -6000,9 +7498,16 @@
   "ActorClass": "/Script/Obolon.ObolonSwitch",
   "InteriorId": "MKT.Store",
   "Params": {
-   "Mesh": "/Game/Obolon/Interiors/Electrical/SM_Elec_Switch",
-   "Name": "Рубильник ринку",
-   "On": "0"
+   "Mesh": "/Game/Obolon/Interiors/Electrical/SM_Elec_PanelBox",
+   "Name": "Щит ринку",
+   "On": "0",
+   "Handle": "/Game/Obolon/Interiors/Electrical/SM_Elec_PanelLever",
+   "HandleAt": "11 36 0",
+   "HandleTurn": "180 0 0",
+   "Type": "Panel",
+   "Lamp": "21 -20 37",
+   "Power": "MKT.Generator",
+   "Verb": "Включить освещение ряда|Выключить освещение ряда"
   },
   "Transform": {
    "Rotation": {
@@ -6377,6 +7882,290 @@
   }
  },
  {
+  "ObjectId": "MKT.Generator",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonGenerator",
+  "InteriorId": "MKT.Store",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Electrical/SM_Elec_Diesel",
+   "Name": "Генератор ринку",
+   "Fuel": "Canister",
+   "State": "Off",
+   "Lamp": "46 -62 104"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.0,
+    "W": 1.0
+   },
+   "Translation": {
+    "X": -6114.5,
+    "Y": 4619.0,
+    "Z": 456.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "MKT.Store.Item.Canister",
+  "Category": "Loot",
+  "ActorClass": "/Script/Obolon.ObolonPickup",
+  "InteriorId": "MKT.Store",
+  "Params": {
+   "Item": "Canister",
+   "Count": "1",
+   "Mesh": "/Game/Obolon/Interiors/Decorations/SM_Item_Canister"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.979831,
+    "W": 0.199829
+   },
+   "Translation": {
+    "X": -6201.0,
+    "Y": 4776.6,
+    "Z": 456.5
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "MKT.Store.Item.Wires",
+  "Category": "Loot",
+  "ActorClass": "/Script/Obolon.ObolonPickup",
+  "InteriorId": "MKT.Store",
+  "Params": {
+   "Item": "Wires",
+   "Count": "2",
+   "Mesh": "/Game/Obolon/Interiors/Decorations/SM_Item_Wires"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.989981,
+    "W": -0.141202
+   },
+   "Translation": {
+    "X": -6523.5,
+    "Y": 4826.7,
+    "Z": 456.5
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "MKT.Store.Storage",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonStorage",
+  "InteriorId": "MKT.Store",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Furniture/Industrial/SM_Store_Trunk",
+   "Name": "Скриня комірника",
+   "Lid": "/Game/Obolon/Interiors/Furniture/Industrial/SM_Store_Trunk_Lid",
+   "LidAt": "-31 0 50",
+   "LidMove": "0 0 0",
+   "LidTurn": "105 0 0"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.707107,
+    "W": -0.707107
+   },
+   "Translation": {
+    "X": -6451.2,
+    "Y": 4869.5,
+    "Z": 456.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "MKT.Store.Notice.Generator",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonNotice",
+  "InteriorId": "MKT.Store",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Electrical/SM_Elec_Generator",
+   "Name": "Малий генератор",
+   "Type": "Inspect",
+   "Text": "Обмотка згоріла, полагодити не вийде.|На стінці крейдою: «Великий стоїть на складі, пальне є».",
+   "Found": "0"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.749801,
+    "W": 0.661663
+   },
+   "Translation": {
+    "X": -5717.1,
+    "Y": 4234.8,
+    "Z": 456.0
+   },
+   "Scale3D": {
+    "X": 1.0,
+    "Y": 1.0,
+    "Z": 1.0
+   }
+  }
+ },
+ {
+  "ObjectId": "MKT.Store.Shutter.Section",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonGate",
+  "InteriorId": "MKT.Store",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Architecture/Doors/SM_Door_Shutter",
+   "Kind": "Shutter",
+   "Width": "240",
+   "Height": "250",
+   "Name": "Ролет закритої секції",
+   "Sound": "Shutter",
+   "Remote": "1",
+   "Speed": "0.7"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.0,
+    "W": 1.0
+   },
+   "Translation": {
+    "X": -4888.0,
+    "Y": 4370.0,
+    "Z": 456.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "MKT.Store.Button.Section",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonSwitch",
+  "InteriorId": "MKT.Store",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Electrical/SM_Elec_ButtonBox",
+   "Handle": "/Game/Obolon/Interiors/Electrical/SM_Elec_ButtonCap",
+   "HandleAt": "8 0 -4.5",
+   "Type": "Button",
+   "Targets": "MKT.Store.Shutter.Section",
+   "Name": "Кнопка ролета",
+   "Verb": "Поднять рольставни|Опустить рольставни",
+   "Lamp": "8.8 0 7",
+   "Power": "MKT.Switch.Main"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 1.0,
+    "W": 0.0
+   },
+   "Translation": {
+    "X": -4916.0,
+    "Y": 4530.0,
+    "Z": 581.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "MKT.Store.Fan",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonDevice",
+  "InteriorId": "MKT.Store",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Electrical/SM_Elec_FanFrame",
+   "Part": "/Game/Obolon/Interiors/Electrical/SM_Elec_FanBlades",
+   "PartAt": "10 0 0",
+   "Name": "Вентилятор",
+   "Power": "MKT.Switch.Main",
+   "Sound": "FanRun",
+   "Spin": "540",
+   "On": "1"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.0,
+    "W": 1.0
+   },
+   "Translation": {
+    "X": -5911.0,
+    "Y": 4420.0,
+    "Z": 686.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "MKT.Store.Rest",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonRestPoint",
+  "InteriorId": "MKT.Store",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Furniture/Residential/SM_Furn_Mattress",
+   "Name": "Матрац у схованці",
+   "Heal": "12"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 1.0,
+    "W": 0.0
+   },
+   "Translation": {
+    "X": -5657.5,
+    "Y": 4600.3,
+    "Z": 456.0
+   },
+   "Scale3D": {
+    "X": 1.0,
+    "Y": 1.0,
+    "Z": 1.0
+   }
+  }
+ },
+ {
   "ObjectId": "MKT.Upper.Box.Office",
   "Category": "Loot",
   "ActorClass": "/Script/Obolon.ObolonLootContainer",
@@ -6472,6 +8261,37 @@
   }
  },
  {
+  "ObjectId": "MKT.Upper.Radio",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonDevice",
+  "InteriorId": "MKT.Upper",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Appliances/SM_App_Radio",
+   "Name": "Радіоприймач",
+   "Use": "1",
+   "On": "0",
+   "Sound": "RadioNoise"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 1.0,
+    "W": 0.0
+   },
+   "Translation": {
+    "X": -5030.0,
+    "Y": 4530.0,
+    "Z": 846.0
+   },
+   "Scale3D": {
+    "X": 1.0,
+    "Y": 1.0,
+    "Z": 1.0
+   }
+  }
+ },
+ {
   "ObjectId": "MKT.Roof.Box.Crate",
   "Category": "Loot",
   "ActorClass": "/Script/Obolon.ObolonLootContainer",
@@ -6502,6 +8322,35 @@
     "X": 1,
     "Y": 1,
     "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "MKT.Roof.Rest",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonRestPoint",
+  "InteriorId": "MKT.Roof",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Decorations/SM_Deco_Bedroll",
+   "Name": "Спальний мішок",
+   "Heal": "10"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.0,
+    "W": 1.0
+   },
+   "Translation": {
+    "X": -5702.0,
+    "Y": 2680.0,
+    "Z": 1247.0
+   },
+   "Scale3D": {
+    "X": 1.0,
+    "Y": 1.0,
+    "Z": 1.0
    }
   }
  },
@@ -7335,6 +9184,39 @@
   }
  },
  {
+  "ObjectId": "BRK.Flat5.Box.Nightstand2",
+  "Category": "Loot",
+  "ActorClass": "/Script/Obolon.ObolonLootContainer",
+  "InteriorId": "BRK.Flat5",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Furniture/Residential/SM_Furn_NightstandBox",
+   "Lid": "/Game/Obolon/Interiors/Furniture/Residential/SM_Furn_NightstandBox_Lid",
+   "LidAt": "0 0 26",
+   "LidMove": "22 0 0",
+   "Table": "Clothes",
+   "Name": "Тумбочка",
+   "Sound": "Slide"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.707107,
+    "W": 0.707107
+   },
+   "Translation": {
+    "X": -4143.0,
+    "Y": -7238.5,
+    "Z": 786.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
   "ObjectId": "BRK.Flat5.Box.Safe",
   "Category": "Loot",
   "ActorClass": "/Script/Obolon.ObolonLootContainer",
@@ -7353,12 +9235,12 @@
    "Rotation": {
     "X": 0,
     "Y": 0,
-    "Z": 0.707107,
-    "W": -0.707107
+    "Z": 0.0,
+    "W": 1.0
    },
    "Translation": {
-    "X": -4565.0,
-    "Y": -6863.5,
+    "X": -4590.5,
+    "Y": -6984.0,
     "Z": 786.0
    },
    "Scale3D": {
@@ -7459,6 +9341,168 @@
     "X": -3855.5,
     "Y": -6887.5,
     "Z": 786.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "BRK.Flat5.Switch.Studio",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonSwitch",
+  "InteriorId": "BRK.Flat5",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Electrical/SM_Elec_WallSwitch",
+   "Handle": "/Game/Obolon/Interiors/Electrical/SM_Elec_WallKey",
+   "HandleAt": "1.2 0 0",
+   "HandleTurn": "16 0 0",
+   "Name": "Світло у вітальні",
+   "Verb": "Включить свет|Выключить свет",
+   "On": "1",
+   "Power": "BRK.Switch.Main"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.0,
+    "W": 1.0
+   },
+   "Translation": {
+    "X": -4351.8,
+    "Y": -7493.0,
+    "Z": 890.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "BRK.Flat5.Switch.Second",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonSwitch",
+  "InteriorId": "BRK.Flat5",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Electrical/SM_Elec_WallSwitch",
+   "Handle": "/Game/Obolon/Interiors/Electrical/SM_Elec_WallKey",
+   "HandleAt": "1.2 0 0",
+   "HandleTurn": "16 0 0",
+   "Name": "Світло",
+   "Verb": "Включить свет|Выключить свет",
+   "On": "1",
+   "Power": "BRK.Switch.Main"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.707107,
+    "W": 0.707107
+   },
+   "Translation": {
+    "X": -4425.0,
+    "Y": -7719.8,
+    "Z": 890.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "BRK.Flat5.Rest",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonRestPoint",
+  "InteriorId": "BRK.Flat5",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Furniture/Residential/SM_Furn_Bed_Double",
+   "Name": "Ліжко",
+   "Heal": "25"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.707107,
+    "W": 0.707107
+   },
+   "Translation": {
+    "X": -3945.0,
+    "Y": -7238.5,
+    "Z": 786.0
+   },
+   "Scale3D": {
+    "X": 1.0,
+    "Y": 1.0,
+    "Z": 1.0
+   }
+  }
+ },
+ {
+  "ObjectId": "BRK.Flat5.Lamp",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonDevice",
+  "InteriorId": "BRK.Flat5",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Lighting/SM_Light_FloorLamp",
+   "Name": "Торшер",
+   "Use": "1",
+   "On": "1",
+   "Glow": "1",
+   "LightAt": "0 0 150",
+   "Power": "BRK.Switch.Main",
+   "Light": "2.4",
+   "Radius": "600",
+   "Color": "ffe6c2"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 1.0,
+    "W": 0.0
+   },
+   "Translation": {
+    "X": -3875.5,
+    "Y": -7696.6,
+    "Z": 786.0
+   },
+   "Scale3D": {
+    "X": 1.0,
+    "Y": 1.0,
+    "Z": 1.0
+   }
+  }
+ },
+ {
+  "ObjectId": "BRK.Flat5.Item.Coupon",
+  "Category": "Loot",
+  "ActorClass": "/Script/Obolon.ObolonPickup",
+  "InteriorId": "BRK.Flat5",
+  "Params": {
+   "Item": "Coupon",
+   "Count": "4",
+   "Mesh": "/Game/Obolon/Interiors/Decorations/SM_Item_Coupon"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.791214,
+    "W": -0.61154
+   },
+   "Translation": {
+    "X": -4273.6,
+    "Y": -7077.2,
+    "Z": 786.5
    },
    "Scale3D": {
     "X": 1,
@@ -7960,6 +10004,39 @@
   }
  },
  {
+  "ObjectId": "BRN.Flat5.Box.Nightstand2",
+  "Category": "Loot",
+  "ActorClass": "/Script/Obolon.ObolonLootContainer",
+  "InteriorId": "BRN.Flat5",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Furniture/Residential/SM_Furn_NightstandBox",
+   "Lid": "/Game/Obolon/Interiors/Furniture/Residential/SM_Furn_NightstandBox_Lid",
+   "LidAt": "0 0 26",
+   "LidMove": "22 0 0",
+   "Table": "Flat",
+   "Name": "Тумбочка",
+   "Sound": "Slide"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 1.0,
+    "W": 0.0
+   },
+   "Translation": {
+    "X": -3057.5,
+    "Y": -11026.5,
+    "Z": 820.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
   "ObjectId": "BRN.Flat6.Door.Entry",
   "Category": "Interactable",
   "ActorClass": "/Script/Obolon.ObolonDoor",
@@ -8374,6 +10451,66 @@
     "X": 1,
     "Y": 1,
     "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "BRN.Flat6.Rest",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonRestPoint",
+  "InteriorId": "BRN.Flat6",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Furniture/Residential/SM_Furn_Bed_Single",
+   "Name": "Залізне ліжко",
+   "Heal": "18"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.707107,
+    "W": 0.707107
+   },
+   "Translation": {
+    "X": -3246.0,
+    "Y": -13422.5,
+    "Z": 820.0
+   },
+   "Scale3D": {
+    "X": 1.0,
+    "Y": 1.0,
+    "Z": 1.0
+   }
+  }
+ },
+ {
+  "ObjectId": "BRN.Flat6.Radio",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonDevice",
+  "InteriorId": "BRN.Flat6",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Appliances/SM_App_Radio",
+   "Name": "Радіоприймач",
+   "Use": "1",
+   "On": "0",
+   "Sound": "RadioNoise"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.701183,
+    "W": 0.712981
+   },
+   "Translation": {
+    "X": -3012.8,
+    "Y": -13242.4,
+    "Z": 895.0
+   },
+   "Scale3D": {
+    "X": 1.0,
+    "Y": 1.0,
+    "Z": 1.0
    }
   }
  },
@@ -9092,6 +11229,189 @@
   }
  },
  {
+  "ObjectId": "OFC.Floor.Switch.Hall",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonSwitch",
+  "InteriorId": "OFC.Floor",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Electrical/SM_Elec_WallSwitch",
+   "Handle": "/Game/Obolon/Interiors/Electrical/SM_Elec_WallKey",
+   "HandleAt": "1.2 0 0",
+   "HandleTurn": "16 0 0",
+   "Name": "Світло",
+   "Verb": "Включить свет|Выключить свет",
+   "On": "1"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.707107,
+    "W": -0.707107
+   },
+   "Translation": {
+    "X": -9500.0,
+    "Y": -4316.2,
+    "Z": 584.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "OFC.Floor.Switch.Rooms",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonSwitch",
+  "InteriorId": "OFC.Floor",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Electrical/SM_Elec_WallSwitch",
+   "Handle": "/Game/Obolon/Interiors/Electrical/SM_Elec_WallKey",
+   "HandleAt": "1.2 0 0",
+   "HandleTurn": "16 0 0",
+   "Name": "Світло",
+   "Verb": "Включить свет|Выключить свет",
+   "On": "1"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 1.0,
+    "W": 0.0
+   },
+   "Translation": {
+    "X": -9481.2,
+    "Y": -5520.0,
+    "Z": 584.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "OFC.Floor.Clock",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonNotice",
+  "InteriorId": "OFC.Floor",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Decorations/SM_Deco_Clock",
+   "Name": "Офісний годинник",
+   "Text": "Батарейка сіла о 9:02."
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.0,
+    "W": 1.0
+   },
+   "Translation": {
+    "X": -9295.5,
+    "Y": -4760.0,
+    "Z": 690.0
+   },
+   "Scale3D": {
+    "X": 1.0,
+    "Y": 1.0,
+    "Z": 1.0
+   }
+  }
+ },
+ {
+  "ObjectId": "OFC.Floor.PC",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonNotice",
+  "InteriorId": "OFC.Floor",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Appliances/SM_App_PC_Old",
+   "Name": "Комп’ютер",
+   "Type": "Use",
+   "Text": "Вентилятор гуде, екран мовчить."
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 1.0,
+    "W": 0.0
+   },
+   "Translation": {
+    "X": -8916.5,
+    "Y": -4795.0,
+    "Z": 555.0
+   },
+   "Scale3D": {
+    "X": 1.0,
+    "Y": 1.0,
+    "Z": 1.0
+   }
+  }
+ },
+ {
+  "ObjectId": "OFC.Floor.Item.Board",
+  "Category": "Loot",
+  "ActorClass": "/Script/Obolon.ObolonPickup",
+  "InteriorId": "OFC.Floor",
+  "Params": {
+   "Item": "Board",
+   "Count": "2",
+   "Mesh": "/Game/Obolon/Interiors/Decorations/SM_Item_Board"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.686814,
+    "W": 0.726833
+   },
+   "Translation": {
+    "X": -9734.7,
+    "Y": -5541.7,
+    "Z": 480.5
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "OFC.Floor.Item.Wires",
+  "Category": "Loot",
+  "ActorClass": "/Script/Obolon.ObolonPickup",
+  "InteriorId": "OFC.Floor",
+  "Params": {
+   "Item": "Wires",
+   "Count": "3",
+   "Mesh": "/Game/Obolon/Interiors/Decorations/SM_Item_Wires"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.939011,
+    "W": 0.343887
+   },
+   "Translation": {
+    "X": -9752.0,
+    "Y": -5592.1,
+    "Z": 480.5
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
   "ObjectId": "COM.Shop.Door.Main",
   "Category": "Interactable",
   "ActorClass": "/Script/Obolon.ObolonDoor",
@@ -9397,9 +11717,15 @@
   "ActorClass": "/Script/Obolon.ObolonSwitch",
   "InteriorId": "COM.Shop",
   "Params": {
-   "Mesh": "/Game/Obolon/Interiors/Electrical/SM_Elec_Switch",
-   "Name": "Рубильник магазину",
-   "On": "0"
+   "Mesh": "/Game/Obolon/Interiors/Electrical/SM_Elec_PanelBox",
+   "Name": "Щит торгового дому",
+   "On": "0",
+   "Handle": "/Game/Obolon/Interiors/Electrical/SM_Elec_PanelLever",
+   "HandleAt": "11 36 0",
+   "HandleTurn": "180 0 0",
+   "Type": "Panel",
+   "Lamp": "21 -20 37",
+   "Verb": "Включить питание торгового дома|Выключить питание торгового дома"
   },
   "Transform": {
    "Rotation": {
@@ -9841,6 +12167,188 @@
   }
  },
  {
+  "ObjectId": "COM.Shop.Trade",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonTradePoint",
+  "InteriorId": "COM.Shop",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Furniture/Commercial/SM_Shop_Counter",
+   "Name": "Обмін: господарські товари",
+   "ShopType": "Hardware",
+   "Items": "Metal:6 Wires:3 Tape:2 CanisterEmpty:1"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.008552,
+    "W": 0.999963
+   },
+   "Translation": {
+    "X": 2998.6,
+    "Y": 11912.6,
+    "Z": 517.0
+   },
+   "Scale3D": {
+    "X": 1.0,
+    "Y": 1.0,
+    "Z": 1.0
+   }
+  }
+ },
+ {
+  "ObjectId": "COM.Shop.Rest",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonRestPoint",
+  "InteriorId": "COM.Shop",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Furniture/Residential/SM_Furn_Sofa_Old",
+   "Name": "Диван у кабінеті",
+   "Heal": "14"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.713128,
+    "W": 0.701034
+   },
+   "Translation": {
+    "X": 4740.5,
+    "Y": 10560.7,
+    "Z": 517.0
+   },
+   "Scale3D": {
+    "X": 1.0,
+    "Y": 1.0,
+    "Z": 1.0
+   }
+  }
+ },
+ {
+  "ObjectId": "COM.Shop.PC",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonNotice",
+  "InteriorId": "COM.Shop",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Appliances/SM_App_PC_Old",
+   "Name": "Каса і комп’ютер",
+   "Type": "Use",
+   "Text": "Остання накладна: 40 каністр, отримав Склад на подвір’ї.",
+   "Found": "0"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.713128,
+    "W": 0.701034
+   },
+   "Translation": {
+    "X": 4574.5,
+    "Y": 10557.9,
+    "Z": 592.0
+   },
+   "Scale3D": {
+    "X": 1.0,
+    "Y": 1.0,
+    "Z": 1.0
+   }
+  }
+ },
+ {
+  "ObjectId": "COM.Shop.Switch.Manager",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonSwitch",
+  "InteriorId": "COM.Shop",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Electrical/SM_Elec_WallSwitch",
+   "Handle": "/Game/Obolon/Interiors/Electrical/SM_Elec_WallKey",
+   "HandleAt": "1.2 0 0",
+   "HandleTurn": "16 0 0",
+   "Name": "Світло в кабінеті",
+   "Verb": "Включить свет|Выключить свет",
+   "On": "1",
+   "Power": "COM.Switch.Main"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.701034,
+    "W": -0.713128
+   },
+   "Translation": {
+    "X": 4766.6,
+    "Y": 11195.6,
+    "Z": 621.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "COM.Shop.Item.Tape",
+  "Category": "Loot",
+  "ActorClass": "/Script/Obolon.ObolonPickup",
+  "InteriorId": "COM.Shop",
+  "Params": {
+   "Item": "Tape",
+   "Count": "1",
+   "Mesh": "/Game/Obolon/Interiors/Decorations/SM_Item_Tape"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.96715,
+    "W": -0.254207
+   },
+   "Translation": {
+    "X": 4890.8,
+    "Y": 11679.1,
+    "Z": 517.5
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "COM.Shop.Item.Canister",
+  "Category": "Loot",
+  "ActorClass": "/Script/Obolon.ObolonPickup",
+  "InteriorId": "COM.Shop",
+  "Params": {
+   "Item": "CanisterEmpty",
+   "Count": "1",
+   "Mesh": "/Game/Obolon/Interiors/Decorations/SM_Item_Canister"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.271215,
+    "W": 0.962519
+   },
+   "Translation": {
+    "X": 4504.7,
+    "Y": 12234.3,
+    "Z": 517.5
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
   "ObjectId": "COM.Cellar.Door.Vault",
   "Category": "Interactable",
   "ActorClass": "/Script/Obolon.ObolonDoor",
@@ -10060,6 +12568,35 @@
    "Translation": {
     "X": 4521.7,
     "Y": 11969.8,
+    "Z": 192.5
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "COM.Cellar.Item.Wires",
+  "Category": "Loot",
+  "ActorClass": "/Script/Obolon.ObolonPickup",
+  "InteriorId": "COM.Cellar",
+  "Params": {
+   "Item": "Wires",
+   "Count": "2",
+   "Mesh": "/Game/Obolon/Interiors/Decorations/SM_Item_Wires"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.590545,
+    "W": 0.807005
+   },
+   "Translation": {
+    "X": 4430.3,
+    "Y": 11504.3,
     "Z": 192.5
    },
    "Scale3D": {
@@ -10340,9 +12877,14 @@
   "ActorClass": "/Script/Obolon.ObolonSwitch",
   "InteriorId": "WRK.Hall",
   "Params": {
-   "Mesh": "/Game/Obolon/Interiors/Electrical/SM_Elec_Switch",
+   "Mesh": "/Game/Obolon/Interiors/Electrical/SM_Elec_LeverBox",
    "Name": "Рубильник майстерні",
-   "On": "0"
+   "On": "0",
+   "Handle": "/Game/Obolon/Interiors/Electrical/SM_Elec_LeverArm",
+   "HandleAt": "7 0 9",
+   "HandleTurn": "82 0 0",
+   "Type": "Lever",
+   "Verb": "Включить питание мастерской|Выключить питание мастерской"
   },
   "Transform": {
    "Rotation": {
@@ -10568,14 +13110,1432 @@
     "W": 0.523708
    },
    "Translation": {
-    "X": -4887.6,
-    "Y": 12984.0,
+    "X": -4887.2,
+    "Y": 12939.0,
     "Z": 886.5
    },
    "Scale3D": {
     "X": 1,
     "Y": 1,
     "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "WRK.Hall.WorkLamp",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonDevice",
+  "InteriorId": "WRK.Hall",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Lighting/SM_Light_Work",
+   "Name": "Робоча лампа",
+   "Use": "1",
+   "On": "1",
+   "Glow": "1",
+   "LightAt": "18 0 150",
+   "Power": "WRK.Switch.Main",
+   "Light": "4",
+   "Radius": "500",
+   "Color": "ffca80"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.983916,
+    "W": -0.17863
+   },
+   "Translation": {
+    "X": -4940.7,
+    "Y": 13433.5,
+    "Z": 501.0
+   },
+   "Scale3D": {
+    "X": 1.0,
+    "Y": 1.0,
+    "Z": 1.0
+   }
+  }
+ },
+ {
+  "ObjectId": "WRK.Hall.Switch.Office",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonSwitch",
+  "InteriorId": "WRK.Hall",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Electrical/SM_Elec_WallSwitch",
+   "Handle": "/Game/Obolon/Interiors/Electrical/SM_Elec_WallKey",
+   "HandleAt": "1.2 0 0",
+   "HandleTurn": "16 0 0",
+   "Name": "Світло в кабінеті",
+   "Verb": "Включить свет|Выключить свет",
+   "On": "1",
+   "Power": "WRK.Switch.Main"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.703519,
+    "W": -0.710677
+   },
+   "Translation": {
+    "X": -4963.3,
+    "Y": 13195.1,
+    "Z": 915.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "WRK.Hall.Item.KeyWarehouse",
+  "Category": "Loot",
+  "ActorClass": "/Script/Obolon.ObolonPickup",
+  "InteriorId": "WRK.Hall",
+  "Params": {
+   "Item": "KeyWarehouse",
+   "Count": "1",
+   "Mesh": "/Game/Obolon/Interiors/Decorations/SM_Item_Key"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.571446,
+    "W": -0.82064
+   },
+   "Translation": {
+    "X": -5094.2,
+    "Y": 13069.8,
+    "Z": 811.5
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "WRK.Hall.Item.Board",
+  "Category": "Loot",
+  "ActorClass": "/Script/Obolon.ObolonPickup",
+  "InteriorId": "WRK.Hall",
+  "Params": {
+   "Item": "Board",
+   "Count": "1",
+   "Mesh": "/Game/Obolon/Interiors/Decorations/SM_Item_Board"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.184683,
+    "W": -0.982798
+   },
+   "Translation": {
+    "X": -5140.1,
+    "Y": 13059.4,
+    "Z": 811.5
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "WRK.Hall.Button.Gate",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonSwitch",
+  "InteriorId": "WRK.Hall",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Electrical/SM_Elec_ButtonBox",
+   "Handle": "/Game/Obolon/Interiors/Electrical/SM_Elec_ButtonCap",
+   "HandleAt": "8 0 -4.5",
+   "Type": "Button",
+   "Targets": "WRK.Hall.Door.Gate",
+   "Name": "Кнопка воріт",
+   "Verb": "Поднять рольставни|Опустить рольставни",
+   "Lamp": "8.8 0 7"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.999987,
+    "W": -0.005061
+   },
+   "Translation": {
+    "X": -4894.6,
+    "Y": 13779.0,
+    "Z": 626.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "WHS.Gate.Garage",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonGate",
+  "InteriorId": "None",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Architecture/Gates/SM_Gate_Garage",
+   "Kind": "Garage",
+   "Width": "260",
+   "Height": "250",
+   "Name": "Гаражні ворота складу",
+   "Entrance": "WHS.Entry",
+   "Sound": "Shutter"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 1.0,
+    "W": 0.0
+   },
+   "Translation": {
+    "X": 13480.0,
+    "Y": 3140.0,
+    "Z": 475.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "WHS.Entry",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonInteriorEntrance",
+  "InteriorId": "None",
+  "Params": {
+   "Building": "MIN.w470243589",
+   "Interior": "WHS.Hall",
+   "Name": "Склад на подвір’ї",
+   "In": "13590 3140 475",
+   "Out": "13360 3140 475",
+   "InYaw": "0",
+   "OutYaw": "180"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.0,
+    "W": 1.0
+   },
+   "Translation": {
+    "X": 13480.0,
+    "Y": 3140.0,
+    "Z": 475.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "WHS.Gate.North",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonGate",
+  "InteriorId": "None",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Architecture/Gates/SM_Gate_Leaf_Sheet",
+   "Kind": "Slide",
+   "Width": "250",
+   "Height": "285",
+   "Name": "Промислові ворота",
+   "Entrance": "WHS.EntryNorth",
+   "Power": "WHS.Switch.Main",
+   "Remote": "1"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.707107,
+    "W": -0.707107
+   },
+   "Translation": {
+    "X": 13920.0,
+    "Y": 2850.0,
+    "Z": 475.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "WHS.EntryNorth",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonInteriorEntrance",
+  "InteriorId": "None",
+  "Params": {
+   "Building": "MIN.w470243589",
+   "Interior": "WHS.Hall",
+   "Name": "Склад: північні ворота",
+   "In": "13920 2960 475",
+   "Out": "13920 2730 475",
+   "InYaw": "90",
+   "OutYaw": "270"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.707107,
+    "W": 0.707107
+   },
+   "Translation": {
+    "X": 13920.0,
+    "Y": 2850.0,
+    "Z": 475.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "WHS.Button.In",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonSwitch",
+  "InteriorId": "WHS.Hall",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Electrical/SM_Elec_ButtonBox",
+   "Handle": "/Game/Obolon/Interiors/Electrical/SM_Elec_ButtonCap",
+   "HandleAt": "8 0 -4.5",
+   "Type": "Button",
+   "Targets": "WHS.Gate.North",
+   "Name": "Кнопка воріт",
+   "Verb": "Открыть ворота|Закрыть ворота",
+   "Lamp": "8.8 0 7",
+   "Power": "WHS.Switch.Main"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.707107,
+    "W": 0.707107
+   },
+   "Translation": {
+    "X": 13735.0,
+    "Y": 2898.5,
+    "Z": 600.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "WHS.Button.Out",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonSwitch",
+  "InteriorId": "None",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Electrical/SM_Elec_ButtonBox",
+   "Handle": "/Game/Obolon/Interiors/Electrical/SM_Elec_ButtonCap",
+   "HandleAt": "8 0 -4.5",
+   "Type": "Button",
+   "Targets": "WHS.Gate.North",
+   "Name": "Кнопка воріт",
+   "Verb": "Открыть ворота|Закрыть ворота",
+   "Lamp": "8.8 0 7",
+   "Power": "WHS.Switch.Main"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.707107,
+    "W": -0.707107
+   },
+   "Translation": {
+    "X": 13735.0,
+    "Y": 2856.0,
+    "Z": 610.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "WHS.Hall.Door.Side",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonDoor",
+  "InteriorId": "None",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Architecture/Doors/SM_Door_Tech",
+   "Kind": "Swing",
+   "Width": "95",
+   "Height": "212",
+   "Name": "Склад: бічні двері",
+   "Sound": "DoorMetal",
+   "State": "Locked",
+   "OneSide": "1",
+   "Entrance": "WHS.EntrySide"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 1.0,
+    "W": 0.0
+   },
+   "Translation": {
+    "X": 13680.0,
+    "Y": 4260.0,
+    "Z": 475.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "WHS.EntrySide",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonInteriorEntrance",
+  "InteriorId": "None",
+  "Params": {
+   "Building": "MIN.w470243589",
+   "Interior": "WHS.Hall",
+   "Name": "Склад: бічні двері",
+   "In": "13790 4260 475",
+   "Out": "13560 4260 475",
+   "InYaw": "0",
+   "OutYaw": "180"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.0,
+    "W": 1.0
+   },
+   "Translation": {
+    "X": 13680.0,
+    "Y": 4260.0,
+    "Z": 475.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "WHS.Hall.Door.Generator",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonDoor",
+  "InteriorId": "WHS.Hall",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Architecture/Doors/SM_Door_Steel",
+   "Kind": "Swing",
+   "Width": "95",
+   "Height": "210",
+   "Name": "Генераторна",
+   "Sound": "DoorMetal",
+   "State": "Locked",
+   "Key": "KeyWarehouse"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.707107,
+    "W": 0.707107
+   },
+   "Translation": {
+    "X": 13870.0,
+    "Y": 3755.0,
+    "Z": 475.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "WHS.Switch.Main",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonSwitch",
+  "InteriorId": "WHS.Hall",
+  "Params": {
+   "On": "0",
+   "Mesh": "/Game/Obolon/Interiors/Electrical/SM_Elec_PanelBox",
+   "Handle": "/Game/Obolon/Interiors/Electrical/SM_Elec_PanelLever",
+   "HandleAt": "11 36 0",
+   "HandleTurn": "180 0 0",
+   "Type": "Panel",
+   "Lamp": "21 -20 37",
+   "Power": "WHS.Generator",
+   "Verb": "Включить питание склада|Выключить питание склада",
+   "Name": "Щит складу"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.707107,
+    "W": -0.707107
+   },
+   "Translation": {
+    "X": 14130.0,
+    "Y": 3741.5,
+    "Z": 600.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "WHS.Hall.Box.Crate1",
+  "Category": "Loot",
+  "ActorClass": "/Script/Obolon.ObolonLootContainer",
+  "InteriorId": "WHS.Hall",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Furniture/Industrial/SM_Ind_Crate",
+   "Lid": "/Game/Obolon/Interiors/Furniture/Industrial/SM_Ind_Crate_Lid",
+   "LidAt": "-32 0 50",
+   "LidTurn": "108 0 0",
+   "Table": "Hardware",
+   "Name": "Ящик",
+   "Sound": "Container"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.0,
+    "W": 1.0
+   },
+   "Translation": {
+    "X": 13538.0,
+    "Y": 2940.0,
+    "Z": 475.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "WHS.Hall.Box.Locker",
+  "Category": "Loot",
+  "ActorClass": "/Script/Obolon.ObolonLootContainer",
+  "InteriorId": "WHS.Hall",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Furniture/Industrial/SM_Ind_Locker_Body",
+   "Lid": "/Game/Obolon/Interiors/Furniture/Industrial/SM_Ind_Locker_Lid",
+   "LidAt": "46 25 0",
+   "LidTurn": "0 105 0",
+   "Table": "Workshop",
+   "Name": "Шафка",
+   "Sound": "DoorMetal",
+   "Items": "KeyWarehouse:1"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.707107,
+    "W": 0.707107
+   },
+   "Translation": {
+    "X": 14093.4,
+    "Y": 2899.5,
+    "Z": 475.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "WHS.Hall.Item.Tape",
+  "Category": "Loot",
+  "ActorClass": "/Script/Obolon.ObolonPickup",
+  "InteriorId": "WHS.Hall",
+  "Params": {
+   "Item": "Tape",
+   "Count": "1",
+   "Mesh": "/Game/Obolon/Interiors/Decorations/SM_Item_Tape"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.466679,
+    "W": 0.884427
+   },
+   "Translation": {
+    "X": 14085.4,
+    "Y": 3243.1,
+    "Z": 475.5
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "WHS.Hall.Storage",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonStorage",
+  "InteriorId": "WHS.Hall",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Furniture/Industrial/SM_Store_Trunk",
+   "Name": "Складська скриня",
+   "Lid": "/Game/Obolon/Interiors/Furniture/Industrial/SM_Store_Trunk_Lid",
+   "LidAt": "-31 0 50",
+   "LidMove": "0 0 0",
+   "LidTurn": "105 0 0"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 1.0,
+    "W": 0.0
+   },
+   "Translation": {
+    "X": 14199.5,
+    "Y": 3489.2,
+    "Z": 475.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "WHS.Hall.Box.Tools",
+  "Category": "Loot",
+  "ActorClass": "/Script/Obolon.ObolonLootContainer",
+  "InteriorId": "WHS.Hall",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Furniture/Industrial/SM_Ind_Toolbox",
+   "Lid": "/Game/Obolon/Interiors/Furniture/Industrial/SM_Ind_Toolbox_Lid",
+   "LidAt": "-12 0 21",
+   "LidTurn": "105 0 0",
+   "Table": "Workshop",
+   "Name": "Скринька з інструментом",
+   "Sound": "Container"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 1.0,
+    "W": 0.0
+   },
+   "Translation": {
+    "X": 14218.5,
+    "Y": 3715.0,
+    "Z": 475.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "WHS.Hall.Box.Safe",
+  "Category": "Loot",
+  "ActorClass": "/Script/Obolon.ObolonLootContainer",
+  "InteriorId": "WHS.Hall",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Furniture/Office/SM_Off_Safe",
+   "Lid": "/Game/Obolon/Interiors/Furniture/Office/SM_Off_Safe_Lid",
+   "LidAt": "50 25 0",
+   "LidTurn": "0 105 0",
+   "Table": "Cache",
+   "Name": "Сейф завскладу",
+   "Sound": "DoorMetal",
+   "State": "Locked",
+   "Key": "KeyWarehouse"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.707107,
+    "W": -0.707107
+   },
+   "Translation": {
+    "X": 13992.1,
+    "Y": 3740.5,
+    "Z": 475.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "WHS.Hall.Item.Wires",
+  "Category": "Loot",
+  "ActorClass": "/Script/Obolon.ObolonPickup",
+  "InteriorId": "WHS.Hall",
+  "Params": {
+   "Item": "Wires",
+   "Count": "2",
+   "Mesh": "/Game/Obolon/Interiors/Decorations/SM_Item_Wires"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.414383,
+    "W": -0.910103
+   },
+   "Translation": {
+    "X": 13897.3,
+    "Y": 3531.6,
+    "Z": 475.5
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "WHS.Hall.Item.Metal",
+  "Category": "Loot",
+  "ActorClass": "/Script/Obolon.ObolonPickup",
+  "InteriorId": "WHS.Hall",
+  "Params": {
+   "Item": "Metal",
+   "Count": "3",
+   "Mesh": "/Game/Obolon/Interiors/Decorations/SM_Item_Metal"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.800586,
+    "W": 0.599218
+   },
+   "Translation": {
+    "X": 14068.9,
+    "Y": 3633.9,
+    "Z": 475.5
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "WHS.Generator",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonGenerator",
+  "InteriorId": "WHS.Hall",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Electrical/SM_Elec_Diesel",
+   "Name": "Дизельний генератор складу",
+   "Fuel": "Canister",
+   "State": "NoFuel",
+   "Lamp": "46 -62 104"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 1.0,
+    "W": 0.0
+   },
+   "Translation": {
+    "X": 13993.5,
+    "Y": 4216.6,
+    "Z": 475.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "WHS.Hall.Rest",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonRestPoint",
+  "InteriorId": "WHS.Hall",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Furniture/Residential/SM_Furn_Cot",
+   "Name": "Розкладне ліжко сторожа",
+   "Heal": "18"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.0,
+    "W": 1.0
+   },
+   "Translation": {
+    "X": 13810.0,
+    "Y": 4415.0,
+    "Z": 475.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "WHS.Hall.Item.Canister",
+  "Category": "Loot",
+  "ActorClass": "/Script/Obolon.ObolonPickup",
+  "InteriorId": "WHS.Hall",
+  "Params": {
+   "Item": "Canister",
+   "Count": "1",
+   "Mesh": "/Game/Obolon/Interiors/Decorations/SM_Item_Canister"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.483036,
+    "W": 0.875601
+   },
+   "Translation": {
+    "X": 13934.6,
+    "Y": 3840.6,
+    "Z": 475.5
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "WHS.Hall.Item.Battery",
+  "Category": "Loot",
+  "ActorClass": "/Script/Obolon.ObolonPickup",
+  "InteriorId": "WHS.Hall",
+  "Params": {
+   "Item": "Battery",
+   "Count": "2",
+   "Mesh": "/Game/Obolon/Interiors/Decorations/SM_Item_Batteries"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.737505,
+    "W": -0.675341
+   },
+   "Translation": {
+    "X": 13750.0,
+    "Y": 4118.0,
+    "Z": 475.5
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "WHS.Hall.Fan",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonDevice",
+  "InteriorId": "WHS.Hall",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Electrical/SM_Elec_FanFrame",
+   "Part": "/Game/Obolon/Interiors/Electrical/SM_Elec_FanBlades",
+   "PartAt": "10 0 0",
+   "Name": "Вентилятор генераторної",
+   "Power": "WHS.Switch.Main",
+   "Sound": "FanRun",
+   "Spin": "540",
+   "Use": "0",
+   "On": "1"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 1.0,
+    "W": 0.0
+   },
+   "Translation": {
+    "X": 14039.0,
+    "Y": 4330.0,
+    "Z": 720.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "WHS.Gate.Barrier",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonGate",
+  "InteriorId": "None",
+  "Params": {
+   "Kind": "Barrier",
+   "Width": "450",
+   "Height": "120",
+   "Axis": "95",
+   "Mesh": "/Game/Obolon/Interiors/Architecture/Gates/SM_Gate_Barrier",
+   "Frame": "/Game/Obolon/Interiors/Architecture/Gates/SM_Gate_Frame_Barrier",
+   "Name": "Шлагбаум",
+   "Sound": "GateOpen",
+   "Speed": "0.7"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.707107,
+    "W": 0.707107
+   },
+   "Translation": {
+    "X": 13210.0,
+    "Y": 4000.0,
+    "Z": 466.7
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "WRK.Gate.Yard",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonGate",
+  "InteriorId": "None",
+  "Params": {
+   "Kind": "Double",
+   "Width": "400",
+   "Height": "208",
+   "Mesh": "/Game/Obolon/Interiors/Architecture/Gates/SM_Gate_Leaf_Bars",
+   "Frame": "/Game/Obolon/Interiors/Architecture/Gates/SM_Gate_Frame_Yard",
+   "Name": "Ворота двору",
+   "State": "Closed",
+   "Angle": "92",
+   "Hold": "0.6"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.0,
+    "W": 1.0
+   },
+   "Translation": {
+    "X": -4740.0,
+    "Y": 14120.0,
+    "Z": 495.3
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "MIN.Pump.1",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonNotice",
+  "InteriorId": "None",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Decorations/SM_Street_Pump",
+   "Name": "Водяна колонка",
+   "Type": "Use",
+   "Verb": "Качнуть",
+   "Text": "Важіль скрипить. Тече тонка цівка із запахом заліза.",
+   "Sound": "Handle"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.984808,
+    "W": -0.173648
+   },
+   "Translation": {
+    "X": -3060.0,
+    "Y": 3320.0,
+    "Z": 424.8
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "MIN.Pump.2",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonNotice",
+  "InteriorId": "None",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Decorations/SM_Street_Pump",
+   "Name": "Водяна колонка",
+   "Type": "Use",
+   "Verb": "Качнуть",
+   "Text": "Важіль скрипить. Тече тонка цівка із запахом заліза.",
+   "Sound": "Handle"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.707107,
+    "W": 0.707107
+   },
+   "Translation": {
+    "X": 6100.0,
+    "Y": 4050.0,
+    "Z": 448.7
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "MIN.Under.Rest",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonRestPoint",
+  "InteriorId": "None",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Decorations/SM_Deco_Bedroll",
+   "Name": "Спальний мішок у переході",
+   "Heal": "10",
+   "Safe": "1"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.0,
+    "W": 1.0
+   },
+   "Translation": {
+    "X": 1460.0,
+    "Y": -4745.0,
+    "Z": 132.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "MIN.Under.Map.West",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonNotice",
+  "InteriorId": "None",
+  "Params": {
+   "Mesh": "/Game/Obolon/Underpass/SM_Under_InfoPanel",
+   "Name": "Схема виходів",
+   "Type": "Read",
+   "Text": "Станція «Мінська»|1 — проспект Оболонський, парний бік|2 — вулиця Маршала Тимошенка|Рух поїздів припинено."
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.707107,
+    "W": -0.707107
+   },
+   "Translation": {
+    "X": -2040.0,
+    "Y": -4450.0,
+    "Z": 130.0
+   },
+   "Scale3D": {
+    "X": 1.0,
+    "Y": 1.0,
+    "Z": 1.0
+   }
+  }
+ },
+ {
+  "ObjectId": "MIN.Under.Map.East",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonNotice",
+  "InteriorId": "None",
+  "Params": {
+   "Mesh": "/Game/Obolon/Underpass/SM_Under_InfoPanel",
+   "Name": "План евакуації",
+   "Type": "Read",
+   "Text": "Прямуйте за стрілками до виходу 3.|Не користуйтеся ескалатором.|Місце збору — ринок."
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.707107,
+    "W": -0.707107
+   },
+   "Translation": {
+    "X": 820.0,
+    "Y": -4450.0,
+    "Z": 130.0
+   },
+   "Scale3D": {
+    "X": 1.0,
+    "Y": 1.0,
+    "Z": 1.0
+   }
+  }
+ },
+ {
+  "ObjectId": "MIN.Under.Map.Hall",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonNotice",
+  "InteriorId": "None",
+  "Params": {
+   "Mesh": "/Game/Obolon/Underpass/SM_Under_InfoPanel",
+   "Name": "Розклад руху",
+   "Type": "Read",
+   "Text": "Перший поїзд 5:41, останній 0:16.|Дату закреслено."
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.707107,
+    "W": 0.707107
+   },
+   "Translation": {
+    "X": 120.0,
+    "Y": -4810.0,
+    "Z": 130.0
+   },
+   "Scale3D": {
+    "X": 1.0,
+    "Y": 1.0,
+    "Z": 1.0
+   }
+  }
+ },
+ {
+  "ObjectId": "MIN.Info.North",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonNotice",
+  "InteriorId": "None",
+  "Params": {
+   "Mesh": "/Game/Obolon/Props/Street/SM_Street_InfoStand",
+   "Name": "Мапа району",
+   "Type": "Read",
+   "Text": "Ви тут: метро «Мінська».|На захід — Smart Plaza і ринок.|На схід — Obolon Residences."
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 1.0,
+    "W": 0.0
+   },
+   "Translation": {
+    "X": 2920.0,
+    "Y": -5720.0,
+    "Z": 422.5
+   },
+   "Scale3D": {
+    "X": 1.0,
+    "Y": 1.0,
+    "Z": 1.0
+   }
+  }
+ },
+ {
+  "ObjectId": "MIN.Info.West",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonNotice",
+  "InteriorId": "None",
+  "Params": {
+   "Mesh": "/Game/Obolon/Props/Street/SM_Street_InfoStand",
+   "Name": "Стенд новин",
+   "Type": "Read",
+   "Text": "«На ринку знову є світло, коли крутиться генератор»."
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.0,
+    "W": 1.0
+   },
+   "Translation": {
+    "X": -2240.0,
+    "Y": -4660.0,
+    "Z": 452.4
+   },
+   "Scale3D": {
+    "X": 1.0,
+    "Y": 1.0,
+    "Z": 1.0
+   }
+  }
+ },
+ {
+  "ObjectId": "MIN.Info.South",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonNotice",
+  "InteriorId": "None",
+  "Params": {
+   "Mesh": "/Game/Obolon/Props/Street/SM_Street_InfoStand",
+   "Name": "Мапа району",
+   "Type": "Read",
+   "Text": "На південь — Оболонь-Арена.|Стрілку домальовано від руки."
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 1.0,
+    "W": 0.0
+   },
+   "Translation": {
+    "X": 2980.0,
+    "Y": 3560.0,
+    "Z": 425.6
+   },
+   "Scale3D": {
+    "X": 1.0,
+    "Y": 1.0,
+    "Z": 1.0
+   }
+  }
+ },
+ {
+  "ObjectId": "MIN.Pillar",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonNotice",
+  "InteriorId": "None",
+  "Params": {
+   "Mesh": "/Game/Obolon/Props/Commercial/SM_Comm_AdPillar",
+   "Name": "Афішна тумба",
+   "Type": "Read",
+   "Text": "Концерт на Набережній, субота, 19:00.|Поверх — «Шукаю сестру, під’їзд 2»."
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.0,
+    "W": 1.0
+   },
+   "Translation": {
+    "X": 3080.0,
+    "Y": -6260.0,
+    "Z": 420.7
+   },
+   "Scale3D": {
+    "X": 1.0,
+    "Y": 1.0,
+    "Z": 1.0
+   }
+  }
+ },
+ {
+  "ObjectId": "MIN.Under.Switch.North",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonSwitch",
+  "InteriorId": "None",
+  "Params": {
+   "Mesh": "/Game/Obolon/Underpass/SM_Under_ElectricBox",
+   "Type": "Lever",
+   "Name": "Аварійне освітлення переходу",
+   "Verb": "Включить аварийный свет|Выключить аварийный свет",
+   "On": "0",
+   "Hold": "0.6"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.707107,
+    "W": -0.707107
+   },
+   "Translation": {
+    "X": -760.0,
+    "Y": -4450.0,
+    "Z": 130.0
+   },
+   "Scale3D": {
+    "X": 1.0,
+    "Y": 1.0,
+    "Z": 1.0
+   }
+  }
+ },
+ {
+  "ObjectId": "MIN.Under.Lamp.North1",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonDevice",
+  "InteriorId": "None",
+  "Params": {
+   "Mesh": "/Game/Obolon/Underpass/SM_Under_Lamp_Off",
+   "Name": "Аварійна лампа",
+   "Power": "MIN.Under.Switch.North",
+   "On": "1",
+   "Glow": "1",
+   "Light": "5",
+   "Radius": "650",
+   "Color": "ffb46a",
+   "LightAt": "0 0 -30"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.0,
+    "W": 1.0
+   },
+   "Translation": {
+    "X": -1700.0,
+    "Y": -4630.0,
+    "Z": 385.0
+   },
+   "Scale3D": {
+    "X": 1.0,
+    "Y": 1.0,
+    "Z": 1.0
+   }
+  }
+ },
+ {
+  "ObjectId": "MIN.Under.Lamp.North2",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonDevice",
+  "InteriorId": "None",
+  "Params": {
+   "Mesh": "/Game/Obolon/Underpass/SM_Under_Lamp_Off",
+   "Name": "Аварійна лампа",
+   "Power": "MIN.Under.Switch.North",
+   "On": "1",
+   "Glow": "1",
+   "Light": "5",
+   "Radius": "650",
+   "Color": "ffb46a",
+   "LightAt": "0 0 -30"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.0,
+    "W": 1.0
+   },
+   "Translation": {
+    "X": 1080.0,
+    "Y": -4630.0,
+    "Z": 385.0
+   },
+   "Scale3D": {
+    "X": 1.0,
+    "Y": 1.0,
+    "Z": 1.0
+   }
+  }
+ },
+ {
+  "ObjectId": "MIN.Under.Switch.South",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonSwitch",
+  "InteriorId": "None",
+  "Params": {
+   "Mesh": "/Game/Obolon/Underpass/SM_Under_ElectricBox",
+   "Type": "Lever",
+   "Name": "Аварійне освітлення переходу",
+   "Verb": "Включить аварийный свет|Выключить аварийный свет",
+   "On": "0",
+   "Hold": "0.6"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.707107,
+    "W": 0.707107
+   },
+   "Translation": {
+    "X": -1300.0,
+    "Y": 3595.0,
+    "Z": 142.0
+   },
+   "Scale3D": {
+    "X": 1.0,
+    "Y": 1.0,
+    "Z": 1.0
    }
   }
  }

@@ -1,3 +1,5 @@
+/Game/Obolon/Interiors/Architecture/Gates/SM_Gate_Rail_Double
+/Game/Obolon/Interiors/Architecture/Gates/SM_Gate_Rail_Single
 /Game/Obolon/Interiors/Architecture/Walls/SM_Int_Shopfront_Broken
 /Game/Obolon/Interiors/Architecture/Walls/SM_Int_Shopfront_Glass
 /Game/Obolon/Interiors/Architecture/Windows/SM_Int_Win_Boarded

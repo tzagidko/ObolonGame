@@ -20,6 +20,7 @@ AObolonDummy::AObolonDummy()
         C->SetRelativeLocation(FVector(0, 0, Z));
         C->SetRelativeScale3D(Size / 100);
         C->SetCollisionProfileName(TEXT("BlockAllDynamic"));
+        ObolonUse::Mark(C);
         C->SetStaticMesh(Mesh);
         return C;
     };
@@ -64,3 +65,9 @@ void AObolonDummy::Restore()
 }
 
 void AObolonDummy::OnUsed_Implementation(AActor*) { Restore(); }
+
+void AObolonDummy::GetInteractionData(const AActor*, FObolonInteractionData& D) const
+{
+    D.DisplayName = FText::FromString(TEXT("Мишень"));
+    ObolonUse::Fill(D, TEXT("Dummy.Repair"), EObolonInteractionType::Repair, FText::FromString(TEXT("Починить")));
+}

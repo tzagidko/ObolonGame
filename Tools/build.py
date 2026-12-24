@@ -12,8 +12,6 @@ import array,sys,zlib
 R=random.Random(50725)
 # --out DIR writes cells, Cells.json, Vegetation.csv and Modules under DIR and leaves the working copy alone (Stage 1 J1, J3).
 DEST=Path(sys.argv[sys.argv.index('--out')+1]).resolve() if '--out' in sys.argv else None
-# --old-roads draws the roads as before Stage 1 (one strip per OSM line), for comparison.
-OLD_ROADS='--old-roads' in sys.argv
 C=city(); Z=load_z(); A=border(); wet=water(C)
 sh.prepare(A);sh.prepare(wet)
 CELLS=(DEST or OUT)/'Cells';CELLS.mkdir(exist_ok=True,parents=True)
@@ -45,31 +43,23 @@ def draw(m,v,tint,uv,ix):
     for (x,y,z),(u,w) in zip(v,uv):
         dest+=pack('<5f4s',x,y,z,u,w,c)
     tris.extend(i+j for j in ix)
+VERTEX=np.dtype([('p','<f4',3),('uv','<f4',2),('c','u1',4)])
 def emit(slot,V,UV,COL,T,F):
-    """Stage 1 roads (Tools/roads.py): each triangle goes to the cell of its centroid and is turned to face F[i].
-    Vertices are shared inside one call. Returns the number of triangles written."""
-    groups=defaultdict(list)
-    for n in range(0,len(T),3):
-        a,b,c=T[n],T[n+1],T[n+2];A,B,Cc=V[a],V[b],V[c]
-        ux,uy,uz=B[0]-A[0],B[1]-A[1],B[2]-A[2];vx,vy,vz=Cc[0]-A[0],Cc[1]-A[1],Cc[2]-A[2]
-        nx,ny,nz=uy*vz-uz*vy,uz*vx-ux*vz,ux*vy-uy*vx
-        if nx*nx+ny*ny+nz*nz<1e-10:continue
-        f=F[n//3]
-        if nx*f[0]+ny*f[1]+nz*f[2]<0:b,c=c,b
-        groups[cell((A[0]+B[0]+Cc[0])/3,(A[1]+B[1]+Cc[1])/3)].append((a,b,c))
-    kept=0
-    for k,tl in groups.items():
-        dest,tris=meshes.setdefault((*k,slot),[bytearray(),array.array('I')])
-        remap={}
-        for tri in tl:
-            for i in tri:
-                j=remap.get(i)
-                if j is None:
-                    j=remap[i]=len(dest)//24
-                    dest+=pack('<5f4s',*V[i],*UV[i],COL[i])
-                tris.append(j)
-        kept+=len(tl)
-    return kept
+    """Roads and ground (Tools/road_surface.py): each triangle goes to the cell of its centroid and is turned to face F
+    (one normal per triangle, or True for up). Vertices are shared inside one call. Returns the triangles written."""
+    V=np.asarray(V,float).reshape(-1,3);T=np.asarray(T,int).reshape(-1,3)
+    if not len(T):return 0
+    if not isinstance(COL,np.ndarray):COL=np.frombuffer(b''.join(COL),'u1').reshape(-1,4)
+    A,B,D=V[T[:,0]],V[T[:,1]],V[T[:,2]];n=np.cross(B-A,D-A);ok=(n*n).sum(1)>4e-8
+    back=(n[:,2]<0) if F is True else (n*np.asarray(F,float).reshape(-1,3)).sum(1)<0
+    T=np.where(back[:,None],T[:,[0,2,1]],T);m=(A+B+D)/3
+    ci=np.clip(((m[:,0]-X0)//TILE).astype(int),0,17);cj=np.clip(((m[:,1]-Y0)//TILE).astype(int),0,17);key=np.where(ok,ci*18+cj,-1)
+    data=np.empty(len(V),VERTEX);data['p']=V;data['uv']=np.asarray(UV,float).reshape(-1,2);data['c']=COL
+    for k in np.unique(key):
+        if k<0:continue
+        dest,tris=meshes.setdefault((int(k)//18,int(k)%18,slot),[bytearray(),array.array('I')]);t=T[key==k];used,ix=np.unique(t,return_inverse=True)
+        tris.frombytes((ix.reshape(-1)+len(dest)//24).astype('<u4').tobytes());dest+=data[used].tobytes()
+    return int(ok.sum())
 def quad(v,col,slot=0,uv=((0,0),(1,0),(1,1),(0,1))):
     draw(material(*v[0][:2],slot),v,col,uv,[0,1,2,0,2,3])
 def face(a,b,lo,hi,c,slot=0,u=1,v=1,top=0):
@@ -101,14 +91,6 @@ print('Relief',flush=True)
 # Clip to the shell around the playable area. Water is separate and flat, with shoreline walls.
 outer=A.buffer(195).intersection(world)
 ground=outer.difference(wet);sh.prepare(ground)
-for x in range(X0,X0+LEN,12):
-    for y in range(Y0,Y0+LEN,12):
-        sq=box(x,y,x+12,y+12)
-        if not sh.intersects(ground,sq):continue
-        if ground.covers(sq):
-            quad([(u,v,Z(u,v)) for u,v in ((x,y),(x+12,y),(x+12,y+12),(x,y+12))],'c6ae79')
-        else:
-            for g in parts(ground.intersection(sq)):cap(g,'c6ae79',Z)
 for p in parts(wet):
     flat(p,'399EAE',1,uniform=0,spacing=TILE)
     for ring in [p.exterior,*p.interiors]:
@@ -116,12 +98,17 @@ for p in parts(wet):
         for a,b in zip(pts,pts[1:]):
             quad([(*a,-.4),(*b,-.4),(*b,Z(*b)+.02),(*a,Z(*a)+.02)],'c0aa7d')
 paint={'wood':('668656',.045),'grass':('91b355',.074),'garden':('7ca352',.063),'grassland':('97aa5a',.054),'park':('89ab61',.038),'scrub':('799851',.062),'retail':('b9b4a5',.035),'garages':('9a9584',.05),'industrial':('ada998',.034),'recreation_ground':('76a464',.041),'pitch':('5c9976',.105),'playground':('d59d65',.104),'fitness_station':('b47754',.108),'flowerbed':('d8866a',.098),'parking':('959793',.091),'sand':('e6ce90',.075),'beach':('ead397',.088),'wetland':('728456',.05)}
-for t,g in C:
-    k=t['group']
-    if k not in paint:continue
-    c,d=paint[k]
-    for p in parts(g.difference(wet) if wet.intersects(g) else g):
-        flat(p.simplify(.23),c,0,d,spacing=23)
+import road_surface,road_grading,time
+T0=time.time()
+def say(*a):print(f'{time.time()-T0:6.1f} s',*a,flush=True)
+import pickle
+roads=road_surface.roads;KEPT=(DEST or ROOT/'Saved'/'Stage3')/'roads.pkl';KEPT.parent.mkdir(parents=True,exist_ok=True)
+if '--reuse' in sys.argv:          # the roads of the last run; only what comes after them is made again
+    ROADS,meshes,kept,roads.GROUND[:],count=pickle.load(KEPT.open('rb'));ROADS.wake(say);instances.update(kept)
+else:
+    ROADS=road_surface.build(C,Z,emit,block,count,say);pickle.dump((ROADS,meshes,dict(instances),roads.GROUND[:],count),KEPT.open('wb'))
+fixes=ROADS.fixes
+road_grading.lay(ROADS,C,ground,wet,paint,emit,count,say)
 print('Streets',flush=True)
 # Offset strips use the averaged segment normal. The centreline carries the original OSM nodes.
 degree=Counter()
@@ -133,9 +120,9 @@ def nop(*a,**k):pass
 def bands(t,p):
     pts=list(p.coords); road=t['group']=='road'; h=t['kind']; lift=t['lift']
     if t['tunnel']:return
-    # Stage 1: road geometry comes from Tools/roads.py. This still runs for the traffic splines and draws
-    # nothing, so the random stream (and every building, tree and prop placed after it) stays the same.
-    Q,B=(quad,block) if OLD_ROADS or not road else (nop,nop)
+    # Roads come from Tools/road_surface.py and paths on the ground from Tools/road_grading.py. This still runs for the
+    # paths on bridges, the traffic splines and the random stream (every building, tree and prop placed after it stays).
+    Q,B=(quad,block) if not road and (t['bridge'] or max(lift)>=.05) else (nop,nop)
     r=t['width']/2
     main=h in ('primary','secondary','tertiary','residential','primary_link','secondary_link','tertiary_link')
     path=t['name']=='Оболонська набережна'
@@ -195,7 +182,7 @@ def bands(t,p):
             length+=L
         prev=cur
     if road and not t['outside']:
-        sp=[(x,y,Z(x,y)+base+dz) for x,y,dz in points]
+        sp=[(x,y,Z(x,y)+base+dz if dz>.05 or not ROADS.hard_mask[int((y-Y0)/PITCH),int((x-X0)/PITCH)] else ROADS.h(x,y)) for x,y,dz in points]
         # Split long lines at cell changes. Retain original ID in Traffic.json.gz.
         for a,b in zip(sp,sp[1:]):
             bucket=splines[cell(*a[:2])]
@@ -203,10 +190,6 @@ def bands(t,p):
             else:bucket.append((t['spline'],r*2,[a,b]))
 for t,p in C:
     if t['group'] in ('road','path'): bands(t,p)
-fixes=[]
-if not OLD_ROADS:
-    import roads
-    fixes=roads.build(C,Z,emit,block,count)
 # Use only road-proximal crossing nodes. Do not turn sidewalk nodes into large crossings.
 streets=[(t,p) for t,p in C if t['group']=='road' and not t['outside'] and not t['tunnel']]
 tree=sh.STRtree([p for t,p in streets])
@@ -215,17 +198,6 @@ def near(p):
     n=line.project(p);u,v=line.interpolate(n).coords[0]
     a,b=line.interpolate(max(0,n-.5)).coords[0];c,d=line.interpolate(n+.5).coords[0]
     return t,u,v,math.atan2(d-b,c-a)
-for t,p in C:
-    if not OLD_ROADS or t['group']!='crossing' or t['outside']:continue
-    tag,x,y,th=near(p)
-    if math.dist((x,y),p.coords[0])>1.8 or tag['bridge']:continue
-    w=tag['width'];nx,ny=math.cos(th),math.sin(th)
-    def vertex(a,b):
-        xx=x+a*nx-b*ny;yy=y+a*ny+b*nx
-        return (xx,yy,Z(xx,yy)+.22)
-    for s in np.arange(-w/2+.15,w/2-.37,.88):
-        quad([vertex(-1.8,s),vertex(1.8,s),vertex(1.8,s+.4),vertex(-1.8,s+.4)],'f2e7c8',6)
-    count['zebra']+=1
 # Schematic entry surrounds at the ends of connected pedestrian tunnels.
 underground=[p for t,p in C if t['group']=='path' and t['tunnel'] and not t['outside']]
 ends=Counter()
@@ -239,6 +211,19 @@ for (x,y),n in ends.items():
     for side in (-1,1):block(x-1.34*side*math.sin(th),y+1.34*side*math.cos(th),z+.54,4.15,.22,1.02,th,'b6b6ac')
     block(x,y,z+.145,4.1,2.4,.08,th,'3c5260')
     count['underpass_markers']+=1
+GROUND_TREE=sh.STRtree(roads.GROUND) if roads.GROUND else None
+def over_road(x,y):
+    """Road exclusion mask: is this point on the carriageway of a street (parking lots do not count)?"""
+    pt=Point(x,y)
+    if GROUND_TREE is None or not len(GROUND_TREE.query(pt,'dwithin',distance=.15)):return False
+    return any(streets[i][1].distance(pt)<streets[i][0]['width']/2+.35 for i in tree.query(pt,'dwithin',distance=9.))
+def wall_block(x,y,z,l,d,h,theta,c,typ=0):
+    # A house stays where it is; the side of a balcony stack that comes down on a drive ends 3.4 m above it.
+    if h>4 and over_road(x,y):
+        lift=Z(x,y)+3.4-(z-h/2)
+        if 0<lift<h-.5:
+            fixes.append((x,y,'','side of a balcony stack comes down on the carriageway',f'cut {lift:.1f} m, 3.4 m free above the road'));count['balconies_cut_over_road']+=1;z+=lift/2;h-=lift
+    block(x,y,z,l,d,h,theta,c,typ)
 print('Buildings',flush=True)
 pal={'panel':['dbd3bf','d7d7ca','edd9c1','d7c6b3','c5cfcf','e2d8cb'],'brick':['ce8869','dda786','cf9278'],'shop':['e4e0d8','d5c1a8'],'school':['e6c899','edb185'],'factory':['b4b6ae','d3c9b4'],'modern':['f8f0d5','dadee2'],'berry':['da5488'],'yellow':['ffc332']}
 def sign(x,y,z,theta,width,index,height):
@@ -252,7 +237,7 @@ for t,p in C:
     ext=t['outside']; k=t['style']; floors=t['levels']; h=t['h']; dream=k in ('yellow','berry')
     p=sh.orient_polygons(p.simplify(.245 if not dream else .10))
     if t.get('panel'):
-        construct(t,p,Z(*p.representative_point().coords[0]),face,cap,block,quad)
+        construct(t,p,Z(*p.representative_point().coords[0]),face,cap,wall_block,quad)
         count[t['panel']]+=1
         continue
     if k=='lowrise': k='panel'
@@ -299,33 +284,35 @@ for t,p in C:
                 block(x+.24*nx+3*tx,y+.24*ny+3*ty,floor+R.uniform(4.2,h-1.6),.9,.48,.58,th,'e9e6d8')
 WEAR=255
 print('Street furniture and planting',flush=True)
-rawgrid=np.fromfile(OUT/'Runtime'/'Ground.bin','<u2').reshape(4032,4032)
+rawgrid=np.load(G/'GroundBase.npz')['grid']          # the grid of Tools/height.py; placement reads it, so nothing moves when roads change
 def occupied(x,y):
     i=int((x-X0)/PITCH);j=int((y-Y0)/PITCH)
     return not(1<=i<4031 and 1<=j<4031) or bool((rawgrid[j-2:j+3,i-2:i+3]&61440).any())
 def pole(x,y,z,h,c='50595e',d=.13):block(x,y,z+h/2,d,d,h,0,c,1)
-GROUND_TREE=sh.STRtree(roads.GROUND) if not OLD_ROADS and roads.GROUND else None
 def offroad(x,y,r,what,osm):
     """Stage 1: the new carriageway (rounded corners, junction surfaces) covers some street objects of OSM points that
     stood beside the old strips, and OSM puts traffic signals on the road's own node. An object whose point lies on the
-    ground-level asphalt moves to the nearest point r + 5 cm clear of it: at most 4 m, 10 m for traffic signals (tagged
-    on the junction node, so the pole belongs at its corner), and not onto a building or water. Each case is logged in
-    ManualFixes.csv."""
+    ground-level asphalt moves to the nearest point r + 5 cm clear of it: at most 4 m, 12 m for traffic signals (tagged
+    on the junction node, so the pole belongs at its corner), and not onto a building or water. Stage 3: what stands on
+    the carriageway of a street itself may go 12 m, and is left out if even that does not help; lamps and benches in the
+    middle of a parking lot stay (bIntentionalRoadObstacle). Each case is logged in ManualFixes.csv."""
     if GROUND_TREE is None:return x,y
-    reach=10. if what=='traffic_signals' else 4.
+    lane=over_road(x,y);reach=12. if lane or what=='traffic_signals' else 4.
     pt=sh.Point(x,y);near=[roads.GROUND[i] for i in GROUND_TREE.query(pt.buffer(r+reach+.5))]
     if not near:return x,y
     u=sh.union_all(near)
-    if not u.contains(pt):return x,y
+    if u.distance(pt)>.08:return x,y
     q=nearest_points(u.buffer(r+.05,quad_segs=4).boundary,pt)[0];shift=q.distance(pt)
     i=int((q.x-X0)/PITCH);j=int((q.y-Y0)/PITCH)
     if shift>reach or not(0<=i<4032 and 0<=j<4032) or rawgrid[j,i]&(8192|16384):
-        fixes.append((x,y,osm,f'{what} stands on the new carriageway',f'left in place: no clear spot within {reach:.0f} m'));count['furniture_left_on_road']+=1
+        if lane:fixes.append((x,y,osm,f'{what} stands on the new carriageway',f'left out: no clear spot within {reach:.0f} m'));count['furniture_left_out']+=1;raise OnRoad
+        fixes.append((x,y,osm,f'{what} stands on a parking lot',f'stays, intentional: no clear spot within {reach:.0f} m'));count['furniture_on_parking']+=1
         return x,y
     fixes.append((x,y,osm,f'{what} stands on the new carriageway',f'moved {shift:.2f} m to the road side'));count['furniture_moved']+=1
     return q.x,q.y
-for t,p in C:
-    if t['outside']:continue
+class OnRoad(Exception):pass
+def street(t,p):
+    if t['outside']:return
     g=t['group']
     if g in ('playground','pitch','fitness_station','fuel') and p.geom_type=='Polygon':
         x,y=p.representative_point().coords[0];z=Z(x,y)
@@ -342,7 +329,7 @@ for t,p in C:
             for a,b in zip(pts,pts[1:]):
                 xx,yy=(a[0]+b[0])*.5,(a[1]+b[1])*.5
                 block(xx,yy,Z(xx,yy)+.15,math.dist(a,b),.14,.04,math.atan2(b[1]-a[1],b[0]-a[0]),'e9e6d8')
-    if p.geom_type!='Point' or g in ['station','tree','crossing']:continue
+    if p.geom_type!='Point' or g in ['station','tree','crossing']:return
     x,y=p.coords[0];z=Z(x,y)
     if g=='subway_entrance':
         idx=2 if y>250 else 4 if y<-250 else 3
@@ -369,7 +356,10 @@ for t,p in C:
     elif g=='waste_disposal':
         x,y=offroad(x,y,.75,g,t['osm']);z=Z(x,y)
         block(x,y,z+.7,1.45,1.15,1.3,0,'346676')
-if not OLD_ROADS:
+for t,p in C:
+    try:street(t,p)
+    except OnRoad:pass
+if True:
     with ((DEST or G/'Authoring')/'ManualFixes.csv').open('w',encoding='utf8',newline='') as f:
         f.write('X_m,Y_m,OSM,Problem,Action\n')
         for x,y,osm,problem,action in fixes:f.write(f'{x:.2f},{y:.2f},{osm},"{problem}","{action}"\n')
@@ -387,9 +377,11 @@ def plant(x,y,osm):
     if key in occupied_bins or occupied(x,y) or avoid[j,i] or (not osm and not lawn[j,i] and R.random()>.16):return
     kind,col,lo,hi,w=R.choice(species)
     h=R.uniform(lo,hi)*.82;d=R.uniform(.61,.84)*w; z=Z(x,y)
-    occupied_bins.add(key)
+    occupied_bins.add(key);turn=R.random()*math.pi
+    if ROADS.blocked(x,y,.45):          # the new outline of the roads is wider at corners: no tree on asphalt or sidewalk
+        count['trees_off_road']+=1;return
     if h>4:pole(x,y,z,.54*h,'685845' if kind!='birch' else 'c6bfad',.26)
-    block(x,y,z+h*.64,d,d*.94,h*.75,R.random()*math.pi,col,2)
+    block(x,y,z+h*.64,d,d*.94,h*.75,turn,col,2)
     count[kind]+=1
     pcg.append(f'{x*100:.1f},{y*100:.1f},{z*100:.1f},{kind},{h:.2f},{int(osm)}')
 for t,p in C:
@@ -421,6 +413,12 @@ for i,j in cells:
     totals['instances']+=len(ins);totals['splines']+=len(spl)
 put((DEST or G)/'Cells.json',dict(cells=table,totals=totals,counts=count,trees_and_shrubs=len(pcg)),True)
 print('Cells:',len(cells),totals)
+newgrid,roadmask=road_grading.grid(ROADS,rawgrid)
+if DEST:newgrid.tofile(DEST/'Ground.bin')
+else:newgrid.tofile(OUT/'Runtime'/'Ground.bin');np.save(G/'RoadMask.npy',roadmask.astype('uint8'))
+import subprocess,sys as _sys
+_run=(DEST or OUT/'Runtime');subprocess.run([_sys.executable,str(Path(__file__).with_name('road_levels.py')),'--cells',str(CELLS),'--ground',str(_run/'Ground.bin'),'--out',str(_run/'Under.bin')],check=True)
+say('saved')
 
 # Seven exportable standalone examples. Place away from tile seams so each kit uses one binary.
 kitpath=(DEST or ROOT)/'Modules';kitpath.mkdir(exist_ok=True)

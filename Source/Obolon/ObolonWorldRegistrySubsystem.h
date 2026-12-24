@@ -74,6 +74,10 @@ public:
     const FObolonCellObject* FindObject(FName ObjectId) const { return Objects.Find(ObjectId); }
     int32 GetObjectCount() const { return Objects.Num(); }
 
+    /** Кого питает источник: объекты, у которых Params["Power"] = Source. */
+    TArray<FName> GetPowered(FName Source) const { const TArray<FName>* List = ByPower.Find(Source); return List ? *List : TArray<FName>(); }
+    void GetPowerSources(TArray<FName>& Out) const { ByPower.GetKeys(Out); }
+
     // Помещения (UObolonInteriorSubsystem). Объект с InteriorId стоит, только пока загружены и ячейка, и помещение.
     /** ID объектов помещения в постоянном порядке. */
     TArray<FName> GetInteriorObjects(FName InteriorId) const;
@@ -118,6 +122,7 @@ private:
     TSet<FIntPoint> LoadedCells;
     TSet<FName> LoadedInteriors;
     TMap<FName, TArray<FName>> ByInterior;
+    TMap<FName, TArray<FName>> ByPower;
     /** Акторы убирает сам реестр: это не «объект уничтожен в игре». */
     bool bDespawning = false;
 };

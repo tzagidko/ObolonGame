@@ -81,8 +81,9 @@ namespace ObolonEnv
         float Spacing = 1, Lift = 0, NominalHeight = 1;
         int32 Salt = 0;
         TArray<int32> Surfaces;
+        bool bOffRoad = true;
         explicit FPointQuery(const UPCGObolonPointsSettings& S);
-        bool operator==(const FPointQuery& O) const { return Source == O.Source && Spacing == O.Spacing && Lift == O.Lift && NominalHeight == O.NominalHeight && Salt == O.Salt && Surfaces == O.Surfaces; }
+        bool operator==(const FPointQuery& O) const { return Source == O.Source && Spacing == O.Spacing && Lift == O.Lift && NominalHeight == O.NominalHeight && Salt == O.Salt && bOffRoad == O.bOffRoad && Surfaces == O.Surfaces; }
     };
     /** Точки одного узла. Считаются в фоне, узел только перекладывает их в данные PCG, по столбцу за раз. */
     struct FPointSet
@@ -182,6 +183,13 @@ public:
     UPROPERTY(BlueprintReadWrite, EditAnywhere, Category = Settings) float NominalHeight = 10;
     /** Только эти поверхности (числа ObolonEnv::ESurface). Пусто — все, кроме домов, воды и закрытых зон. */
     UPROPERTY(BlueprintReadWrite, EditAnywhere, Category = Settings) TArray<int32> Surfaces;
+    /** Маска дорог (бит ROAD сетки Ground.bin, она снята с полигонов асфальта): пока все три флага выключены, на проезжей части точек нет.
+     *  Разрешить этому виду предметов стоять на дороге. */
+    UPROPERTY(BlueprintReadWrite, EditAnywhere, Category = "Settings|Road") bool bAllowRoadPlacement = false;
+    /** Это намеренное препятствие: баррикада, блокпост. */
+    UPROPERTY(BlueprintReadWrite, EditAnywhere, Category = "Settings|Road") bool bIntentionalRoadObstacle = false;
+    /** Не читать маску вовсе. */
+    UPROPERTY(BlueprintReadWrite, EditAnywhere, Category = "Settings|Road") bool bIgnoreRoadExclusion = false;
 
 #if WITH_EDITOR
     virtual FName GetDefaultNodeName() const override { return FName(TEXT("ObolonCellPoints")); }

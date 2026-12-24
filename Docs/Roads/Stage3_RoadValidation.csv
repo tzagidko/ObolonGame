@@ -1,0 +1,485 @@
+IssueID,CellID,RoadID,OSMID,WorldX,WorldY,WorldZ,IssueType,Severity,MeasuredValue,ExpectedValue,Unit,Road,Bridge,Note,Status
+R00001,c06_02,2810,w536163745,-233.15,-920.55,3.682,gap,critical,0.1,gap up to 0.005 m,m,service,False,"tip of a wedge between two joining lanes, 10 cm long",accepted
+R00002,c09_05,4198,w619691719,349.0,-571.97,4.847,side_above_top,critical,0.1142,a side face ends at its top,m,service,False,"edge of a curb up to 12 cm, the usual height, at the end of its lowered part",accepted
+R00003,c04_02,3294,w548127288,-481.81,-951.79,8.348,side_above_top,critical,0.114,a side face ends at its top,m,Велика Кільцева дорога,True,"edge of a curb up to 12 cm, the usual height, at the end of its lowered part",accepted
+R00004,c04_07,7199,w1499050643,-555.94,-185.23,4.473,side_above_top,critical,0.1005,a side face ends at its top,m,secondary_link,False,"edge of a curb up to 12 cm, the usual height, at the end of its lowered part",accepted
+R00005,c07_15,79,w5218353,-4.88,1167.62,8.915,sidewalk_on_road,critical,0.1215,no curb or sidewalk on the asphalt,m,Богатирська вулиця,True,"curb of the bridge stands on the edge of the deck, 12 cm high",accepted
+R00006,c07_15,79,w5218353,-3.38,1169.38,8.916,sidewalk_on_road,critical,0.1214,no curb or sidewalk on the asphalt,m,Богатирська вулиця,True,"curb of the bridge stands on the edge of the deck, 12 cm high",accepted
+R00007,c07_15,44,w5156130,0.67,1146.39,6.533,crossfall,major,6.6469,crossfall up to 2 %,%,Оболонський проспект,True,,open
+R00008,c07_15,44,w5156130,7.3,1177.72,8.596,crossfall,major,5.6505,crossfall up to 2 %,%,Оболонський проспект,True,,open
+R00009,c07_15,7598,w1563722605,-13.59,1145.3,4.36,crossfall,major,5.5117,crossfall up to 2 %,%,Оболонський проспект,False,,open
+R00010,c04_10,7661,w1563795573,-578.31,296.84,7.279,crossfall,major,5.2049,crossfall up to 2 %,%,service,True,,open
+R00011,c06_08,3959,w609477338,-286.64,70.77,4.84,gap,major,0.075,gap up to 0.005 m,m,service,False,"tip of a wedge between two joining lanes, 7 cm long",accepted
+R00012,c04_06,6260,w1222285669,-561.17,-306.87,7.996,joint_step,major,0.0367,step at a seam up to 0.005 m,m,secondary,True,,open
+R00013,c04_06,6260,w1222285669,-558.41,-307.02,8.064,joint_step,major,0.0317,step at a seam up to 0.005 m,m,secondary,True,,open
+R00014,c04_06,6260,w1222285669,-555.51,-306.97,8.149,joint_step,major,0.0236,step at a seam up to 0.005 m,m,secondary,True,,open
+R00015,c07_15,44,w5156130,7.7,1178.65,8.566,roughness,major,0.0751,profile within 0.01 m of a straight 6 m,m,Оболонський проспект,True,,open
+R00016,c04_10,22,w5156106,-573.02,285.03,8.489,roughness,major,0.0578,profile within 0.01 m of a straight 6 m,m,secondary,True,,open
+R00017,c04_06,1388,w325948491,-603.64,-316.98,5.448,roughness,major,0.0545,profile within 0.01 m of a straight 6 m,m,secondary,False,,open
+R00018,c04_10,7661,w1563795573,-577.4,297.26,7.259,roughness,major,0.0497,profile within 0.01 m of a straight 6 m,m,service,True,,open
+R00019,c04_06,6677,w1305618034,-606.0,-299.5,5.396,roughness,major,0.0482,profile within 0.01 m of a straight 6 m,m,secondary,False,,open
+R00020,c07_14,823,w141132393,-73.06,1099.66,5.973,roughness,major,0.0457,profile within 0.01 m of a straight 6 m,m,Богатирська вулиця,True,,open
+R00021,c12_05,721,w108152017,832.26,-540.89,3.208,roughness,major,0.0446,profile within 0.01 m of a straight 6 m,m,service,False,,open
+R00022,c04_10,22,w5156106,-579.1,290.3,7.642,roughness,major,0.0401,profile within 0.01 m of a straight 6 m,m,secondary,True,,open
+R00023,c04_10,7661,w1563795573,-566.67,286.9,8.595,roughness,major,0.0393,profile within 0.01 m of a straight 6 m,m,service,True,,open
+R00024,c04_06,6261,w1222285671,-609.05,-304.98,5.217,roughness,major,0.0391,profile within 0.01 m of a straight 6 m,m,Полярна вулиця,True,,open
+R00025,c04_06,7276,w1534246466,-609.29,-310.29,5.195,roughness,major,0.0386,profile within 0.01 m of a straight 6 m,m,Полярна вулиця,True,,open
+R00026,c04_02,3297,w548517683,-477.98,-948.09,8.124,roughness,major,0.0372,profile within 0.01 m of a straight 6 m,m,primary,True,,open
+R00027,c04_02,3296,w548516818,-477.35,-958.31,8.07,roughness,major,0.0365,profile within 0.01 m of a straight 6 m,m,primary,True,,open
+R00028,c04_10,27,w5156110,-593.93,285.59,8.335,roughness,major,0.0358,profile within 0.01 m of a straight 6 m,m,secondary,True,,open
+R00029,c04_10,4537,w640426829,-513.1,275.61,8.816,roughness,major,0.0357,profile within 0.01 m of a straight 6 m,m,вулиця Левка Лукʼяненка,True,,open
+R00030,c05_13,5010,w808737757,-340.11,802.51,4.298,roughness,major,0.0347,profile within 0.01 m of a straight 6 m,m,track,True,,open
+R00031,c04_10,93,w23240016,-513.1,281.25,8.81,roughness,major,0.0344,profile within 0.01 m of a straight 6 m,m,вулиця Левка Лукʼяненка,True,,open
+R00032,c04_10,20,w5156105,-512.12,274.1,8.771,roughness,major,0.0335,profile within 0.01 m of a straight 6 m,m,secondary,True,,open
+R00033,c04_06,6597,w1284851680,-576.26,-311.45,7.482,roughness,major,0.0328,profile within 0.01 m of a straight 6 m,m,secondary,True,,open
+R00034,c04_10,5345,w1007814927,-562.07,334.33,4.316,roughness,major,0.0326,profile within 0.01 m of a straight 6 m,m,service,False,,open
+R00035,c04_09,20,w5156105,-507.06,217.59,4.788,roughness,major,0.0316,profile within 0.01 m of a straight 6 m,m,secondary,True,,open
+R00036,c04_09,976,w154667988,-508.41,221.13,4.774,roughness,major,0.0309,profile within 0.01 m of a straight 6 m,m,service,False,,open
+R00037,c05_02,1079,w235859364,-414.21,-944.57,4.493,roughness,major,0.0306,profile within 0.01 m of a straight 6 m,m,secondary,False,,open
+R00038,c07_14,5852,w1200135719,-6.4,1074.3,3.369,roughness,major,0.0301,profile within 0.01 m of a straight 6 m,m,service,False,,open
+R00039,c10_12,2302,w484755317,450.35,619.68,4.886,side_above_top,major,0.054,a side face ends at its top,m,service,False,,open
+R00040,c04_05,684,w60892176,-513.96,-562.12,4.388,side_above_top,major,0.0478,a side face ends at its top,m,Богатирська вулиця,False,,open
+R00041,c05_03,63,w5169622,-420.54,-760.95,4.672,side_above_top,major,0.0452,a side face ends at its top,m,Озерна вулиця,False,,open
+R00042,c11_08,932,w141250232,544.17,-54.9,3.181,side_above_top,major,0.042,a side face ends at its top,m,Прирічна вулиця,False,,open
+R00043,c09_08,476,w60401403,226.95,15.95,4.741,side_above_top,major,0.0328,a side face ends at its top,m,вулиця Левка Лукʼяненка,False,,open
+R00044,c04_07,7199,w1499050643,-555.91,-186.33,4.395,side_above_top,major,0.025,a side face ends at its top,m,secondary_link,False,,open
+R00045,c07_14,44,w5156130,-5.61,1101.98,3.9,side_above_top,major,0.0245,a side face ends at its top,m,Оболонський проспект,True,,open
+R00046,c04_10,27,w5156110,-582.57,311.27,6.791,side_above_top,major,0.0229,a side face ends at its top,m,secondary,True,,open
+R00047,c05_06,6596,w1284821858,-407.74,-309.61,5.481,side_above_top,major,0.0206,a side face ends at its top,m,вулиця Героїв Дніпра,True,,open
+R00048,c07_14,5852,w1200135719,-7.05,1073.12,3.358,crossfall,minor,3.9209,crossfall up to 2 %,%,service,False,,open
+R00049,c04_06,1388,w325948491,-604.29,-316.22,5.441,crossfall,minor,3.9192,crossfall up to 2 %,%,secondary,False,,open
+R00050,c04_10,7661,w1563795573,-562.85,293.56,8.089,crossfall,minor,3.735,crossfall up to 2 %,%,service,True,,open
+R00051,c04_06,6677,w1305618034,-606.0,-299.5,5.396,crossfall,minor,3.5824,crossfall up to 2 %,%,secondary,False,,open
+R00052,c07_14,5851,w1200135718,-5.94,1074.28,3.352,crossfall,minor,3.5796,crossfall up to 2 %,%,service,False,,open
+R00053,c04_10,7661,w1563795573,-564.67,295.71,7.868,crossfall,minor,3.4345,crossfall up to 2 %,%,service,True,,open
+R00054,c04_09,976,w154667988,-508.63,220.15,4.768,crossfall,minor,3.2655,crossfall up to 2 %,%,service,False,,open
+R00055,c05_02,1043,w192290626,-413.27,-964.25,4.389,crossfall,minor,3.2032,crossfall up to 2 %,%,secondary,False,,open
+R00056,c04_10,5674,w1169711141,-573.39,282.28,8.571,crossfall,minor,3.1701,crossfall up to 2 %,%,service,True,,open
+R00057,c05_02,1079,w235859364,-415.14,-944.18,4.508,crossfall,minor,3.0797,crossfall up to 2 %,%,secondary,False,,open
+R00058,c04_06,6644,w1293856471,-582.93,-282.08,6.437,crossfall,minor,2.8713,crossfall up to 2 %,%,secondary,True,,open
+R00059,c04_10,7661,w1563795573,-568.09,285.48,8.63,crossfall,minor,2.8682,crossfall up to 2 %,%,service,True,,open
+R00060,c10_09,865,w141213822,501.31,228.65,3.241,crossfall,minor,2.8079,crossfall up to 2 %,%,service,False,,open
+R00061,c04_10,20,w5156105,-503.02,268.9,8.117,crossfall,minor,2.7855,crossfall up to 2 %,%,secondary,True,,open
+R00062,c12_05,521,w60419534,832.03,-541.96,3.219,crossfall,minor,2.714,crossfall up to 2 %,%,service,False,,open
+R00063,c11_07,7301,w1540844576,637.6,-140.98,2.741,crossfall,minor,2.6741,crossfall up to 2 %,%,service,False,,open
+R00064,c04_02,3295,w548516817,-572.21,-962.35,5.978,crossfall,minor,2.6482,crossfall up to 2 %,%,primary,True,,open
+R00065,c10_09,227,w37369010,494.03,228.55,3.44,crossfall,minor,2.6431,crossfall up to 2 %,%,service,False,,open
+R00066,c04_09,20,w5156105,-502.43,267.99,8.059,crossfall,minor,2.6054,crossfall up to 2 %,%,secondary,True,,open
+R00067,c12_04,934,w141250487,793.68,-663.59,3.772,crossfall,minor,2.6044,crossfall up to 2 %,%,service,False,,open
+R00068,c04_02,3297,w548517683,-478.97,-948.39,8.174,crossfall,minor,2.5926,crossfall up to 2 %,%,primary,True,,open
+R00069,c11_16,6989,w1417406603,569.72,1312.06,3.608,crossfall,minor,2.5795,crossfall up to 2 %,%,проспект Степана Бандери,False,,open
+R00070,c11_16,888,w141219056,569.74,1312.07,3.608,crossfall,minor,2.5786,crossfall up to 2 %,%,проспект Степана Бандери,False,,open
+R00071,c04_06,6677,w1305618034,-595.0,-280.31,4.618,crossfall,minor,2.5547,crossfall up to 2 %,%,secondary,False,,open
+R00072,c12_04,739,w108237634,841.89,-601.12,2.803,crossfall,minor,2.507,crossfall up to 2 %,%,service,False,,open
+R00073,c12_06,2144,w477131532,831.15,-383.63,1.853,crossfall,minor,2.487,crossfall up to 2 %,%,service,False,,open
+R00074,c10_10,2291,w484755302,522.22,335.05,3.301,crossfall,minor,2.4776,crossfall up to 2 %,%,service,False,,open
+R00075,c11_16,7605,w1563726934,694.96,1327.52,3.82,crossfall,minor,2.4658,crossfall up to 2 %,%,проспект Степана Бандери,False,,open
+R00076,c11_07,932,w141250232,614.63,-158.69,3.551,crossfall,minor,2.4314,crossfall up to 2 %,%,Прирічна вулиця,False,,open
+R00077,c11_16,7602,w1563726931,600.55,1321.37,3.86,crossfall,minor,2.4236,crossfall up to 2 %,%,проспект Степана Бандери,False,,open
+R00078,c12_03,510,w60419135,731.76,-858.15,3.413,crossfall,minor,2.4108,crossfall up to 2 %,%,service,False,,open
+R00079,c12_16,7605,w1563726934,704.01,1328.11,3.792,crossfall,minor,2.4108,crossfall up to 2 %,%,проспект Степана Бандери,False,,open
+R00080,c04_06,6644,w1293856471,-569.88,-303.23,7.638,crossfall,minor,2.3959,crossfall up to 2 %,%,secondary,True,,open
+R00081,c04_10,22,w5156106,-581.57,299.93,7.029,crossfall,minor,2.3905,crossfall up to 2 %,%,secondary,True,,open
+R00082,c04_10,22,w5156106,-573.9,285.54,8.39,crossfall,minor,2.3773,crossfall up to 2 %,%,secondary,True,,open
+R00083,c12_06,1070,w205014036,839.18,-400.99,1.796,crossfall,minor,2.3551,crossfall up to 2 %,%,service,False,,open
+R00084,c12_04,4455,w632632077,763.42,-737.78,3.767,crossfall,minor,2.2953,crossfall up to 2 %,%,service,False,,open
+R00085,c04_02,1039,w192290619,-618.82,-960.72,3.85,crossfall,minor,2.2846,crossfall up to 2 %,%,primary_link,False,,open
+R00086,c10_10,866,w141213893,508.91,334.96,3.621,crossfall,minor,2.2735,crossfall up to 2 %,%,service,False,,open
+R00087,c04_02,3295,w548516817,-557.78,-955.79,6.803,crossfall,minor,2.2549,crossfall up to 2 %,%,primary,True,,open
+R00088,c07_14,47,w5156132,-76.5,1094.68,5.833,crossfall,minor,2.235,crossfall up to 2 %,%,secondary,True,,open
+R00089,c11_10,4232,w621759663,556.8,433.37,3.367,crossfall,minor,2.233,crossfall up to 2 %,%,service,False,,open
+R00090,c04_02,3296,w548516818,-479.48,-957.67,8.193,crossfall,minor,2.2299,crossfall up to 2 %,%,primary,True,,open
+R00091,c11_07,748,w108518994,604.87,-166.11,3.831,crossfall,minor,2.2254,crossfall up to 2 %,%,service,False,,open
+R00092,c04_10,27,w5156110,-593.11,286.19,8.305,crossfall,minor,2.2179,crossfall up to 2 %,%,secondary,True,,open
+R00093,c13_16,49,w5158649,911.79,1290.83,4.157,crossfall,minor,2.2051,crossfall up to 2 %,%,secondary,True,,open
+R00094,c10_10,2291,w484755302,524.79,371.1,3.527,crossfall,minor,2.2051,crossfall up to 2 %,%,service,False,,open
+R00095,c12_05,721,w108152017,832.97,-540.09,3.182,crossfall,minor,2.198,crossfall up to 2 %,%,service,False,,open
+R00096,c12_16,7603,w1563726932,734.18,1330.08,3.683,crossfall,minor,2.198,crossfall up to 2 %,%,проспект Степана Бандери,False,,open
+R00097,c12_16,7608,w1563726937,750.32,1331.14,3.635,crossfall,minor,2.1796,crossfall up to 2 %,%,проспект Степана Бандери,False,,open
+R00098,c13_16,49,w5158649,920.13,1321.08,6.03,crossfall,minor,2.1731,crossfall up to 2 %,%,secondary,True,,open
+R00099,c04_06,6597,w1284851680,-579.94,-314.85,7.19,crossfall,minor,2.161,crossfall up to 2 %,%,secondary,True,,open
+R00100,c10_16,7607,w1563726936,529.2,1316.88,3.716,crossfall,minor,2.1464,crossfall up to 2 %,%,проспект Степана Бандери,False,,open
+R00101,c12_15,879,w141217486,768.39,1118.98,3.275,crossfall,minor,2.1439,crossfall up to 2 %,%,service,False,,open
+R00102,c12_06,1070,w205014036,838.2,-358.99,1.546,crossfall,minor,2.1377,crossfall up to 2 %,%,service,False,,open
+R00103,c07_12,4557,w641997443,-28.02,740.9,3.336,crossfall,minor,2.1213,crossfall up to 2 %,%,service,False,,open
+R00104,c10_09,2280,w484755287,479.14,144.11,3.841,crossfall,minor,2.1146,crossfall up to 2 %,%,service,False,,open
+R00105,c11_08,478,w60413085,536.31,-45.69,3.182,crossfall,minor,2.1139,crossfall up to 2 %,%,service,False,,open
+R00106,c11_07,745,w108518981,601.56,-166.96,3.892,crossfall,minor,2.1126,crossfall up to 2 %,%,service,False,,open
+R00107,c07_14,7030,w1426818828,-109.34,1084.12,4.601,crossfall,minor,2.1122,crossfall up to 2 %,%,secondary,False,,open
+R00108,c11_15,100,w23673332,602.62,1129.85,3.483,crossfall,minor,2.1099,crossfall up to 2 %,%,service,False,,open
+R00109,c13_15,1463,w347362053,1019.08,1136.42,2.994,crossfall,minor,2.1022,crossfall up to 2 %,%,service,False,,open
+R00110,c07_14,5852,w1200135719,-7.43,1074.36,3.414,crossfall,minor,2.1018,crossfall up to 2 %,%,service,False,,open
+R00111,c10_10,7334,w1557857968,493.28,306.3,3.781,crossfall,minor,2.0939,crossfall up to 2 %,%,service,False,,open
+R00112,c10_10,228,w37369011,533.82,371.67,3.317,crossfall,minor,2.0854,crossfall up to 2 %,%,service,False,,open
+R00113,c12_05,521,w60419534,799.06,-523.71,4.134,crossfall,minor,2.0801,crossfall up to 2 %,%,service,False,,open
+R00114,c07_14,1066,w198375113,-99.4,1070.76,4.586,crossfall,minor,2.0656,crossfall up to 2 %,%,service,False,,open
+R00115,c13_12,4549,w641001973,917.7,741.99,1.971,crossfall,minor,2.0642,crossfall up to 2 %,%,service,False,,open
+R00116,c13_16,49,w5158649,911.17,1292.74,4.197,crossfall,minor,2.057,crossfall up to 2 %,%,secondary,True,,open
+R00117,c05_13,5010,w808737757,-311.35,784.63,6.841,crossfall,minor,2.0508,crossfall up to 2 %,%,track,True,,open
+R00118,c12_05,523,w60419537,775.12,-416.97,3.667,crossfall,minor,2.0427,crossfall up to 2 %,%,service,False,,open
+R00119,c12_16,774,w110639968,739.33,1330.42,3.658,crossfall,minor,2.041,crossfall up to 2 %,%,service,False,,open
+R00120,c12_05,727,w108152029,844.22,-523.24,2.738,crossfall,minor,2.0342,crossfall up to 2 %,%,service,False,,open
+R00121,c10_10,7335,w1557858263,493.28,306.3,3.781,crossfall,minor,2.0225,crossfall up to 2 %,%,service,False,,open
+R00122,c04_10,5345,w1007814927,-561.22,334.97,4.297,crossfall,minor,2.0148,crossfall up to 2 %,%,service,False,,open
+R00123,c07_12,411,w60269262,-19.54,743.9,3.506,crossfall,minor,2.0051,crossfall up to 2 %,%,Оболонський проспект,False,,open
+R00124,c10_10,3315,w548881561,503.56,334.97,3.738,crossfall,minor,2.0029,crossfall up to 2 %,%,service,False,,open
+R00125,c04_06,6260,w1222285669,-558.38,-306.88,8.096,duplicate_surface,minor,0.6875,one asphalt surface,m2,secondary,True,,open
+R00126,c04_06,6260,w1222285669,-509.12,-305.88,8.568,duplicate_surface,minor,0.625,one asphalt surface,m2,secondary,True,,open
+R00127,c04_06,6260,w1222285669,-497.62,-305.62,8.614,duplicate_surface,minor,0.625,one asphalt surface,m2,secondary,True,,open
+R00128,c04_10,1017,w171037553,-544.38,277.88,8.782,duplicate_surface,minor,0.5625,one asphalt surface,m2,Богатирська вулиця,False,,open
+R00129,c04_10,1018,w171037554,-533.12,278.12,8.811,duplicate_surface,minor,0.5625,one asphalt surface,m2,Богатирська вулиця,False,,open
+R00130,c04_06,6260,w1222285669,-545.62,-306.62,8.424,duplicate_surface,minor,0.5625,one asphalt surface,m2,secondary,True,,open
+R00131,c04_06,6884,w1383745567,-532.62,-306.38,8.495,duplicate_surface,minor,0.5625,one asphalt surface,m2,Богатирська вулиця,False,,open
+R00132,c04_06,6885,w1383745568,-521.12,-306.12,8.526,duplicate_surface,minor,0.5625,one asphalt surface,m2,Богатирська вулиця,False,,open
+R00133,c04_06,6260,w1222285669,-486.12,-305.38,8.666,duplicate_surface,minor,0.5625,one asphalt surface,m2,secondary,True,,open
+R00134,c04_10,597,w60808281,-554.38,277.62,8.754,duplicate_surface,minor,0.4375,one asphalt surface,m2,secondary,True,,open
+R00135,c04_06,6260,w1222285669,-554.62,-306.88,8.192,duplicate_surface,minor,0.4375,one asphalt surface,m2,secondary,True,,open
+R00136,c04_06,6260,w1222285669,-530.38,-306.38,8.501,duplicate_surface,minor,0.4375,one asphalt surface,m2,secondary,True,,open
+R00137,c04_06,6260,w1222285669,-518.62,-306.12,8.534,duplicate_surface,minor,0.4375,one asphalt surface,m2,secondary,True,,open
+R00138,c04_06,7638,w1563788326,-507.12,-305.88,8.575,duplicate_surface,minor,0.4375,one asphalt surface,m2,secondary,False,,open
+R00139,c04_06,6260,w1222285669,-495.38,-305.62,8.624,duplicate_surface,minor,0.4375,one asphalt surface,m2,secondary,True,,open
+R00140,c04_06,6260,w1222285669,-483.88,-305.38,8.663,duplicate_surface,minor,0.4375,one asphalt surface,m2,secondary,True,,open
+R00141,c04_10,597,w60808281,-521.88,278.38,8.837,duplicate_surface,minor,0.375,one asphalt surface,m2,secondary,True,,open
+R00142,c04_06,6260,w1222285669,-542.12,-306.62,8.467,duplicate_surface,minor,0.375,one asphalt surface,m2,secondary,True,,open
+R00143,c04_10,597,w60808281,-556.38,277.62,8.748,duplicate_surface,minor,0.3125,one asphalt surface,m2,secondary,True,,open
+R00144,c04_10,597,w60808281,-531.62,278.12,8.814,duplicate_surface,minor,0.25,one asphalt surface,m2,secondary,True,,open
+R00145,c04_10,597,w60808281,-543.12,277.88,8.785,duplicate_surface,minor,0.1875,one asphalt surface,m2,secondary,True,,open
+R00146,c04_10,597,w60808281,-520.88,278.38,8.839,duplicate_surface,minor,0.1875,one asphalt surface,m2,secondary,True,,open
+R00147,c04_06,6260,w1222285669,-511.88,-305.88,8.557,duplicate_surface,minor,0.1875,one asphalt surface,m2,secondary,True,,open
+R00148,c04_06,6260,w1222285669,-488.62,-305.38,8.654,duplicate_surface,minor,0.1875,one asphalt surface,m2,secondary,True,,open
+R00149,c04_06,6260,w1222285669,-500.62,-305.62,8.602,duplicate_surface,minor,0.125,one asphalt surface,m2,secondary,True,,open
+R00150,c04_06,6260,w1222285669,-558.88,-306.88,8.08,duplicate_surface,minor,0.0625,one asphalt surface,m2,secondary,True,,open
+R00151,c04_06,6260,w1222285669,-547.12,-306.62,8.395,duplicate_surface,minor,0.0625,one asphalt surface,m2,secondary,True,,open
+R00152,c04_06,6260,w1222285669,-543.88,-306.62,8.455,duplicate_surface,minor,0.0625,one asphalt surface,m2,secondary,True,,open
+R00153,c04_06,6884,w1383745567,-535.62,-306.38,8.489,duplicate_surface,minor,0.0625,one asphalt surface,m2,Богатирська вулиця,False,,open
+R00154,c04_06,6884,w1383745567,-535.12,-306.38,8.49,duplicate_surface,minor,0.0625,one asphalt surface,m2,Богатирська вулиця,False,,open
+R00155,c04_06,6885,w1383745568,-523.88,-306.12,8.518,duplicate_surface,minor,0.0625,one asphalt surface,m2,Богатирська вулиця,False,,open
+R00156,c04_06,6260,w1222285669,-520.62,-306.12,8.528,duplicate_surface,minor,0.0625,one asphalt surface,m2,secondary,True,,open
+R00157,c08_08,476,w60401403,180.88,17.38,4.645,ground_above_road,minor,0.0074,ground below the asphalt,m,вулиця Левка Лукʼяненка,False,,open
+R00158,c12_12,1475,w347362081,745.38,679.88,3.506,ground_above_road,minor,0.0072,ground below the asphalt,m,service,False,,open
+R00159,c08_08,476,w60401403,146.88,16.62,4.596,ground_above_road,minor,0.0055,ground below the asphalt,m,вулиця Левка Лукʼяненка,False,,open
+R00160,c08_08,476,w60401403,158.38,16.88,4.618,ground_above_road,minor,0.001,ground below the asphalt,m,вулиця Левка Лукʼяненка,False,,open
+R00161,c12_12,3348,w553453169,736.45,767.39,0.0,hole,minor,1.1095,asphalt along the whole axis,m,service,False,end of a dead-end drive,accepted
+R00162,c11_12,3283,w546078387,648.3,646.17,0.0,hole,minor,1.0614,asphalt along the whole axis,m,service,False,end of a dead-end drive,accepted
+R00163,c04_06,6260,w1222285669,-552.75,-306.92,8.229,joint_step,minor,0.019,step at a seam up to 0.005 m,m,secondary,True,,open
+R00164,c02_02,1086,w239495102,-865.7,-945.15,7.954,joint_step,minor,0.0157,step at a seam up to 0.005 m,m,Велика Кільцева дорога,True,,open
+R00165,c04_10,660,w60889141,-608.69,276.21,8.509,joint_step,minor,0.0062,step at a seam up to 0.005 m,m,Лугова вулиця,True,,open
+R00166,c02_02,3292,w547332145,-865.56,-942.5,8.018,joint_step,minor,0.0061,step at a seam up to 0.005 m,m,Велика Кільцева дорога,True,,open
+R00167,c04_09,24,w5156107,-574.62,267.38,0.0,marking_height,minor,0.0455,marking 4 to 40 mm above the asphalt,m,secondary,True,,open
+R00168,c04_06,6260,w1222285669,-558.62,-306.88,0.0,marking_height,minor,0.0453,marking 4 to 40 mm above the asphalt,m,secondary,True,,open
+R00169,c04_02,3295,w548516817,-571.38,-961.88,0.0,marking_height,minor,0.0429,marking 4 to 40 mm above the asphalt,m,primary,True,,open
+R00170,c04_10,20,w5156105,-505.38,270.62,0.0,marking_height,minor,0.0398,marking 4 to 40 mm above the asphalt,m,secondary,True,,open
+R00171,c05_02,3296,w548516818,-463.88,-963.12,0.0,marking_height,minor,0.0381,marking 4 to 40 mm above the asphalt,m,primary,True,,open
+R00172,c04_02,3295,w548516817,-572.88,-963.38,0.0,marking_height,minor,0.0374,marking 4 to 40 mm above the asphalt,m,primary,True,,open
+R00173,c04_10,20,w5156105,-505.12,271.12,0.0,marking_height,minor,0.0372,marking 4 to 40 mm above the asphalt,m,secondary,True,,open
+R00174,c04_09,24,w5156107,-574.88,267.88,0.0,marking_height,minor,0.0357,marking 4 to 40 mm above the asphalt,m,secondary,True,,open
+R00175,c04_02,3295,w548516817,-571.88,-961.12,0.0,marking_height,minor,0.0348,marking 4 to 40 mm above the asphalt,m,primary,True,,open
+R00176,c04_06,1388,w325948491,-604.88,-315.88,0.0,marking_height,minor,0.034,marking 4 to 40 mm above the asphalt,m,secondary,False,,open
+R00177,c07_14,47,w5156132,-78.38,1087.12,0.0,marking_height,minor,0.0327,marking 4 to 40 mm above the asphalt,m,secondary,True,,open
+R00178,c04_10,20,w5156105,-503.88,269.12,0.0,marking_height,minor,0.0325,marking 4 to 40 mm above the asphalt,m,secondary,True,,open
+R00179,c04_06,6644,w1293856471,-583.12,-288.38,0.0,marking_height,minor,0.031,marking 4 to 40 mm above the asphalt,m,secondary,True,,open
+R00180,c04_06,6680,w1308504603,-561.62,-308.12,0.0,marking_height,minor,0.0302,marking 4 to 40 mm above the asphalt,m,Полярна вулиця,True,,open
+R00181,c05_02,3297,w548517683,-462.88,-942.38,0.0,marking_height,minor,0.0292,marking 4 to 40 mm above the asphalt,m,primary,True,,open
+R00182,c07_14,47,w5156132,-78.88,1087.38,0.0,marking_height,minor,0.0289,marking 4 to 40 mm above the asphalt,m,secondary,True,,open
+R00183,c05_02,3296,w548516818,-463.62,-962.12,0.0,marking_height,minor,0.0281,marking 4 to 40 mm above the asphalt,m,primary,True,,open
+R00184,c05_02,3297,w548517683,-461.38,-941.12,0.0,marking_height,minor,0.0278,marking 4 to 40 mm above the asphalt,m,primary,True,,open
+R00185,c04_06,1388,w325948491,-603.38,-315.62,0.0,marking_height,minor,0.0275,marking 4 to 40 mm above the asphalt,m,secondary,False,,open
+R00186,c04_02,3295,w548516817,-573.12,-964.12,0.0,marking_height,minor,0.0264,marking 4 to 40 mm above the asphalt,m,primary,True,,open
+R00187,c04_06,1388,w325948491,-604.38,-315.12,0.0,marking_height,minor,0.026,marking 4 to 40 mm above the asphalt,m,secondary,False,,open
+R00188,c05_02,3296,w548516818,-464.12,-963.62,0.0,marking_height,minor,0.026,marking 4 to 40 mm above the asphalt,m,primary,True,,open
+R00189,c04_06,6677,w1305618034,-605.88,-299.38,0.0,marking_height,minor,0.0256,marking 4 to 40 mm above the asphalt,m,secondary,False,,open
+R00190,c04_10,20,w5156105,-504.62,269.38,0.0,marking_height,minor,0.0253,marking 4 to 40 mm above the asphalt,m,secondary,True,,open
+R00191,c04_02,3293,w548127287,-538.38,-953.38,0.0,marking_height,minor,0.0206,marking 4 to 40 mm above the asphalt,m,Велика Кільцева дорога,True,,open
+R00192,c07_15,79,w5218353,-46.38,1131.88,0.0,marking_height,minor,0.0191,marking 4 to 40 mm above the asphalt,m,Богатирська вулиця,True,,open
+R00193,c04_02,3294,w548127288,-535.88,-951.12,0.0,marking_height,minor,0.0181,marking 4 to 40 mm above the asphalt,m,Велика Кільцева дорога,True,,open
+R00194,c04_06,6677,w1305618034,-591.62,-274.12,0.0,marking_height,minor,0.018,marking 4 to 40 mm above the asphalt,m,secondary,False,,open
+R00195,c02_02,3298,w548518942,-868.62,-949.88,0.0,marking_height,minor,0.0178,marking 4 to 40 mm above the asphalt,m,Велика Кільцева дорога,True,,open
+R00196,c04_06,6677,w1305618034,-604.62,-299.62,0.0,marking_height,minor,0.0172,marking 4 to 40 mm above the asphalt,m,secondary,False,,open
+R00197,c11_16,771,w110639961,665.62,1363.62,0.0,marking_height,minor,0.0169,marking 4 to 40 mm above the asphalt,m,service,False,,open
+R00198,c04_06,6260,w1222285669,-546.88,-306.62,0.0,marking_height,minor,0.0167,marking 4 to 40 mm above the asphalt,m,secondary,True,,open
+R00199,c04_02,3294,w548127288,-536.12,-945.12,0.0,marking_height,minor,0.0164,marking 4 to 40 mm above the asphalt,m,Велика Кільцева дорога,True,,open
+R00200,c11_16,771,w110639961,676.12,1364.12,0.0,marking_height,minor,0.016,marking 4 to 40 mm above the asphalt,m,service,False,,open
+R00201,c07_14,44,w5156130,-8.12,1102.88,0.0,marking_height,minor,0.0148,marking 4 to 40 mm above the asphalt,m,Оболонський проспект,True,,open
+R00202,c07_14,5852,w1200135719,-6.12,1073.88,0.0,marking_height,minor,0.0146,marking 4 to 40 mm above the asphalt,m,service,False,,open
+R00203,c11_16,771,w110639961,668.38,1363.12,0.0,marking_height,minor,0.0146,marking 4 to 40 mm above the asphalt,m,service,False,,open
+R00204,c04_06,6680,w1308504603,-561.62,-310.88,0.0,marking_height,minor,0.0145,marking 4 to 40 mm above the asphalt,m,Полярна вулиця,True,,open
+R00205,c04_09,24,w5156107,-563.12,208.38,0.0,marking_height,minor,0.0145,marking 4 to 40 mm above the asphalt,m,secondary,True,,open
+R00206,c11_16,771,w110639961,676.12,1363.38,0.0,marking_height,minor,0.014,marking 4 to 40 mm above the asphalt,m,service,False,,open
+R00207,c07_14,44,w5156130,-7.38,1102.88,0.0,marking_height,minor,0.0139,marking 4 to 40 mm above the asphalt,m,Оболонський проспект,True,,open
+R00208,c11_16,771,w110639961,668.88,1364.62,0.0,marking_height,minor,0.0138,marking 4 to 40 mm above the asphalt,m,service,False,,open
+R00209,c11_16,771,w110639961,676.62,1364.88,0.0,marking_height,minor,0.0136,marking 4 to 40 mm above the asphalt,m,service,False,,open
+R00210,c07_15,7598,w1563722605,-10.62,1148.12,0.0,marking_height,minor,0.0131,marking 4 to 40 mm above the asphalt,m,Оболонський проспект,False,,open
+R00211,c04_06,6677,w1305618034,-604.88,-298.62,0.0,marking_height,minor,0.0127,marking 4 to 40 mm above the asphalt,m,secondary,False,,open
+R00212,c03_06,7268,w1534246450,-791.62,-311.12,0.0,marking_height,minor,0.0121,marking 4 to 40 mm above the asphalt,m,Полярна вулиця,True,,open
+R00213,c04_09,20,w5156105,-497.88,257.88,0.0,marking_height,minor,0.0119,marking 4 to 40 mm above the asphalt,m,secondary,True,,open
+R00214,c04_10,19,w5156103,-530.88,335.38,0.0,marking_height,minor,0.0118,marking 4 to 40 mm above the asphalt,m,secondary,True,,open
+R00215,c06_11,67,w5180041,-196.38,594.88,0.0,marking_height,minor,0.0114,marking 4 to 40 mm above the asphalt,m,Добринінська вулиця,False,,open
+R00216,c02_02,3301,w548518944,-870.88,-942.12,0.0,marking_height,minor,0.0112,marking 4 to 40 mm above the asphalt,m,Велика Кільцева дорога,True,,open
+R00217,c06_11,67,w5180041,-196.62,594.38,0.0,marking_height,minor,0.011,marking 4 to 40 mm above the asphalt,m,Добринінська вулиця,False,,open
+R00218,c10_10,3311,w548881546,418.98,340.98,8.431,obstacle_parking,minor,1.0,"lamps and benches of a parking lot, allowed",pcs,service,False,50595e type 1 size 0.1 0.1 7.8,open
+R00219,c08_08,249,w37628304,161.75,23.98,8.382,obstacle_parking,minor,1.0,"lamps and benches of a parking lot, allowed",pcs,service,False,50595e type 1 size 0.1 0.1 7.8,open
+R00220,c08_08,249,w37628304,166.56,23.87,8.387,obstacle_parking,minor,1.0,"lamps and benches of a parking lot, allowed",pcs,service,False,50595e type 1 size 0.1 0.1 7.8,open
+R00221,c08_08,249,w37628304,188.96,24.63,8.406,obstacle_parking,minor,1.0,"lamps and benches of a parking lot, allowed",pcs,service,False,50595e type 1 size 0.1 0.1 7.8,open
+R00222,c07_08,3672,w583912723,-110.28,-58.6,28.689,obstacle_parking,minor,1.0,"lamps and benches of a parking lot, allowed",pcs,living_street,False,e2e6dc type 0 size 0.2 1.4 48.2,open
+R00223,c07_08,3672,w583912723,-106.51,-58.58,28.689,obstacle_parking,minor,1.0,"lamps and benches of a parking lot, allowed",pcs,living_street,False,e2e6dc type 0 size 0.2 1.4 48.2,open
+R00224,c04_06,1770,w415804415,-602.87,-380.69,7.796,obstacle_parking,minor,1.0,"lamps and benches of a parking lot, allowed",pcs,service,False,50595e type 1 size 0.1 0.1 7.8,open
+R00225,c05_06,2617,w529273327,-464.38,-378.0,8.107,obstacle_parking,minor,1.0,"lamps and benches of a parking lot, allowed",pcs,service,False,50595e type 1 size 0.1 0.1 7.8,open
+R00226,c04_05,1910,w439428996,-611.97,-481.05,7.946,obstacle_parking,minor,1.0,"lamps and benches of a parking lot, allowed",pcs,service,False,50595e type 1 size 0.1 0.1 7.8,open
+R00227,c10_04,324,w57847293,368.95,-716.59,8.514,obstacle_parking,minor,1.0,"lamps and benches of a parking lot, allowed",pcs,service,False,50595e type 1 size 0.1 0.1 7.8,open
+R00228,c07_12,7571,w1563708787,-12.79,631.31,4.829,obstacle_parking,minor,1.0,"lamps and benches of a parking lot, allowed",pcs,Оболонський проспект,False,b6b6ac type 0 size 4.2 0.2 1.0,open
+R00229,c07_12,404,w60258508,-10.11,631.37,4.829,obstacle_parking,minor,1.0,"lamps and benches of a parking lot, allowed",pcs,Оболонський проспект,False,b6b6ac type 0 size 4.2 0.2 1.0,open
+R00230,c07_12,7571,w1563708787,-12.82,628.83,4.843,obstacle_parking,minor,1.0,"lamps and benches of a parking lot, allowed",pcs,Оболонський проспект,False,b6b6ac type 0 size 4.2 0.2 1.0,open
+R00231,c07_12,404,w60258508,-10.14,628.89,4.843,obstacle_parking,minor,1.0,"lamps and benches of a parking lot, allowed",pcs,Оболонський проспект,False,b6b6ac type 0 size 4.2 0.2 1.0,open
+R00232,c03_06,2600,w528690270,-734.32,-365.36,8.332,obstacle_parking,minor,1.0,"lamps and benches of a parking lot, allowed",pcs,service,False,50595e type 1 size 0.1 0.1 7.8,open
+R00233,c09_14,142,w23786045,272.54,951.84,8.669,obstacle_parking,minor,1.0,"lamps and benches of a parking lot, allowed",pcs,service,False,50595e type 1 size 0.1 0.1 7.8,open
+R00234,c08_10,848,w141209705,85.16,343.63,9.083,obstacle_parking,minor,1.0,"lamps and benches of a parking lot, allowed",pcs,service,False,50595e type 1 size 0.1 0.1 7.8,open
+R00235,c06_02,2817,w536163752,-176.54,-924.84,7.283,obstacle_parking,minor,1.0,"lamps and benches of a parking lot, allowed",pcs,service,False,50595e type 1 size 0.1 0.1 7.8,open
+R00236,c03_02,1086,w239495102,-757.19,-946.7,7.303,obstacle_parking,minor,1.0,"lamps and benches of a parking lot, allowed",pcs,Велика Кільцева дорога,True,50595e type 1 size 0.1 0.1 7.8,open
+R00237,c05_02,1043,w192290626,-414.22,-964.57,4.402,roughness,minor,0.0295,profile within 0.01 m of a straight 6 m,m,secondary,False,,open
+R00238,c04_06,6677,w1305618034,-593.09,-276.77,4.482,roughness,minor,0.0292,profile within 0.01 m of a straight 6 m,m,secondary,False,,open
+R00239,c04_06,6644,w1293856471,-570.72,-302.69,7.596,roughness,minor,0.0273,profile within 0.01 m of a straight 6 m,m,secondary,True,,open
+R00240,c04_02,1086,w239495102,-561.79,-955.69,6.691,roughness,minor,0.0265,profile within 0.01 m of a straight 6 m,m,Велика Кільцева дорога,True,,open
+R00241,c07_15,44,w5156130,-0.35,1140.46,6.113,roughness,minor,0.0256,profile within 0.01 m of a straight 6 m,m,Оболонський проспект,True,,open
+R00242,c04_06,6677,w1305618034,-610.64,-303.34,5.158,roughness,minor,0.0255,profile within 0.01 m of a straight 6 m,m,secondary,False,,open
+R00243,c07_14,5240,w909174851,-96.46,1075.69,4.667,roughness,minor,0.0254,profile within 0.01 m of a straight 6 m,m,Богатирська вулиця,True,,open
+R00244,c04_10,19,w5156103,-513.1,283.84,8.797,roughness,minor,0.0248,profile within 0.01 m of a straight 6 m,m,secondary,True,,open
+R00245,c10_10,7323,w1557854245,527.67,332.41,3.142,roughness,minor,0.0248,profile within 0.01 m of a straight 6 m,m,service,False,,open
+R00246,c04_02,3295,w548516817,-561.49,-957.31,6.707,roughness,minor,0.0247,profile within 0.01 m of a straight 6 m,m,primary,True,,open
+R00247,c04_02,1042,w192290625,-477.34,-957.4,8.053,roughness,minor,0.0241,profile within 0.01 m of a straight 6 m,m,Велика Кільцева дорога,True,,open
+R00248,c07_14,44,w5156130,-7.81,1102.96,3.891,roughness,minor,0.0239,profile within 0.01 m of a straight 6 m,m,Оболонський проспект,True,,open
+R00249,c05_13,1075,w219147426,-310.72,778.29,7.139,roughness,minor,0.0238,profile within 0.01 m of a straight 6 m,m,track,True,,open
+R00250,c04_02,1039,w192290619,-619.75,-960.33,3.85,roughness,minor,0.0234,profile within 0.01 m of a straight 6 m,m,primary_link,False,,open
+R00251,c12_05,521,w60419534,831.89,-541.05,3.22,roughness,minor,0.0233,profile within 0.01 m of a straight 6 m,m,service,False,,open
+R00252,c04_09,25,w5156108,-593.09,266.05,8.183,roughness,minor,0.0231,profile within 0.01 m of a straight 6 m,m,secondary,True,,open
+R00253,c10_16,763,w110639934,514.94,1332.59,4.024,roughness,minor,0.0224,profile within 0.01 m of a straight 6 m,m,вулиця Ореста Субтельного,False,,open
+R00254,c04_10,25,w5156108,-598.02,270.03,8.345,roughness,minor,0.0221,profile within 0.01 m of a straight 6 m,m,secondary,True,,open
+R00255,c04_10,21,w5156106,-557.25,337.84,4.224,roughness,minor,0.0219,profile within 0.01 m of a straight 6 m,m,secondary,False,,open
+R00256,c07_14,47,w5156132,-76.76,1093.72,5.801,roughness,minor,0.0219,profile within 0.01 m of a straight 6 m,m,secondary,True,,open
+R00257,c04_02,1078,w235858016,-477.6,-949.06,8.063,roughness,minor,0.0218,profile within 0.01 m of a straight 6 m,m,Велика Кільцева дорога,True,,open
+R00258,c03_06,7268,w1534246450,-776.0,-308.21,4.841,roughness,minor,0.0217,profile within 0.01 m of a straight 6 m,m,Полярна вулиця,True,,open
+R00259,c12_12,1475,w347362081,706.33,622.03,3.156,roughness,minor,0.0216,profile within 0.01 m of a straight 6 m,m,service,False,,open
+R00260,c07_14,47,w5156132,-78.34,1085.94,5.459,roughness,minor,0.0212,profile within 0.01 m of a straight 6 m,m,secondary,True,,open
+R00261,c10_09,2287,w484755298,513.31,228.76,2.891,roughness,minor,0.0207,profile within 0.01 m of a straight 6 m,m,service,False,,open
+R00262,c03_06,7270,w1534246451,-777.99,-313.84,4.948,roughness,minor,0.0205,profile within 0.01 m of a straight 6 m,m,Полярна вулиця,True,,open
+R00263,c12_05,523,w60419537,775.12,-416.97,3.667,roughness,minor,0.0202,profile within 0.01 m of a straight 6 m,m,service,False,,open
+R00264,c04_10,19,w5156103,-527.54,338.64,4.337,roughness,minor,0.0202,profile within 0.01 m of a straight 6 m,m,secondary,True,,open
+R00265,c04_02,3293,w548127287,-538.36,-956.36,8.148,roughness,minor,0.0201,profile within 0.01 m of a straight 6 m,m,Велика Кільцева дорога,True,,open
+R00266,c04_02,3292,w547332145,-560.55,-947.51,6.69,roughness,minor,0.02,profile within 0.01 m of a straight 6 m,m,Велика Кільцева дорога,True,,open
+R00267,c04_10,27,w5156110,-599.68,281.32,8.326,roughness,minor,0.0199,profile within 0.01 m of a straight 6 m,m,secondary,True,,open
+R00268,c04_02,5351,w1011296120,-560.44,-946.64,6.689,roughness,minor,0.0194,profile within 0.01 m of a straight 6 m,m,primary,True,,open
+R00269,c13_15,185,w31705735,993.06,1270.01,4.701,roughness,minor,0.0193,profile within 0.01 m of a straight 6 m,m,secondary,True,,open
+R00270,c13_16,49,w5158649,911.17,1292.74,4.197,roughness,minor,0.0192,profile within 0.01 m of a straight 6 m,m,secondary,True,,open
+R00271,c12_03,935,w141250502,750.06,-781.48,3.668,roughness,minor,0.0191,profile within 0.01 m of a straight 6 m,m,service,False,,open
+R00272,c13_15,185,w31705735,998.74,1268.0,4.845,roughness,minor,0.0189,profile within 0.01 m of a straight 6 m,m,secondary,True,,open
+R00273,c04_02,3294,w548127288,-538.35,-948.09,8.205,roughness,minor,0.0189,profile within 0.01 m of a straight 6 m,m,Велика Кільцева дорога,True,,open
+R00274,c05_06,6682,w1308504605,-398.11,-300.45,4.742,roughness,minor,0.0189,profile within 0.01 m of a straight 6 m,m,вулиця Героїв Дніпра,False,,open
+R00275,c05_10,93,w23240016,-430.25,282.65,4.612,roughness,minor,0.0188,profile within 0.01 m of a straight 6 m,m,вулиця Левка Лукʼяненка,True,,open
+R00276,c08_13,2783,w533763260,39.81,832.41,3.215,roughness,minor,0.0186,profile within 0.01 m of a straight 6 m,m,service,False,,open
+R00277,c12_04,4456,w632632080,809.93,-639.38,3.541,roughness,minor,0.0184,profile within 0.01 m of a straight 6 m,m,service,False,,open
+R00278,c05_02,1042,w192290625,-392.0,-958.9,3.515,roughness,minor,0.0184,profile within 0.01 m of a straight 6 m,m,Велика Кільцева дорога,True,,open
+R00279,c05_12,1893,w438287385,-321.16,696.24,2.869,roughness,minor,0.0183,profile within 0.01 m of a straight 6 m,m,track,True,,open
+R00280,c04_02,7223,w1509042751,-553.48,-947.7,7.05,roughness,minor,0.0182,profile within 0.01 m of a straight 6 m,m,Велика Кільцева дорога,True,,open
+R00281,c04_06,6597,w1284851680,-582.25,-318.16,6.996,roughness,minor,0.0177,profile within 0.01 m of a straight 6 m,m,secondary,True,,open
+R00282,c04_09,25,w5156108,-576.59,205.29,4.373,roughness,minor,0.0176,profile within 0.01 m of a straight 6 m,m,secondary,True,,open
+R00283,c11_02,5190,w867674781,699.8,-942.61,3.181,roughness,minor,0.0175,profile within 0.01 m of a straight 6 m,m,service,False,,open
+R00284,c04_06,7276,w1534246466,-576.76,-309.86,7.452,roughness,minor,0.0175,profile within 0.01 m of a straight 6 m,m,Полярна вулиця,True,,open
+R00285,c04_06,6261,w1222285671,-572.28,-304.39,7.537,roughness,minor,0.0175,profile within 0.01 m of a straight 6 m,m,Полярна вулиця,True,,open
+R00286,c04_10,25,w5156108,-599.75,271.39,8.333,roughness,minor,0.0174,profile within 0.01 m of a straight 6 m,m,secondary,True,,open
+R00287,c04_09,25,w5156108,-574.07,200.95,4.246,roughness,minor,0.0174,profile within 0.01 m of a straight 6 m,m,secondary,True,,open
+R00288,c12_03,510,w60419135,729.68,-861.35,3.424,roughness,minor,0.0173,profile within 0.01 m of a straight 6 m,m,service,False,,open
+R00289,c04_10,394,w60211936,-599.29,273.53,8.353,roughness,minor,0.0173,profile within 0.01 m of a straight 6 m,m,Лугова вулиця,True,,open
+R00290,c14_16,52,w5158651,1063.35,1283.89,5.328,roughness,minor,0.017,profile within 0.01 m of a straight 6 m,m,secondary,False,,open
+R00291,c04_06,6680,w1308504603,-570.62,-309.74,7.636,roughness,minor,0.0167,profile within 0.01 m of a straight 6 m,m,Полярна вулиця,True,,open
+R00292,c07_15,79,w5218353,-44.47,1129.63,8.893,roughness,minor,0.0167,profile within 0.01 m of a straight 6 m,m,Богатирська вулиця,True,,open
+R00293,c04_10,92,w23240015,-599.09,279.53,8.358,roughness,minor,0.0167,profile within 0.01 m of a straight 6 m,m,Лугова вулиця,True,,open
+R00294,c04_02,5647,w1161683988,-545.51,-956.18,7.806,roughness,minor,0.0167,profile within 0.01 m of a straight 6 m,m,Велика Кільцева дорога,True,,open
+R00295,c05_02,1043,w192290626,-392.66,-959.97,3.525,roughness,minor,0.016,profile within 0.01 m of a straight 6 m,m,secondary,False,,open
+R00296,c12_05,3204,w544477790,782.06,-548.41,4.62,roughness,minor,0.016,profile within 0.01 m of a straight 6 m,m,service,False,,open
+R00297,c06_11,3887,w608320143,-285.13,553.57,4.041,roughness,minor,0.0157,profile within 0.01 m of a straight 6 m,m,service,False,,open
+R00298,c10_09,194,w37102161,497.55,158.34,3.287,roughness,minor,0.0155,profile within 0.01 m of a straight 6 m,m,service,False,,open
+R00299,c13_15,1407,w339200515,1027.22,1131.54,2.782,roughness,minor,0.0153,profile within 0.01 m of a straight 6 m,m,service,False,,open
+R00300,c05_06,1045,w194239220,-398.85,-311.97,4.756,roughness,minor,0.0153,profile within 0.01 m of a straight 6 m,m,secondary,False,,open
+R00301,c04_10,5674,w1169711141,-576.41,281.07,8.517,roughness,minor,0.0151,profile within 0.01 m of a straight 6 m,m,service,True,,open
+R00302,c07_14,1149,w247625819,-38.66,1014.3,3.07,roughness,minor,0.015,profile within 0.01 m of a straight 6 m,m,service,False,,open
+R00303,c12_05,4457,w632632081,799.19,-492.89,3.89,roughness,minor,0.015,profile within 0.01 m of a straight 6 m,m,service,False,,open
+R00304,c05_02,1078,w235858016,-414.0,-950.18,4.491,roughness,minor,0.0146,profile within 0.01 m of a straight 6 m,m,Велика Кільцева дорога,True,,open
+R00305,c04_09,24,w5156107,-576.2,265.99,8.313,roughness,minor,0.0146,profile within 0.01 m of a straight 6 m,m,secondary,True,,open
+R00306,c04_02,7223,w1509042751,-544.41,-947.95,7.876,roughness,minor,0.0144,profile within 0.01 m of a straight 6 m,m,Велика Кільцева дорога,True,,open
+R00307,c06_11,1316,w289865336,-286.49,562.59,3.928,roughness,minor,0.0141,profile within 0.01 m of a straight 6 m,m,service,False,,open
+R00308,c12_06,3195,w544387987,743.7,-400.97,4.17,roughness,minor,0.0138,profile within 0.01 m of a straight 6 m,m,service,False,,open
+R00309,c04_06,1388,w325948491,-587.86,-345.96,4.04,roughness,minor,0.0138,profile within 0.01 m of a straight 6 m,m,secondary,False,,open
+R00310,c13_15,3804,w602573696,976.2,1120.57,3.619,roughness,minor,0.0138,profile within 0.01 m of a straight 6 m,m,service,False,,open
+R00311,c05_13,5010,w808737757,-312.2,785.17,6.783,roughness,minor,0.0138,profile within 0.01 m of a straight 6 m,m,track,True,,open
+R00312,c04_02,5647,w1161683988,-554.7,-955.89,7.042,roughness,minor,0.0137,profile within 0.01 m of a straight 6 m,m,Велика Кільцева дорога,True,,open
+R00313,c14_15,4730,w688170830,1070.65,1248.6,4.272,roughness,minor,0.0137,profile within 0.01 m of a straight 6 m,m,service,False,,open
+R00314,c04_06,6261,w1222285671,-575.34,-304.44,7.455,roughness,minor,0.0135,profile within 0.01 m of a straight 6 m,m,Полярна вулиця,True,,open
+R00315,c12_05,1070,w205014036,829.43,-426.93,2.262,roughness,minor,0.0135,profile within 0.01 m of a straight 6 m,m,service,False,,open
+R00316,c07_14,2517,w519626090,-41.87,1014.07,3.099,roughness,minor,0.0135,profile within 0.01 m of a straight 6 m,m,service,False,,open
+R00317,c13_12,6128,w1209031801,924.38,745.97,1.892,roughness,minor,0.0133,profile within 0.01 m of a straight 6 m,m,service,False,,open
+R00318,c04_09,25,w5156108,-590.86,264.02,7.999,roughness,minor,0.0132,profile within 0.01 m of a straight 6 m,m,secondary,True,,open
+R00319,c04_09,20,w5156105,-513.68,215.64,4.543,roughness,minor,0.0132,profile within 0.01 m of a straight 6 m,m,secondary,True,,open
+R00320,c11_02,5137,w858162426,669.18,-969.3,3.128,roughness,minor,0.0131,profile within 0.01 m of a straight 6 m,m,service,False,,open
+R00321,c13_16,49,w5158649,923.5,1323.23,6.312,roughness,minor,0.013,profile within 0.01 m of a straight 6 m,m,secondary,True,,open
+R00322,c13_16,1090,w239737859,924.3,1281.68,4.157,roughness,minor,0.0129,profile within 0.01 m of a straight 6 m,m,service,False,,open
+R00323,c07_15,823,w141132393,-49.38,1124.43,8.6,roughness,minor,0.0129,profile within 0.01 m of a straight 6 m,m,Богатирська вулиця,True,,open
+R00324,c12_16,5267,w921068353,730.32,1356.29,4.244,roughness,minor,0.0129,profile within 0.01 m of a straight 6 m,m,service,False,,open
+R00325,c05_02,1078,w235858016,-395.0,-950.52,3.656,roughness,minor,0.0129,profile within 0.01 m of a straight 6 m,m,Велика Кільцева дорога,True,,open
+R00326,c04_10,24,w5156107,-571.42,269.93,8.563,roughness,minor,0.0129,profile within 0.01 m of a straight 6 m,m,secondary,True,,open
+R00327,c07_14,1066,w198375113,-99.45,1069.75,4.56,roughness,minor,0.0128,profile within 0.01 m of a straight 6 m,m,service,False,,open
+R00328,c10_10,3314,w548881559,514.28,346.92,3.58,roughness,minor,0.0128,profile within 0.01 m of a straight 6 m,m,service,False,,open
+R00329,c05_02,1079,w235859364,-394.71,-949.27,3.656,roughness,minor,0.0127,profile within 0.01 m of a straight 6 m,m,secondary,False,,open
+R00330,c04_10,7661,w1563795573,-570.58,296.89,7.495,roughness,minor,0.0127,profile within 0.01 m of a straight 6 m,m,service,True,,open
+R00331,c05_06,6683,w1308504606,-401.19,-305.58,4.862,roughness,minor,0.0126,profile within 0.01 m of a straight 6 m,m,вулиця Героїв Дніпра,False,,open
+R00332,c13_12,6128,w1209031801,914.44,746.01,2.08,roughness,minor,0.0125,profile within 0.01 m of a straight 6 m,m,service,False,,open
+R00333,c11_10,2323,w484757051,557.4,420.42,3.219,roughness,minor,0.0125,profile within 0.01 m of a straight 6 m,m,service,False,,open
+R00334,c12_06,1071,w205014149,822.79,-384.9,2.07,roughness,minor,0.0124,profile within 0.01 m of a straight 6 m,m,service,False,,open
+R00335,c12_04,5596,w1145092317,754.24,-738.09,4.006,roughness,minor,0.0123,profile within 0.01 m of a straight 6 m,m,service,False,,open
+R00336,c11_07,7363,w1558305677,653.49,-118.5,1.962,roughness,minor,0.0123,profile within 0.01 m of a straight 6 m,m,service,False,,open
+R00337,c04_02,3295,w548516817,-558.74,-1001.06,3.301,roughness,minor,0.0123,profile within 0.01 m of a straight 6 m,m,primary,True,,open
+R00338,c03_06,7270,w1534246451,-789.99,-314.13,5.872,roughness,minor,0.0123,profile within 0.01 m of a straight 6 m,m,Полярна вулиця,True,,open
+R00339,c07_14,7023,w1426260744,-107.94,1078.62,4.59,roughness,minor,0.0123,profile within 0.01 m of a straight 6 m,m,Богатирська вулиця,False,,open
+R00340,c05_12,6745,w1327295194,-338.77,668.86,3.171,roughness,minor,0.0122,profile within 0.01 m of a straight 6 m,m,Добринінська вулиця,True,,open
+R00341,c12_06,1071,w205014149,822.97,-387.91,2.075,roughness,minor,0.0122,profile within 0.01 m of a straight 6 m,m,service,False,,open
+R00342,c04_02,3295,w548516817,-568.9,-960.35,6.24,roughness,minor,0.0122,profile within 0.01 m of a straight 6 m,m,primary,True,,open
+R00343,c04_09,24,w5156107,-570.81,209.99,4.403,roughness,minor,0.0122,profile within 0.01 m of a straight 6 m,m,secondary,True,,open
+R00344,c05_12,6745,w1327295194,-333.13,666.73,2.965,roughness,minor,0.0122,profile within 0.01 m of a straight 6 m,m,Добринінська вулиця,True,,open
+R00345,c05_10,6719,w1315860836,-432.38,276.62,4.675,roughness,minor,0.0122,profile within 0.01 m of a straight 6 m,m,вулиця Левка Лукʼяненка,False,,open
+R00346,c04_09,25,w5156108,-585.0,252.63,7.322,roughness,minor,0.0122,profile within 0.01 m of a straight 6 m,m,secondary,True,,open
+R00347,c03_06,7268,w1534246450,-789.99,-308.53,5.864,roughness,minor,0.0122,profile within 0.01 m of a straight 6 m,m,Полярна вулиця,True,,open
+R00348,c03_02,1086,w239495102,-781.99,-949.59,3.575,roughness,minor,0.0121,profile within 0.01 m of a straight 6 m,m,Велика Кільцева дорога,True,,open
+R00349,c11_11,2323,w484757051,567.62,441.43,3.229,roughness,minor,0.012,profile within 0.01 m of a straight 6 m,m,service,False,,open
+R00350,c10_16,769,w110639956,513.01,1360.21,4.45,roughness,minor,0.012,profile within 0.01 m of a straight 6 m,m,вулиця Ореста Субтельного,False,,open
+R00351,c03_02,3292,w547332145,-784.99,-941.53,3.74,roughness,minor,0.012,profile within 0.01 m of a straight 6 m,m,Велика Кільцева дорога,True,,open
+R00352,c13_13,2442,w504063525,923.21,870.09,3.384,roughness,minor,0.012,profile within 0.01 m of a straight 6 m,m,service,False,,open
+R00353,c12_04,934,w141250487,793.68,-663.59,3.772,roughness,minor,0.0119,profile within 0.01 m of a straight 6 m,m,service,False,,open
+R00354,c04_06,6681,w1308504604,-564.71,-304.27,7.806,roughness,minor,0.0119,profile within 0.01 m of a straight 6 m,m,Полярна вулиця,True,,open
+R00355,c12_03,1254,w263634280,737.41,-865.51,3.17,roughness,minor,0.0118,profile within 0.01 m of a straight 6 m,m,Прирічна вулиця,False,,open
+R00356,c04_06,6597,w1284851680,-584.54,-322.64,6.668,roughness,minor,0.0118,profile within 0.01 m of a straight 6 m,m,secondary,True,,open
+R00357,c07_15,76,w5218351,-47.87,1142.87,9.047,roughness,minor,0.0117,profile within 0.01 m of a straight 6 m,m,Богатирська вулиця,True,,open
+R00358,c13_14,195,w37102348,981.97,1101.82,3.484,roughness,minor,0.0117,profile within 0.01 m of a straight 6 m,m,service,False,,open
+R00359,c03_02,3292,w547332145,-781.99,-941.61,3.661,roughness,minor,0.0117,profile within 0.01 m of a straight 6 m,m,Велика Кільцева дорога,True,,open
+R00360,c12_06,1071,w205014149,821.77,-367.84,1.967,roughness,minor,0.0117,profile within 0.01 m of a straight 6 m,m,service,False,,open
+R00361,c12_05,521,w60419534,799.01,-522.72,4.132,roughness,minor,0.0114,profile within 0.01 m of a straight 6 m,m,service,False,,open
+R00362,c11_10,2323,w484757051,554.73,414.93,3.228,roughness,minor,0.0113,profile within 0.01 m of a straight 6 m,m,service,False,,open
+R00363,c03_06,7270,w1534246451,-786.99,-314.06,5.668,roughness,minor,0.0113,profile within 0.01 m of a straight 6 m,m,Полярна вулиця,True,,open
+R00364,c04_09,24,w5156107,-575.52,213.73,4.663,roughness,minor,0.0113,profile within 0.01 m of a straight 6 m,m,secondary,True,,open
+R00365,c12_03,510,w60419135,732.91,-846.94,3.393,roughness,minor,0.0112,profile within 0.01 m of a straight 6 m,m,service,False,,open
+R00366,c07_15,44,w5156130,-1.48,1134.56,5.814,roughness,minor,0.0112,profile within 0.01 m of a straight 6 m,m,Оболонський проспект,True,,open
+R00367,c04_02,5351,w1011296120,-571.91,-910.31,4.275,roughness,minor,0.0112,profile within 0.01 m of a straight 6 m,m,primary,True,,open
+R00368,c02_02,3298,w548518942,-869.89,-946.93,8.027,roughness,minor,0.0111,profile within 0.01 m of a straight 6 m,m,Велика Кільцева дорога,True,,open
+R00369,c04_02,3295,w548516817,-572.21,-962.35,5.978,roughness,minor,0.0111,profile within 0.01 m of a straight 6 m,m,primary,True,,open
+R00370,c04_06,6262,w1222285672,-483.9,-302.55,8.663,roughness,minor,0.011,profile within 0.01 m of a straight 6 m,m,secondary,True,,open
+R00371,c02_02,3301,w548518944,-869.56,-939.16,8.105,roughness,minor,0.011,profile within 0.01 m of a straight 6 m,m,Велика Кільцева дорога,True,,open
+R00372,c04_02,3296,w548516818,-486.39,-1003.22,3.492,roughness,minor,0.011,profile within 0.01 m of a straight 6 m,m,primary,True,,open
+R00373,c07_14,1149,w247625819,-32.88,1018.0,3.052,roughness,minor,0.0109,profile within 0.01 m of a straight 6 m,m,service,False,,open
+R00374,c11_10,228,w37369011,549.21,371.63,2.974,roughness,minor,0.0109,profile within 0.01 m of a straight 6 m,m,service,False,,open
+R00375,c05_12,278,w41490360,-417.87,680.08,7.675,roughness,minor,0.0109,profile within 0.01 m of a straight 6 m,m,Добринінська вулиця,True,,open
+R00376,c12_16,5549,w1128202800,734.85,1363.58,4.338,roughness,minor,0.0109,profile within 0.01 m of a straight 6 m,m,service,False,,open
+R00377,c04_06,6260,w1222285669,-482.92,-307.77,8.661,roughness,minor,0.0109,profile within 0.01 m of a straight 6 m,m,secondary,True,,open
+R00378,c05_10,93,w23240016,-436.36,282.55,4.757,roughness,minor,0.0109,profile within 0.01 m of a straight 6 m,m,вулиця Левка Лукʼяненка,True,,open
+R00379,c04_06,6644,w1293856471,-578.84,-296.92,7.163,roughness,minor,0.0108,profile within 0.01 m of a straight 6 m,m,secondary,True,,open
+R00380,c11_10,2323,w484757051,556.07,417.67,3.239,roughness,minor,0.0108,profile within 0.01 m of a straight 6 m,m,service,False,,open
+R00381,c11_11,2323,w484757051,566.3,438.72,3.212,roughness,minor,0.0108,profile within 0.01 m of a straight 6 m,m,service,False,,open
+R00382,c04_06,7276,w1534246466,-583.87,-309.96,7.055,roughness,minor,0.0108,profile within 0.01 m of a straight 6 m,m,Полярна вулиця,True,,open
+R00383,c04_06,6644,w1293856471,-583.18,-284.07,6.531,roughness,minor,0.0107,profile within 0.01 m of a straight 6 m,m,secondary,True,,open
+R00384,c04_02,3295,w548516817,-556.56,-1003.12,3.221,roughness,minor,0.0107,profile within 0.01 m of a straight 6 m,m,primary,True,,open
+R00385,c12_16,5548,w1128202799,734.7,1368.66,4.413,roughness,minor,0.0106,profile within 0.01 m of a straight 6 m,m,service,False,,open
+R00386,c07_15,4776,w707871848,-54.83,1135.35,8.725,roughness,minor,0.0106,profile within 0.01 m of a straight 6 m,m,Богатирська вулиця,True,,open
+R00387,c12_14,3454,w555849183,812.7,1091.77,3.844,roughness,minor,0.0105,profile within 0.01 m of a straight 6 m,m,service,False,,open
+R00388,c04_06,1388,w325948491,-593.82,-334.39,4.424,roughness,minor,0.0105,profile within 0.01 m of a straight 6 m,m,secondary,False,,open
+R00389,c07_14,3594,w566990357,-2.79,1073.82,3.273,roughness,minor,0.0105,profile within 0.01 m of a straight 6 m,m,track,False,,open
+R00390,c04_06,6262,w1222285672,-545.16,-303.86,8.433,roughness,minor,0.0105,profile within 0.01 m of a straight 6 m,m,secondary,True,,open
+R00391,c12_16,5545,w1128200103,788.77,1346.88,3.818,roughness,minor,0.0105,profile within 0.01 m of a straight 6 m,m,service,False,,open
+R00392,c07_14,7023,w1426260744,-103.79,1082.96,4.804,roughness,minor,0.0105,profile within 0.01 m of a straight 6 m,m,Богатирська вулиця,False,,open
+R00393,c04_06,6677,w1305618034,-598.35,-286.51,4.85,roughness,minor,0.0105,profile within 0.01 m of a straight 6 m,m,secondary,False,,open
+R00394,c13_16,95,w23240073,885.09,1330.83,4.362,roughness,minor,0.0104,profile within 0.01 m of a straight 6 m,m,проспект Степана Бандери,False,,open
+R00395,c07_14,7022,w1426060808,-102.77,1069.08,4.482,roughness,minor,0.0104,profile within 0.01 m of a straight 6 m,m,Богатирська вулиця,False,,open
+R00396,c12_06,1071,w205014149,821.95,-370.85,1.968,roughness,minor,0.0104,profile within 0.01 m of a straight 6 m,m,service,False,,open
+R00397,c04_03,3297,w548517683,-487.08,-897.45,4.387,roughness,minor,0.0104,profile within 0.01 m of a straight 6 m,m,primary,True,,open
+R00398,c07_12,5559,w1132263795,-56.23,721.83,3.009,roughness,minor,0.0104,profile within 0.01 m of a straight 6 m,m,service,False,,open
+R00399,c04_06,6596,w1284821858,-475.39,-307.59,8.458,roughness,minor,0.0104,profile within 0.01 m of a straight 6 m,m,вулиця Героїв Дніпра,True,,open
+R00400,c12_04,934,w141250487,793.78,-654.54,3.907,roughness,minor,0.0104,profile within 0.01 m of a straight 6 m,m,service,False,,open
+R00401,c04_02,3296,w548516818,-488.39,-1003.01,3.44,roughness,minor,0.0103,profile within 0.01 m of a straight 6 m,m,primary,True,,open
+R00402,c05_02,1042,w192290625,-412.99,-958.52,4.418,roughness,minor,0.0103,profile within 0.01 m of a straight 6 m,m,Велика Кільцева дорога,True,,open
+R00403,c08_13,2790,w533890973,108.41,901.49,3.171,roughness,minor,0.0103,profile within 0.01 m of a straight 6 m,m,service,False,,open
+R00404,c12_16,5550,w1128202801,707.83,1375.51,4.691,roughness,minor,0.0103,profile within 0.01 m of a straight 6 m,m,service,False,,open
+R00405,c14_03,1847,w431448870,1165.46,-906.3,1.549,roughness,minor,0.0103,profile within 0.01 m of a straight 6 m,m,track,False,,open
+R00406,c07_14,5240,w909174851,-78.09,1094.46,5.762,roughness,minor,0.0103,profile within 0.01 m of a straight 6 m,m,Богатирська вулиця,True,,open
+R00407,c13_12,6128,w1209031801,916.96,751.15,2.082,roughness,minor,0.0103,profile within 0.01 m of a straight 6 m,m,service,False,,open
+R00408,c04_06,6595,w1284821857,-475.38,-302.35,8.453,roughness,minor,0.0101,profile within 0.01 m of a straight 6 m,m,вулиця Героїв Дніпра,True,,open
+R00409,c05_02,1078,w235858016,-402.0,-950.39,3.88,roughness,minor,0.0101,profile within 0.01 m of a straight 6 m,m,Велика Кільцева дорога,True,,open
+R00410,c04_06,6597,w1284851680,-564.97,-367.09,4.181,roughness,minor,0.0101,profile within 0.01 m of a straight 6 m,m,secondary,True,,open
+R00411,c04_02,1086,w239495102,-618.94,-954.39,3.937,roughness,minor,0.0101,profile within 0.01 m of a straight 6 m,m,Велика Кільцева дорога,True,,open
+R00412,c04_02,3292,w547332145,-627.92,-945.82,3.759,roughness,minor,0.0101,profile within 0.01 m of a straight 6 m,m,Велика Кільцева дорога,True,,open
+R00413,c03_02,1086,w239495102,-778.99,-949.68,3.536,roughness,minor,0.01,profile within 0.01 m of a straight 6 m,m,Велика Кільцева дорога,True,,open
+R00414,c12_06,1071,w205014149,822.43,-378.88,2.03,roughness,minor,0.01,profile within 0.01 m of a straight 6 m,m,service,False,,open
+R00415,c04_02,3292,w547332145,-624.91,-945.89,3.821,roughness,minor,0.01,profile within 0.01 m of a straight 6 m,m,Велика Кільцева дорога,True,,open
+R00416,c07_14,5851,w1200135718,-3.88,1107.83,4.495,side_above_top,minor,0.0191,a side face ends at its top,m,service,False,,open
+R00417,c04_09,5761,w1186489236,-494.42,249.09,7.502,side_above_top,minor,0.0173,a side face ends at its top,m,Богатирська вулиця,False,,open
+R00418,c05_06,6596,w1284821858,-409.21,-309.79,5.672,side_above_top,minor,0.0158,a side face ends at its top,m,вулиця Героїв Дніпра,True,,open
+R00419,c07_15,4776,w707871848,-77.72,1115.37,7.71,side_above_top,minor,0.0154,a side face ends at its top,m,Богатирська вулиця,True,,open
+R00420,c07_14,7026,w1426396563,-102.53,1088.28,5.288,side_above_top,minor,0.0153,a side face ends at its top,m,secondary,False,,open
+R00421,c04_10,22,w5156106,-581.59,317.04,6.39,side_above_top,minor,0.0144,a side face ends at its top,m,secondary,True,,open
+R00422,c05_10,5761,w1186489236,-452.25,271.65,6.138,side_above_top,minor,0.0144,a side face ends at its top,m,Богатирська вулиця,False,,open
+R00423,c07_15,4776,w707871848,-82.4,1110.18,7.326,side_above_top,minor,0.0142,a side face ends at its top,m,Богатирська вулиця,True,,open
+R00424,c07_14,7023,w1426260744,-104.27,1085.89,5.072,side_above_top,minor,0.0132,a side face ends at its top,m,Богатирська вулиця,False,,open
+R00425,c05_10,5761,w1186489236,-449.97,271.68,6.019,side_above_top,minor,0.0132,a side face ends at its top,m,Богатирська вулиця,False,,open
+R00426,c07_15,44,w5156130,-2.94,1112.61,5.095,side_above_top,minor,0.0126,a side face ends at its top,m,Оболонський проспект,True,,open
+R00427,c07_15,44,w5156130,-3.79,1109.37,4.737,side_above_top,minor,0.0119,a side face ends at its top,m,Оболонський проспект,True,,open
+R00428,c07_14,4776,w707871848,-88.07,1103.89,6.856,side_above_top,minor,0.0116,a side face ends at its top,m,Богатирська вулиця,True,,open
+R00429,c04_10,22,w5156106,-583.35,304.87,7.2,side_above_top,minor,0.0116,a side face ends at its top,m,secondary,True,,open
+R00430,c07_15,4776,w707871848,-76.73,1116.48,7.792,side_above_top,minor,0.0113,a side face ends at its top,m,Богатирська вулиця,True,,open
+R00431,c05_02,1078,w235858016,-419.85,-946.83,4.931,side_above_top,minor,0.0109,a side face ends at its top,m,Велика Кільцева дорога,True,,open
+R00432,c05_02,1042,w192290625,-418.66,-961.67,4.808,side_above_top,minor,0.0108,a side face ends at its top,m,Велика Кільцева дорога,True,,open
+R00433,c07_14,7026,w1426396563,-93.93,1097.82,6.372,side_above_top,minor,0.0106,a side face ends at its top,m,secondary,False,,open
+R00434,c07_14,4776,w707871848,-87.67,1104.33,6.889,side_above_top,minor,0.0106,a side face ends at its top,m,Богатирська вулиця,True,,open
+R00435,c07_14,7023,w1426260744,-100.59,1089.98,5.66,side_above_top,minor,0.0102,a side face ends at its top,m,Богатирська вулиця,False,,open
+R00436,c04_09,5761,w1186489236,-494.23,239.34,6.954,side_above_top,minor,0.0095,a side face ends at its top,m,Богатирська вулиця,False,,open
+R00437,c09_03,481,w60417578,287.7,-878.08,4.724,side_above_top,minor,0.0086,a side face ends at its top,m,Північна вулиця,False,,open
+R00438,c04_10,27,w5156110,-582.08,314.15,6.589,side_above_top,minor,0.0082,a side face ends at its top,m,secondary,True,,open
+R00439,c12_14,875,w141217403,800.48,1041.11,4.565,side_above_top,minor,0.0079,a side face ends at its top,m,проспект Володимира Івасюка,False,,open
+R00440,c10_03,481,w60417578,402.64,-880.88,4.604,side_above_top,minor,0.0078,a side face ends at its top,m,Північна вулиця,False,,open
+R00441,c04_09,25,w5156108,-593.83,264.37,8.172,side_above_top,minor,0.0078,a side face ends at its top,m,secondary,True,,open
+R00442,c07_12,5557,w1132263793,-57.91,749.41,2.7,side_above_top,minor,0.0077,a side face ends at its top,m,service,False,,open
+R00443,c04_02,7085,w1447171709,-521.63,-1009.06,3.304,side_above_top,minor,0.0075,a side face ends at its top,m,Богатирська вулиця,False,,open
+R00444,c07_03,7625,w1563787392,27.74,-790.2,4.596,side_above_top,minor,0.0074,a side face ends at its top,m,Оболонський проспект,False,,open
+R00445,c10_08,1774,w419549143,403.55,-44.79,4.843,side_above_top,minor,0.0073,a side face ends at its top,m,Прирічна вулиця,False,,open
+R00446,c07_12,7571,w1563708787,-32.84,613.3,4.511,side_above_top,minor,0.0071,a side face ends at its top,m,Оболонський проспект,False,,open
+R00447,c04_09,5761,w1186489236,-494.25,240.73,7.033,side_above_top,minor,0.007,a side face ends at its top,m,Богатирська вулиця,False,,open
+R00448,c07_15,44,w5156130,-8.62,1114.9,5.018,side_above_top,minor,0.0066,a side face ends at its top,m,Оболонський проспект,True,,open
+R00449,c11_04,1974,w439838460,560.42,-618.63,4.909,side_above_top,minor,0.0065,a side face ends at its top,m,проспект Володимира Івасюка,False,,open
+R00450,c04_03,1041,w192290623,-527.72,-863.01,4.303,side_above_top,minor,0.0064,a side face ends at its top,m,primary_link,False,,open
+R00451,c04_10,22,w5156106,-576.84,284.31,8.663,side_above_top,minor,0.0062,a side face ends at its top,m,secondary,True,,open
+R00452,c04_09,5761,w1186489236,-495.51,226.12,6.264,side_above_top,minor,0.0061,a side face ends at its top,m,Богатирська вулиця,False,,open
+R00453,c09_08,6970,w1414878790,288.07,28.96,4.61,side_above_top,minor,0.0061,a side face ends at its top,m,проспект Володимира Івасюка,False,,open
+R00454,c07_15,44,w5156130,-1.7,1117.4,5.399,side_above_top,minor,0.006,a side face ends at its top,m,Оболонський проспект,True,,open
+R00455,c12_03,1254,w263634280,727.38,-884.47,3.221,side_above_top,minor,0.0057,a side face ends at its top,m,Прирічна вулиця,False,,open
+R00456,c04_08,1246,w263622760,-536.33,-23.32,4.479,side_above_top,minor,0.0056,a side face ends at its top,m,Богатирська вулиця,False,,open
+R00457,c04_08,1246,w263622760,-542.83,-23.48,4.513,side_above_top,minor,0.0055,a side face ends at its top,m,Богатирська вулиця,False,,open
+R00458,c04_09,6891,w1389157670,-546.3,118.53,4.356,side_above_top,minor,0.0052,a side face ends at its top,m,Богатирська вулиця,False,,open
+R00459,c07_04,13,w5155968,24.28,-642.36,4.592,side_above_top,minor,0.0052,a side face ends at its top,m,Оболонський проспект,False,,open
+R00460,c12_14,896,w141241783,810.6,1033.79,4.582,side_above_top,minor,0.0052,a side face ends at its top,m,проспект Володимира Івасюка,False,,open
+R00461,c07_04,13,w5155968,30.78,-642.18,4.597,side_above_top,minor,0.0052,a side face ends at its top,m,Оболонський проспект,False,,open
+R00462,c07_14,7026,w1426396563,-92.95,1098.92,6.455,side_above_top,minor,0.0048,a side face ends at its top,m,secondary,False,,open
+R00463,c13_15,51,w5158650,913.6,1236.97,3.702,side_above_top,minor,0.0047,a side face ends at its top,m,secondary,False,,open
+R00464,c06_08,6841,w1371841906,-209.64,72.44,4.748,side_above_top,minor,0.0047,a side face ends at its top,m,вулиця Левка Лукʼяненка,False,,open
+R00465,c12_14,875,w141217403,798.45,1037.99,4.556,side_above_top,minor,0.0047,a side face ends at its top,m,проспект Володимира Івасюка,False,,open
+R00466,c08_08,476,w60401403,110.19,13.61,4.542,side_above_top,minor,0.0047,a side face ends at its top,m,вулиця Левка Лукʼяненка,False,,open
+R00467,c08_08,476,w60401403,57.66,12.17,4.393,side_above_top,minor,0.0046,a side face ends at its top,m,вулиця Левка Лукʼяненка,False,,open
+R00468,c09_16,6982,w1416914965,359.14,1309.6,4.094,side_above_top,minor,0.0046,a side face ends at its top,m,проспект Степана Бандери,False,,open
+R00469,c08_08,476,w60401403,57.79,5.67,4.392,side_above_top,minor,0.0046,a side face ends at its top,m,вулиця Левка Лукʼяненка,False,,open
+R00470,c04_04,1313,w289811727,-529.34,-704.93,4.279,side_above_top,minor,0.0046,a side face ends at its top,m,Богатирська вулиця,False,,open
+R00471,c07_15,824,w141132395,-28.63,1155.48,4.682,side_above_top,minor,0.0045,a side face ends at its top,m,Оболонський проспект,False,,open
+R00472,c07_04,6837,w1369969423,24.93,-667.17,4.56,side_above_top,minor,0.0045,a side face ends at its top,m,Оболонський проспект,False,,open
+R00473,c04_10,5345,w1007814927,-564.14,335.74,4.374,side_above_top,minor,0.0045,a side face ends at its top,m,service,False,,open
+R00474,c08_08,476,w60401403,61.15,5.74,4.399,side_above_top,minor,0.0045,a side face ends at its top,m,вулиця Левка Лукʼяненка,False,,open
+R00475,c07_04,6837,w1369969423,31.43,-667.0,4.56,side_above_top,minor,0.0045,a side face ends at its top,m,Оболонський проспект,False,,open
+R00476,c08_08,1228,w263506844,110.83,-8.83,4.447,side_above_top,minor,0.0044,a side face ends at its top,m,вулиця Левка Лукʼяненка,False,,open
+R00477,c08_08,476,w60401403,61.03,12.24,4.402,side_above_top,minor,0.0044,a side face ends at its top,m,вулиця Левка Лукʼяненка,False,,open
+R00478,c05_06,7634,w1563788322,-307.61,-272.97,4.899,side_above_top,minor,0.0043,a side face ends at its top,m,вулиця Зої Гайдай,False,,open
+R00479,c04_09,6825,w1364934829,-511.49,118.46,4.389,side_above_top,minor,0.0043,a side face ends at its top,m,Богатирська вулиця,False,,open
+R00480,c13_15,57,w5158679,919.38,1236.01,3.789,side_above_top,minor,0.0042,a side face ends at its top,m,проспект Володимира Івасюка,False,,open
+R00481,c08_04,1948,w439436429,196.15,-576.23,4.873,side_above_top,minor,0.0042,a side face ends at its top,m,вулиця Героїв Дніпра,False,,open
+R00482,c02_06,7270,w1534246451,-851.63,-318.66,8.425,side_above_top,minor,0.0041,a side face ends at its top,m,Полярна вулиця,True,,open
+R00483,c04_10,22,w5156106,-575.66,286.56,8.165,slope,minor,11.2895,slope up to 10 %,%,secondary,True,,open
+R00484,c04_04,1313,w289811727,-522.88,-692.62,0.0,z_fighting,minor,0.0625,surfaces at least 8 mm apart,m2,Богатирська вулиця,False,,open

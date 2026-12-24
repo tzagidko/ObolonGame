@@ -45,6 +45,9 @@ void AObolonFx::BeginPlay()
     Falloff = NewObject<USoundAttenuation>(this);
     Falloff->Attenuation.AttenuationShapeExtents = FVector(400, 0, 0);
     Falloff->Attenuation.FalloffDistance = 7000;
+    Near = NewObject<USoundAttenuation>(this);
+    Near->Attenuation.AttenuationShapeExtents = FVector(140, 0, 0);
+    Near->Attenuation.FalloffDistance = 2200;
 
     // Пылинка перед игроком заранее собирает шейдер искр.
     if (const APlayerController* PC = GetWorld()->GetFirstPlayerController())
@@ -110,9 +113,9 @@ void AObolonFx::Impact(const FHitResult& Hit, bool bTarget, bool bSound)
     Marks.Add(D);
 }
 
-void AObolonFx::Play(USoundBase* Sound, FVector At, float Volume)
+void AObolonFx::Play(USoundBase* Sound, FVector At, float Volume, bool bNear)
 {
-    if (Sound) UGameplayStatics::PlaySoundAtLocation(this, Sound, At, Volume, FMath::FRandRange(0.95f, 1.05f), 0, Falloff);
+    if (Sound) UGameplayStatics::PlaySoundAtLocation(this, Sound, At, Volume, FMath::FRandRange(0.95f, 1.05f), 0, bNear ? Near : Falloff);
 }
 
 void AObolonFx::Tick(float Dt)

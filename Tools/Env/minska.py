@@ -60,8 +60,8 @@ def build(L, C):
     one('SM_Street_Billboard_Torn', -38, 47.5, 90)
     # carriageway: the outer lane is closed by an old post, the rest is free
     for x, y, yaw, n in ((0, -4, 90, 'SM_Barr_Jersey_Striped'), (0, -1.7, 86, 'SM_Barr_Jersey'), (0, .7, 97, 'SM_Barr_Jersey_Striped')):
-        c = curb(22.5, y, -1); L.place(n, c - 2.7, y, yaw - 90, ban=BUILT | WATER | OUTSIDE); say['one'] += 1
-    for dy, n, yaw in ((-6.6, 'SM_Barr_Hedgehog', 20), (3.2, 'SM_Barr_Tires', 0), (-1.5, 'SM_Debris_Metal_A', 60)): c = curb(22.5, dy, -1); L.place(n, c - 1.4, dy, yaw, ban=BUILT | WATER | OUTSIDE)
+        c = curb(22.5, y, -1); L.place(n, c - 2.7, y, yaw - 90, bIntentionalRoadObstacle=True); say['one'] += 1
+    for dy, n, yaw in ((-6.6, 'SM_Barr_Hedgehog', 20), (3.2, 'SM_Barr_Tires', 0), (-1.5, 'SM_Debris_Metal_A', 60)): c = curb(22.5, dy, -1); L.place(n, c - 1.4, dy, yaw, bIntentionalRoadObstacle=True)
     kit('checkpoint', 22.6, -5.4, 180, 20, paths=True)
     # ---- the square and the yard east of the south exits
     for k, (name, x, y, yaw) in enumerate((('street_clean', 32.4, 36.4, 180), ('park_rest', 54, 36, 30), ('yard_garden', 79, 45.6, 180), ('park_log', 46, 58, 20), ('yard_shelter', 86.6, 75.4, 200), ('yard_home', 71, 65.2, 150), ('yard_dump', 62.6, 88, 0), ('yard_dry', 71, 98.6, -90), ('yard_store', 88, 99, -90), ('barr_small', 61.4, 78.6, 0), ('yard_sport', 76.6, 58, 90))): kit(name, x, y, yaw, 40 + k, reach=13)

@@ -4,6 +4,7 @@
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/Pawn.h"
 #include "ObolonDummy.h"
+#include "ObolonInteract.h"
 #include "Tasks/Task.h"
 #include "Obolon.generated.h"
 
@@ -31,6 +32,13 @@ struct OBOLON_API FObolonGround
     uint16 Read(FVector2D P) const;
     /** Высота в сантиметрах, координаты в метрах. */
     double Z(FVector2D P) const { return double(Read(P) & 4095) - 512; }
+    /** Второй уровень: дорога под путепроводом (Runtime/Under.bin, пишет Tools/road_levels.py). Номер клетки — высота. */
+    TMap<int32, uint16> Under;
+    /**
+     * Высота для машины: из двух уровней берётся ближний к Ref, между центрами клеток — плавно.
+     * Соседняя клетка, которая выше или ниже больше чем на 30 см (стена, край моста), в сглаживание не входит.
+     */
+    double ZNear(FVector2D P, double Ref) const;
 };
 
 UCLASS()
@@ -84,6 +92,7 @@ public:
     // Координаты на плоскости в метрах, высоты в сантиметрах.
     uint16 ReadGrid(FVector2D P) const { return Ground->Read(P); }
     double GroundZ(FVector2D P) const { return Ground->Z(P); }
+    double GroundZ(FVector2D P, double Ref) const { return Ground->ZNear(P, Ref); }
     const TSharedRef<const FObolonGround>& GetGround() const { return Ground; }
     bool InsideArea(FVector2D P) const;
     /** Внутри границы, не в здании, не в воде и не над спуском в переход. */
@@ -100,13 +109,20 @@ public:
     /** Ставит машину в точку, а игрока за неё (или везёт его в машине). */
     void Arrive(FVector2D P, float Yaw);
     /** Ставит персонажа на землю. Если ячейка ещё грузится, держит его на месте до готовности коллизии. */
-    void PlaceOnFoot(AObolonCharacter* Who, FVector2D P, float Yaw);
+    /** NearZ — на каком уровне ставить, если точка под путепроводом; по умолчанию на верхнем. */
+    void PlaceOnFoot(AObolonCharacter* Who, FVector2D P, float Yaw, double NearZ = TopLevel);
+    /** Высота, при которой из двух уровней выбирается верхний. */
+    static constexpr double TopLevel = 1e9;
     /** Ставит персонажа в точку с высотой (ступни, см): этаж, крыша. Ждёт ячейку и помещение; если места нет — последний безопасный выход, потом улица. */
     void PlaceAt(AObolonCharacter* Who, FVector Feet, FRotator View);
     void ResetRun();
     bool IsHolding() const { return bHolding; }
 
     AObolonPawn* GetCar() const { return Car; }
+    /** Время суток, 0..24. */
+    float GetHours() const { return Hours; }
+    void SetHours(float To) { Hours = FMath::Fmod(FMath::Max(0.f, To), 24.f); UpdateSun(); }
+    void AddHours(float By) { SetHours(Hours + By); }
     const TArray<FVector2D>& GetPlaces() const { return Places; }
     const TArray<FVector2D>& GetHouses() const { return Houses; }
     const TArray<FVector2D>& GetStops() const { return Stops; }
@@ -170,6 +186,7 @@ private:
     TSharedRef<const FObolonGround> Ground = MakeShared<const FObolonGround>();
     TArray<FVector2D> Stops, Boundary, Places, Houses;
     FVector LastSafe = FVector::ZeroVector;
+    double HoldNear = TopLevel;
     FVector2D HoldAt = FVector2D::ZeroVector, LastInside = FVector2D::ZeroVector;
     TArray<FVector> HoldFeet; // куда поставить на высоте: сама точка и запасные
     double HoldUntil = 0;
@@ -184,19 +201,26 @@ private:
 
 /** Машина. Стоит в городе, E рядом с ней — сесть, E внутри — выйти. Едет по сетке высот, без физики. */
 UCLASS()
-class OBOLON_API AObolonPawn : public APawn, public IObolonUsable
+class OBOLON_API AObolonPawn : public APawn, public IObolonUsable, public IObolonVehicle
 {
     GENERATED_BODY()
 public:
     AObolonPawn();
     virtual void Tick(float Dt) override;
     virtual void OnUsed_Implementation(AActor* User) override;
-    void SetAt(FVector2D P, float NewYaw);
-    void Enter(AObolonCharacter* Who);
+    virtual void GetInteractionData(const AActor* User, FObolonInteractionData& Data) const override;
+    virtual bool CanEnterVehicle(const AObolonCharacter* Who, FText& Why) const override;
+    virtual bool EnterVehicle(AObolonCharacter* Who) override;
+    virtual bool CanExitVehicle(FText& Why) const override;
     /** false, если выйти некуда. */
-    bool Leave();
+    virtual bool ExitVehicle() override;
+    virtual bool GetExitTransform(FTransform& Out) const override;
+    /** Подсказка водителю: «Выйти». */
+    void GetExitData(FObolonInteractionData& Data) const;
+    void SetAt(FVector2D P, float NewYaw, double NearZ = AObolonCity::TopLevel);
     FVector2D GetXY() const { return XY; }
     float GetYaw() const { return Yaw; }
+    double GetLevel() const { return Level; }
     float GetSpeed() const { return Speed; }
     void SetHeadlamps(float Intensity);
 
@@ -213,7 +237,10 @@ private:
     UPROPERTY() TObjectPtr<AObolonCharacter> Driver;
     FVector2D XY = FVector2D::ZeroVector;
     float Speed = 0, Yaw = -89, Look = 0;
+    /** Высота дороги под машиной: по ней выбирается уровень на путепроводах. */
+    double Level = AObolonCity::TopLevel;
     double EnterTime = 0;
+    FRotator Lean = FRotator::ZeroRotator;
 };
 
 /** Режим игры города: персонаж из AObolonCharacter плюс машина. */

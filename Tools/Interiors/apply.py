@@ -1,5 +1,5 @@
 """Puts stage 2 into the environment layer: shells and permanent things stand in the city, whatever was in their way goes, old buildings are cut out."""
-import json, struct, zlib
+import json, math, struct, zlib
 from collections import Counter, defaultdict
 import numpy as np
 from shapely.geometry import Polygon, Point, box as Box
@@ -57,13 +57,24 @@ def apply(L, raster=None):
                 hit = not n.startswith(('SM_Under', 'SM_Fac')) and not fl & ENV.UNDER and len(T.query(L.footprint(n, p[0], p[1], r[1], s), 'intersects')) > 0; stat['taken away'] += hit
                 if not hit: keep.append(it)
             L.items[c] = keep; dec = [d for d in L.decals[c] if not len(T.query(Point(d[0][0], d[0][1]), 'intersects'))]; stat['decals away'] += len(L.decals[c]) - len(dec); L.decals[c] = dec
+    street_things(L, stat)
     for S in C.shells.values():
         for name, z in S.parts: L.put(name, S.o[0], -S.o[1], S.floor + z, 0, flags=LARGE); stat['shell parts'] += 1
     for n, x, y, z, yaw, s, fl, pitch, roll in C.env: L.put(n, x, y, z, yaw, pitch, roll, s, fl); stat['permanent'] += 1
     for x, y, z, col, power, radius, k in C.lights: L.light(x, y, z, col, power, radius, **k)
     for a, k in C.decals: L.decal(*a, **k)
+    import sys; sys.path.insert(0, str(__import__('pathlib').Path(__file__).resolve().parents[1])); import road_terrain_mask as RM; L.cell_of, L.top = cell_of, ENV.top; n, say = RM.clear_roads(L, {**INFO, **ENV.INFO}); L.changed = {cell_of(*map(float, q[1:3])) for q in say}; stat.update(n); (OUT.parents[4] / 'Saved/Env/OffRoad.txt').write_text('\n'.join(' '.join(map(str, q)) for q in say) + '\n', encoding='utf8')
     import pickle; (OUT.parents[4] / 'Saved/Env/layer2.pkl').write_bytes(pickle.dumps(dict(L.items), 5))   # nav.py plans the walks of the tests on it
     stat.update({'old ' + k: v for k, v in replaced().items()}); stat.update(write_rooms()); return dict(stat)
+
+
+def street_things(L, stat):
+    """Stage 3: a stand, a lamp or a box of the street that got an action leaves the layer and stands there as an object of its cell."""
+    from stage3 import street
+    for model, x, y, id, cls, p in getattr(C, 'turned', []):
+        near = [(math.dist(it[2][:2], (x, y)), c, k) for c in {cell_of(x + a, y + b) for a in (-3, 3) for b in (-3, 3)} for k, it in enumerate(L.items[c]) if it[0] == model]
+        if not near or min(near)[0] > 1.5: print('! no', model, 'for', id); stat['street things missing'] += 1; continue
+        _, c, k = min(near); n, fl, q, r, s = L.items[c].pop(k); street(id, cls, *map(float, q[:3]), float(r[1]), Mesh='%s' % ENV.path_of(model), **p); C.streets[-1]['Transform']['Scale3D'] = dict(zip('XYZ', map(float, s))); stat['street things'] += 1
 
 
 def write_rooms():
@@ -74,4 +85,4 @@ def write_rooms():
         b = S.data(); (OUT / (S.id + '.bin')).write_bytes(b); stat['interiors'] += 1; stat['room items'] += len(S.items); stat['room lights'] += len(S.lights); stat['bytes'] += len(b)
         for c, n in S.n.items():
             if c in ('Door', 'LootContainer', 'Pickup', 'InteriorEntrance', 'Switch'): stat[c] += n
-    dump('Buildings.json', C.buildings); dump('Interiors.json', [S.definition() for S in Space.all]); dump('Objects.json', [{k: v for k, v in o.items() if k != 'Checked'} for S in Space.all for o in S.objects] + getattr(C, 'objects', [])); return stat
+    dump('Buildings.json', C.buildings); dump('Interiors.json', [S.definition() for S in Space.all]); dump('Objects.json', [{k: v for k, v in o.items() if k != 'Checked'} for S in Space.all for o in S.objects] + getattr(C, 'objects', []) + getattr(C, 'streets', [])); return stat

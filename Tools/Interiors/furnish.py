@@ -13,7 +13,8 @@ BOXES = {   # container: body, lid, where the lid hangs (cm), its move, its turn
     'fridge': ('SM_App_FridgeBox', 'SM_App_FridgeBox_Lid', '58 30 0', '', '0 108 0', 'Container', 'Холодильник'), 'nightstand': ('SM_Furn_NightstandBox', 'SM_Furn_NightstandBox_Lid', '0 0 26', '22 0 0', '', 'Slide', 'Тумбочка'),
     'wardrobe': ('SM_Furn_WardrobeBox', 'SM_Furn_WardrobeBox_Lid', '55 47 0', '', '0 105 0', 'DoorWood', 'Шафа'), 'backpack': ('SM_Deco_Backpack', 'SM_Deco_Backpack_Lid', '-13 0 43', '', '112 0 0', 'Take', 'Рюкзак'),
     'showcase': ('SM_Shop_ShowcaseBox', 'SM_Shop_ShowcaseBox_Lid', '0 0 96', '', '72 0 0', 'DoorGlass', 'Вітрина')}
-ITEMS = dict(Water='SM_Item_Water', Canned='SM_Item_Can', Bandage='SM_Item_Bandage', Battery='SM_Item_Batteries', Flashlight='SM_Item_Flashlight', Metal='SM_Item_Metal', Tools='SM_Item_Tools', Electronics='SM_Item_Electronics', Watch='SM_Item_Watch', KeyTech='SM_Item_Key', KeyFlat='SM_Item_Key', KeyHome='SM_Item_Key', KeyMarket='SM_Item_Key', KeyPlaza='SM_Item_Key')
+ITEMS = dict(Water='SM_Item_Water', Canned='SM_Item_Can', Bandage='SM_Item_Bandage', Battery='SM_Item_Batteries', Flashlight='SM_Item_Flashlight', Metal='SM_Item_Metal', Tools='SM_Item_Tools', Electronics='SM_Item_Electronics', Watch='SM_Item_Watch', KeyTech='SM_Item_Key', KeyFlat='SM_Item_Key', KeyHome='SM_Item_Key', KeyMarket='SM_Item_Key', KeyPlaza='SM_Item_Key', KeyWarehouse='SM_Item_Key',
+             Medkit='SM_Item_Medkit', Wires='SM_Item_Wires', Tape='SM_Item_Tape', Board='SM_Item_Board', Canister='SM_Item_Canister', CanisterEmpty='SM_Item_Canister', Coupon='SM_Item_Coupon')
 
 
 class Fit:

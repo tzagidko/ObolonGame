@@ -86,8 +86,8 @@ class City:
                 w = INFO[what]['size'][1]; o = half - .35 - w / 2 if not k else o - (w + last) / 2 - .15
                 last = w
                 if half - o + w / 2 > wide: break
-                n += not L.place(what, x + nx * o + tx * r.uniform(-.3, .3), y + ny * o + ty * r.uniform(-.3, .3), yaw + r.uniform(-7, 7), ban=BUILT | WATER | OUTSIDE)
-            for a, b, what in ((-1.9, 1.3, 'SM_Debris_Rubble_S'), (2.1, 1.1, 'SM_Trash_Litter_M'), (-3.4, .9, 'SM_Debris_Metal_A')): L.place(what, x + nx * (half - b) + tx * a, y + ny * (half - b) + ty * a, r.uniform(0, 360), ban=BUILT | WATER | OUTSIDE, tilt=1)
+                n += not L.place(what, x + nx * o + tx * r.uniform(-.3, .3), y + ny * o + ty * r.uniform(-.3, .3), yaw + r.uniform(-7, 7), bIntentionalRoadObstacle=True)
+            for a, b, what in ((-1.9, 1.3, 'SM_Debris_Rubble_S'), (2.1, 1.1, 'SM_Trash_Litter_M'), (-3.4, .9, 'SM_Debris_Metal_A')): L.place(what, x + nx * (half - b) + tx * a, y + ny * (half - b) + ty * a, r.uniform(0, 360), bIntentionalRoadObstacle=True, tilt=1)
             if n: done.append((x, y)); L.journal.append(('road narrowed', x, y, t['osm'], t['name'] or t['kind'])); self.n['road narrowed'] += 1
 
     def near_roads(self, x, y, d):
@@ -105,7 +105,7 @@ class City:
                     r = rng('closure', t['osm'], round(p.x)); o = -w / 2; n = 0; yaw = math.degrees(math.atan2(ty, tx))
                     while o < w / 2:
                         what = r.choice(BLOCKS + ('SM_Barr_Block_B', 'SM_Barr_Hedgehog', *SHIELDS[:1])); k = INFO[what]['size'][1]; c = o + k / 2
-                        n += not L.place(what, p.x - ty * c, p.y + tx * c, yaw + r.uniform(-4, 4), pad=-.05, ban=BUILT | WATER | OUTSIDE); o += k + .08
+                        n += not L.place(what, p.x - ty * c, p.y + tx * c, yaw + r.uniform(-4, 4), pad=-.05, bIntentionalRoadObstacle=True); o += k + .08
                     if n: L.journal.append(('road closed at the map edge', p.x, p.y, t['osm'], t['name'] or t['kind'])); self.n['road closed at the map edge'] += 1
 
     # ---------------------------------------------------------------- yards

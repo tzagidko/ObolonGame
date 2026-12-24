@@ -8,6 +8,8 @@
 class UCameraComponent;
 class UInputAction;
 class UInputMappingContext;
+class UObolonInteractionComponent;
+class UObolonInteractionWidget;
 class UObolonArsenal;
 class UObolonStats;
 class UPointLightComponent;
@@ -25,6 +27,9 @@ public:
 
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Obolon") TObjectPtr<UCameraComponent> Camera;
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Obolon") TObjectPtr<UObolonStats> Stats;
+
+    /** Кнопка «взаимодействие»: что под прицелом, удержание, отмена. Настройки — UObolonInteractionSettings. */
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Obolon") TObjectPtr<UObolonInteractionComponent> Interaction;
 
     /** Оружие: урон, магазин, разброс и всё остальное лежит в файлах /Game/Weapons. */
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Obolon") TObjectPtr<UObolonArsenal> Arsenal;
@@ -48,8 +53,6 @@ public:
     /** Сила толчка камеры на единицу скорости падения. 0 выключает. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon|Camera") float LandKick = 0.3f;
 
-    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon") float ReachDistance = 220;
-
     UFUNCTION(BlueprintPure, Category="Obolon") bool IsSprinting() const { return bSprinting; }
     /** Смещение камеры от покачивания и приземления, см. */
     FVector GetCameraShift() const { return CameraShift; }
@@ -67,10 +70,12 @@ public:
     /** Пули летят ровно из камеры, со всеми её сдвигами. */
     virtual FVector GetPawnViewLocation() const override;
     bool IsFlashing() const { return FlashLeft > 0; }
-    /** То, на что подействует E прямо сейчас, или nullptr. */
+    /** То, на что подействует кнопка взаимодействия прямо сейчас, или nullptr. */
     AActor* FindUsable() const;
-    /** То же, что клавиша E. */
+    /** Нажать и отпустить кнопку взаимодействия. */
     void Use();
+    /** Отпустить всё, что удерживается: пересадка в машину, окно, смерть. */
+    void ReleaseKeys();
     int32 GetSteps() const { return Steps; }
     FName GetStepSurface() const { return StepSurface; }
     bool HasTorchOn() const;
@@ -94,6 +99,10 @@ private:
     void Pick(int32 Index);
     void Cycle(int32 Step);
     void ToggleTorch();
+    void UseOn();
+    void UseOff();
+    void UseCancel();
+    void UseOther();
     void PlayStep(float Volume);
     void ShowWeapon();
     void ShowShot();
@@ -136,6 +145,7 @@ public:
     /** Большая карта района или города (клавиша M). */
     UFUNCTION(BlueprintCallable, Category="Obolon") void SetBigMap(bool bOpen);
     UFUNCTION(BlueprintPure, Category="Obolon") bool IsBigMapOpen() const { return bBigMap; }
+    const UObolonInteractionWidget* GetPrompt() const { return Prompt; }
     /** Район: сколько контуров у карты. Город: сколько ячеек сетки в картинке. 0 — карты нет. */
     UFUNCTION(BlueprintPure, Category="Obolon") int32 GetMapShapes() const;
     /** Город: доли дорог, домов и воды на карте. */
@@ -147,6 +157,8 @@ public:
 
 private:
     TSharedPtr<FObolonMap> Map;
+    /** Одна подсказка на игрока: персонажи меняются, она остаётся. */
+    UPROPERTY(Transient) TObjectPtr<UObolonInteractionWidget> Prompt;
     bool bBigMap = false;
     float Reach = 0;
 };

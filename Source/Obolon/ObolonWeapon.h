@@ -208,7 +208,11 @@ public:
 
     virtual void Setup(const FObolonCellObject& Object) override;
     virtual void OnUsed_Implementation(AActor* User) override;
-    virtual EObolonPrompt GetPrompt(const AActor* User, FText& Name) const override;
+    virtual void LoadCellState(const FObolonCellObjectState& State) override;
+    virtual void SaveCellState(FObolonCellObjectState& State) const override;
+    virtual void GetInteractionData(const AActor* User, FObolonInteractionData& Data) const override;
+    virtual void GetHighlightParts(TArray<UMeshComponent*>& Parts) const override;
+    virtual FVector GetInteractionPoint(const FVector& Hit) const override;
     virtual void OnConstruction(const FTransform& Transform) override;
     virtual void Tick(float Dt) override;
     virtual void NotifyActorBeginOverlap(AActor* Other) override;
@@ -221,4 +225,5 @@ private:
     UPROPERTY() TObjectPtr<USphereComponent> Trigger;
     UPROPERTY() TObjectPtr<USceneComponent> Model;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Thing;
+    int32 First = 1;
 };

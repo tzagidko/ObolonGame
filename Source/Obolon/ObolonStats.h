@@ -34,6 +34,8 @@ public:
 
     UFUNCTION(BlueprintCallable, Category="Obolon") void Damage(float Amount);
     UFUNCTION(BlueprintCallable, Category="Obolon") void Heal(float Amount);
+    /** Возвращает выносливость. */
+    UFUNCTION(BlueprintCallable, Category="Obolon") void Recover(float Amount);
     /** Тратит выносливость. Возвращает false, когда она закончилась. */
     UFUNCTION(BlueprintCallable, Category="Obolon") bool SpendStamina(float Amount);
     /** Полностью восстанавливает обе величины, в том числе после смерти. */

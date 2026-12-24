@@ -255,7 +255,7 @@ def neighbours():
         if dm == 'Improvised': H.shed(b.x, b.y, 5, 3.2)
         H.build(damage=dm)
     H = House('w1429964451', 'Tower451', 'Новий будинок на 17 поверхів', T17, 17, shops=SHOP3, signs='office', spots=7, heads=2); H.door(24.3, 146, 'metal'); H.door(41, 160, 'metal'); H.build(damage='Preserved')
-    for osm, tag, n, H_, d, title in (('w23814634', 'Boiler', 1, 6., (-48.4, -143.7), 'Насосна станція'), ('w854157652', 'Substation', 1, 4.2, (-46., -85.5), 'Трансформаторна'), ('w470243589', 'Garage589', 1, 3.6, (135.3, 38), 'Гаражі'), ('w375994555', 'Garage555', 1, 3.6, (56, 117), 'Гараж')):
+    for osm, tag, n, H_, d, title in (('w23814634', 'Boiler', 1, 6., (-48.4, -143.7), 'Насосна станція'), ('w854157652', 'Substation', 1, 4.2, (-46., -85.5), 'Трансформаторна'), ('w375994555', 'Garage555', 1, 3.6, (56, 117), 'Гараж')):
         if osm not in OUT_: continue
         H = House(osm, tag, title, UTIL, n, H=H_, spots=1, heads=0, rail=.25, cat='Locations/Industrial', title_type='Industrial'); H.door(*d, 'metal', 2.2, 2.5, stair=False, col='5f6f6a', deep=.6); H.build()
 

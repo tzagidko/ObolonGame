@@ -1,0 +1,430 @@
+﻿#include "ObolonInteraction.h"
+#include "Obolon.h"
+#include "ObolonCharacter.h"
+#include "ObolonExplore.h"
+#include "ObolonInteract.h"
+#include "ObolonStats.h"
+#include "ObolonWeapon.h"
+#include "Camera/CameraComponent.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/MeshComponent.h"
+#include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
+#include "Materials/MaterialInterface.h"
+
+#define LOCTEXT_NAMESPACE "ObolonInteraction"
+
+// ---------------------------------------------------------------- Клавиши
+
+FText UObolonInteractionSettings::KeyText(const TArray<FKey>& Keys, bool bGamepad)
+{
+    for (const FKey& K : Keys) if (K.IsGamepadKey() == bGamepad) return K.GetDisplayName(false);
+    return Keys.Num() ? Keys[0].GetDisplayName(false) : FText();
+}
+
+bool UObolonInteractionSettings::JustPressed(const APlayerController* PC, const TArray<FKey>& Keys)
+{
+    for (const FKey& K : Keys) if (PC && PC->WasInputKeyJustPressed(K)) return true;
+    return false;
+}
+
+// ---------------------------------------------------------------- Описание действия
+
+void ObolonUse::Mark(UPrimitiveComponent* C, bool bSolid)
+{
+    C->SetCollisionResponseToChannel(Ray, bSolid ? ECR_Block : ECR_Ignore);
+    C->SetCollisionResponseToChannel(Target, ECR_Overlap);
+}
+
+void ObolonUse::Fill(FObolonInteractionData& D, const TCHAR* Id, EObolonInteractionType Type, const FText& Action, float Hold)
+{
+    D.InteractionID = Id;
+    D.InteractionType = Type;
+    D.ActionText = Action;
+    D.Duration = Hold;
+    D.bRequiresHold = Hold > 0;
+    D.bEnabled = true;
+}
+
+void ObolonUse::Deny(FObolonInteractionData& D, const FText& Why, FName Item)
+{
+    D.bEnabled = false;
+    D.FailureText = Why;
+    D.RequiredItemID = Item;
+    D.Duration = 0;
+    D.bRequiresHold = false;
+}
+
+bool ObolonUse::Describe(const AActor* Actor, const AActor* User, FObolonInteractionData& Data)
+{
+    if (!IsValid(Actor) || Actor->IsHidden() || Actor->IsActorBeingDestroyed()) return false;
+    Data.MaxDistance = UObolonInteractionSettings::Get().UsualDistance;
+    if (const IObolonUsable* U = Cast<IObolonUsable>(Actor)) U->GetInteractionData(User, Data);
+    else if (Actor->Implements<UObolonUsable>()) Fill(Data, TEXT("Use"), EObolonInteractionType::Use, LOCTEXT("Use", "Использовать"));
+    else return false;
+    // Имя в реестре мира стоит первой меткой актора.
+    if (Data.ObjectID.IsNone() && Actor->Tags.Num()) Data.ObjectID = Actor->Tags[0];
+    return Data.InteractionType != EObolonInteractionType::None || !Data.FailureText.IsEmpty();
+}
+
+// Старые объекты: подсказка этапа 2 превращается в полные данные.
+void IObolonUsable::GetInteractionData(const AActor* User, FObolonInteractionData& D) const
+{
+    using T = EObolonInteractionType;
+    const EObolonPrompt P = GetPrompt(User, D.DisplayName);
+    const FText Word = ObolonText::Prompt(P);
+    switch (P)
+    {
+    case EObolonPrompt::None:
+        if (D.DisplayName.IsEmpty()) ObolonUse::Fill(D, TEXT("Use"), T::Use, LOCTEXT("Use", "Использовать"));
+        else ObolonUse::Deny(D, D.DisplayName);
+        break;
+    case EObolonPrompt::Locked: case EObolonPrompt::Blocked: case EObolonPrompt::NeedKey: case EObolonPrompt::NoPower: case EObolonPrompt::Loading:
+        ObolonUse::Fill(D, TEXT("Use"), T::Use, FText()); ObolonUse::Deny(D, Word); break;
+    case EObolonPrompt::Enter: ObolonUse::Fill(D, TEXT("Enter"), T::Enter, Word); break;
+    case EObolonPrompt::Exit: ObolonUse::Fill(D, TEXT("Exit"), T::Exit, Word); break;
+    case EObolonPrompt::Open: ObolonUse::Fill(D, TEXT("Open"), T::Open, Word); break;
+    case EObolonPrompt::Close: ObolonUse::Fill(D, TEXT("Close"), T::Close, Word); break;
+    case EObolonPrompt::Inspect: ObolonUse::Fill(D, TEXT("Inspect"), T::Inspect, Word); break;
+    case EObolonPrompt::Take: ObolonUse::Fill(D, TEXT("Take"), T::Pickup, Word); break;
+    case EObolonPrompt::SwitchOn: ObolonUse::Fill(D, TEXT("SwitchOn"), T::SwitchOn, Word); break;
+    case EObolonPrompt::SwitchOff: ObolonUse::Fill(D, TEXT("SwitchOff"), T::SwitchOff, Word); break;
+    default: ObolonUse::Fill(D, TEXT("Climb"), T::Climb, Word); break;
+    }
+}
+
+void IObolonUsable::Interact(AActor* User) { Execute_OnUsed(_getUObject(), User); }
+
+void IObolonUsable::RefuseInteraction(AActor*) { if (const AActor* Me = Cast<AActor>(_getUObject())) ObolonState::Play(Me, TEXT("Deny"), .5f); }
+
+void IObolonUsable::GetHighlightParts(TArray<UMeshComponent*>& Parts) const
+{
+    if (const AActor* Me = Cast<AActor>(_getUObject())) Me->GetComponents(Parts);
+}
+
+// ---------------------------------------------------------------- Компонент
+
+UObolonInteractionComponent::UObolonInteractionComponent()
+{
+    PrimaryComponentTick.bCanEverTick = true;
+    PrimaryComponentTick.TickGroup = TG_PostPhysics; // камера и персонаж уже на своих местах
+}
+
+UObolonInteractionComponent* UObolonInteractionComponent::Get(const UObject* Context)
+{
+    const UWorld* World = Context ? Context->GetWorld() : nullptr;
+    const APlayerController* P = World ? World->GetFirstPlayerController() : nullptr;
+    const APawn* Pawn = P ? P->GetPawn() : nullptr;
+    return Pawn ? Pawn->FindComponentByClass<UObolonInteractionComponent>() : nullptr;
+}
+
+void UObolonInteractionComponent::BeginPlay()
+{
+    Super::BeginPlay();
+    Glow = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Obolon/Interaction/M_InteractHighlight.M_InteractHighlight"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+    if (const auto* Who = Cast<AObolonCharacter>(GetOwner()))
+    {
+        LastHealth = Who->Stats->GetHealth();
+        Who->Stats->OnHealthChanged.AddDynamic(this, &UObolonInteractionComponent::Hurt);
+    }
+}
+
+void UObolonInteractionComponent::EndPlay(const EEndPlayReason::Type Reason)
+{
+    if (IsInteracting()) CancelInteraction(EObolonInteractionCancel::PlayerState);
+    ClearFocusedObject();
+    Super::EndPlay(Reason);
+}
+
+void UObolonInteractionComponent::Hurt(float Value, float)
+{
+    if (Value < LastHealth && UObolonInteractionSettings::Get().bCancelOnDamage && IsInteracting()) CancelInteraction(EObolonInteractionCancel::Damage);
+    LastHealth = Value;
+}
+
+bool UObolonInteractionComponent::PlayerIsFree() const
+{
+    const auto* Who = Cast<AObolonCharacter>(GetOwner());
+    if (!Who || Who->IsHidden() || !Who->IsPlayerControlled() || Who->Stats->IsDead()) return false;
+    const AObolonCity* City = AObolonCity::Get(this);
+    return !City || !City->IsHolding(); // во время переноса мир вокруг ещё собирается
+}
+
+bool UObolonInteractionComponent::Look(FVector& From, FVector& Dir) const
+{
+    const auto* Who = Cast<AObolonCharacter>(GetOwner());
+    if (!Who) return false;
+    From = Who->Camera->GetComponentLocation();
+    Dir = Who->GetControlRotation().Vector();
+    return true;
+}
+
+double UObolonInteractionComponent::DistanceTo(const FVector& Point) const
+{
+    const auto* Who = CastChecked<AObolonCharacter>(GetOwner());
+    const FVector L = Who->GetActorLocation();
+    const double Feet = L.Z - Who->GetCapsuleComponent()->GetScaledCapsuleHalfHeight(), Eye = Who->Camera->GetComponentLocation().Z;
+    return FVector::Dist(FVector(L.X, L.Y, FMath::Clamp(Point.Z, Feet, FMath::Max(Feet, Eye))), Point);
+}
+
+bool UObolonInteractionComponent::Sees(const FVector& From, const AActor* Object, const FVector& Point) const
+{
+    ++Traces;
+    FHitResult Hit;
+    FCollisionQueryParams Q(TEXT("ObolonSee"), false, GetOwner());
+    if (!GetWorld()->LineTraceSingleByChannel(Hit, From, Point, ObolonUse::Ray, Q)) return true;
+    for (const AActor* A = Hit.GetActor(); A; A = A->GetAttachParentActor()) if (A == Object) return true;
+    return FVector::DistSquared(Hit.ImpactPoint, Point) < 9; // точка лежит на самой преграде: предмет на столе
+}
+
+void UObolonInteractionComponent::Search(FFound& Best) const
+{
+    const auto& S = UObolonInteractionSettings::Get();
+    FVector From, Dir;
+    if (!PlayerIsFree() || !Look(From, Dir)) return;
+    const AActor* Me = GetOwner();
+    TSet<const AActor*, DefaultKeyFuncs<const AActor*>, TInlineSetAllocator<16>> Seen;
+
+    auto Consider = [&](AActor* A, const UPrimitiveComponent* C, FVector Point, bool bDirect)
+    {
+        while (A && !A->Implements<UObolonUsable>()) A = A->GetAttachParentActor();
+        bool bKnown = false;
+        if (A) Seen.Add(A, &bKnown);
+        if (!A || bKnown || A == Me) return;
+        FFound F;
+        F.Actor = A;
+        F.bDirect = bDirect;
+        if (!ObolonUse::Describe(A, Me, F.Data) || !F.Data.IsShown()) return;
+        double Off = 0;
+        if (!bDirect && C)
+        {
+            // Ближайшая к лучу точка объекта.
+            const FBox B = C->Bounds.GetBox();
+            const FVector On = From + Dir * FMath::Clamp((C->Bounds.Origin - From) | Dir, 0., double(S.SearchDistance));
+            Point = B.GetClosestPointTo(On);
+            Off = FMath::PointDistToLine(Point, Dir, From);
+        }
+        if (const IObolonUsable* U = Cast<IObolonUsable>(A)) F.Point = U->GetInteractionPoint(Point); else F.Point = Point;
+        const double D = DistanceTo(F.Point);
+        if (D > F.Data.MaxDistance) return;
+        if (!bDirect && F.Data.bRequiresLineOfSight && !Sees(From, A, F.Point)) return;
+        F.Score = .5f * F.Data.Priority / 100 + .6f * FMath::Max(0., 1 - Off / (2 * S.SphereRadius)) + .25f * (1 - D / FMath::Max(1.f, F.Data.MaxDistance)) + (bDirect ? .6f : 0) + (F.Data.bEnabled ? .15f : 0)
+            + (C && C->Bounds.SphereRadius < 28 ? .1f : 0) + (A == Focus.Get() ? S.Stickiness : 0);
+        if (!Best.Actor || F.Score > Best.Score) Best = MoveTemp(F);
+    };
+
+    ++Traces;
+    FHitResult Hit;
+    FCollisionQueryParams Q(TEXT("ObolonUse"), false, Me);
+    const bool bHit = GetWorld()->LineTraceSingleByChannel(Hit, From, From + Dir * S.SearchDistance, ObolonUse::Ray, Q);
+    if (bHit) Consider(Hit.GetActor(), Hit.GetComponent(), Hit.ImpactPoint, true);
+    // Сфера помогает попасть по мелочи рядом с прицелом. Дальше преграды под прицелом она не идёт.
+    ++Traces;
+    TArray<FHitResult> Near;
+    const float Reach = FMath::Min(S.SearchDistance, bHit ? Hit.Distance + S.SphereRadius : S.SearchDistance);
+    GetWorld()->SweepMultiByChannel(Near, From, From + Dir * Reach, FQuat::Identity, ObolonUse::Target, FCollisionShape::MakeSphere(S.SphereRadius), Q);
+    for (const FHitResult& H : Near) Consider(H.GetActor(), H.GetComponent(), H.ImpactPoint, false);
+}
+
+AActor* UObolonInteractionComponent::FindInteractionTarget(FObolonInteractionData* Data, FVector* Point) const
+{
+    FFound Best;
+    if (!bBlocked) Search(Best);
+    if (Data) *Data = Best.Data;
+    if (Point) *Point = Best.Point;
+    return Best.Actor;
+}
+
+bool UObolonInteractionComponent::ValidateInteraction(const AActor* Object, FObolonInteractionData& Data, FText& Why, float Slack) const
+{
+    FVector From, Dir;
+    Data = FObolonInteractionData();
+    if (!ObolonUse::Describe(Object, GetOwner(), Data) || !Look(From, Dir)) { Why = LOCTEXT("Gone", "Недоступно"); return false; }
+    if (DistanceTo(FocusPoint) > Data.MaxDistance + Slack) { Why = LOCTEXT("Far", "Слишком далеко"); return false; }
+    if (Data.bRequiresLineOfSight && !Sees(From, Object, FocusPoint)) { Why = LOCTEXT("Hidden", "Не видно"); return false; }
+    if (!Data.bEnabled) { Why = Data.FailureText; return false; }
+    return true;
+}
+
+void UObolonInteractionComponent::SetState(EObolonInteractionState To) { State = To; }
+
+void UObolonInteractionComponent::SetFocusedObject(AActor* Object, const FObolonInteractionData& Data)
+{
+    LostFor = 0;
+    const bool bNew = Focus.Get() != Object, bChanged = bNew || !Current.SameAs(Data);
+    if (bNew)
+    {
+        ++Switches;
+        Focus = Object;
+        Highlight(Object);
+        Settle = 0;
+        SetState(EObolonInteractionState::Focused);
+    }
+    Current = Data;
+    if (Settle <= 0 || bNew) SetState(Data.bEnabled ? EObolonInteractionState::Available : EObolonInteractionState::Unavailable);
+    if (!bChanged) return;
+    OnInteractionTargetChanged.Broadcast(Object, Current);
+    OnInteractionAvailable.Broadcast(Object, Current.bEnabled, Current);
+}
+
+void UObolonInteractionComponent::ClearFocusedObject()
+{
+    const bool bHad = !Focus.IsExplicitlyNull();
+    Highlight(nullptr);
+    Focus = nullptr;
+    Current = FObolonInteractionData();
+    Held = LostFor = Settle = 0;
+    SetState(EObolonInteractionState::Idle);
+    if (bHad) OnInteractionTargetChanged.Broadcast(nullptr, Current);
+}
+
+void UObolonInteractionComponent::UpdateInteractionTarget(bool bNow)
+{
+    if (IsInteracting() || bCompleting) return; // во время удержания объект не меняется
+    FObolonInteractionData Data;
+    FVector Point;
+    if (AActor* A = FindInteractionTarget(&Data, &Point)) { FocusPoint = Point; SetFocusedObject(A, Data); return; }
+    // Подсказка держится ещё мгновение, чтобы не мигать на краю объекта. Исчезнувший объект — сразу.
+    if (Focus.IsExplicitlyNull()) return;
+    LostFor += 1 / FMath::Max(1.f, UObolonInteractionSettings::Get().SearchRate);
+    if (bNow || !Focus.IsValid() || LostFor > UObolonInteractionSettings::Get().HideDelay) ClearFocusedObject();
+}
+
+bool UObolonInteractionComponent::StartInteraction()
+{
+    bHeld = true;
+    if (IsInteracting() || bCompleting || bBlocked || !PlayerIsFree()) return false;
+    UpdateInteractionTarget(true);
+    AActor* A = Focus.Get();
+    if (!A) return false;
+    AActor* Me = GetOwner();
+    FText Why;
+    IObolonUsable* U = Cast<IObolonUsable>(A);
+    const bool bOk = ValidateInteraction(A, Current, Why);
+    if (!bOk || (U && !U->BeginInteraction(Me)))
+    {
+        if (Why.IsEmpty()) Why = LOCTEXT("Busy", "Сейчас нельзя");
+        SetState(EObolonInteractionState::Failed);
+        Settle = .35f;
+        if (U) U->RefuseInteraction(Me);
+        OnInteractionFailed.Broadcast(A, Why);
+        return false;
+    }
+    Held = 0;
+    if (Current.Duration <= 0) { CompleteInteraction(); return true; }
+    SetState(EObolonInteractionState::InProgress);
+    OnInteractionStarted.Broadcast(A, Current.Duration);
+    ObolonState::Play(A, Current.InteractionType == EObolonInteractionType::Search ? TEXT("Search") : TEXT("Handle"), .35f);
+    return true;
+}
+
+void UObolonInteractionComponent::StopInteraction()
+{
+    bHeld = false;
+    if (IsInteracting() && Current.bCanCancel) CancelInteraction(EObolonInteractionCancel::Released);
+}
+
+void UObolonInteractionComponent::CancelInteraction(EObolonInteractionCancel Why)
+{
+    if (!IsInteracting()) return;
+    AActor* A = Focus.Get();
+    Held = 0;
+    SetState(EObolonInteractionState::Cancelled);
+    Settle = .2f;
+    if (IObolonUsable* U = Cast<IObolonUsable>(A)) U->CancelInteraction(GetOwner(), Why);
+    OnInteractionCancelled.Broadcast(A, Why);
+    if (!A) ClearFocusedObject();
+}
+
+void UObolonInteractionComponent::UpdateInteractionProgress(float Dt)
+{
+    if (!IsInteracting()) return;
+    AActor* A = Focus.Get();
+    if (!A || A->IsActorBeingDestroyed()) { CancelInteraction(EObolonInteractionCancel::ObjectGone); return; }
+    if (!PlayerIsFree()) { CancelInteraction(EObolonInteractionCancel::PlayerState); return; }
+    const auto* Who = CastChecked<AObolonCharacter>(GetOwner());
+    if (Who->Arsenal->IsTriggerDown() || Who->Arsenal->IsReloading()) { CancelInteraction(EObolonInteractionCancel::OtherAction); return; }
+    if ((SearchLeft -= Dt) <= 0)
+    {
+        const auto& S = UObolonInteractionSettings::Get();
+        SearchLeft = 1 / FMath::Max(1.f, S.SearchRate);
+        FObolonInteractionData Now;
+        FVector From, Dir;
+        Look(From, Dir);
+        if (!ObolonUse::Describe(A, Who, Now) || Now.InteractionID != Current.InteractionID || !Now.bEnabled) { CancelInteraction(EObolonInteractionCancel::Changed); return; }
+        if (DistanceTo(FocusPoint) > Now.MaxDistance + S.HoldSlack) { CancelInteraction(EObolonInteractionCancel::TooFar); return; }
+        if (Now.bRequiresLineOfSight && ((Dir | (FocusPoint - From).GetSafeNormal()) < .64 || !Sees(From, A, FocusPoint))) { CancelInteraction(EObolonInteractionCancel::LostSight); return; }
+    }
+    Held += Dt;
+    OnInteractionProgress.Broadcast(A, GetProgress());
+    if (IsInteracting() && Held >= Current.Duration) CompleteInteraction();
+}
+
+void UObolonInteractionComponent::CompleteInteraction()
+{
+    AActor* A = Focus.Get();
+    if (!A || bCompleting) return;
+    TGuardValue<bool> Guard(bCompleting, true); // действие не может вызвать само себя
+    const FName Id = Current.ObjectID;
+    SetState(EObolonInteractionState::Completed);
+    Settle = .3f;
+    ++Done;
+    if (IObolonUsable* U = Cast<IObolonUsable>(A)) U->Interact(GetOwner()); else IObolonUsable::Execute_OnUsed(A, GetOwner());
+    Held = 0;
+    OnInteractionCompleted.Broadcast(IsValid(A) ? A : nullptr, Id);
+    SearchLeft = 0;
+}
+
+bool UObolonInteractionComponent::StartAlternate()
+{
+    if (IsInteracting() || bCompleting || bBlocked || !PlayerIsFree()) return false;
+    UpdateInteractionTarget(true);
+    IObolonUsable* U = Cast<IObolonUsable>(Focus.Get());
+    if (!U || Current.AlternateText.IsEmpty()) return false;
+    U->InteractAlternate(GetOwner());
+    SearchLeft = 0;
+    return true;
+}
+
+void UObolonInteractionComponent::SetBlocked(bool bIn, EObolonInteractionCancel Why)
+{
+    bBlocked = bIn;
+    if (!bIn) return;
+    CancelInteraction(Why);
+    ClearFocusedObject();
+}
+
+void UObolonInteractionComponent::TickComponent(float Dt, ELevelTick Type, FActorComponentTickFunction* Fn)
+{
+    Super::TickComponent(Dt, Type, Fn);
+    if (IsInteracting()) { UpdateInteractionProgress(Dt); return; }
+    if (!PlayerIsFree()) { if (!Focus.IsExplicitlyNull()) ClearFocusedObject(); return; }
+    Settle -= Dt;
+    if (!Focus.IsExplicitlyNull() && !Focus.IsValid()) ClearFocusedObject(); // ячейка ушла вместе с объектом
+    if ((SearchLeft -= Dt) > 0) return;
+    SearchLeft = 1 / FMath::Max(1.f, UObolonInteractionSettings::Get().SearchRate);
+    UpdateInteractionTarget();
+}
+
+// ---------------------------------------------------------------- Подсветка
+
+// Накладной материал поверх своего: обводка мира (M_ObolonInk) остаётся одна, сквозь стены он не виден.
+void UObolonInteractionComponent::Highlight(AActor* Object)
+{
+    for (int32 I = 0; I < Lit.Num(); ++I)
+        if (UMeshComponent* C = Lit[I].Get(); C && C->GetOverlayMaterial() == Glow) C->SetOverlayMaterial(LitBefore[I]);
+    Lit.Reset();
+    LitBefore.Reset();
+    if (!Object || !Glow || !UObolonInteractionSettings::Get().bHighlight || GetNetMode() == NM_DedicatedServer) return;
+    TArray<UMeshComponent*> Parts;
+    if (const IObolonUsable* U = Cast<IObolonUsable>(Object)) U->GetHighlightParts(Parts);
+    for (UMeshComponent* C : Parts)
+    {
+        if (!C || !C->IsVisible()) continue;
+        Lit.Add(C);
+        LitBefore.Add(C->GetOverlayMaterial());
+        C->SetOverlayMaterial(Glow);
+    }
+}
+
+#undef LOCTEXT_NAMESPACE

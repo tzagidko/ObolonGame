@@ -8,6 +8,7 @@
 #include "ObolonExplore.generated.h"
 
 class AObolonCharacter;
+class UObolonPanelWidget;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FObolonDiscovered, FName, DiscoveryID, EObolonDiscoveryType, Type, FText, Title);
 
@@ -39,6 +40,8 @@ class OBOLON_API UObolonInventory : public UActorComponent
 public:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon", meta=(ClampMin=1)) int32 Slots = 24;
     UPROPERTY(BlueprintAssignable, Category="Obolon") FObolonInventoryChanged OnChanged;
+    /** Сколько ещё поместится. */
+    UFUNCTION(BlueprintPure, Category="Obolon") int32 Room(FName ItemID) const;
     /** Сколько поместилось. */
     UFUNCTION(BlueprintCallable, Category="Obolon") int32 Add(FName ItemID, int32 Count = 1);
     UFUNCTION(BlueprintCallable, Category="Obolon") bool Remove(FName ItemID, int32 Count = 1);
@@ -67,6 +70,12 @@ public:
     UPROPERTY(SaveGame) FVector ExitFeet = FVector::ZeroVector;
     UPROPERTY(SaveGame) float ExitYaw = 0;
     UPROPERTY(SaveGame) float Health = 100;
+    /** Машина и время суток. Ноль в CarYaw вместе с нулевой точкой — в старом сохранении их нет. */
+    UPROPERTY(SaveGame) FVector2D CarAt = FVector2D::ZeroVector;
+    /** Высота машины: под путепроводом две дороги. В старых сохранениях поля нет — берётся верхняя. */
+    UPROPERTY(SaveGame) double CarLevel = 1e9;
+    UPROPERTY(SaveGame) float CarYaw = 0;
+    UPROPERTY(SaveGame) float Hours = -1;
 };
 
 /** Игрок города: инвентарь, обнаружения, сообщения и сохранение. Живёт дольше персонажа: смерть их не стирает. */
@@ -88,6 +97,16 @@ public:
     /** F7. Восстанавливает мир, ждёт помещение и ставит игрока на место. */
     UFUNCTION(BlueprintCallable, Category="Obolon") bool LoadGame();
 
+    /** Окно хранилища, прилавка, отдыха… Source — актор с IObolonPanelSource. Персонаж стоит, пока оно открыто. */
+    UFUNCTION(BlueprintCallable, Category="Obolon") void OpenPanel(AActor* Source);
+    UFUNCTION(BlueprintCallable, Category="Obolon") void ClosePanel();
+    UFUNCTION(BlueprintPure, Category="Obolon") bool IsPanelOpen() const { return bPanel; }
+    AActor* GetPanelSource() const { return PanelSource.Get(); }
+    const UObolonPanelWidget* GetPanel() const { return Panel; }
+    /** Последним нажимали кнопку геймпада: подсказки показывают его кнопки. */
+    UFUNCTION(BlueprintPure, Category="Obolon") bool UsesGamepad() const { return bGamepad; }
+    virtual bool InputKey(const FInputKeyParams& Params) override;
+
     virtual void PlayerTick(float Dt) override;
     bool ShowsInventory() const { return bInventory; }
     struct FToast { FText Head, Text; double Until = 0; };
@@ -97,8 +116,14 @@ public:
 private:
     UFUNCTION() void ShowDiscovery(FName Id, EObolonDiscoveryType Type, FText Title);
     TArray<FToast> Toasts;
+    void RunPanel();
+    void PickRow(bool bAll);
+    UPROPERTY(Transient) TObjectPtr<UObolonPanelWidget> Panel;
+    TWeakObjectPtr<AActor> PanelSource;
+    TWeakObjectPtr<APawn> PanelPawn;
+    uint64 PanelFrame = 0;
     FToast Line;
-    bool bInventory = false;
+    bool bInventory = false, bPanel = false, bGamepad = false;
 };
 
 namespace ObolonText
@@ -106,4 +131,6 @@ namespace ObolonText
     OBOLON_API FText Prompt(EObolonPrompt P);
     OBOLON_API FText Discovery(EObolonDiscoveryType T);
     OBOLON_API FText Item(FName Id, int32 Count = 1);
+    /** Звук подбора этого предмета. */
+    OBOLON_API FString ItemSound(FName Id);
 }
