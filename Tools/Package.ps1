@@ -26,7 +26,7 @@ function Start-Game([string]$name, [string[]]$more) {
     $list = @('/Game/Maps/Obolon_Test', '-nosound', '-unattended', "-abslog=`"$(Join-Path $tmp "$name.log")`"") + $more
     @{ Name = $name; P = Start-Process $exe -PassThru -ArgumentList $list }
 }
-# Без окна: персонаж проходит маршруты, уходит и возвращается, обходит все 244 ячейки.
+# Без окна: персонаж проходит маршруты, уходит и возвращается, обходит все 243 ячейки.
 $quiet = @('-ObolonPass', '-nullrhi', '-benchmark', '-fps=60'); $run = @()
 for ($i = 0; $i -lt 4; $i++) { $run += Start-Game "walk$i" ($quiet + "-PassPart=$i/4" + "-PassOut=`"$(Join-Path $tmp "walk$i.txt")`"") }
 $run += Start-Game 'cycles' ($quiet + '-PassCycles' + "-PassState=`"$(Join-Path $tmp 'state.txt')`"" + "-PassOut=`"$(Join-Path $tmp 'cycles.txt')`"")

@@ -1,7 +1,7 @@
 ﻿# Проверка слоя окружения без окна: проходимость перехода, выгрузка и возврат ячеек, одинаковый состав после перезапуска.
 #   Tools\Env\Check.ps1                       всё, около минуты; отчёт Saved\EnvCheck.txt
 #   Tools\Env\Check.ps1 -Env папка -Only Walk
-#   Tools\Env\Check.ps1 -Only Map            все 244 ячейки, два обхода: дубликаты, запретные места, совпадение с исходными координатами
+#   Tools\Env\Check.ps1 -Only Map            все 243 ячейки, два обхода: дубликаты, запретные места, совпадение с исходными координатами
 # Маршруты делятся на несколько процессов: проверок столько же, время меньше.
 param([string]$Env = '', [ValidateSet('All', 'Walk', 'State', 'Map')][string]$Only = 'All', [int]$Jobs = 6, [string]$Out = 'Saved\EnvCheck.txt')
 $ErrorActionPreference = 'Stop'
