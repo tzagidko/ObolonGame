@@ -70,10 +70,10 @@ TSharedPtr<ObolonSites::FCell> ObolonSites::LoadCell(int32 X, int32 Y, const TAr
     {
         uint32 Section = 0, V = 0, L = 0;
         R << Section << V << L;
-        if (Section < 16 || Section > 22 || L % 3 || !Fits(V, 24) || !Fits(L, 4) || !Fits(24LL * V + 4LL * L, 1)) return Bad();
+        if (Section < 16 || Section > 31 || L % 3 || !Fits(V, 24) || !Fits(L, 4) || !Fits(24LL * V + 4LL * L, 1)) return Bad();
         FPart& Part = Out->Parts.AddDefaulted_GetRef();
         Part.Section = int32(Section);
-        Part.Mesh.bEnableCollision = Section == 16; // стены, крыши и ступени; мелкие детали, стёкла и вывески проходимы
+        Part.Mesh.bEnableCollision = (1u << (Section - 16) & 0x5D81) != 0; // 16, 23, 24, 26, 27, 28, 30: стены, крыши, ступени, окна и двери; мелкие детали и вывески проходимы
         Part.Mesh.ProcVertexBuffer.SetNum(V);
         for (FProcMeshVertex& Q : Part.Mesh.ProcVertexBuffer)
         {

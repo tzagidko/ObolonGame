@@ -9,15 +9,16 @@
    "title": "Свято-Покровський храм",
    "model": "Sobor.bin",
    "anchor": [
-    490.964,
-    2.812,
+    490.884,
+    2.767,
     3.732
    ],
    "wear": 9,
    "replaces": [
     "w108152030"
    ],
-   "margin": 0.9
+   "margin": 0.15,
+   "maker": "church"
   },
   "Chapel": {
    "title": "Каплиця",
@@ -30,6 +31,56 @@
    "wear": 21,
    "replaces": [
     "w509623091"
+   ],
+   "maker": "chapel",
+   "margin": 0.15
+  },
+  "Parish": {
+   "title": "Приходской дом",
+   "anchor": [
+    515.6,
+    -14.2,
+    3.357
+   ],
+   "wear": 33,
+   "replaces": [
+    "w509622377"
+   ],
+   "maker": "parish",
+   "margin": 0.2,
+   "outline": [
+    [
+     -6.823,
+     6.753
+    ],
+    [
+     5.672,
+     7.93
+    ],
+    [
+     6.854,
+     -7.288
+    ],
+    [
+     4.325,
+     -7.604
+    ],
+    [
+     3.217,
+     4.938
+    ],
+    [
+     -3.503,
+     4.228
+    ],
+    [
+     -2.399,
+     -8.309
+    ],
+    [
+     -5.559,
+     -8.548
+    ]
    ]
   },
   "RiverWalk": {
@@ -81,7 +132,8 @@
     "w1093120304",
     "w1093120305"
    ],
-   "margin": 0.7
+   "margin": 0.12,
+   "maker": "homes"
   },
   "Natalka": {
    "title": "Кесон у парку «Наталка»",
@@ -309,5 +361,18 @@
    542.645,
    35.037
   ]
- ]
+ ],
+ "maker": "Stage 4: the building is made by Tools/Landmarks/sobor.py; `model` stays as the reference of its place, size and silhouette.",
+ "bend": {
+  "why": "The corner of the fence stood up to half a metre on the drive w108518984.",
+  "at": [
+   456.6941,
+   -40.9533
+  ],
+  "by": [
+   0.956,
+   0.011
+  ],
+  "reach": 12
+ }
 }

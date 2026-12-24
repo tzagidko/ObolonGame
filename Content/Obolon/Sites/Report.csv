@@ -15,9 +15,10 @@ RiversideHomes,hidden: balconies and belts of the box,w1093120304,c09_08,421 blo
 RiversideHomes,hidden: box of the city,w1093120305,c09_08,"slot 3, 42 triangles"
 RiversideHomes,hidden: box of the city,w1093120305,c09_08,"slot 7, 112 triangles"
 ,hidden: schematic things,w1093120305,c09_08,1
-,added: geometry,,c09_08,"12084 triangles, solid 3779"
+,added: geometry,,c09_08,"92505 triangles, solid 15140"
 Sobor,hidden: box of the city,w108152030,c10_08,"slot 7, 58 triangles"
 Chapel,hidden: box of the city,w509623091,c10_08,"slot 7, 31 triangles"
+Parish,hidden: box of the city,w509622377,c10_08,"slot 7, 22 triangles"
 RiversideHomes,hidden: box of the city,w108518973,c10_08,"slot 7, 172 triangles"
 RiversideHomes,hidden: box of the city,w108518973,c10_08,"slot 10, 44 triangles"
 RiversideHomes,hidden: balconies and belts of the box,w108518973,c10_08,474 blocks
@@ -28,8 +29,7 @@ RiversideHomes,hidden: box of the city,w1093120304,c10_08,"slot 8, 18 triangles"
 RiversideHomes,hidden: balconies and belts of the box,w1093120304,c10_08,176 blocks
 RiversideHomes,hidden: box of the city,w1093120305,c10_08,"slot 3, 18 triangles"
 RiversideHomes,hidden: box of the city,w1093120305,c10_08,"slot 7, 36 triangles"
-,hidden: schematic things,w108518976,c10_08,2
-,added: geometry,,c10_08,"64140 triangles, solid 16157"
+,added: geometry,,c10_08,"254259 triangles, solid 19667"
 RiverWalk,hidden: box of the city,w1246161144,c11_08,"slot 7, 10 triangles"
 RiverWalk,hidden: box of the city,w1246161145,c11_08,"slot 7, 10 triangles"
 RiverWalk,hidden: box of the city,w1246161146,c11_08,"slot 7, 10 triangles"
@@ -38,5 +38,5 @@ RiverWalk,hidden: box of the city,w1246161147,c11_08,"slot 7, 10 triangles"
 ,added: geometry,,c12_12,"179 triangles, solid 0"
 Natalka,hidden: box of the city,w113233794,c13_12,"slot 7, 10 triangles"
 ,added: geometry,,c13_12,"16473 triangles, solid 1860"
-Sobor,grid: fence,w108518986,,619 squares
+Sobor,grid: fence,w108518986,,610 squares
 RiverWalk,grid: open canopies,,,114 squares

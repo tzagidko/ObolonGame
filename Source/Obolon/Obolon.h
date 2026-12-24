@@ -71,7 +71,7 @@ private:
     void Finish();
     UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> Road;
     TSharedPtr<FObolonCellData> Source;
-    int32 NextWear=0,NextBatch=0;
+    int32 NextWall=0,NextWear=0,NextBatch=0;
     bool bStreamed=false,bSurface=false,bReady=false;
 };
 
@@ -101,6 +101,8 @@ public:
     void LoadEnvironment();
     /** Ячейки вокруг игрока построены, дальние убраны, слой окружения расставлен (для съёмки, замеров и проверок). */
     bool IsEnvironmentReady() const { return EnvironmentIdle > 5; }
+    /** Чем занята загрузка: ячейки и слой окружения. Для журнала. */
+    FString DescribeWork() const;
     /** Метры до ближайшей ячейки, которая ещё не построена; много, если построены все в радиусе загрузки. */
     double NearestUnbuilt(FVector2D P) const;
     /** Метры до ближайшей ячейки, где ещё не хватает мелких предметов или растений, которым уже пора быть. */

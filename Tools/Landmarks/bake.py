@@ -19,11 +19,13 @@ from shapely.affinity import rotate
 SRC = G / 'Landmarks'
 DEST = Path(sys.argv[sys.argv.index('--out') + 1]).resolve() if '--out' in sys.argv else OUT / 'Sites'
 SITES = read(SRC / 'Sites.json')
+BEND = SITES['bend']
 # Sections of AObolonCell::Surface above the city's own 0..14 (Source/Obolon/ObolonLandmarks.cpp keeps the same list).
 SOLID, GILDING, LIGHT, LETTERING, DETAIL, NIGHT, TRIM = 16, 17, 18, 19, 20, 21, 22
 SECTION = {7: SOLID, 15: GILDING, 16: LIGHT, 17: LETTERING, 18: DETAIL, 19: NIGHT}
 SMALL = .1     # m2: smaller triangles of plain walls are trim, drawn but not solid
 GRID, BUILT = 4032, 0x2000
+# Buildings made by code (stage 4, Tools/Landmarks/sobor.py) use sections 23..31 of their own.
 
 
 def cell_of(x, y): return min(17, max(0, int((x - X0) // TILE))), min(17, max(0, int((y - Y0) // TILE)))
@@ -36,6 +38,14 @@ def outlines():
     for name, s in SITES['sites'].items():
         for ref in s['replaces']: out[ref] = (name, osm[ref])
     return osm, out
+
+
+def bend(xy):
+    """The corner of the churchyard fence moved off the drive; the runs beside it follow softly."""
+    d = np.hypot(xy[:, 0] - BEND['at'][0], xy[:, 1] - BEND['at'][1]); w = np.clip(1 - d / BEND['reach'], 0, 1); return xy + (w * w * (3 - 2 * w))[:, None] * np.array(BEND['by'])
+
+
+def runs(): return [bend(np.array(LineString(r).segmentize(1.5).coords)) for r in SITES['fence']['runs']]
 
 
 class Geometry:
@@ -55,13 +65,37 @@ class Geometry:
             yield section, np.concatenate([v for v, _ in chunks]), np.concatenate([t + s for (_, t), s in zip(chunks, shift)]).astype('<u4')
 
 
+class Drape:
+    """Stage 4: the models of 0.6 were made for the ground of stage 3. A house goes up with its pad as a whole, what stands
+    around it (fences, walls, lamps, paving) follows the new ground."""
+    def __init__(self, mine):
+        from road_grading import load_z_array
+        self.new = load_z_array(); self.old = load_z_array(); self.old.z = np.load(G / 'Terrain' / 'Stage3Relief.npz')['mm'] / 1000.; self.mine = mine
+
+    def __call__(self, name, p):
+        x, y = p[:, 0], p[:, 1]; d = self.new(x, y) - self.old(x, y); at = sh.points(p[:, :2])
+        for ref, (site, g) in self.mine.items():
+            if site != name: continue
+            c = np.array(g.representative_point().coords[0]); on = sh.dwithin(g, at, 1.3); d[on] = float(self.new(*c) - self.old(*c))
+        out = p.copy(); out[:, 2] += d; return out
+
+
 def models(geo, mine):
+    drape = Drape(mine)
     for name, s in SITES['sites'].items():
+        if s.get('maker'):
+            if s['maker'] == 'homes': import homes; made, info = homes.model(); (ROOT / 'Geo/Landmarks/HomesDoors.json').write_text(json.dumps(info, indent=1), encoding='utf8')          # Tools/Env/riverside.py keeps these places free
+            else: import sobor; made = sobor.model(getattr(sobor, s['maker'])(), s['wear'])
+            feet = [p for k, p in mine.values() if k == name]; c = [p.representative_point().coords[0] for p in feet]; up = np.array([float(drape.new(*q) - drape.old(*q)) for q in c])
+            for section, (p, uv, c, tri) in made.items():
+                p = p + np.array(s['anchor']); at = sh.points(p[:, :2]); p[:, 2] += up[np.argmin([sh.distance(g, at) for g in feet], 0)] if len(feet) > 1 else up[0]; geo.add(section, p, uv, c, tri)
+            continue
         if not s.get('model'): continue
         mats, ins, _ = scan(SRC / s['model']); assert not len(ins)
         for slot, (v, tri) in mats.items():
             p = v['p'].astype('f8') + np.array(s['anchor']); c = v['c'].copy(); c[:, 3] = s['wear']   # vertex alpha: state * 64 + seed (Docs/Art/MaterialSystem.md)
-            t = p[tri]
+            if name == 'RiverWalk': p[:, :2] = bend(p[:, :2])
+            flat_ = p; p = drape(name, p); t = flat_[tri]
             mid = sh.points(t.mean(1)[:, :2]); keep = np.ones(len(tri), bool)
             if s.get('omit'): keep &= ~sh.contains(Polygon(s['omit']), mid)
             if s.get('only'): keep &= sh.distance(sh.union_all([p for k, p in mine.values() if k == name]), mid) < s['only']
@@ -108,10 +142,12 @@ def pavilions(geo, osm, Z):
 def zones(osm, mine):
     """Outlines where the props and plants of the city step aside: (label, polygon)."""
     out = [(ref, p.simplify(.05).buffer(SITES['sites'][name].get('margin', .5), join_style=2)) for ref, (name, p) in mine.items()]
-    f = SITES['fence']; out += [('fence', LineString(r).buffer(.55, cap_style=2, join_style=2)) for r in f['runs']]
+    f = SITES['fence']; out += [('fence', LineString(r).buffer(.55, cap_style=2, join_style=2)) for r in runs()]
     out += [('gate ' + g['side'], LineString(g['ends']).buffer(1.1 if g['side'] == 'east' else .6)) for g in f['gates']]
     out += [('canopy', rotate(box(x - 2.1, y - 3.8, x + 2.1, y + 3.8), .18, origin=(x, y), use_radians=True)) for x, y in SITES['canopies']]
     out += [('church walk', box(500.6, .1, 528.8, 5.5))]
+    a = SITES['sites']['Sobor']['anchor']; out += [('church porch', rotate(box(a[0] + 9.8, a[1] - 2.7, a[0] + 13.1, a[1] + 2.7), q, origin=(a[0], a[1]))) for q in (90, 180, 270)]
+    a = SITES['sites']['Chapel']['anchor']; out += [('chapel porch', box(a[0] - 1.3, a[1] + 4, a[0] + 1.3, a[1] + 5.6))]
     return [(k, sh.orient_polygons(p)) for k, p in out]
 
 
@@ -142,7 +178,7 @@ def ground(osm, mine, log):
     from rasterio import Affine
     grid = np.fromfile(OUT / 'Runtime' / 'Ground.bin', '<u2').reshape(GRID, GRID); f = SITES['fence']
     def mask(ps): return rasterize(((p, 1) for p in ps), (GRID, GRID), transform=Affine(PITCH, 0, X0, 0, PITCH, Y0), dtype='uint8') != 0
-    walls = mask([LineString(r).buffer(.61, quad_segs=4) for r in f['runs']])
+    walls = mask([LineString(r).buffer(.61, quad_segs=4) for r in runs()])
     moved = mask([p for ref, (n, p) in mine.items() if ref in SITES['sites']['RiverWalk']['replaces']])   # sheds that become open canopies
     put_ = walls & ((grid & BUILT) == 0); off = moved & ((grid & BUILT) != 0) & ~walls
     at = np.nonzero((put_ | off).ravel())[0]; r = np.zeros(len(at), [('at', '<u4'), ('on', '<u2'), ('off', '<u2')])

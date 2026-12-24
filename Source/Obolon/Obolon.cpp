@@ -78,7 +78,8 @@ namespace
     {
         // Слот 7 — простые стены и крыши. Без M_Walls они, как раньше, в M_Solid.
         static const TCHAR* Names[]={TEXT("Solid"),TEXT("River"),TEXT("Panels"),TEXT("Glass"),TEXT("ObolonAsphaltClean"),TEXT("Signs"),TEXT("Solid"),TEXT("Walls"),TEXT("P01"),TEXT("P02"),TEXT("P03"),TEXT("P04"),TEXT("P05"),TEXT("P06"),TEXT("P07"),TEXT("Tint"),
-            TEXT("Walls"),TEXT("Gilding"),TEXT("Light"),TEXT("Lettering"),TEXT("Detail"),TEXT("Night"),TEXT("Walls")}; // 16–22 — слой Sites (ObolonLandmarks.h)
+            TEXT("Walls"),TEXT("Gilding"),TEXT("Light"),TEXT("Lettering"),TEXT("Detail"),TEXT("Night"),TEXT("Walls"),
+            TEXT("Church_Wall_Aged"),TEXT("Church_Wall_Damaged"),TEXT("Church_Gold_Weathered"),TEXT("Church_Roof_Oxidized"),TEXT("Church_Stone"),TEXT("Church_Window"),TEXT("Church_Metal"),TEXT("Church_Door"),TEXT("Church_Stone")}; // 16–31 — слой Sites (ObolonLandmarks.h)
         UMaterialInterface* M=FindMaterial(Names[Slot],City);
         if(!M&&Slot==4)M=FindMaterial(TEXT("Asphalt"),City); // до Tools/UE_RoadMaterials.py — материал этапа 1
         if(!M&&(Slot==7||Slot>15))M=FindMaterial(TEXT("Solid"),City);
@@ -116,6 +117,35 @@ namespace
         return Dyn;
     }
     void Colour(UMeshComponent* C,uint32 RGB){C->SetMaterial(0,Tinted(C,RGB));}
+
+    // Движок создаёт картинку меша целиком за один кадр: триста тысяч вершин храма — это 23 мс.
+    constexpr int32 WallVertices=24000;
+    /** Делит секцию на куски не больше WallVertices вершин. Вызывается в фоновой задаче. */
+    void SplitSection(FProcMeshSection&& In,TArray<FProcMeshSection>& Out)
+    {
+        if(In.ProcVertexBuffer.Num()<=WallVertices){Out.Add(MoveTemp(In));return;}
+        TArray<int32> New;
+        int32 First=Out.Num();
+        for(int32 U=0;U+3<=In.ProcIndexBuffer.Num();U+=3)
+        {
+            if(Out.Num()==First||Out.Last().ProcVertexBuffer.Num()>WallVertices-3)
+            {
+                New.Init(INDEX_NONE,In.ProcVertexBuffer.Num());
+                Out.AddDefaulted_GetRef().bEnableCollision=In.bEnableCollision;
+            }
+            FProcMeshSection& Part=Out.Last();
+            for(int32 T=0;T<3;++T)
+            {
+                const uint32 Old=In.ProcIndexBuffer[U+T];
+                if(New[Old]==INDEX_NONE)
+                {
+                    New[Old]=Part.ProcVertexBuffer.Add(In.ProcVertexBuffer[Old]);
+                    Part.SectionLocalBox+=In.ProcVertexBuffer[Old].Position;
+                }
+                Part.ProcIndexBuffer.Add(New[Old]);
+            }
+        }
+    }
 }
 
 /** Ячейка, прочитанная и разобранная. Собирается в фоновой задаче, поэтому объектов движка здесь нет. */
@@ -127,6 +157,7 @@ struct FObolonCellData
     struct FLine{uint32 Id=0;float Width=0;TArray<FVector> P;};
     FIntPoint Tile=FIntPoint::ZeroValue;
     TArray<FPart> Parts;
+    TArray<TArray<FPart>> Walls; // здания слоя Sites: каждая группа — отдельный меш, за кадр ставится один
     TArray<FWear> Wear;
     TArray<FBatch> Batches;
     TArray<FLine> Lines;
@@ -290,11 +321,23 @@ namespace
             }
             WearDecals(*Out,Ground,Slot,P,Tris,UV,C,O);
         }
-        if(Site)for(auto& New:Site->Parts)
+        if(Site)
         {
-            auto& Part=Out->Parts.AddDefaulted_GetRef();
-            Part.Slot=New.Section;
-            Part.Mesh=MoveTemp(New.Mesh);
+            int32 Held=0;
+            for(auto& New:Site->Parts)
+            {
+                TArray<FProcMeshSection> Pieces;
+                SplitSection(MoveTemp(New.Mesh),Pieces);
+                for(auto& Piece:Pieces)
+                {
+                    const int32 Num=Piece.ProcVertexBuffer.Num();
+                    if(Out->Walls.IsEmpty()||Held+Num>WallVertices){Out->Walls.AddDefaulted();Held=0;}
+                    Held+=Num;
+                    auto& Part=Out->Walls.Last().AddDefaulted_GetRef();
+                    Part.Slot=New.Section;
+                    Part.Mesh=MoveTemp(Piece);
+                }
+            }
         }
         TMap<uint32,int32> Batches;
         for(uint32 U=0;U<K;++U)
@@ -364,7 +407,7 @@ void AObolonCell::Populate()
 {
     // Сразу целиком: кнопка в редакторе и карта World Partition.
     if(Surface->GetNumSections()>0)return;
-    bSurface=false;NextWear=NextBatch=0;
+    bSurface=false;NextWall=NextWear=NextBatch=0;
     const AObolonCity* City=GetWorld()->IsGameWorld()?AObolonCity::Get(this):nullptr;
     const bool bLayer=GetWorld()->IsGameWorld()&&!GetWorld()->GetWorldPartition()&&ObolonEnv::IsOn();
     Source=ReadCell(TileX,TileY,City?&City->GetGround().Get():nullptr,bLayer,bExportSplines);
@@ -395,6 +438,24 @@ bool AObolonCell::Build(AObolonCity* City,double Deadline)
             Surface->ClearMeshSection(Spare);
         }
         if(Late())return false;
+    }
+    while(NextWall<Data.Walls.Num())
+    {
+        TRACE_CPUPROFILER_EVENT_SCOPE(ObCell_Walls);
+        auto& Group=Data.Walls[NextWall++];
+        auto* C=AddComp<UProceduralMeshComponent>(this,Surface);
+        C->bUseAsyncCooking=true;
+        C->bUseComplexAsSimpleCollision=true;
+        C->SetCollisionProfileName(TEXT("BlockAll"));
+        C->RegisterComponent(); // пустым: коллизию заполненного меша движок считал бы сразу, в игровом потоке
+        C->SetProcMeshSection(Group.Num(),FProcMeshSection());
+        for(int32 K=0;K<Group.Num();++K)
+        {
+            *C->GetProcMeshSection(K)=MoveTemp(Group[K].Mesh);
+            C->SetMaterial(K,Mat(Group[K].Slot,City));
+        }
+        C->ClearMeshSection(Group.Num());
+        if(City)return false; // следующий — в следующем кадре
     }
     if(UMaterialInterface* Decal=NextWear<Data.Wear.Num()?FindMaterial(TEXT("Decal"),City):nullptr)
         while(NextWear<Data.Wear.Num())
@@ -1072,6 +1133,18 @@ bool AObolonCity::StreamCells(FVector Pos, double Deadline)
         Leaving.RemoveAt(0);
     }
     return Reading.IsEmpty() && Leaving.IsEmpty();
+}
+
+FString AObolonCity::DescribeWork() const
+{
+    FString Out = FString::Printf(TEXT("cells read %d, leaving %d"), Reading.Num(), Leaving.Num());
+    for (const auto& Pair : Streaming)
+    {
+        const AObolonCell* C = Pair.Value.Get();
+        if (!C || !C->IsBuilt()) { Out += TEXT("; cell not built ") + FString::FromInt(Pair.Key); continue; }
+        if (C->Environment && C->Environment->IsBusy()) Out += TEXT("; ") + C->Environment->Describe();
+    }
+    return Out;
 }
 
 bool AObolonCity::StreamEnvironment(FVector Pos, double Deadline)

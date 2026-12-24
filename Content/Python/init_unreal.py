@@ -46,6 +46,16 @@ def _site_materials():
     runpy.run_path(os.path.join(PROJECT, 'Tools', 'Landmarks', 'UE_SiteMaterials.py'), run_name='__main__')
 
 
+def _church_materials():
+    # Stage 4: after the city materials, it uses their wear texture and the wetness of the world.
+    lib = u.EditorAssetLibrary
+    names = ('Wall_Aged', 'Wall_Damaged', 'Gold_Weathered', 'Roof_Oxidized', 'Stone', 'Window', 'Metal', 'Door')
+    if all(lib.does_asset_exist(MAT_DIR + '/MI_Church_' + m) for m in names):
+        return
+    u.log('Obolon setup: creating materials of the church')
+    runpy.run_path(os.path.join(PROJECT, 'Tools', 'Landmarks', 'UE_ChurchMaterials.py'), run_name='__main__')
+
+
 def _weapons():
     if u.EditorAssetLibrary.does_asset_exist('/Game/Weapons/DA_Shotgun'):
         return
@@ -83,7 +93,7 @@ def _tick(_delta):
     except Exception:
         pass
     u.unregister_slate_post_tick_callback(_state['handle'])
-    for step in (_materials, _site_materials, _horse, _test_map, _weapons):
+    for step in (_materials, _site_materials, _church_materials, _horse, _test_map, _weapons):
         try:
             step()
         except Exception as error:
