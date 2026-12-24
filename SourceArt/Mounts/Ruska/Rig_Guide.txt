@@ -1,0 +1,22 @@
+RUSKA    /    Chestnut horse
+LOD 0   •   29,256 triangles   •   67 bones   •   one 2K color atlas
+
+Files
+Ruska.blend contains the editable mesh, rig, packed texture, orthographic camera and studio render setup. Use F12 in Blender for the illustrated view. The floor is hidden in the viewport and visible at render time.
+Ruska.fbx and Ruska.glb contain the neutral skinned horse and embedded base color. They omit the studio floor and camera. Ruska_Coat.png is a separate copy for editing or import.
+
+Geometry
+The source has 14,860 vertices, 13,505 quads and 2,246 triangles. The legs join the torso continuously. The head, facial details, hooves and hair include overlapping closed shells so small parts can move. GLB uses triangulated faces and splits vertices along UV seams and shading boundaries.
+The source uses meters, Z up and a muzzle pointing toward negative X. Withers stand at about 1.64 m. The ears reach 2.19 m. All hooves are on the ground at rest.
+
+Posing in Blender
+The rig is selected at open. Toggle overlays with Shift Alt Z, then enter Pose Mode. The colored bone collections organize the face, hair, spine and limbs. Use local Z rotation for the main sagittal bends. Clear pose rotations with Alt R and locations with Alt G on the selected bones.
+Root moves the whole horse. Pelvis carries the hindquarters, spine and tail. The spine continues through Lumbar, Spine and Chest to the three Neck segments and Head.
+Scapula, Humerus, Radius, Cannon, Pastern and Hoof form each foreleg. Rotate the scapula for reach. The front knee bends at the head of Cannon_Front. Femur, Tibia, Cannon, Pastern and Hoof form each hindleg. The hock bends at the head of Cannon_Back.
+The .L and .R suffixes refer to the animal's sides. Ear and Lid bones are separate. Try a blink with the upper lid turned about 45 degrees and lower lid about -36 degrees on local Z for the left eye. Reverse both signs on the right. Use the Jaw bone for small movements of a few degrees. There is no modeled mouth interior.
+Each side of the crest has five two-bone Mane chains. Forelock moves the fringe. Tail.01 through Tail.08 run from dock to tip. Animate these manually or configure secondary motion in the target application.
+This is a forward kinematics deform rig. The package has no authored gait clips, inverse kinematics, corrective muscle shapes, simulation or saddle attachments.
+
+Materials
+The Blender material Chestnut | Studio ink uses surface normals, a three-tone ramp and live occlusion. Freestyle draws contours. Chestnut | Engine is the matte material used in both exchange files. Use it on the horse when exporting again. The atlas contains coat markings, brushwork and hatching. No cast shadows or fixed key light are in the atlas.
+For Unreal, import the FBX as a skeletal mesh with its own new skeleton. Check the reference pose and height against a 164 cm marker at the withers. If needed, use the separate PNG as sRGB Base Color with Metallic 0 and Roughness 0.84. Replicate the three-tone shading and contour pass in your project to match the Blender render. Check forward direction, root motion and the range of poses needed for your animation set before integrating.

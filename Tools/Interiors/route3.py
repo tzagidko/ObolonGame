@@ -1,7 +1,7 @@
 """Test walks of stage 3: Saved/Stage2/Routes/A*.txt, played by Tools/Interiors/Check.ps1 -Only A.
     .venv/Scripts/python.exe Tools/Interiors/route3.py [names]
 A1 the twenty steps of AE1, A2 broken actions (AE2), A3 the market without light (M4), A4 the long route from the metro to
-Obolon-Arena and back (AE4). Every new thing once: XN_* and XS_* of sweep.py."""
+Obolon-Arena and back (AE4), B1 the scooter, the horse and the car, B2 every mount of the city. Every new thing once: XN_* and XS_* of sweep.py."""
 import sys
 import route as R2
 from nav import *
@@ -221,12 +221,43 @@ def on_foot():
     print('W1 crosses', n, 'borders of cells'); return R
 
 
+def spots():
+    """The scooters and horses of Config/DefaultGame.ini: id, x, y, yaw."""
+    import re
+    return [(q[0], *map(float, q[1:])) for q in re.findall(r'\+Spots=\(Id="([^"]+)".*?X=([-\d.]+),Y=([-\d.]+),Yaw=([-\d.]+)', (Path(__file__).resolve().parents[2] / 'Config/DefaultGame.ini').read_text(encoding='utf-8-sig'))]
+
+
+def beside(x, y, yaw, far=2.2): a = math.radians(yaw - 90); return x + math.cos(a) * far, y + math.sin(a) * far
+
+
+def rides():
+    """The scooter, the horse and the car at the start, one after another, with the same key; saving in the saddle; both levels of a road."""
+    R = Script(); at = {q[0]: q[1:] for q in spots()}
+    for id, title, shifts, on, off in (('Mount.Scooter.01', 'самокат', 1, 'Сесть', 'scooter'), ('Mount.Horse.01', 'лошадь', 2, 'Сесть верхом', 'horse')):
+        x, y, yaw = at[id]; p = beside(x, y, yaw); R.step(title + ': подсказка и посадка'); R.start(*p, top(*p), yaw + 90); R.add('says', id, on); R.add('shot', 'ride_%s_prompt' % off); R.add('use', id); R.add('mounted', id); R.add('shot', 'ride_%s_seat' % off, yaw, -10)
+        R.step(title + ': поездка'); R.add('look', yaw, -8); R.add('ride', 6, 0, shifts, 'ride_%s_go' % off); R.add('ride', 4, 1, 0); R.add('jump'); R.add('shot', 'ride_%s_side' % off, yaw + 130, -8)
+        R.step(title + ': сохранение в седле'); R.add('save'); R.add('leave'); R.add('load'); R.add('mounted', id); R.add('shot', 'ride_%s_loaded' % off)
+        R.step(title + ': перенос вместе с транспортом'); R.add('place', 2); R.add('mounted', id); R.add('ride', 4, 0, 0); R.add('leave')
+        R.step(title + ': карта'); R.add('map', 1); R.add('shot', 'ride_%s_map' % off); R.add('map', 0)
+    M = net(); deck = (M['z'][0] - M['z'][1]) > 450; q = np.where(deck & M['free'][1], M['body'][1], 0); j, i = np.unravel_index(q.argmax(), q.shape); x, y = X0 + (i + .5) * PITCH, Y0 + (j + .5) * PITCH; z = M['z'][1][j, i] / 100
+    for id, title in (('Test.Scooter', 'самокат'), ('Test.Horse', 'лошадь')):
+        R.step(title + ' на дороге под путепроводом'); R.start(x - 2.4, y, z, 0); R.add('bring', id, '%.2f' % x, '%.2f' % y, '%.2f' % z, 90); R.add('use', id); R.add('mounted', id); R.add('leave'); R.add('use', id); R.add('ride', 1.6, 0, 0); R.add('leave')
+    R.step('машина после них'); x, y = 4.835, 551.755; R.start(x - 2.2, y, top(x - 2.2, y), 0); R.add('carat', x, y, -89); R.add('use', 'Car'); R.add('drive', 2.5, 0); R.add('out'); R.add('wait', .5); return R
+
+
+def every_mount():
+    """Each scooter and horse of the city where it stands: on the ground, within reach, lets on and off."""
+    R = Script()
+    for id, x, y, yaw in spots(): p = beside(x, y, yaw, -2.2 if id == 'Mount.Horse.03' else 2.2); R.step(id); R.start(*p, top(*p), yaw + 90); R.add('use', id); R.add('mounted', id); R.add('ride', 2.5, 0, 0); R.add('leave')
+    return R
+
+
 WALK = [(20., -40.), (20., 60.), (-20., 180.), (-60., 230.), (-20., 180.), (-10., 150.), (20., 40.)]
 
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True); only = sys.argv[1:]
-    for name, f in dict(dict(A1=twenty, A2=broken, A3=dark, A4=long_way, W1=on_foot), **{k: lambda k=k: control(k) for k in DRIVES}).items():
+    for name, f in dict(dict(A1=twenty, A2=broken, A3=dark, A4=long_way, W1=on_foot, B1=rides, B2=every_mount), **{k: lambda k=k: control(k) for k in DRIVES}).items():
         if only and name not in only: continue
         got = f(); got = got if isinstance(got, tuple) else (got,)
         for k, R in enumerate(got): print(name + '_2' * k, R.write(OUT / (name + '_2' * k + '.txt')), 'lines')

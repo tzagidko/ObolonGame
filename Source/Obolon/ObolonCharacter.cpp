@@ -8,6 +8,8 @@
 #include "ObolonInteractionUI.h"
 #include "ObolonInterior.h"
 #include "ObolonMap.h"
+#include "ObolonMount.h"
+#include "ObolonMountComponent.h"
 #include "ObolonProbe.h"
 #include "ObolonStats.h"
 #include "ObolonWeapon.h"
@@ -50,6 +52,7 @@ AObolonCharacter::AObolonCharacter()
     Stats = CreateDefaultSubobject<UObolonStats>(TEXT("Stats"));
     Arsenal = CreateDefaultSubobject<UObolonArsenal>(TEXT("Arsenal"));
     Interaction = CreateDefaultSubobject<UObolonInteractionComponent>(TEXT("Interaction"));
+    Mount = CreateDefaultSubobject<UObolonMountComponent>(TEXT("Mount"));
     CreateDefaultSubobject<UNavigationInvokerComponent>(TEXT("LocalNav"));
 
     // Оружие в руках рисуется уменьшенным вплотную к камере, поэтому не протыкает стены.
@@ -127,7 +130,7 @@ void AObolonCharacter::SetupPlayerInputComponent(UInputComponent* Input)
 {
     Super::SetupPlayerInputComponent(Input);
     UEnhancedInputComponent* E = CastChecked<UEnhancedInputComponent>(Input);
-    // Имена уникальные: после поездки в машине ввод создаётся заново, а старый ещё может быть занят.
+    // Имена уникальные: когда персонажа снова берёт контроллер, ввод создаётся заново, а старый ещё может быть занят.
     Keys = NewObject<UInputMappingContext>(this, MakeUniqueObjectName(this, UInputMappingContext::StaticClass(), TEXT("IMC_Obolon")));
 
     auto Action = [this](const TCHAR* Name, EInputActionValueType Type, std::initializer_list<FKey> List)
@@ -183,6 +186,7 @@ void AObolonCharacter::SetupPlayerInputComponent(UInputComponent* Input)
     E->BindAction(Keyed(TEXT("IA_CancelInteraction"), Hands.CancelKeys), ETriggerEvent::Started, this, &AObolonCharacter::UseCancel);
     E->BindAction(Keyed(TEXT("IA_AlternateInteraction"), Hands.AlternateKeys), ETriggerEvent::Started, this, &AObolonCharacter::UseOther);
     E->BindAction(Button(TEXT("IA_Torch"), {EKeys::F}), ETriggerEvent::Started, this, &AObolonCharacter::ToggleTorch);
+    Mount->SetupInput(E);
 
     if (const APlayerController* PC = Cast<APlayerController>(GetController()))
     {
@@ -196,6 +200,7 @@ void AObolonCharacter::SetupPlayerInputComponent(UInputComponent* Input)
 
 void AObolonCharacter::Move(const FInputActionValue& Value)
 {
+    if (!Mount->IsOnFoot()) return; // раскладка снимается со следующего кадра
     MoveInput = Value.Get<FVector2D>(); // диагональ ограничивает сам CharacterMovement
     AddMovementInput(GetActorForwardVector(), MoveInput.Y);
     AddMovementInput(GetActorRightVector(), MoveInput.X);
@@ -208,9 +213,10 @@ void AObolonCharacter::LookAround(const FInputActionValue& Value)
     AddControllerPitchInput(-V.Y);
 }
 
-// Клавиши, отпущенные уже в машине, сюда не придут, поэтому сбрасываем всё удержание.
+// Клавиши, отпущенные уже в машине или верхом, сюда не придут, поэтому сбрасываем всё удержание.
 void AObolonCharacter::UnPossessed()
 {
+    Mount->Abort();
     if (const APlayerController* PC = Cast<APlayerController>(GetController()))
     {
         if (auto* Sub = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PC->GetLocalPlayer())) Sub->RemoveMappingContext(Keys);
@@ -228,6 +234,24 @@ void AObolonCharacter::ReleaseKeys()
     FireOff();
     AimOff();
     StopJumping();
+}
+
+void AObolonCharacter::SetFootControls(bool bOn)
+{
+    ReleaseKeys();
+    UnCrouch();
+    const APlayerController* PC = Cast<APlayerController>(GetController());
+    auto* Sub = PC ? ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PC->GetLocalPlayer()) : nullptr;
+    if (!Sub || !Keys) return;
+    if (bOn) Sub->AddMappingContext(Keys, 0);
+    else Sub->RemoveMappingContext(Keys);
+}
+
+void AObolonCharacter::ShowGun(bool bOn)
+{
+    Gun->SetVisibility(bOn, true);
+    Flash->SetVisibility(bOn && FlashLeft > 0, true);
+    FlashLight->SetVisibility(bOn && FlashLeft > 0);
 }
 
 AActor* AObolonCharacter::FindUsable() const
@@ -412,6 +436,7 @@ void AObolonCharacter::Die()
 {
     if (bDying) return;
     bDying = true;
+    Mount->Abort();
     bSprinting = false;
     ReleaseKeys();
     Gun->SetVisibility(false, true);
@@ -447,20 +472,25 @@ void AObolonHUD::Tick(float Dt)
     if (Prompt)
     {
         const AObolonCharacter* Who = Cast<AObolonCharacter>(GetOwningPawn());
-        Prompt->Watch(Who ? Who->Interaction : nullptr);
+        const bool bRides = Who && !Who->Mount->IsOnFoot();
+        Prompt->Watch(Who && !bRides ? Who->Interaction : nullptr);
         Prompt->SetRenderOpacity(bShowHUD && !bBigMap ? 1 : 0);
         FObolonInteractionData Note;
-        // В машине, когда она почти стоит: как выйти.
+        // В машине и верхом, когда можно сойти: как это сделать.
         if (const AObolonPawn* Wheels = Cast<AObolonPawn>(GetOwningPawn()); Wheels && FMath::Abs(Wheels->GetSpeed()) < 2) Wheels->GetExitData(Note);
-        if (!Who) Prompt->ShowNote(Note);
+        if (const IObolonMountable* Ride = bRides && Who->Mount->IsMounted() ? Cast<IObolonMountable>(Who->Mount->GetMount()) : nullptr) Ride->GetSeat()->DescribeExit(Note);
+        if (!Who || bRides) Prompt->ShowNote(Note);
+        Prompt->SetRenderTranslation(FVector2D(0, bRides ? 190 : 0)); // верхом камера сзади: у прицела подсказка закрывала бы седока
     }
     if (!Map) return;
     const AObolonPlayer* Me = Cast<AObolonPlayer>(PlayerOwner);
     if (PlayerOwner && PlayerOwner->WasInputKeyJustPressed(EKeys::M) && !(Me && Me->IsPanelOpen())) SetBigMap(!bBigMap);
-    // В машине на скорости миникарта плавно отдаляется: на 30 м/с видно в 2,5 раза дальше.
+    // На ходу, в машине и верхом, миникарта плавно отдаляется: на 30 м/с видно в 2,5 раза дальше.
     const APawn* Pawn = GetOwningPawn();
-    const AObolonPawn* Car = Cast<AObolonPawn>(Pawn);
-    const float Speed = Car ? FMath::Abs(Car->GetSpeed()) : Pawn ? Pawn->GetVelocity().Size2D() / 100 : 0;
+    const AObolonCharacter* Who = Cast<AObolonCharacter>(Pawn);
+    const AActor* Mover = Pawn;
+    if (Who && Who->Mount->IsRiding()) Mover = Who->Mount->GetMount();
+    const float Speed = Mover ? Mover->GetVelocity().Size2D() / 100 : 0;
     const float Target = Map->MiniReach * (1 + 1.5f * FMath::Clamp((Speed - 8) / 22, 0.f, 1.f));
     Reach = Reach > 0 ? FMath::FInterpTo(Reach, Target, Dt, 1.5f) : Target;
 }
@@ -498,15 +528,16 @@ void AObolonHUD::DrawHUD()
     // Под открытой картой строка подсказок не нужна: её место занимает заголовок карты.
     if (const AObolonCity* City = AObolonCity::Get(this); City && !bBigMap) Print(City->GetStatus(), FLinearColor::White, 48 * S, 36 * S, 1.6f);
 
-    // Карта и пешком, и в машине. В машине вверх миникарты — её курс.
+    // Карта и пешком, и верхом. Верхом вверх миникарты — курс транспорта.
     const APawn* Pawn = GetOwningPawn();
     if (!Pawn) return;
-    const AObolonPawn* Car = Cast<AObolonPawn>(Pawn);
-    const float ViewYaw = Car ? Car->GetYaw() : PlayerOwner ? PlayerOwner->GetControlRotation().Yaw : Pawn->GetActorRotation().Yaw;
+    const AObolonCharacter* P = Cast<AObolonCharacter>(Pawn);
+    const AActor* Mount = P ? nullptr : Pawn;
+    if (P && P->Mount->IsRiding()) Mount = P->Mount->GetMount();
+    const float ViewYaw = Mount ? Mount->GetActorRotation().Yaw : PlayerOwner ? PlayerOwner->GetControlRotation().Yaw : Pawn->GetActorRotation().Yaw;
     if (Map && !bBigMap) Map->DrawMini(this, Canvas, Pawn->GetActorLocation(), ViewYaw, S, Reach > 0 ? Reach : Map->MiniReach);
     auto BigMap = [&] { if (Map && bBigMap) Map->DrawBig(this, Canvas, Pawn->GetActorLocation(), ViewYaw, S); };
 
-    const AObolonCharacter* P = Cast<AObolonCharacter>(Pawn);
     if (!P) { BigMap(); return; }
 
     auto Bar = [&](float Y, float Value, float Max, FLinearColor Colour)
@@ -525,7 +556,7 @@ void AObolonHUD::DrawHUD()
     const UObolonArsenal* A = P->Arsenal;
     const UObolonWeapon* Weapon = A->GetWeapon();
     const float CX = W / 2, CY = H / 2, T = FMath::Max(2 * S, 1.f);
-    if (Weapon && !St->IsDead())
+    if (Weapon && !St->IsDead() && !P->Mount->IsRiding())
     {
         // Патроны: крупно в магазине, мельче в запасе. Ниже список оружия с цифрами.
         const bool bLowAmmo = A->GetAmmo() * 4 <= Weapon->MagazineSize;

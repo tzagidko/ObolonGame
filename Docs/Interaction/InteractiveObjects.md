@@ -45,6 +45,7 @@
 | `AObolonNotice` | Прочитать, осмотреть, попробовать | `Type`, `Text` |
 | `AObolonInteriorEntrance` | Вход, лестница, люк | `Exit`, `Key` |
 | `AObolonPawn` | Машина: сесть и выйти в свободное место | `IObolonVehicle` |
+| `AObolonScooterPawn`, `AObolonHorseCharacter` | Самокат и лошадь: сесть, сойти в свободное место | `IObolonMountable` |
 
 ## Главные места
 

@@ -29,7 +29,8 @@ def highlight():
     # the eye opens wide in a dark room and would blow the veil up to a solid yellow: divide the exposure out
     eye = expr('EyeAdaptationInverse', -400, 160); one = expr('Constant', -700, 280, r=1.); link(one, eye, 'LightValueInput'); link(one, eye, 'AlphaInput'); k = expr('Multiply', -200, 60); link(e, k, 'A'); link(eye, k, 'B'); end(k, 'EMISSIVE_COLOR')
     f = expr('Fresnel', -700, 340, exponent=2.6, base_reflect_fraction=.0); a = expr('ScalarParameter', -700, 520, parameter_name='Edge', default_value=.42); b = expr('ScalarParameter', -700, 620, parameter_name='Veil', default_value=.07)
-    x = expr('Multiply', -450, 380); link(f, x, 'A'); link(a, x, 'B'); y = expr('Add', -250, 420); link(x, y, 'A'); link(b, y, 'B'); end(y, 'OPACITY'); done(m)
+    x = expr('Multiply', -450, 380); link(f, x, 'A'); link(a, x, 'B'); y = expr('Add', -250, 420); link(x, y, 'A'); link(b, y, 'B'); end(y, 'OPACITY')
+    M.set_material_usage(m, u.MaterialUsage.MATUSAGE_SKELETAL_MESH); done(m)  # the horse is a skeletal mesh
 
 
 def lamps():

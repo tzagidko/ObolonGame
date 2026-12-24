@@ -97,6 +97,9 @@ struct OBOLON_API FObolonCellObjectState
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Obolon", SaveGame) bool bRemoved = false;
     /** Свои значения объекта: открыт, заперт, сколько осталось. */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Obolon", SaveGame) TMap<FName, FString> Values;
+    /** Объект увели с исходного места (транспорт): дальше он живёт в Transform и в ячейке под ним. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Obolon", SaveGame) bool bMoved = false;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Obolon", SaveGame) FTransform Transform;
 };
 
 UINTERFACE(meta=(CannotImplementInterfaceInBlueprint))

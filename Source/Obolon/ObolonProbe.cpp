@@ -634,8 +634,15 @@ void AObolonProbe::RunInto(const TCHAR* Name, uint16 Mask, int32 Total, float Se
     Then([this, Title] { ReleaseAll(); Check(Title, Bad == 0 && Count > 0, FString::Printf(TEXT("%d мест, проблем %d, самая низкая точка %.0f см"), Count, Bad, Low)); }, [](float) { return true; });
 }
 
+bool AObolonProbe::Part(const TCHAR* Name)
+{
+    FString Only;
+    return !FParse::Value(FCommandLine::Get(), TEXT("ProbePart="), Only) || Only == Name;
+}
+
 void AObolonProbe::AddCityChecks()
 {
+    if (FString Only; FParse::Value(FCommandLine::Get(), TEXT("ProbePart="), Only)) ReportName = FString::Printf(TEXT("CityProbe_%s.txt"), *Only);
     auto Speed = [this] { return float(PC->GetPawn()->GetVelocity().Size2D()); };
     auto Where = [this] { return FVector2D(PC->GetPawn()->GetActorLocation()) / 100; };
     auto Feet = [this] { return float(Me()->GetActorLocation().Z - Me()->GetCapsuleComponent()->GetScaledCapsuleHalfHeight()); };
@@ -643,6 +650,7 @@ void AObolonProbe::AddCityChecks()
     auto InCar = [this] { return PC->GetPawn() == City->GetCar(); };
 
     Then([] {}, Settled);
+    if (!Part(TEXT("City"))) { AddMountChecks(); return; }
     Wait(0.5f, [this, Where, Feet]
     {
         const float Off = Feet() - City->GroundZ(Where());
@@ -757,6 +765,7 @@ void AObolonProbe::AddCityChecks()
         Check(TEXT("После машины управление работает"), Me() && !Me()->Arsenal->WantsAim() && Speed() > 420, FString::Printf(TEXT("%.0f см/с"), Speed()));
         ReleaseAll();
     });
+    AddMountChecks();
 
     // Телепорты 1-9 и погода.
     static const FKey Digits[] = {EKeys::NumPadOne, EKeys::NumPadTwo, EKeys::NumPadThree, EKeys::NumPadFour, EKeys::NumPadFive, EKeys::NumPadSix, EKeys::NumPadSeven, EKeys::NumPadEight, EKeys::NumPadNine};

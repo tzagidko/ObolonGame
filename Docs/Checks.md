@@ -36,12 +36,12 @@
 | Команда | Что проверяет | Отчёт |
 |---|---|---|
 | `Tools\MeasureJump.ps1` | управление, бег, присед, высота и длина прыжка, оружие | Saved\MovementProbe.txt |
-| `Tools\MeasureJump.ps1 -City` | персонаж и машина в городе, миникарта и карта на M, реестр мира: регион Оболонь и объекты в ячейках ([WorldRegistry.md](Architecture/WorldRegistry.md#проверка)) | Saved\CityProbe.txt |
+| `Tools\MeasureCity.bat` (`Tools\MeasureJump.ps1 -City`) | персонаж и машина в городе, самокат и лошадь: посадка, езда, высадка, прерывания, сохранение ([MountSystem.md](Architecture/MountSystem.md)), миникарта и карта на M, реестр мира: регион Оболонь и объекты в ячейках ([WorldRegistry.md](Architecture/WorldRegistry.md#проверка)). Три части идут одновременно, `-Only Horse` запускает одну | Saved\CityProbe.txt |
 | `Tools\CheckDistrict.ps1 -Bots 0` | район: миникарта и карта на M, пути ИИ по NavMesh, подходы к местам боя, помещения, крыши, укрытия стрельбой, ориентиры, проезд машины, граница | Saved\DistrictProbe.txt |
 | `Tools\CheckDistrict.ps1 -Minutes 20 -Bots 2` | то же и 20 минут игры двумя ботами: застревания, падения, обходы, попадания, ориентиры | Saved\DistrictPlay.txt |
 | `Tools\Env\Check.ps1` | станция «Мінська»: все входы в обе стороны шагом и бегом, решётка вестибюля, путь двор — метро — другая сторона, дорога над переходами, три ухода и возвращения, ещё три — не дожидаясь загрузки, два независимых запуска | Saved\EnvCheck.txt |
 | `Tools\Env\Check.ps1 -Only Map` | слой окружения всех 243 ячеек: две генерации, дубликаты, запретные места, совпадение растений с `Geo/Vegetation.csv` | Saved\EnvMapCheck.txt |
-| `Tools\Interiors\Check.ps1` | маршруты персонажа и машины, помещения, каждый интерактивный объект, сохранения. `-Only A4` — один маршрут, `-Render` — в окне, `-Game` — в собранной игре | Saved\Stage2\Routes |
+| `Tools\Interiors\Check.ps1` | маршруты персонажа и машины, помещения, каждый интерактивный объект, сохранения. `-Only A4` — один маршрут, `-Only B1,B2` — самокат, лошадь и машина у старта и каждый транспорт города, `-Render` — в окне, `-Game` — в собранной игре | Saved\Stage2\Routes |
 | `python Tools\stage3_validate_roads.py` | дороги всех 243 ячеек: щели, ступени, уклоны, волны, наложения, разметка, предметы | [Docs\Roads](Roads/RoadValidation.md) |
 | `Tools\Package.ps1` | собирает игру и проверяет саму сборку без редактора: маршруты перехода, уход и возврат, обход карты, снимки, дальняя поездка | Saved\PackageCheck.txt |
 

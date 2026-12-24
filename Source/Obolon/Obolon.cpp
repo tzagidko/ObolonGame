@@ -4,6 +4,8 @@
 #include "ObolonExplore.h"
 #include "ObolonInterior.h"
 #include "ObolonLandmarks.h"
+#include "ObolonMount.h"
+#include "ObolonMountComponent.h"
 #include "ObolonProbe.h"
 #include "ObolonStats.h"
 #include "ObolonWeapon.h"
@@ -607,7 +609,7 @@ void AObolonCity::BeginPlay()
     Fill->SetRealTimeCapture(true);
     Fill->SetIntensity(1.25f);
     Fill->RegisterComponent();
-    // Тушь поверх готового кадра: одна на город, поэтому действует и пешком, и в машине.
+    // Тушь поверх готового кадра: одна на город, поэтому действует и пешком, и в машине, и верхом.
     if (UMaterialInterface* Look = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/CityMaterials/M_ObolonInk.M_ObolonInk")))
     {
         Ink = AddComp<UPostProcessComponent>(this, Base);
@@ -718,15 +720,19 @@ void AObolonCity::ResetRun()
 
 void AObolonCity::Arrive(FVector2D P, float Yaw)
 {
-    if (!Car)
-    {
-        Car = GetWorld()->SpawnActor<AObolonPawn>();
-        if (Sun) UpdateSun(); // заодно выставляет фары
-    }
-    Car->SetAt(P, Yaw);
-    Rush(P);
-    const APlayerController* PC = GetWorld()->GetFirstPlayerController();
+    APlayerController* PC = GetWorld()->GetFirstPlayerController();
     AObolonCharacter* Who = PC ? Cast<AObolonCharacter>(PC->GetPawn()) : nullptr;
+    IObolonMountable* Mount = Who && Who->Mount->IsMounted() ? Cast<IObolonMountable>(Who->Mount->GetMount()) : nullptr;
+    if (!Mount) // верхом машина игроку не нужна и остаётся, где стояла
+    {
+        if (!Car)
+        {
+            Car = GetWorld()->SpawnActor<AObolonPawn>();
+            if (Sun) UpdateSun(); // заодно выставляет фары
+        }
+        Car->SetAt(P, Yaw);
+    }
+    Rush(P);
     if (!Who) return; // игрок уже в машине
 
     // За машиной, если там свободно. Иначе с другой стороны.
@@ -737,12 +743,15 @@ void AObolonCity::Arrive(FVector2D P, float Yaw)
         const FVector2D Q = P + Dir * O.X + Side * O.Y;
         if (Allows(Q)) { Spot = Q; break; }
     }
-    PlaceOnFoot(Who, Spot, Yaw);
+    if (!Mount) { PlaceOnFoot(Who, Spot, Yaw); return; }
+    Mount->GetSeat()->MoveTo(Spot, Yaw);
+    PC->SetControlRotation(FRotator(PC->GetControlRotation().Pitch, Yaw, 0));
 }
 
 void AObolonCity::PlaceOnFoot(AObolonCharacter* Who, FVector2D P, float Yaw, double NearZ)
 {
     HoldNear = NearZ;
+    Who->Mount->Abort(); // транспорт остаётся, где стоял
     Foot = Who;
     HoldAt = LastInside = P;
     HoldFeet.Reset();
@@ -838,6 +847,16 @@ void AObolonCity::Guard()
     if (M->IsMovingOnGround() && !(ReadGrid(P) & 0x4000)) LastSafe = L;
 }
 
+void AObolonCity::Follow()
+{
+    const IObolonMountable* Mount = Cast<IObolonMountable>(Foot->Mount->GetMount());
+    if (!Mount) return;
+    const FVector L = Mount->GetSeat()->GetGround();
+    if (ReadGrid(FVector2D(L) / 100) & 0x4000) return;
+    LastInside = FVector2D(L) / 100;
+    LastSafe = L + FVector(0, 0, Foot->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 3);
+}
+
 void AObolonCity::Tick(float Dt)
 {
     Super::Tick(Dt);
@@ -850,6 +869,7 @@ void AObolonCity::Tick(float Dt)
     if (Player == Foot && !Foot->Stats->IsDead())
     {
         if (bHolding) Hold();
+        else if (Foot->Mount->IsRiding()) Follow();
         else Guard();
     }
     HandleKeys(PC);
@@ -864,6 +884,9 @@ void AObolonCity::Tick(float Dt)
 
 void AObolonCity::HandleKeys(APlayerController* PC)
 {
+    const AObolonCharacter* Who = Cast<AObolonCharacter>(PC->GetPawn());
+    const bool bMounted = Who && Who->Mount->IsMounted();
+    if (bMounted && PC->WasInputKeyJustPressed(EKeys::R)) ResetRun(); // пешком R — перезарядка
     if (PC->WasInputKeyJustPressed(EKeys::T)) { Hours = Hours < 14 ? 18.8f : Hours < 21 ? 23.f : 12.f; UpdateSun(); }
     if (PC->WasInputKeyJustPressed(EKeys::Y)) bClock = !bClock;
     if (PC->WasInputKeyJustPressed(EKeys::G))
@@ -880,10 +903,10 @@ void AObolonCity::HandleKeys(APlayerController* PC)
     for (int32 I = 0; I < FMath::Min(Places.Num(), 9); ++I)
     {
         // Пешком обычные цифры выбирают оружие.
-        if (PC->WasInputKeyJustPressed(Pad[I]) || (PC->GetPawn() == Car && PC->WasInputKeyJustPressed(Keys[I]))) Arrive(Places[I], Yaws[I]);
+        if (PC->WasInputKeyJustPressed(Pad[I]) || ((bMounted || PC->GetPawn() == Car) && PC->WasInputKeyJustPressed(Keys[I]))) Arrive(Places[I], Yaws[I]);
     }
     if (PC->WasInputKeyJustPressed(EKeys::B) && Ink) Ink->bEnabled = !Ink->bEnabled;
-    if (PC->WasInputKeyJustPressed(EKeys::H) && PC->GetPawn() == Foot && !bHolding && Houses.Num() == 14)
+    if (PC->WasInputKeyJustPressed(EKeys::H) && PC->GetPawn() == Foot && Foot->Mount->IsOnFoot() && !bHolding && Houses.Num() == 14)
     {
         // Пары точек: где стоять и куда смотреть. Семь типов домов по кругу.
         House = (House + 1) % 7;
@@ -897,14 +920,17 @@ FString AObolonCity::GetStatus() const
     const APlayerController* PC = GetWorld()->GetFirstPlayerController();
     const APawn* Player = PC ? PC->GetPawn() : nullptr;
     if (!Player || !bLoaded) return FString();
-    const bool bDriving = Player == Car;
-    FString Text = bDriving ? FString::Printf(TEXT("%.0f км/ч   "), FMath::Abs(Car->GetSpeed()) * 3.6f) : FString();
+    const AObolonCharacter* Who = Cast<AObolonCharacter>(Player);
+    const IObolonMountable* Mount = Who && Who->Mount->IsRiding() ? Cast<IObolonMountable>(Who->Mount->GetMount()) : nullptr;
+    const bool bHorse = Mount && Mount->GetKind() == EObolonMountKind::Horse, bDriving = Player == Car;
+    FString Text = Mount ? Mount->GetMountStatus().ToString() + TEXT("   ") : bDriving ? FString::Printf(TEXT("%.0f км/ч   "), FMath::Abs(Car->GetSpeed()) * 3.6f) : FString();
     Text += Stops.IsValidIndex(NextStop)
         ? FString::Printf(TEXT("Точка %d из %d, %.0f м"), NextStop, Stops.Num() - 1, FVector2D::Distance(Stops[NextStop], FVector2D(Player->GetActorLocation()) / 100))
         : FString(TEXT("Маршрут пройден"));
-    return Text + (bDriving
-        ? TEXT("     E выйти   R маршрут заново   1-9 места   T Y солнце   G дождь   B тушь")
-        : TEXT("     E действие   F фонарик   Tab вещи   F6 сохранить   F7 загрузить   Num 1-9 места   T Y солнце   G дождь"));
+    if (Mount) return Text + (bHorse ? TEXT("     E спешиться   W идти   Shift быстрее   S медленнее   Пробел прыжок   Ctrl стоп") : TEXT("     E сойти   W газ   S тормоз   Shift быстрее   Пробел прыжок   Ctrl экстренный тормоз"))
+        + TEXT("   R маршрут заново   1-9 места");
+    if (bDriving) return Text + TEXT("     E выйти   R маршрут заново   1-9 места   T Y солнце   G дождь   B тушь");
+    return Text + TEXT("     E действие   F фонарик   Tab вещи   F6 сохранить   F7 загрузить   Num 1-9 места   T Y солнце   G дождь");
 }
 void AObolonCity::RefreshCells(FVector Pos)
 {
@@ -1086,13 +1112,21 @@ void AObolonCity::CollectGarbageWhenNeeded(bool bNow)
     GEngine->ForceGarbageCollection(false);
 }
 
+float AObolonCity::SunAngle() const { return FMath::Sin((Hours - 5.5f) * PI / 15.5f); }
+
+float AObolonCity::GetLampPower() const
+{
+    const float Angle = SunAngle();
+    return Angle < 0.f ? 27000.f : Angle < .55f ? 8200.f : 0.f;
+}
+
 void AObolonCity::UpdateSun()
 {
-    const float Angle = FMath::Sin((Hours - 5.5f) * PI / 15.5f);
+    const float Angle = SunAngle();
     Sun->SetWorldRotation(FRotator(-FMath::Max(3.f, Angle * 57.f), Hours * 12.f - 167.f, 0));
     Sun->SetIntensity(FMath::Max(.12f, Angle * (bRain ? 1.8f : 9.5f)));
     Sun->SetLightColor(Angle < .0f ? FLinearColor(.35f, .46f, 1) : Angle < .61f ? FLinearColor(1, .57f, .32f) : FLinearColor(1, .95f, .9f));
-    if (Car) Car->SetHeadlamps(Angle < 0.f ? 27000.f : Angle < .55f ? 8200.f : 0.f);
+    if (Car) Car->SetHeadlamps(GetLampPower());
     Haze->SetFogDensity(bRain ? .041f : .012f);
     Haze->SetFogInscatteringColor(Angle < .0f ? FLinearColor(.025f, .03f, .06f) : FLinearColor(.45f, .57f, .68f));
 }

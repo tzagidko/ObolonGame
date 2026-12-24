@@ -17,6 +17,10 @@
 //   panel 0/1 | row столбец Строка 0/1 | pick столбец Строка [all] | close      окно хранилища, прилавка, отдыха
 //   use Car | drive с поворот | out     сесть в машину, ехать, выйти; carat x y yaw — поставить машину
 //   steer x y км/ч             проехать к точке, руль и газ теми же клавишами; brake — остановиться
+//   use Mount.ID | ride с поворот Shift [снимок] | leave     сесть на самокат или лошадь, ехать (Shift нажат столько раз), сойти
+//   mounted ID | place n       игрок в седле этого транспорта; Num n вместе с транспортом
+//   bring ID x y z yaw         поставить транспорт в точку, z — высота нужного уровня дороги
+//   map 0/1                    закрыть или открыть большую карту
 //   hidden ID                  объект за стеной: прицел на него ничего не находит
 //   says ID текст              подпись объекта под прицелом содержит текст
 //   mark | did n               сколько действий выполнено с отметки
@@ -47,7 +51,12 @@
 #include "ObolonInteract.h"
 #include "ObolonInteraction.h"
 #include "ObolonInteractionUI.h"
+#include "ObolonHorse.h"
 #include "ObolonInterior.h"
+#include "ObolonMount.h"
+#include "ObolonMountComponent.h"
+#include "ObolonMountSubsystem.h"
+#include "ObolonScooter.h"
 #include "ObolonStats.h"
 #include "ObolonWeapon.h"
 #include "ObolonWorldRegistrySubsystem.h"
@@ -261,6 +270,80 @@ struct FObolonRooms : public FTickableGameObject
         else { Bad(TEXT("персонаж в машине")); Next(); }
     }
 
+    /** Что стоит впереди транспорта и вокруг него. */
+    static FString Around(const AActor* M, const UObolonMountSeat* Seat)
+    {
+        auto Name = [](const FHitResult& H) { const auto* C = Cast<UStaticMeshComponent>(H.GetComponent()); return FString::Printf(TEXT("%s/%s, выше земли на %.0f см, наклон %.2f"), *GetNameSafe(H.GetActor()), C && C->GetStaticMesh() ? *C->GetStaticMesh()->GetName() : *GetNameSafe(H.GetComponent()), H.ImpactPoint.Z, H.ImpactNormal.Z); };
+        const FVector G = Seat->GetGround(), Half(Seat->HalfSize.X, Seat->HalfSize.Y, 30), From = G + FVector(0, 0, 60);
+        FCollisionQueryParams Q(TEXT("ObolonRoomsAround"), false, M);
+        if (Seat->GetRider()) Q.AddIgnoredActor(Seat->GetRider());
+        FString Out;
+        for (const double Side : {1., -1.})
+        {
+            FHitResult H;
+            const FVector To = From + M->GetActorForwardVector() * 300 * Side;
+            if (M->GetWorld()->SweepSingleByChannel(H, From, To, M->GetActorQuat(), ECC_Pawn, FCollisionShape::MakeBox(Half), Q)) { H.ImpactPoint.Z -= G.Z; Out += FString::Printf(TEXT("; %s в %.1f м: %s"), Side > 0 ? TEXT("впереди") : TEXT("сзади"), H.Distance / 100, *Name(H)); }
+        }
+        return Out.IsEmpty() ? TEXT("; вокруг свободно") : Out;
+    }
+
+    /** Строки, которые выполняются в седле. false — строка общая с пешим персонажем (снимок, ожидание, сохранение). */
+    bool Riding(const TArray<FString>& P)
+    {
+        UObolonMountComponent* Mine = Me()->Mount;
+        const AActor* M = Mine->GetMount();
+        const IObolonMountable* Ride = Cast<IObolonMountable>(M);
+        const FString& Do = P[0];
+        if (!Ride) return false;
+        const FVector2D At_ = FVector2D(M->GetActorLocation()) / 100;
+        if (Do == TEXT("use"))
+        {
+            if (Clock > .06f) Key(Hand(), false);
+            if (Mine->IsMounted() && Clock > 1) Next(); else if (Clock > 5) { Bad(TEXT("посадка не закончилась")); Next(); }
+        }
+        else if (Do == TEXT("ride"))
+        {
+            const int32 Shifts = FCString::Atoi(*P[3]);
+            const float Long = FCString::Atof(*P[1]);
+            if (Phase == 0) { CarFrom = At_; CarTop = 0; Phase = 1; Clock = 0; Key(EKeys::W, true); return true; }
+            CarTop = FMath::Max(CarTop, double(M->GetVelocity().Size2D() * .036));
+            if (Phase == 1)
+            {
+                const int32 Press = int32((Clock - .4f) / .25f); // нажата, отпущена, нажата…
+                Key(EKeys::LeftShift, Clock > .4f && Press < Shifts * 2 && Press % 2 == 0);
+                if (const double Turn = FCString::Atod(*P[2])) Key(Turn > 0 ? EKeys::D : EKeys::A, Clock > .8f);
+                if (P.IsValidIndex(4) && Held == 0 && Clock > Long * .7f) { FString Dir; Held = 1; if (FApp::CanEverRender() && FParse::Value(FCommandLine::Get(), TEXT("RoomsShots="), Dir)) FScreenshotRequest::RequestScreenshot(Dir / P[4] + TEXT(".png"), true, false); }
+                if (Clock < Long) return true;
+                for (const FKey& K : {EKeys::W, EKeys::A, EKeys::D, EKeys::LeftShift}) Key(K, false);
+                const double Way = FVector2D::Distance(CarFrom, At_);
+                if (Way < (FCString::Atod(*P[2]) ? 1.5f : Long)) Bad(FString::Printf(TEXT("проехал всего %.1f м"), Way) + Around(M, Ride->GetSeat()));
+                Report.Add(FString::Printf(TEXT("      %s: %.0f м, до %.0f км/ч, стоит в (%.1f, %.1f)"), *Ride->GetSeat()->MountName.ToString(), Way, CarTop, At_.X, At_.Y));
+                CarTop = 0; Phase = 2; Clock = 0; Key(EKeys::LeftControl, true);
+                return true;
+            }
+            if (FMath::Abs(Ride->GetMountSpeed()) > 5 && Clock < 6) return true;
+            Key(EKeys::LeftControl, false); Next();
+        }
+        else if (Do == TEXT("leave"))
+        {
+            if (Phase == 0) { Key(Hand(), true); Phase = 1; Clock = 0; }
+            else if (Clock > .1f) { Key(Hand(), false); if (Clock > 4) { Bad(TEXT("не сойти")); Mine->Abort(); Next(); } }
+        }
+        else if (Do == TEXT("mounted")) { if (!Mine->IsMounted() && Clock < 6) return true; if (Ride->GetSeat()->GetObjectId() != FName(*P[1])) Bad(TEXT("в седле другого транспорта")); Next(); }
+        else if (Do == TEXT("place"))
+        {
+            static const FKey Pad[] = {EKeys::NumPadOne, EKeys::NumPadTwo, EKeys::NumPadThree, EKeys::NumPadFour, EKeys::NumPadFive, EKeys::NumPadSix, EKeys::NumPadSeven, EKeys::NumPadEight, EKeys::NumPadNine};
+            const int32 N = FMath::Clamp(FCString::Atoi(*P[1]), 1, 9) - 1;
+            if (Phase == 0) { Key(Pad[N], true); Phase = 1; Clock = 0; return true; }
+            Key(Pad[N], false);
+            if (Clock < 3 || (City->IsHolding() && Clock < 25)) return true;
+            if (const double Off = FVector2D::Distance(At_, City->GetPlaces()[N]); Off > 15) Bad(FString::Printf(TEXT("до места %.0f м"), Off));
+            Next();
+        }
+        else return false;
+        return true;
+    }
+
     FString StateOf(FName Id) const
     {
         auto* Registry = UObolonWorldRegistrySubsystem::Get(GetTickableGameObjectWorld());
@@ -317,6 +400,7 @@ struct FObolonRooms : public FTickableGameObject
         if (Do != TEXT("start") && Do != TEXT("load") && FVector::Dist2D(L, LastL) < 60) { Walked += FVector::Dist2D(L, LastL) / 100; if (Who->GetCharacterMovement()->IsMovingOnGround()) MaxRise = FMath::Max(MaxRise, FMath::Abs(L.Z - LastL.Z)); }
         LastL = L;
 
+        if (!Who->Mount->IsOnFoot() && Riding(P)) return;
         if (Do == TEXT("step")) { EndStep(); TArray<FString> T = P; T.RemoveAt(0); Title = FString::Join(T, TEXT(" ")); Next(); }
         else if (Do == TEXT("run")) { bRun = true; Next(); }
         else if (Do == TEXT("walk")) { bRun = false; Next(); }
@@ -512,6 +596,7 @@ struct FObolonRooms : public FTickableGameObject
             if (bBusy) Held = Clock;
             if (Clock < .35f || bBusy || Clock - Held < .3f) return;
             if (Clock > 14) { Bad(TEXT("действие не закончилось")); Next(); return; }
+            if (const IObolonMountable* Ride = Cast<IObolonMountable>(A)) Bad(TEXT("не сел: ") + UObolonMountComponent::Reason(Who->Mount->CanMount(A)).ToString() + Around(A, Ride->GetSeat()));
             if (const auto* C = Cast<AObolonLootContainer>(A); C && C->GetState() == EObolonContainerState::Opening) return;
             if (const auto* D = Cast<AObolonDoor>(A); D && (D->GetState() == EObolonDoorState::Opening || D->GetState() == EObolonDoorState::Closing)) return;
             if (const auto* D = Cast<AObolonDoor>(A)) { const auto* In = Registry->FindObject(Id); if (const FString* Way = In ? In->Params.Find(TEXT("Entrance")) : nullptr) if (const auto* Gate = Rooms->FindEntrance(FName(**Way)); Gate && Gate->IsBusy()) return; }
@@ -536,6 +621,27 @@ struct FObolonRooms : public FTickableGameObject
             if (Clock < 1 || City->IsHolding()) { if (Clock > 25) { Bad(TEXT("не закончилось")); Next(); } return; }
             Next();
         }
+        else if (Do == TEXT("leave") && Phase == 1)
+        {
+            Key(Hand(), false);
+            if (Clock < 1.2f || !Who->GetCharacterMovement()->IsMovingOnGround()) { if (Clock > 6) { Bad(TEXT("сошёл, но не стоит на земле")); Next(); } return; }
+            Next();
+        }
+        else if (Do == TEXT("mounted")) { if (Clock > 12) { Bad(TEXT("персонаж не в седле")); Next(); } } // после загрузки садится сам, когда ячейка построена
+        else if (Do == TEXT("ride") || Do == TEXT("leave") || Do == TEXT("place")) { Bad(TEXT("персонаж не в седле")); Next(); }
+        else if (Do == TEXT("bring"))
+        {
+            const FName Id(*P[1]);
+            if (Phase == 0 && !Registry->FindObject(Id)) UObolonMountSubsystem::Get(W)->Put(Id, P[1].Contains(TEXT("Horse")) ? AObolonHorseCharacter::StaticClass() : AObolonScooterPawn::StaticClass(), FVector2D(Num(2), Num(3)), Num(5));
+            AActor* A = Registry->GetCellObjectActor(Id);
+            const IObolonMountable* Ride = Cast<IObolonMountable>(A);
+            if (!Ride) { if (Clock > 8) { Bad(TEXT("транспорта нет")); Next(); } return; }
+            if (Phase == 0) { Ride->GetSeat()->MoveTo(FVector2D(Num(2), Num(3)), Num(5)); FVector To = A->GetActorLocation(); To.Z = Num(4) * 100 + Ride->GetSeat()->FootOffset; A->SetActorLocation(To, false, nullptr, ETeleportType::TeleportPhysics); Phase = 1; Clock = 0; return; }
+            if (Clock < 1) return;
+            if (const double Off = FMath::Abs(Ride->GetSeat()->GetGround().Z / 100 - Num(4)); Off > .5) Bad(FString::Printf(TEXT("встал на другой уровень: на %.1f м от нужного"), Off));
+            Next();
+        }
+        else if (Do == TEXT("map")) { if (Phase == 0) { Key(EKeys::M, true); Phase = 1; Clock = 0; return; } Key(EKeys::M, false); if (Clock > .4f) Next(); }
         else if (Do == TEXT("wait")) { if (Clock > Num(1)) Next(); }
         else if (Do == TEXT("jump")) { if (Phase == 0) { Key(EKeys::SpaceBar, true); Phase = 1; } else if (Clock > .2f) { Key(EKeys::SpaceBar, false); if (Clock > 1) Next(); } }
         else if (Do == TEXT("torch")) { if (Phase == 0) { Key(EKeys::F, true); Phase = 1; } else { Key(EKeys::F, false); if (Clock > .3f) Next(); } }

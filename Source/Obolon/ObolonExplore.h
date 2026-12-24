@@ -76,6 +76,8 @@ public:
     UPROPERTY(SaveGame) double CarLevel = 1e9;
     UPROPERTY(SaveGame) float CarYaw = 0;
     UPROPERTY(SaveGame) float Hours = -1;
+    /** Транспорт, на котором игрок ехал. Пусто — пешком; в старых сохранениях поля нет, это то же самое. */
+    UPROPERTY(SaveGame) FName RidingMount;
 };
 
 /** Игрок города: инвентарь, обнаружения, сообщения и сохранение. Живёт дольше персонажа: смерть их не стирает. */
@@ -124,6 +126,10 @@ private:
     uint64 PanelFrame = 0;
     FToast Line;
     bool bInventory = false, bPanel = false, bGamepad = false;
+    /** После загрузки: вернуть игрока в седло, когда построятся ячейка и транспорт. */
+    void ReturnToSaddle();
+    FName Saddle;
+    double SaddleUntil = 0;
 };
 
 namespace ObolonText

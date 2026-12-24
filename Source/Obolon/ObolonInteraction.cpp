@@ -3,6 +3,7 @@
 #include "ObolonCharacter.h"
 #include "ObolonExplore.h"
 #include "ObolonInteract.h"
+#include "ObolonMountComponent.h"
 #include "ObolonStats.h"
 #include "ObolonWeapon.h"
 #include "Camera/CameraComponent.h"
@@ -145,7 +146,7 @@ void UObolonInteractionComponent::Hurt(float Value, float)
 bool UObolonInteractionComponent::PlayerIsFree() const
 {
     const auto* Who = Cast<AObolonCharacter>(GetOwner());
-    if (!Who || Who->IsHidden() || !Who->IsPlayerControlled() || Who->Stats->IsDead()) return false;
+    if (!Who || Who->IsHidden() || !Who->IsPlayerControlled() || Who->Stats->IsDead() || !Who->Mount->IsOnFoot()) return false;
     const AObolonCity* City = AObolonCity::Get(this);
     return !City || !City->IsHolding(); // во время переноса мир вокруг ещё собирается
 }
@@ -224,6 +225,8 @@ void UObolonInteractionComponent::Search(FFound& Best) const
     const float Reach = FMath::Min(S.SearchDistance, bHit ? Hit.Distance + S.SphereRadius : S.SearchDistance);
     GetWorld()->SweepMultiByChannel(Near, From, From + Dir * Reach, FQuat::Identity, ObolonUse::Target, FCollisionShape::MakeSphere(S.SphereRadius), Q);
     for (const FHitResult& H : Near) Consider(H.GetActor(), H.GetComponent(), H.ImpactPoint, false);
+    // Под прицелом ничего нет: на самокат или лошадь рядом можно сесть, не целясь.
+    if (AActor* Ride = Best.Actor ? nullptr : CastChecked<AObolonCharacter>(Me)->Mount->GetCandidate()) Consider(Ride, nullptr, Ride->GetActorLocation(), false);
 }
 
 AActor* UObolonInteractionComponent::FindInteractionTarget(FObolonInteractionData* Data, FVector* Point) const

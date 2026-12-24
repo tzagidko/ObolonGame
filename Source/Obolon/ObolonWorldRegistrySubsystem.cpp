@@ -186,8 +186,14 @@ bool UObolonWorldRegistrySubsystem::RegisterCellObject(const FObolonCellObject& 
     ByCell.FindOrAdd(Record.Cell).AddUnique(Record.ObjectId);
     if (!Record.InteriorId.IsNone()) ByInterior.FindOrAdd(Record.InteriorId).AddUnique(Record.ObjectId);
     if (const FString* Source = Record.Params.Find(TEXT("Power"))) ByPower.FindOrAdd(FName(**Source)).AddUnique(Record.ObjectId);
+    ByCategory.FindOrAdd(Record.Category).AddUnique(Record.ObjectId);
     FObolonCellObjectState& State = States.FindOrAdd(Record.ObjectId);
     State.ObjectId = Record.ObjectId;
+    if (State.bMoved) // сохранение загружено раньше, чем объект зарегистрирован
+    {
+        Rebind(Record.ObjectId, State.Transform);
+        Record = Objects[Record.ObjectId];
+    }
     if (CanStand(Record) && !State.bRemoved) Spawn(Record);
     return true;
 }
@@ -200,7 +206,9 @@ bool UObolonWorldRegistrySubsystem::UnregisterCellObject(FName ObjectId)
     if (TArray<FName>* List = ByCell.Find(Record->Cell)) List->Remove(ObjectId);
     if (TArray<FName>* List = ByInterior.Find(Record->InteriorId)) List->Remove(ObjectId);
     if (const FString* Source = Record->Params.Find(TEXT("Power"))) if (TArray<FName>* List = ByPower.Find(FName(**Source))) List->Remove(ObjectId);
+    if (TArray<FName>* List = ByCategory.Find(Record->Category)) List->Remove(ObjectId);
     Objects.Remove(ObjectId);
+    Homes.Remove(ObjectId);
     States.Remove(ObjectId);
     return true;
 }
@@ -209,6 +217,16 @@ AActor* UObolonWorldRegistrySubsystem::GetCellObjectActor(FName ObjectId) const
 {
     const TWeakObjectPtr<AActor>* Actor = Live.Find(ObjectId);
     return Actor ? Actor->Get() : nullptr;
+}
+
+bool UObolonWorldRegistrySubsystem::GetObjectPlace(FName ObjectId, FTransform& Out) const
+{
+    const FObolonCellObject* Record = Objects.Find(ObjectId);
+    const FObolonCellObjectState* State = States.Find(ObjectId);
+    if (!Record || (State && State->bRemoved)) return false;
+    const AActor* Actor = GetCellObjectActor(ObjectId);
+    Out = Actor ? Actor->GetActorTransform() : Record->Transform;
+    return true;
 }
 
 bool UObolonWorldRegistrySubsystem::GetCellObjectState(FName ObjectId, FObolonCellObjectState& State)
@@ -272,7 +290,25 @@ void UObolonWorldRegistrySubsystem::NotifyCellUnloaded(FIntPoint Cell)
 {
     LoadedCells.Remove(Cell);
     if (const TArray<FName>* List = ByCell.Find(Cell))
-        for (const FName Id : TArray<FName>(*List)) Despawn(Id, true);
+        for (const FName Id : TArray<FName>(*List))
+        {
+            Collect(Id); // объект мог переехать: тогда он уже привязан к другой ячейке
+            const FObolonCellObject* Record = Objects.Find(Id);
+            if (Record && (Record->Cell == Cell || !CanStand(*Record))) Despawn(Id, true);
+        }
+}
+
+void UObolonWorldRegistrySubsystem::Rebind(FName ObjectId, const FTransform& To)
+{
+    FObolonCellObject* Record = Objects.Find(ObjectId);
+    const FIntPoint Cell = CellAt(To.GetLocation());
+    if (!Record || Cell.X < 0) return;
+    if (!Homes.Contains(ObjectId)) Homes.Add(ObjectId, Record->Transform);
+    Record->Transform = To;
+    if (Record->Cell == Cell) return;
+    if (TArray<FName>* List = ByCell.Find(Record->Cell)) List->Remove(ObjectId);
+    Record->Cell = Cell;
+    ByCell.FindOrAdd(Cell).AddUnique(ObjectId);
 }
 
 void UObolonWorldRegistrySubsystem::Spawn(const FObolonCellObject& Object)
@@ -314,6 +350,7 @@ void UObolonWorldRegistrySubsystem::Collect(FName ObjectId)
     FObolonCellObjectState& State = States.FindOrAdd(ObjectId);
     State.ObjectId = ObjectId;
     Owner->SaveCellState(State);
+    if (State.bMoved) Rebind(ObjectId, State.Transform);
 }
 
 void UObolonWorldRegistrySubsystem::OnObjectDestroyed(AActor* Actor)
@@ -366,6 +403,14 @@ void UObolonWorldRegistrySubsystem::SetAllStates(const TArray<FObolonCellObjectS
         if (Fresh.Contains(Pair.Key)) Despawn(Pair.Key, false);
         const FObolonCellObjectState& State = States[Pair.Key];
         AActor* Actor = GetCellObjectActor(Pair.Key);
+        // Переезжавший объект — на сохранённое место или домой; если там ячейка не загружена, появится вместе с ней.
+        if (State.bMoved || Homes.Contains(Pair.Key))
+        {
+            const FTransform To = State.bMoved ? State.Transform : Homes[Pair.Key];
+            Rebind(Pair.Key, To);
+            if (Actor && !CanStand(Pair.Value)) { Despawn(Pair.Key, false); continue; }
+            if (Actor) Actor->SetActorTransform(To, false, nullptr, ETeleportType::TeleportPhysics);
+        }
         if (State.bRemoved) { Despawn(Pair.Key, false); continue; }
         if (!Actor) { if (CanStand(Pair.Value)) Spawn(Pair.Value); continue; }
         if (IObolonCellActor* Owner = Cast<IObolonCellActor>(Actor)) Owner->LoadCellState(State);

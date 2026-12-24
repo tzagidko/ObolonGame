@@ -106,7 +106,7 @@ public:
     /** Метры до ближайшей ячейки, где ещё не хватает мелких предметов или растений, которым уже пора быть. */
     double NearestPlain(FVector2D P) const;
 
-    /** Ставит машину в точку, а игрока за неё (или везёт его в машине). */
+    /** Ставит машину в точку, а игрока за неё (или везёт его в машине). Верхом игрок переносится вместе с транспортом, машина остаётся. */
     void Arrive(FVector2D P, float Yaw);
     /** Ставит персонажа на землю. Если ячейка ещё грузится, держит его на месте до готовности коллизии. */
     /** NearZ — на каком уровне ставить, если точка под путепроводом; по умолчанию на верхнем. */
@@ -123,6 +123,8 @@ public:
     float GetHours() const { return Hours; }
     void SetHours(float To) { Hours = FMath::Fmod(FMath::Max(0.f, To), 24.f); UpdateSun(); }
     void AddHours(float By) { SetHours(Hours + By); }
+    /** Сила фар по времени суток, 0 днём. Для любого транспорта. */
+    float GetLampPower() const;
     const TArray<FVector2D>& GetPlaces() const { return Places; }
     const TArray<FVector2D>& GetHouses() const { return Houses; }
     const TArray<FVector2D>& GetStops() const { return Stops; }
@@ -150,6 +152,9 @@ private:
     void Hold();
     bool HoldInside();
     void Guard();
+    /** Верхом: запоминает последнее безопасное место под транспортом. */
+    void Follow();
+    float SunAngle() const;
     void Supply();
     void HandleKeys(class APlayerController* PC);
     /** Раз в 0,29 с: какие ячейки читать, какие убрать. */
@@ -222,6 +227,8 @@ public:
     float GetYaw() const { return Yaw; }
     double GetLevel() const { return Level; }
     float GetSpeed() const { return Speed; }
+    /** Для HUD и миникарты: физики у машины нет, движок её скорости не знает. */
+    virtual FVector GetVelocity() const override { return GetActorForwardVector() * Speed * 100; }
     void SetHeadlamps(float Intensity);
 
 protected:
@@ -243,7 +250,7 @@ private:
     FRotator Lean = FRotator::ZeroRotator;
 };
 
-/** Режим игры города: персонаж из AObolonCharacter плюс машина. */
+/** Режим игры города: персонаж из AObolonCharacter плюс машина. Самокаты и лошадей ставит UObolonMountSubsystem через реестр мира. */
 UCLASS()
 class OBOLON_API AObolonMode : public AGameModeBase
 {

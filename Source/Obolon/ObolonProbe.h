@@ -2,6 +2,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "InputCoreTypes.h"
+#include "ObolonMountable.h"
 #include "ObolonWorldTypes.h"
 #include "ObolonProbe.generated.h"
 
@@ -16,7 +17,7 @@ struct FObolonDistrict;
 /**
  * Автопроверка движения и стрельбы. Появляется только с ключом -ObolonProbe (см. Tools\MeasureJump.bat).
  * Нажимает настоящие клавиши. На тестовой карте измеряет прыжки (Saved/MovementProbe.txt),
- * в городе проверяет улицы, стены, воду, границу и машину (Saved/CityProbe.txt),
+ * в городе проверяет улицы, стены, воду, границу и транспорт (Saved/CityProbe.txt),
  * в районе Obolon_District — пути ИИ, помещения, крыши, укрытия стрельбой, видимость башни, проезд машины
  * (Saved/DistrictProbe.txt) или играет ботом с ключом -DistrictPlay=<секунд> (Saved/DistrictPlay_<Seed>.txt). Потом закрывает игру.
  */
@@ -26,6 +27,8 @@ class OBOLON_API AObolonProbe : public AActor
     GENERATED_BODY()
 public:
     AObolonProbe();
+    /** -ProbePart=City|Scooter|Horse: проверка города по частям, чтобы они шли одновременно. Без ключа — всё подряд. */
+    static bool Part(const TCHAR* Name);
     virtual void Tick(float Dt) override;
 
 protected:
@@ -45,6 +48,19 @@ private:
     void AddWeaponChecks();
     void AddCityChecks();
     void AddRegistryChecks();
+    // Транспорт (ObolonProbeMounts.cpp).
+    void AddMountChecks();
+    void AddMountCycle(EObolonMountKind Kind);
+    void AddSpotChecks();
+    void AddTrackChecks();
+    void AddSaveChecks();
+    void AddWalkCheck(const FString& Name);
+    bool OnFeet() const;
+    /** Точка проверочной трассы в небе: метры вдоль, поперёк, вверх. */
+    FVector Track(double X, double Y, double Z = 0) const;
+    void Brick(double X0, double X1, double Y0, double Y1, double Crest, double Pitch = 0);
+    /** Новый транспорт на трассе, игрок сразу в седле. */
+    void Mounted(FName Id, EObolonMountKind Kind, double X, double Y, double Z = 0);
     void RunInto(const TCHAR* Name, uint16 Mask, int32 Count, float Seconds, TFunction<bool()> Ok);
     void AddJump(bool bSprint, float Gap, float Rise, float JumpX, TFunction<void(bool)> Done, bool bTuck = false);
     void Finish();
@@ -69,6 +85,8 @@ private:
     UPROPERTY() TObjectPtr<AStaticMeshActor> BlockB;
     UPROPERTY() TObjectPtr<AObolonDummy> Dummy;
     UPROPERTY() TObjectPtr<AObolonPickup> Pickup;
+    UPROPERTY() TArray<TObjectPtr<AStaticMeshActor>> Walls;
+    TSet<FString> Seen;
 
     TArray<FStep> Steps;
     int32 Index = 0;
