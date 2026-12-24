@@ -287,6 +287,61 @@ static FString SlotName()
     return FParse::Value(FCommandLine::Get(), TEXT("ObolonSlot="), Name) ? Name : FString(TEXT("Obolon"));
 }
 
+double FObolonRelief::Shift(int32 From, const FVector& At)
+{
+    struct FMap { int32 Side = 0; float Step = 1; TArray<int16> Cm; };
+    static TMap<int32, FMap> Maps;
+    double Sum = 0;
+    for (int32 K = FMath::Max(From, 0); K < Now; ++K)
+    {
+        FMap* M = Maps.Find(K);
+        if (!M)
+        {
+            M = &Maps.Add(K);
+            const FString File = FPaths::ProjectContentDir() / FString::Printf(TEXT("Obolon/Runtime/ReliefShift_%d.bin"), K);
+            TArray<uint8> Bytes;
+            int32 Head[4] = {};
+            if (FFileHelper::LoadFileToArray(Bytes, *File) && Bytes.Num() > 16) FMemory::Memcpy(Head, Bytes.GetData(), 16);
+            if (Head[0] == 0x5352424F && Head[1] == K && Head[2] > 0 && Bytes.Num() == 16 + 2 * Head[2] * Head[2])
+            {
+                M->Side = Head[2];
+                FMemory::Memcpy(&M->Step, Bytes.GetData() + 12, 4);
+                M->Cm.SetNumUninitialized(Head[2] * Head[2]);
+                FMemory::Memcpy(M->Cm.GetData(), Bytes.GetData() + 16, 2 * Head[2] * Head[2]);
+            }
+            else UE_LOG(LogObolonExplore, Warning, TEXT("%s: not read, heights of old saves stay as they are"), *File);
+        }
+        if (!M->Side) continue;
+        FVector2D Corner;
+        double Side = 1;
+        int32 Count = 0;
+        AObolonCity::GetCells(Corner, Side, Count);
+        const FVector2D G = (FVector2D(At) / 100 - Corner) / M->Step;
+        const int32 X = FMath::FloorToInt32(G.X), Y = FMath::FloorToInt32(G.Y);
+        if (X >= 0 && Y >= 0 && X < M->Side && Y < M->Side) Sum += M->Cm[Y * M->Side + X];
+    }
+    return Sum;
+}
+
+int32 FObolonRelief::Migrate(UObolonSave& Save)
+{
+    if (Save.Relief >= Now) return 0;
+    int32 N = 0;
+    auto Move = [&](FVector& P) { if (!P.IsNearlyZero()) { P.Z += Shift(Save.Relief, P); ++N; } };
+    Move(Save.Feet);
+    Move(Save.ExitFeet);
+    if (Save.CarLevel < 1e8) { Save.CarLevel += Shift(Save.Relief, FVector(Save.CarAt * 100, 0)); ++N; }
+    for (FObolonCellObjectState& S : Save.Objects) if (S.bMoved)
+    {
+        FVector P = S.Transform.GetLocation();
+        Move(P);
+        S.Transform.SetLocation(P);
+    }
+    UE_LOG(LogObolonExplore, Display, TEXT("Save of relief %d brought to relief %d: %d heights"), Save.Relief, Now, N);
+    Save.Relief = Now;
+    return N;
+}
+
 bool AObolonPlayer::SaveGame()
 {
     const AObolonCharacter* Who = Cast<AObolonCharacter>(GetPawn());
@@ -308,6 +363,7 @@ bool AObolonPlayer::SaveGame()
     Discovery->Save(Save->Discoveries);
     Save->Items = Inventory->GetItems();
     if (Ride) Save->RidingMount = Ride->GetSeat()->GetObjectId();
+    Save->Relief = FObolonRelief::Now;
     Save->Feet = Stand - FVector(0, 0, Half);
     Save->View = GetControlRotation();
     Save->ExitFeet = Rooms->GetLastExit().GetLocation();
@@ -327,8 +383,9 @@ bool AObolonPlayer::LoadGame()
     auto* Rooms = UObolonInteriorSubsystem::Get(this);
     AObolonCharacter* Who = Cast<AObolonCharacter>(GetPawn());
     if (!City || !Registry || !Rooms || !Who || Who->Stats->IsDead() || !UGameplayStatics::DoesSaveGameExist(SlotName(), 0)) return false;
-    const UObolonSave* Save = Cast<UObolonSave>(UGameplayStatics::LoadGameFromSlot(SlotName(), 0));
+    UObolonSave* Save = Cast<UObolonSave>(UGameplayStatics::LoadGameFromSlot(SlotName(), 0));
     if (!Save || Save->Version != 1) return false;
+    FObolonRelief::Migrate(*Save);
     ClosePanel();
     Who->Interaction->CancelInteraction(EObolonInteractionCancel::PlayerState);
     Who->Interaction->ClearFocusedObject();

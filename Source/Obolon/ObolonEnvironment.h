@@ -121,6 +121,7 @@ public:
     TSharedPtr<ObolonEnv::FPointSet> FindPoints(const ObolonEnv::FPointQuery& Query) const;
     void DropPoints(const ObolonEnv::FPointQuery& Query);
     bool IsBusy() const;
+    FString Describe() const;
     /** Все три ступени слоя поставлены. */
     bool IsComplete() const { return bOn[0] && bOn[1] && bOn[2] && !IsBusy(); }
     const TSharedPtr<ObolonEnv::FCell>& GetData() const { return Data; }

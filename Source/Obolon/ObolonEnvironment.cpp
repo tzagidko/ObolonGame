@@ -398,6 +398,13 @@ bool UObolonCellEnvironment::IsBusy() const
     return false;
 }
 
+FString UObolonCellEnvironment::Describe() const
+{
+    int32 Growing = 0;
+    for (const UPCGComponent* G : Graphs) Growing += G && G->IsGenerating();
+    return FString::Printf(TEXT("%s: steps %d%d%d, jobs %d of %d, seeds %d, graphs %d of %d"), *Tile.ToString(), bOn[0], bOn[1], bOn[2], NextJob, Jobs.Num(), Seeds.Num(), Growing, Graphs.Num());
+}
+
 bool UObolonCellEnvironment::Work(double Deadline)
 {
     if (NextJob < Jobs.Num())
