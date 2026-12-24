@@ -75,6 +75,7 @@ struct FObolonRiderShots : public FTickableGameObject
         auto Put = [this](const TCHAR* Id, UClass* Class, double Side)
         {
             const FVector2D P = City->GetPlaces()[0];
+            if (City->GetCar()) City->GetCar()->SetAt(City->GetPlaces()[1], 0); // машина города стоит на этом же месте
             City->PlaceOnFoot(Me(), P - FVector2D(Side, 0), 0);
             UObolonMountSubsystem::Get(GetTickableGameObjectWorld())->Put(FName(Id), Class, P, -89);
         };
