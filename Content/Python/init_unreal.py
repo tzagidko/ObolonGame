@@ -68,6 +68,16 @@ def _horse():
     runpy.run_path(os.path.join(PROJECT, 'Tools', 'Mounts', 'UE_Horse.py'), run_name='__main__')
 
 
+def _scooter():
+    # Imports only new and changed sounds.
+    runpy.run_path(os.path.join(PROJECT, 'Tools', 'Mounts', 'UE_Scooter.py'), run_name='__main__')
+
+
+def _rider():
+    # The script itself decides whether there is anything to import.
+    runpy.run_path(os.path.join(PROJECT, 'Tools', 'Mounts', 'UE_Rider.py'), run_name='__main__')
+
+
 def _test_map():
     levels = u.get_editor_subsystem(u.LevelEditorSubsystem)
     if not u.EditorAssetLibrary.does_asset_exist(TEST_MAP):
@@ -88,12 +98,18 @@ def _tick(_delta):
     if _state['frames'] < 60:
         return
     try:
+        # While the game is running, the editor refuses to create assets and says that existing ones are missing.
+        if u.get_editor_subsystem(u.UnrealEditorSubsystem).get_game_world():
+            return
+    except Exception:
+        pass
+    try:
         if u.AssetRegistryHelpers.get_asset_registry().is_loading_assets():
             return
     except Exception:
         pass
     u.unregister_slate_post_tick_callback(_state['handle'])
-    for step in (_materials, _site_materials, _church_materials, _horse, _test_map, _weapons):
+    for step in (_materials, _site_materials, _church_materials, _horse, _scooter, _rider, _test_map, _weapons):
         try:
             step()
         except Exception as error:

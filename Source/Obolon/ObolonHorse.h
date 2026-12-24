@@ -3,9 +3,11 @@
 #include "GameFramework/Character.h"
 #include "ObolonDummy.h"
 #include "ObolonMountable.h"
+#include "ObolonRagdoll.h"
 #include "ObolonWorldTypes.h"
 #include "ObolonHorse.generated.h"
 
+class UObolonReins;
 class UBoxComponent;
 class UCameraComponent;
 class UAudioComponent;
@@ -64,6 +66,9 @@ public:
     AObolonHorseCharacter();
 
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Obolon") TObjectPtr<UBoxComponent> Hull;
+    /** Шея с головой и ноги: только для луча прицела и «действия». */
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Obolon") TObjectPtr<UBoxComponent> AimNeck;
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Obolon") TObjectPtr<UBoxComponent> AimLegs;
     /** Временная модель. */
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Obolon") TObjectPtr<USceneComponent> Model;
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Obolon") TObjectPtr<UObolonMountSeat> Seat;
@@ -108,8 +113,10 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Horse|Ground", meta=(ClampMin=1)) float MaxDrop = 70;
     /** Под потолок ниже этого всадник не пройдёт, см. */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Horse|Ground") float RiddenHeight = 255;
-    /** Удар на скорости выше этой сбрасывает всадника, см/с. 0 — никогда. */
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Horse|Ground", meta=(ClampMin=0)) float ThrowThreshold = 0;
+    /** С этой скорости лошадь с нажатой W не тормозит перед преградой, а врезается и падает вместе с всадником, см/с. 0 — никогда. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Horse|Crash", meta=(ClampMin=0)) float ThrowThreshold = 850;
+    /** Прыжок на преграду, которую не перелететь, быстрее этого — тоже падение, см/с. 0 — никогда. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Horse|Crash", meta=(ClampMin=0)) float JumpCrashSpeed = 550;
 
     /** Громкость копыт и голоса. Звуки S_Horse_* лежат рядом с моделью. */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Horse|Sound", meta=(ClampMin=0, ClampMax=2)) float HoofVolume = .8f;
@@ -128,6 +135,16 @@ public:
     float GetPhase() const { return Phase / UE_TWO_PI; }
     /** Прыжок: 0 — толчок, 0,5 — верх, 1 — земля. */
     float GetLeap() const { return LeapAt; }
+    /** Секунд с начала падения; меньше нуля — не падала. */
+    float GetCrash() const { return CrashAt; }
+    /** Упала на левый бок. */
+    bool IsCrashLeft() const { return bCrashLeft; }
+    /** Падением управляет физика: доля, повороты костей FObolonHorseBody::Bones() и место таза в осях модели. false — работают клипы. */
+    bool GetLimp(float& Share, TArray<FQuat>& Turns, FVector& Pelvis) const;
+    /** Шары лежащего тела: всадник от них отскакивает. */
+    void GetFallBalls(TArray<FObolonRagdoll::FBall>& Out) const;
+    const FObolonHorseBody& GetFall() const { return Limp; }
+    const UObolonReins* GetReins() const { return Reins; }
     int32 GetSoundCount() const { return SoftHooves.Num() + HardHooves.Num() + (Snort != nullptr) + (Neigh != nullptr); }
 
     virtual void Tick(float Dt) override;
@@ -142,6 +159,7 @@ public:
     virtual EObolonMountKind GetKind() const override { return EObolonMountKind::Horse; }
     virtual float GetMountSpeed() const override { return Pace; }
     virtual bool IsMountAirborne() const override;
+    virtual bool IsMountDown() const override { return CrashAt >= 0; }
     virtual void DriveMount(const FObolonMountInput& In) override;
     virtual void HaltMount() override;
     virtual FText GetMountStatus() const override;
@@ -158,10 +176,19 @@ protected:
 private:
     const FObolonGait& Of(EObolonHorseGait G) const { return G == EObolonHorseGait::Gallop ? Gallop : G == EObolonHorseGait::Trot ? Trot : Walk; }
     void Drive(float H);
-    /** Наибольшая скорость, с которой ещё можно остановиться перед тем, что впереди (Sign = -1 — сзади). */
-    float SafePace(float Sign);
-    /** То же в воздухе: преграды по высоте полёта и земля не дальше прыжка от прежней. */
-    float AirPace(float Sign, float Dt);
+    /** Твёрдое впереди: сколько до касания, насколько в лоб (0–1), найдено ли. */
+    struct FAhead { float Left = 0, Into = 0; bool bSolid = false; };
+    /** Наибольшая скорость, с которой ещё можно остановиться перед тем, что впереди (Sign = -1 — сзади). bBold — перед твёрдым не тормозит. */
+    float SafePace(float Sign, bool bBold, float Dt, FAhead& Ahead);
+    /** То же в воздухе: преграды по высоте полёта и земля не дальше прыжка от прежней. bBold — перед тем, что не перелететь, не тормозит. */
+    float AirPace(float Sign, bool bBold, float Dt, FAhead& Ahead);
+    /** Врезалась: лошадь падает, всадник вылетает из седла. */
+    void Crash(float Impact);
+    void TickCrash(float Dt);
+    /** Тело улеглось: ставит лошадь туда, где она лежит, и передаёт подъём клипу. */
+    void EndLimp();
+    /** Поместится ли лошадь стоя. Ground — земля под серединой. */
+    bool Fits(const FVector& Ground, float Yaw) const;
     void Leap();
     bool HeadFits(float Yaw) const;
     void UpdateGait();
@@ -175,6 +202,8 @@ private:
     void LoadSounds();
     /** Удар копыта: мягкий на шаге, звонкий на рыси и галопе. */
     void Hoof(bool bHard, float Volume);
+    /** Глухой удар тела о землю. */
+    void Thud(float Volume);
     /** Удары, через которые прошла фаза шага за кадр. */
     void HoofBeats(float From, float Cycles, int32 Clip);
     void Say(USoundBase* Sound);
@@ -193,6 +222,13 @@ private:
     float LeapAt = 0, Echo = 0, Turned = 0; // кадр прыжка; второй удар после приземления; поворот на месте с последнего удара
     int32 LastHoof = -1;
     bool bWasFast = false;
+    float CrashAt = -1;
+    FObolonHorseBody Limp;
+    TArray<FQuat> RestTurns;      // повороты костей в исходной позе, в осях модели
+    float LimpShare = 0;          // доля физики в позе
+    bool bLimp = false;
+    UPROPERTY(Transient) TObjectPtr<UObolonReins> Reins;
+    bool bCrashLeft = false;
 
     UPROPERTY(Transient) TArray<TObjectPtr<USceneComponent>> Legs;
     UPROPERTY(Transient) TObjectPtr<USceneComponent> Neck;
@@ -205,6 +241,7 @@ private:
     float JumpWish = 0, FlyPace = 0, FallSpeed = 0, AirLean = 0, Dip = 0;
     FQuat SaddleTurn = FQuat::Identity; // от осей кости седла к осям лошади
     float MeshYaw = 0;
+    float RideGaits[4] = {1, 0, 0, 0}, RideAir = 0, RideTurn = 0; // то же, что в анимации лошади, но для всадника: сглажено
     double FloorAhead = 0; // земля впереди, над которой летит
     bool bSkinned = false, bPushed = false, bFlying = false;
 };

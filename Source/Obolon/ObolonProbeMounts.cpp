@@ -4,11 +4,13 @@
 #include "Obolon.h"
 #include "ObolonCharacter.h"
 #include "ObolonExplore.h"
+#include "ObolonFx.h"
 #include "ObolonHorse.h"
 #include "ObolonMount.h"
 #include "ObolonMountAnim.h"
 #include "ObolonMountComponent.h"
 #include "ObolonMountSubsystem.h"
+#include "ObolonReins.h"
 #include "ObolonScooter.h"
 #include "ObolonStats.h"
 #include "ObolonWeapon.h"
@@ -133,6 +135,23 @@ void AObolonProbe::AddMountCycle(EObolonMountKind Kind)
         const AActor* Behind = Me()->FindUsable();
         PC->SetControlRotation(FRotator(-25, 0, 0));
         Check(N + TEXT("можно сесть, не целясь"), Behind == M, GetNameSafe(Behind));
+        if (Cast<AObolonHorseCharacter>(M))
+        {
+            // Прицел на лошади: огонь молчит. Отвёл в сторону — стреляет.
+            const int32 Before = Me()->Arsenal->GetShotCount();
+            const bool bBar = Me()->Arsenal->IsFireBarred();
+            Me()->Arsenal->SetTrigger(true);
+            Me()->Arsenal->SetTrigger(false);
+            const int32 Aimed = Me()->Arsenal->GetShotCount() - Before;
+            const FRotator Was = PC->GetControlRotation();
+            PC->SetControlRotation(Was + FRotator(0, 180, 0));
+            const bool bAway = !Me()->Arsenal->IsFireBarred();
+            Me()->Arsenal->SetTrigger(true);
+            Me()->Arsenal->SetTrigger(false);
+            const int32 Aside = Me()->Arsenal->GetShotCount() - Before - Aimed;
+            PC->SetControlRotation(Was);
+            Check(N + TEXT("по лошади не выстрелить"), bBar && !Aimed && bAway && Aside == 1, FString::Printf(TEXT("прицел на лошади: %s, выстрелов %d; в сторону: %d"), Yes(bBar), Aimed, Aside));
+        }
         Key(EKeys::RightMouseButton, true);
         Key(EKeys::E, true);
     });
@@ -164,12 +183,22 @@ void AObolonProbe::AddMountCycle(EObolonMountKind Kind)
             const double Saddle = H->GetMesh()->GetSocketLocation(H->SaddleSocket).Z - H->GetSeat()->GetGround().Z;
             Check(N + TEXT("модель, анимации, седло"), Clips == UObolonHorseMotion::Count && Saddle > 145 && Saddle < 170, FString::Printf(TEXT("клипов %d из %d, седло на %.0f см. Если клипов 0, откройте проект в редакторе: он импортирует лошадь сам"), Clips, int32(UObolonHorseMotion::Count), Saddle));
         }
+        const UObolonRiderFigure* Man = F ? F->GetSeat()->GetFigure() : nullptr;
+        Check(N + TEXT("всадник — модель, руки и ноги на местах"), Man && Man->IsSkinned() && Man->GetMiss() < 1.5f, FString::Printf(TEXT("модель: %s, промах до %.1f см. Если модели нет, откройте проект в редакторе: он импортирует её сам"), Yes(Man && Man->IsSkinned()), Man ? Man->GetMiss() : -1.f));
+        Low = High = 0;
+        if (const AObolonHorseCharacter* H = Cast<AObolonHorseCharacter>(M)) Check(N + TEXT("уздечка и поводья"), H->GetReins() && H->GetReins()->GetLength() > 200 && H->GetReins()->GetLength() < 330, FString::Printf(TEXT("ремень %.0f см"), H->GetReins() ? H->GetReins()->GetLength() : 0.f));
         if (const AObolonHorseCharacter* H = Cast<AObolonHorseCharacter>(M)) Check(N + TEXT("звуки"), H->GetSoundCount() >= 19, FString::Printf(TEXT("%d из 19"), H->GetSoundCount()));
         Mark = Spot(M);
         Count = Me()->Arsenal->GetShotCount();
         Key(EKeys::W, true);
         Key(EKeys::LeftMouseButton, true);
-    }, [](float T) { return T > 3; });
+    }, [this, Id](float T)
+    {
+        // Всадник не отстаёт от седла и на ходу держится за руль или поводья.
+        const IObolonMountable* F = Face(this, Id);
+        if (const UObolonRiderFigure* Man = F ? F->GetSeat()->GetFigure() : nullptr) High = FMath::Max(High, Man->GetMiss());
+        return T > 3;
+    });
     Wait(2.f, [this, Id, N, Rides, bHorse]
     {
         const AActor* M = Find(this, Id);
@@ -177,6 +206,7 @@ void AObolonProbe::AddMountCycle(EObolonMountKind Kind)
         const bool bLeave = Rides()->TryDismount();
         Check(N + TEXT("едет, пешие клавиши молчат"), M && D > (bHorse ? 3 : 7) && Me()->Arsenal->GetShotCount() == Count && FVector2D::Distance(Spot(M), Spot(Me())) < 1,
             FString::Printf(TEXT("%.1f м за 3 с, «%s»"), D, M ? *Face(this, Id)->GetMountStatus().ToString() : TEXT("нет")));
+        Check(N + TEXT("на ходу всадник держится"), High < 3, FString::Printf(TEXT("промах ладоней и стоп до %.1f см"), High));
         Check(N + TEXT("на ходу не сойти"), !bLeave && Rides()->IsMounted(), Yes(!bLeave));
         ReleaseAll();
         Key(EKeys::LeftControl, true);
@@ -298,17 +328,18 @@ void AObolonProbe::AddTrackChecks()
         Start(5, 0);
         Then([this] { Low = High = 0; Seen.Reset(); }, Now);
         Go(.1f);
-        Then([] {}, [this, Along](float T)
+        Then([] {}, [this, Along, bHorse](float T)
         {
+            if (bHorse && Along() > 32 && Held.Contains(EKeys::W)) ReleaseAll(); // отпустил W заранее: лошадь бережётся сама
             const IObolonMountable* F = Face(this, Id);
             if (F) { High = FMath::Max(High, F->GetMountSpeed()); FString Gait; F->GetMountStatus().ToString().Split(TEXT(","), &Gait, nullptr); Seen.Add(Gait); }
             Low = FMath::Max(Low, float(Along()));
-            return T > 11;
+            return T > (bHorse ? 11 : 14);
         });
         if (bHorse) Then([this, N, Along]
         {
             Check(N + TEXT("шаг, рысь и галоп"), Seen.Contains(TEXT("Шаг")) && Seen.Contains(TEXT("Рысь")) && Seen.Contains(TEXT("Галоп")), FString::Printf(TEXT("%s; до %.0f км/ч"), *FString::Join(Seen, TEXT(", ")), High * .036f));
-            Check(N + TEXT("перед стеной останавливается"), Me()->Mount->IsMounted() && Low < 44.2f && Low > 38 && Face(this, Id) && FMath::Abs(Face(this, Id)->GetMountSpeed()) < 5, FString::Printf(TEXT("%.1f м, стена на 45"), Low));
+            Check(N + TEXT("отпустил W: перед стеной останавливается"), Me()->Mount->IsMounted() && Low < 44.2f && Low > 34 && Face(this, Id) && FMath::Abs(Face(this, Id)->GetMountSpeed()) < 5, FString::Printf(TEXT("%.1f м, стена на 45"), Low));
             ReleaseAll();
         }, Now);
         else
@@ -324,6 +355,65 @@ void AObolonProbe::AddTrackChecks()
                 PC->SetControlRotation(FRotator(0, 91, 0)); // от стены
             }, Now);
             AddWalkCheck(N + TEXT("после падения управление работает"));
+
+            // Износ: четыре удара на полном ходу подряд, самокат один и тот же.
+            auto Scooter = [this] { return Cast<AObolonScooterPawn>(Find(this, Id)); };
+            Then([this] { Mounted(Id, EObolonMountKind::Scooter, 25, 0); }, After(.8f));
+            Then([this, N, Scooter]
+            {
+                const AObolonScooterPawn* S = Scooter();
+                Check(N + TEXT("звуки"), S && S->GetSoundCount() == 14, FString::Printf(TEXT("%d из 14. Если 0, откройте проект в редакторе: он импортирует их сам"), S ? S->GetSoundCount() : 0));
+                High = 0;
+                Mark = FVector2D::ZeroVector; // искр: у целого, у побитого
+                Seen.Reset();
+            }, Now);
+            for (int32 I = 0; I < 4; ++I)
+            {
+                Then([this, Scooter]
+                {
+                    AObolonScooterPawn* S = Scooter();
+                    if (!S) return;
+                    S->HaltMount();
+                    S->SetActorLocationAndRotation(Track(25, 0) + FVector(0, 0, S->GetSeat()->FootOffset), FRotator(0, -89, 0), false, nullptr, ETeleportType::TeleportPhysics);
+                    Me()->Stats->Refill();
+                    bAir = Me()->Mount->Restore(S);
+                }, After(.6f));
+                Then([this] { Key(EKeys::W, true); Key(EKeys::LeftShift, true); }, [this, I, Scooter](float T)
+                {
+                    const AObolonScooterPawn* S = Scooter();
+                    if (S && S->Movement->IsPulling())
+                    {
+                        double& Most = I == 0 ? Mark.X : Mark.Y;
+                        Most = FMath::Max(Most, double(AObolonFx::Get(this)->NumBits()));
+                        High = FMath::Max(High, S->GetMotorLoudness());
+                    }
+                    return !Me()->Mount->IsMounted() || T > 10;
+                });
+                Then([this, Scooter] { ReleaseAll(); if (const AObolonScooterPawn* S = Scooter()) Seen.Add(FString::Printf(TEXT("%.0f %%"), S->GetWear() * 100)); }, [this](float T) { return (OnFeet() && T > .5f) || T > 8; });
+            }
+            Then([this, N, Scooter]
+            {
+                AObolonScooterPawn* S = Scooter();
+                Check(N + TEXT("мотор слышно на ходу"), High > .2f, FString::Printf(TEXT("громкость %.2f"), High));
+                Check(N + TEXT("целый не искрит, побитый искрит при разгоне"), Mark.X == 0 && Mark.Y > 3, FString::Printf(TEXT("частиц у целого %.0f, у побитого %.0f"), Mark.X, Mark.Y));
+                FObolonInteractionData D;
+                const bool bDead = S && S->GetWearStage() == EObolonScooterWear::Dead, bShut = S && ObolonUse::Describe(S, Me(), D) && !D.bEnabled;
+                Check(N + TEXT("после четырёх ударов заглох, сесть нельзя"), OnFeet() && bDead && bShut && !Me()->Mount->Restore(S) && S->Movement->GetTopSpeed() == 0, FString::Printf(TEXT("износ по ударам: %s, «%s»"), *FString::Join(Seen, TEXT(", ")), *D.FailureText.ToString()));
+                auto* Registry = UObolonWorldRegistrySubsystem::Get(this);
+                Saved.Reset();
+                const bool bSaved = Registry->SaveCellStates(Saved);
+                if (S) S->SetWear(0);
+                const bool bLoaded = Registry->LoadCellStates(Saved);
+                S = Scooter();
+                Check(N + TEXT("износ сохраняется"), bSaved && bLoaded && S && S->GetWearStage() == EObolonScooterWear::Dead, FString::Printf(TEXT("после загрузки %.0f %%"), S ? S->GetWear() * 100 : -1.f));
+                if (S) S->SetWear(0);
+            }, After(.6f));
+            Then([this, N, Scooter]
+            {
+                AObolonScooterPawn* S = Scooter();
+                Check(N + TEXT("починенный снова едет"), S && Me()->Mount->Restore(S) && S->Movement->GetTopSpeed() == S->Movement->MaxSpeed, Yes(S && S->GetSeat()->bUsable));
+                Me()->Mount->Abort();
+            }, After(.3f));
         }
 
         // Прыжок на месте.
@@ -377,11 +467,74 @@ void AObolonProbe::AddTrackChecks()
             Start(5, 0);
             Go(.1f);
             Then([] {}, [Along](float T) { return Along() > 25.8 || T > 12; });
-            Then([this] { Key(EKeys::SpaceBar, true); }, After(1.6f));
+            Then([this] { Key(EKeys::SpaceBar, true); }, After(1.1f));
             Then([this, N, Along, Rise]
             {
                 Check(N + TEXT("забор 80 см перепрыгивает"), bAir && Me()->Mount->IsMounted() && Along() > 31.5 && FMath::Abs(Rise()) < 5, FString::Printf(TEXT("%.1f м, забор на 30, высота %.0f см"), Along(), Rise()));
                 ReleaseAll();
+                while (Walls.Num() > Tries) Walls.Pop()->Destroy();
+            }, After(.3f));
+        }
+
+        // Падение: в стену на галопе и прыжком на забор, который не перелететь.
+        if (bHorse) for (const bool bJump : {false, true})
+        {
+            const FString What = N + (bJump ? TEXT("прыжок на забор 1,6 м: ") : TEXT("галопом в стену: "));
+            const double Stop = bJump ? 30 : 45;
+            Then([this, bJump]
+            {
+                Tries = Walls.Num();
+                if (bJump) { Brick(30, 30.2, -4, 4, 1.6); Walls.Last()->SetActorScale3D(FVector(.2, 8, 3)); }
+            }, After(.3f));
+            Start(5, 0);
+            Then([this] { Low = 0; Mark = FVector2D::ZeroVector; }, Now);
+            Go(.1f);
+            if (bJump) Then([] {}, [Along](float T) { return Along() > 25.5 || T > 12; });
+            Then([this, bJump] { if (bJump) Key(EKeys::SpaceBar, true); }, [this, Along](float T)
+            {
+                Low = FMath::Max(Low, float(Along()));
+                return !Me()->Mount->IsMounted() || T > 10;
+            });
+            Then([this, What, Stop]
+            {
+                const IObolonMountable* F = Face(this, Id);
+                const AActor* M = Find(this, Id);
+                bAir = F && F->IsMountDown() && Me()->Mount->IsWatchingFall() && PC->GetViewTarget() == M && !Me()->Mount->TryMount(Find(this, Id));
+                Check(What + TEXT("упали оба, видно со стороны, сквозь преграду не прошли"), bAir && Low > Stop - 4 && Low < Stop - 1, FString::Printf(TEXT("лошадь на %.1f м, преграда на %.0f, состояние игрока %d"), Low, Stop, int32(Me()->Mount->GetState())));
+                ReleaseAll();
+            }, [this, Along](float T)
+            {
+                // Самая дальняя точка тел: руки, головы, копыта не заходят за преграду.
+                const FVector Dir = FRotator(0, -89, 0).Vector(), Zero = Track(0, 0);
+                auto Far = [&](const FObolonRagdoll& Body)
+                {
+                    double Most = 0;
+                    for (int32 I = 0; I < Body.Num(); ++I) Most = FMath::Max(Most, (FVector::DotProduct(Body.GetNode(I) - Zero, Dir) + Body.GetSize(I)) / 100);
+                    return Most;
+                };
+                if (const AObolonHorseCharacter* H = Cast<AObolonHorseCharacter>(Find(this, Id)))
+                {
+                    Mark.Y = FMath::Max(Mark.Y, Far(H->GetFall()));
+                    if (const UObolonRiderFigure* Man = H->GetSeat()->GetFigure()) Mark.X = FMath::Max(Mark.X, Far(Man->GetFall()));
+                }
+                return T > 4.8f;
+            });
+            Then([this, What, Stop, bJump]
+            {
+                // За низкий забор всадник может перелететь: проверяем только стену.
+                Check(What + TEXT("тела отбились от преграды, а не вошли в неё"), Mark.X > 1 && Mark.Y > 1 && Mark.Y < Stop + .03 && (bJump || Mark.X < Stop + .03), FString::Printf(TEXT("дальше всего всадник %.2f м, лошадь %.2f м, преграда %.0f"), Mark.X, Mark.Y, Stop));
+            }, Now);
+            Then([this, What] { Check(What + TEXT("игрок поднялся"), OnFeet() && !Me()->Mount->IsWatchingFall(), FString::Printf(TEXT("состояние %d"), int32(Me()->Mount->GetState()))); }, After(3));
+            Then([this, What, Stop]
+            {
+                const IObolonMountable* F = Face(this, Id);
+                double Z = -1e6;
+                const bool bFloor = F && F->GetSeat()->FindFloor(F->GetSeat()->GetGround(), 40, 40, Z);
+                Check(What + TEXT("лошадь встала, снова можно сесть"), F && !F->IsMountDown() && bFloor && FMath::Abs(Z - F->GetSeat()->GetGround().Z) < 5 && Me()->Mount->Restore(Find(this, Id)), Yes(F && !F->IsMountDown()));
+                const AActor* H = Find(this, Id);
+                const double Nose = H ? FVector::DotProduct(H->GetActorLocation() + H->GetActorForwardVector() * 158 - Track(0, 0), FRotator(0, -89, 0).Vector()) / 100 : 1e6;
+                Check(What + TEXT("морда не в преграде"), Nose < Stop, FString::Printf(TEXT("морда на %.2f м, преграда на %.0f"), Nose, Stop));
+                Me()->Mount->Abort();
                 while (Walls.Num() > Tries) Walls.Pop()->Destroy();
             }, After(.3f));
         }

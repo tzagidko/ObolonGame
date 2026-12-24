@@ -4,10 +4,14 @@
 #include "GameFramework/SpringArmComponent.h"
 #include "ObolonInteriorTypes.h"
 #include "ObolonMountable.h"
+#include "ObolonRagdoll.h"
 #include "ObolonWorldTypes.h"
 #include "ObolonMount.generated.h"
 
 class UMaterialInterface;
+class UObolonMountComponent;
+class UPoseableMeshComponent;
+class USkeletalMesh;
 class UStaticMesh;
 class UStaticMeshComponent;
 class AObolonMountStand;
@@ -47,7 +51,15 @@ struct OBOLON_API FObolonMountSaveState
     /** Стойка, к которой приставлен, и номер места. NAME_None — ни к какой. */
     FName Stand() const { return bOccupied ? NAME_None : bTethered ? HitchingPostID : bParked ? ParkingStationID : NAME_None; }
     int32 Slot() const { return ParkingSlotID.IsNone() ? INDEX_NONE : FCString::Atoi(*ParkingSlotID.ToString()); }
+    /** Износ самоката от ударов: 0 — целый, 1 — заглох. */
+    UPROPERTY(SaveGame) float Wear = 0;
 };
+
+namespace ObolonFall
+{
+    /** Путь шара по миру для FObolonRagdoll. */
+    OBOLON_API bool Sweep(const UWorld* World, const FCollisionQueryParams& Query, const FVector& From, const FVector& To, float Size, FVector& Hit, FVector& Normal);
+}
 
 /** Временные модели из стандартных примитивов: 0 — куб, 1 — цилиндр, 2 — шар. Размер в сантиметрах. */
 namespace ObolonShape
@@ -55,19 +67,51 @@ namespace ObolonShape
     OBOLON_API UStaticMeshComponent* Add(AActor* Owner, USceneComponent* Parent, int32 Type, const FVector& At, const FVector& Size, uint32 RGB, const FRotator& Turn = FRotator::ZeroRotator);
 }
 
-/** Временное тело всадника из примитивов: стоит на платформе, держит руль, сидит в седле. Пропадёт само, когда у персонажа появится скелетная модель. */
+/**
+ * Тело всадника: модель со скелетом, а пока её не импортировали — примитивы. Позу спрашивает у UObolonMountComponent в конце кадра,
+ * когда транспорт уже сдвинулся и поставил свои кости, поэтому от седла и руля не отстаёт.
+ */
 UCLASS()
 class OBOLON_API UObolonRiderFigure : public USceneComponent
 {
     GENERATED_BODY()
 public:
-    void Build();
-    void Show(bool bOn);
+    UObolonRiderFigure();
+    void Build(USkeletalMesh* Model);
+    void Show(const UObolonMountComponent* From);
     void Pose(const FObolonRiderPose& P);
+    bool IsSkinned() const { return Body != nullptr; }
+    /** Наибольший промах ладоней и подошв мимо целей в этом кадре, см. */
+    float GetMiss() const { return Miss; }
+    FVector GetHead() const;
+    /** Дальше телом управляет физика: вылетает со скоростью Velocity, вращаясь на Spin радиан в секунду. Safe — точка, где стены точно нет. */
+    bool StartFall(const FVector& Velocity, const FVector& Spin, const FVector& Safe, const AActor* Rider);
+    bool IsFalling() const { return Rag.IsActive(); }
+    const FObolonRiderBody& GetFall() const { return Rag; }
+    /** Встаёт: дальше поза снова из UObolonMountComponent, переход занимает Seconds. */
+    void EndFall(float Seconds);
+    virtual void TickComponent(float Dt, ELevelTick Type, FActorComponentTickFunction* Fn) override;
 private:
+    bool Bind(USkeletalMesh* Model);
+    void Reveal(bool bOn);
+    void Tumble(float Dt);
+    /** Кости модели — по Rig. */
+    void Skin(const FVector& Origin);
     void Limb(int32 First, const FVector& A, const FVector& B, float Upper, float Lower, const FVector& Bend);
     void Bone(int32 Index, const FVector& A, const FVector& B, float Width);
     UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> Parts;
+    UPROPERTY(Transient) TObjectPtr<UPoseableMeshComponent> Body;
+    TWeakObjectPtr<const UObolonMountComponent> Driver;
+    FObolonRiderRig Rig, Before; // Before — поза, от которой идёт переход
+    FObolonRiderBody Rag;
+    FVector BeforeAt = FVector::ZeroVector;
+    TWeakObjectPtr<const AActor> Whose;
+    float Blend = 1, BlendTime = 1, Ache = 0;
+    TArray<int32> Parents, Driven;  // родитель кости; её номер в Rig или INDEX_NONE
+    TArray<FTransform> RestLocal, RestWhole;
+    FObolonRiderPose Last;
+    float Miss = 0, NextBlink = 2;
+    bool bShown = true;
 };
 
 /** Камера транспорта: смотрит туда же, куда игрок, не проходит сквозь стены, догоняет плавно и покачивается. */
@@ -116,6 +160,8 @@ public:
     /** Быстрее этого сойти нельзя, см/с. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon") float DismountSpeed = 150;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon", meta=(ShowOnlyInnerProperties)) FObolonMountSetup Saddle;
+    /** Модель всадника. Скелет узнаётся по именам костей: pelvis, spine_01, upperarm_l… */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon") TSoftObjectPtr<USkeletalMesh> RiderMesh = TSoftObjectPtr<USkeletalMesh>(FSoftObjectPath(TEXT("/Game/Obolon/Mounts/Rider/SK_Rider.SK_Rider")));
 
     // ---------------------------------------------------------------- Седок
     FObolonMountSetup GetSetup() const;
@@ -131,9 +177,9 @@ public:
     void Describe(const AActor* User, FObolonInteractionData& Data) const;
     /** Подсказка седоку: «Сойти». Пусто, пока едет слишком быстро. */
     void DescribeExit(FObolonInteractionData& Data) const;
-    /** Временная фигура всадника. */
-    void ShowFigure(bool bOn);
-    void PoseFigure(const FObolonRiderPose& Pose) { if (Figure) Figure->Pose(Pose); }
+    /** Показывает тело всадника; позу даёт From. nullptr — прячет. */
+    void ShowFigure(const UObolonMountComponent* From);
+    UObolonRiderFigure* GetFigure() const { return Figure; }
 
     // ---------------------------------------------------------------- Земля
     FVector GetGround() const;

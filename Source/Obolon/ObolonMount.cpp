@@ -2,6 +2,8 @@
 #include "Obolon.h"
 #include "ObolonCharacter.h"
 #include "ObolonExplore.h"
+#include "ObolonFx.h"
+#include "ObolonHorse.h"
 #include "ObolonInteract.h"
 #include "ObolonInteraction.h"
 #include "ObolonInterior.h"
@@ -9,14 +11,20 @@
 #include "ObolonMountSubsystem.h"
 #include "ObolonStand.h"
 #include "ObolonWorldRegistrySubsystem.h"
+#include "Animation/Skeleton.h"
+#include "Camera/PlayerCameraManager.h"
+#include "Components/PoseableMeshComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/OverlapResult.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "TimerManager.h"
 #include "GameFramework/PlayerController.h"
 #include "Materials/MaterialInterface.h"
+#include "Misc/PackageName.h"
+#include "ReferenceSkeleton.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogObolonMount, Log, All);
 
@@ -37,11 +45,31 @@ UStaticMeshComponent* ObolonShape::Add(AActor* Owner, USceneComponent* Parent, i
     return C;
 }
 
+// ---------------------------------------------------------------- Столкновения падающих тел
+
+bool ObolonFall::Sweep(const UWorld* World, const FCollisionQueryParams& Query, const FVector& From, const FVector& To, float Size, FVector& Hit, FVector& Normal)
+{
+    if (FVector::DistSquared(From, To) < 1e-6) return false;
+    FHitResult H;
+    if (!World->SweepSingleByChannel(H, From, To, FQuat::Identity, ECC_Pawn, FCollisionShape::MakeSphere(Size), Query)) return false;
+    Normal = H.bStartPenetrating ? H.Normal.GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector) : H.ImpactNormal;
+    // Уже внутри — выходит кратчайшим путём; иначе останавливается у самой преграды, не касаясь её.
+    Hit = H.bStartPenetrating ? From + Normal * (FMath::Min(H.PenetrationDepth, 12.f) + .1) : H.Location + Normal * .1;
+    return true;
+}
+
 // ---------------------------------------------------------------- Фигура всадника
 
-void UObolonRiderFigure::Build()
+UObolonRiderFigure::UObolonRiderFigure()
 {
-    if (Parts.Num()) return;
+    PrimaryComponentTick.bCanEverTick = true;
+    PrimaryComponentTick.bStartWithTickEnabled = false;
+    PrimaryComponentTick.TickGroup = TG_PostUpdateWork;
+}
+
+void UObolonRiderFigure::Build(USkeletalMesh* Model)
+{
+    if (Body || Parts.Num() || (Model && Bind(Model))) return;
     // Туловище, голова, затем по две кости: левая и правая рука, левая и правая нога.
     static const uint32 Colours[] = {0x3b4a5c, 0xd9a47c, 0x3b4a5c, 0xd9a47c, 0x3b4a5c, 0xd9a47c, 0x23262b, 0x23262b, 0x23262b, 0x23262b};
     for (int32 I = 0; I < 10; ++I)
@@ -54,9 +82,137 @@ void UObolonRiderFigure::Build()
     }
 }
 
-void UObolonRiderFigure::Show(bool bOn)
+bool UObolonRiderFigure::Bind(USkeletalMesh* Model)
 {
+    const FReferenceSkeleton& Bones = Model->GetRefSkeleton();
+    RestLocal = Bones.GetRefBonePose();
+    RestWhole = RestLocal;
+    Parents.Reset();
+    for (int32 I = 0; I < Bones.GetNum(); ++I)
+    {
+        Parents.Add(Bones.GetParentIndex(I));
+        if (Parents[I] != INDEX_NONE) RestWhole[I] = RestLocal[I] * RestWhole[Parents[I]];
+    }
+    const bool bFits = Rig.Init([&](FName Name, FVector& Place)
+    {
+        const int32 I = Bones.FindBoneIndex(Name);
+        if (I == INDEX_NONE) return false;
+        Place = RestWhole[I].GetLocation();
+        return true;
+    });
+    if (!bFits)
+    {
+        UE_LOG(LogObolonMount, Warning, TEXT("%s: в скелете нет нужных костей, всадник останется из примитивов"), *Model->GetName());
+        return false;
+    }
+    Driven.Init(INDEX_NONE, Bones.GetNum());
+    for (int32 K = 0; K < FObolonRiderRig::Count; ++K)
+        if (const int32 I = Bones.FindBoneIndex(FObolonRiderRig::NameOf(K)); I != INDEX_NONE) Driven[I] = K;
+    Body = NewObject<UPoseableMeshComponent>(GetOwner());
+    Body->SetupAttachment(this);
+    Body->SetUsingAbsoluteLocation(true);
+    Body->SetUsingAbsoluteRotation(true);
+    Body->SetUsingAbsoluteScale(true);
+    Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Body->SetSkinnedAssetAndUpdate(Model);
+    Body->BoundsScale = 1.7f; // наклоны, падение, нога через круп
+    Body->bReceivesDecals = false;
+    Body->RegisterComponent();
+    return true;
+}
+
+void UObolonRiderFigure::Show(const UObolonMountComponent* From)
+{
+    if (From != Driver.Get() || !From) { Rag.Stop(); Blend = 1; }
+    Driver = From;
+    SetComponentTickEnabled(From != nullptr);
+    if (!From) Reveal(false); // покажется в конце кадра, уже в нужной позе
+}
+
+void UObolonRiderFigure::Reveal(bool bOn)
+{
+    if (bShown == bOn) return;
+    bShown = bOn;
+    if (Body) Body->SetVisibility(bOn);
     for (UStaticMeshComponent* C : Parts) if (C) C->SetVisibility(bOn);
+}
+
+FVector UObolonRiderFigure::GetHead() const
+{
+    return Last.Hips + (Body ? Rig.At[FObolonRiderRig::Head] - Rig.PelvisAt : Last.Body.Quaternion().GetUpVector() * 68);
+}
+
+void UObolonRiderFigure::TickComponent(float Dt, ELevelTick Type, FActorComponentTickFunction* Fn)
+{
+    Super::TickComponent(Dt, Type, Fn);
+    FObolonRiderPose P;
+    if (!Driver.IsValid()) { Reveal(false); return; }
+    if (Rag.IsActive()) Tumble(Dt);
+    else if (!Driver->GetFigurePose(P)) { Reveal(false); return; }
+    else
+    {
+        Blend = FMath::Min(1.f, Blend + Dt / FMath::Max(.01f, BlendTime));
+        // Моргает раз в несколько секунд.
+        if ((NextBlink -= Dt) < 0) NextBlink = FMath::FRandRange(1.8f, 5.5f);
+        P.Blink = FMath::Clamp(1 - FMath::Abs(NextBlink - .09f) / .09f, 0.f, 1.f);
+        Pose(P);
+    }
+    // Камера вплотную к голове: в начале посадки, в конце высадки и у стены.
+    const APlayerController* PC = GetWorld()->GetFirstPlayerController();
+    Reveal(!PC || !PC->PlayerCameraManager || FVector::DistSquared(PC->PlayerCameraManager->GetCameraLocation(), GetHead()) > FMath::Square(60.));
+}
+
+bool UObolonRiderFigure::StartFall(const FVector& Velocity, const FVector& Spin, const FVector& Safe, const AActor* Rider)
+{
+    if (!Body) return false;
+    Whose = Rider;
+    Before = Rig;
+    BeforeAt = Body->GetComponentLocation();
+    Blend = 0;
+    BlendTime = .12f;
+    Ache = 0;
+    FCollisionQueryParams Q(TEXT("ObolonRiderFall"), false, Rider);
+    Q.AddIgnoredActor(GetOwner());
+    Rag.Start(Rig, BeforeAt, Velocity, Spin, Safe, [&](const FVector& A, const FVector& B, float Size, FVector& Hit, FVector& Normal) { return ObolonFall::Sweep(GetWorld(), Q, A, B, Size, Hit, Normal); });
+    return true;
+}
+
+void UObolonRiderFigure::Tumble(float Dt)
+{
+    FCollisionQueryParams Q(TEXT("ObolonRiderFall"), false, Whose.Get());
+    Q.AddIgnoredActor(GetOwner());
+    if (const AObolonHorseCharacter* Horse = Cast<AObolonHorseCharacter>(GetOwner())) Horse->GetFallBalls(Rag.Others);
+    Rag.Step(FMath::Min(Dt, .1f), [&](const FVector& A, const FVector& B, float Size, FVector& Hit, FVector& Normal) { return ObolonFall::Sweep(GetWorld(), Q, A, B, Size, Hit, Normal); });
+    const FVector Origin = Rag.GetPelvis() - Rig.Rest[FObolonRiderRig::Pelvis];
+    Rag.Apply(Rig, Origin);
+    Blend = FMath::Min(1.f, Blend + Dt / BlendTime);
+    if (Blend < 1)
+    {
+        // Первые мгновения — от позы седока, но место уже своё.
+        FObolonRiderRig From = Before;
+        const FVector Shift = Rig.PelvisAt - From.PelvisAt;
+        Rig.BlendFrom(From, Shift, FMath::SmoothStep(0.f, 1.f, Blend));
+    }
+    Last.Hips = Origin + Rig.PelvisAt;
+    Body->SetWorldLocationAndRotation(Origin, FQuat::Identity);
+    Skin(Origin);
+    // Удар тела о стену или землю.
+    Ache -= Dt;
+    if (const float Hit = Rag.TakeHit(); Hit > 260 && Ache <= 0)
+    {
+        Ache = .16f;
+        if (AObolonFx* Fx = AObolonFx::Get(this)) Fx->Play(ObolonState::Sound(TEXT("StepCarpet1")), Last.Hips, FMath::Clamp(Hit / 700, .4f, 1.4f));
+    }
+}
+
+void UObolonRiderFigure::EndFall(float Seconds)
+{
+    if (!Rag.IsActive() || !Body) return;
+    Rag.Stop();
+    Before = Rig;
+    BeforeAt = Body->GetComponentLocation();
+    Blend = 0;
+    BlendTime = Seconds;
 }
 
 void UObolonRiderFigure::Bone(int32 Index, const FVector& A, const FVector& B, float Width)
@@ -78,8 +234,46 @@ void UObolonRiderFigure::Limb(int32 First, const FVector& A, const FVector& B, f
     Bone(First + 1, Middle, A + Dir * D, 9);
 }
 
+void UObolonRiderFigure::Skin(const FVector& Origin)
+{
+    // Повороты заданы в пространстве компонента; кости, о которых Rig не знает, идут за родителем.
+    TArray<FQuat, TInlineAllocator<80>> Turn, Whole;
+    Turn.SetNum(Parents.Num());
+    Whole.SetNum(Parents.Num());
+    for (int32 I = 0; I < Parents.Num() && I < Body->BoneSpaceTransforms.Num(); ++I)
+    {
+        const int32 Up = Parents[I], K = Driven[I];
+        Turn[I] = K != INDEX_NONE ? Rig.Turn[K] : Up != INDEX_NONE ? Turn[Up] : FQuat::Identity;
+        Whole[I] = Turn[I] * RestWhole[I].GetRotation();
+        FTransform Local = RestLocal[I];
+        Local.SetRotation((Up != INDEX_NONE ? Whole[Up].Inverse() * Whole[I] : Whole[I]).GetNormalized());
+        if (K == FObolonRiderRig::Pelvis) Local.SetLocation(Up != INDEX_NONE ? RestWhole[Up].InverseTransformPosition(Rig.PelvisAt) : Rig.PelvisAt);
+        Body->BoneSpaceTransforms[I] = Local;
+    }
+    Body->RefreshBoneTransforms();
+}
+
 void UObolonRiderFigure::Pose(const FObolonRiderPose& P)
 {
+    Last = P;
+    if (Body)
+    {
+        const FVector Origin = P.Hips - Rig.Rest[FObolonRiderRig::Pelvis];
+        Body->SetWorldLocationAndRotation(Origin, FQuat::Identity);
+        Rig.Solve(P, Origin);
+        if (Blend < 1) Rig.BlendFrom(Before, BeforeAt - Origin, FMath::SmoothStep(0.f, 1.f, Blend));
+        Skin(Origin);
+        // Меряем по костям движка, а не по расчёту.
+        Miss = 0;
+        for (int32 S = 0; S < 2; ++S)
+        {
+            const int32 Hand = FObolonRiderRig::Hand + S * FObolonRiderRig::Side, Foot = FObolonRiderRig::Foot + S * FObolonRiderRig::Side;
+            const FVector Palm = Body->GetSocketLocation(FObolonRiderRig::NameOf(Hand)) + Rig.Hold[S];
+            const FVector Sole = Body->GetSocketLocation(FObolonRiderRig::NameOf(Foot)) + P.FootTurn(S).Quaternion().RotateVector(FVector(9, 0, -Rig.Rest[Foot].Z));
+            Miss = FMath::Max3(Miss, float(FVector::Dist(Palm, P.Hand(S))), float(FVector::Dist(Sole, P.Foot(S))));
+        }
+        return;
+    }
     if (Parts.Num() < 10) return;
     const FQuat Q = P.Body.Quaternion();
     const FVector F = Q.GetForwardVector(), R = Q.GetRightVector(), U = Q.GetUpVector();
@@ -183,6 +377,7 @@ EObolonMountFail UObolonMountSeat::CheckMount(const AObolonCharacter* Who) const
     if (Rider && Rider != Who) return EObolonMountFail::Occupied;
     if (IsLed(true)) return EObolonMountFail::Moving;
     const IObolonMountable* M = Cast<IObolonMountable>(GetOwner());
+    if (M && M->IsMountDown()) return EObolonMountFail::Unavailable;
     return M && (M->IsMountAirborne() || FMath::Abs(M->GetMountSpeed()) > 100) ? EObolonMountFail::Moving : EObolonMountFail::None;
 }
 
@@ -205,7 +400,7 @@ void UObolonMountSeat::Release(AObolonCharacter* Who)
 {
     if (!Rider || Rider != Who) return;
     Rider = nullptr;
-    ShowFigure(false);
+    ShowFigure(nullptr);
     AActor* Owner = GetOwner();
     if (!Owner || Owner->IsActorBeingDestroyed()) return;
     if (IObolonMountable* M = Cast<IObolonMountable>(Owner)) M->OnRiderChanged(nullptr);
@@ -235,16 +430,18 @@ void UObolonMountSeat::DescribeExit(FObolonInteractionData& D) const
     ObolonUse::Fill(D, TEXT("Mount.Exit"), EObolonInteractionType::Dismount, ExitText);
 }
 
-void UObolonMountSeat::ShowFigure(bool bOn)
+void UObolonMountSeat::ShowFigure(const UObolonMountComponent* From)
 {
-    if (bOn && !Figure)
+    if (From && !Figure)
     {
         Figure = NewObject<UObolonRiderFigure>(GetOwner());
         Figure->SetupAttachment(GetOwner()->GetRootComponent());
         Figure->RegisterComponent();
-        Figure->Build();
+        // Модель импортирует редактор при первом запуске (Tools/Mounts/UE_Rider.py): до этого её может не быть.
+        Figure->Build(FPackageName::DoesPackageExist(RiderMesh.GetLongPackageName()) ? RiderMesh.LoadSynchronous() : nullptr);
+        Figure->Show(nullptr);
     }
-    if (Figure) Figure->Show(bOn);
+    if (Figure) Figure->Show(From);
 }
 
 // ---------------------------------------------------------------- Земля

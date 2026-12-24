@@ -113,6 +113,38 @@ void AObolonFx::Impact(const FHitResult& Hit, bool bTarget, bool bSound)
     Marks.Add(D);
 }
 
+void AObolonFx::Sparks(FVector At, FVector Dir, int32 Count)
+{
+    const float Speed = Dir.Size();
+    for (int32 I = 0; I < Count && Bits.Num() < ObolonFx::MaxBits; ++I)
+    {
+        FBit B;
+        B.Pos = At + FMath::VRand() * 2;
+        B.Velocity = FMath::VRandCone(Speed > 1 ? Dir / Speed : FVector::UpVector, .55f) * Speed * FMath::FRandRange(.45f, 1.15f);
+        B.Rotation = B.Velocity.Rotation();
+        B.Color = FLinearColor(16, FMath::FRandRange(5.f, 10.f), FMath::FRandRange(.8f, 3.f));
+        B.Size = FMath::FRandRange(.5f, 1.1f);
+        B.Stretch = FMath::FRandRange(3.f, 7.f);
+        B.Life = FMath::FRandRange(.14f, .42f);
+        Bits.Add(B);
+    }
+}
+
+void AObolonFx::Smoke(FVector At, FVector Drift, float Size)
+{
+    if (Bits.Num() >= ObolonFx::MaxBits / 2) return; // дым не вытесняет трассеры и искры
+    FBit B;
+    B.Pos = At + FMath::VRand() * Size * .3f;
+    B.Velocity = Drift + FMath::VRand() * 14 + FVector(0, 0, 40);
+    B.Rotation = FRotator(FMath::FRandRange(0.f, 360.f), FMath::FRandRange(0.f, 360.f), 0);
+    const float Grey = FMath::FRandRange(.035f, .09f);
+    B.Color = FLinearColor(Grey, Grey, Grey * 1.05f);
+    B.Size = Size * FMath::FRandRange(.6f, 1.2f);
+    B.Weight = -.04f;
+    B.Life = FMath::FRandRange(.8f, 1.6f);
+    Bits.Add(B);
+}
+
 void AObolonFx::Play(USoundBase* Sound, FVector At, float Volume, bool bNear)
 {
     if (Sound) UGameplayStatics::PlaySoundAtLocation(this, Sound, At, Volume, FMath::FRandRange(0.95f, 1.05f), 0, bNear ? Near : Falloff);
@@ -139,9 +171,11 @@ void AObolonFx::Tick(float Dt)
         else
         {
             if (B.Age >= B.Life) { Bits.RemoveAtSwap(I); continue; }
-            B.Velocity.Z -= 980 * Dt;
+            B.Velocity.Z -= 980 * B.Weight * Dt;
             B.Pos += B.Velocity * Dt;
-            Where.Emplace(B.Rotation, B.Pos, FVector(B.Size * (1 - B.Age / B.Life) / 100));
+            const float Left = 1 - B.Age / B.Life, Now = B.Size / 100 * (B.Weight < 0 ? FMath::Sqrt(FMath::Max(0.f, FMath::Sin(PI * Left))) : Left); // дым сперва растёт
+            if (B.Stretch > 1) B.Rotation = B.Velocity.Rotation();
+            Where.Emplace(B.Rotation, B.Pos, FVector(Now * B.Stretch, Now, Now));
         }
         Colors.Add(B.Color);
     }

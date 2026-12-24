@@ -8,7 +8,7 @@ class UInstancedStaticMeshComponent;
 class USoundAttenuation;
 class USoundBase;
 
-/** Эффекты стрельбы на весь уровень: трассеры, искры, следы и звук. Создаётся сам при первом обращении. */
+/** Эффекты на весь уровень: трассеры, искры, дым, следы и звук. Создаётся сам при первом обращении. */
 UCLASS(NotPlaceable, Transient)
 class OBOLON_API AObolonFx : public AActor
 {
@@ -20,6 +20,10 @@ public:
     void Tracer(FVector From, FVector To, FLinearColor Color);
     /** Искры, след и (по желанию) звук удара. bTarget — попали в цель, а не в стену. */
     void Impact(const FHitResult& Hit, bool bTarget, bool bSound);
+    /** Сноп искр: из точки At по направлению Dir (его длина — скорость, см/с). */
+    void Sparks(FVector At, FVector Dir, int32 Count);
+    /** Клуб дыма: медленно поднимается и тает. Size — поперечник, см. */
+    void Smoke(FVector At, FVector Drift, float Size);
     /** Звук в точке мира. Затихает с расстоянием, высота тона чуть меняется. */
     void Play(USoundBase* Sound, FVector At, float Volume, bool bNear = false);
     /** Затухание звуков от предметов: слышно метров на двадцать. */
@@ -41,6 +45,8 @@ private:
         FLinearColor Color;
         float Size = 1, Age = 0, Life = 1;
         float Distance = 0; // больше нуля только у трассера
+        float Weight = 1;   // доля силы тяжести; у дыма меньше нуля
+        float Stretch = 1;  // длина вдоль полёта
     };
 
     UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Mesh;

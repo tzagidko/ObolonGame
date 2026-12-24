@@ -4,6 +4,7 @@
 а углы суставов ноги находит решатель: копыто точно на месте, суставы как можно ближе к естественной позе и в своих пределах.
 """
 import numpy as np
+from scipy.interpolate import PchipInterpolator
 from scipy.optimize import least_squares
 
 FPS = 30
@@ -196,12 +197,67 @@ def jump():
     return rows, worst
 
 
-CLIPS = dict(Walk=walk, Trot=trot, Canter=canter, Gallop=gallop, Trample=trample, Idle=lambda: stand(240), Rest=lambda: stand(300, .6), Jump=jump)
+CRASH = 5.2  # секунд: удар, падение на бок, лежит, встаёт
+
+
+def keys(t, *pairs):
+    """Ключи (секунда, значение или набор) с плавным ходом между ними, без перелёта."""
+    return PchipInterpolator([p[0] for p in pairs], np.array([p[1] for p in pairs], float))(min(max(t, pairs[0][0]), pairs[-1][0]))
+
+
+def crash():
+    """Налетела на преграду: садится на передние, валится на правый бок, лежит, переворачивается на грудь и встаёт — сначала передними.
+
+    Пока тело касается земли, высоту подбирает horse_build по самой низкой точке сетки (row['snap']). Когда копыта встали, их держит решатель.
+    """
+    n = int(round(CRASH * FPS)) + 1; rows, worst = [], np.zeros(2)
+    guess = {k: np.zeros(5 if k[0] == 'F' else 4) for k in LEGS}
+    for i in range(n):
+        t = i / FPS
+        B = Body(up=keys(t, (0, -.03), (.12, -.06), (3.0, -.80), (3.2, -.74), (3.4, -.60), (3.65, -.38), (3.95, -.07), (4.25, -.012), (CRASH, -.006)),
+                 fwd=keys(t, (0, 0), (.14, .05), (.5, -.06), (.85, -.16), (3.2, -.16), (3.8, -.06), (4.2, 0), (CRASH, 0)),
+                 pitch=keys(t, (0, 0), (.1, -4), (.3, -15), (.5, -13), (.78, -2), (.95, 0), (2.3, 0), (2.8, 2), (3.15, 10), (3.42, 19), (3.7, 11), (3.98, -3), (4.25, 0), (CRASH, 0)),
+                 pelvis=keys(t, (0, 0), (.3, -6), (.8, 2), (2.8, 6), (3.5, 8), (4.1, -2), (4.4, 0), (CRASH, 0)), chest=keys(t, (0, 0), (.3, 4), (.8, 0), (3.3, 4), (4.2, 0), (CRASH, 0)))
+        row = {'body': B, 'time': t, 'snap': 1 - smooth((t - 3.15) / .3) if t > .12 else smooth(t / .12),
+               'roll': keys(t, (0, 0), (.14, 1), (.34, 14), (.55, 48), (.76, 85), (.86, 79), (.98, 83), (1.9, 82), (2.3, 68), (2.8, 21), (3.1, 9), (3.45, 0), (CRASH, 0))}
+        at = B.frames()
+        for k in LEGS:
+            front = k[0] == 'F'; low = k[1] == 'R'; d = .05 if low else 0.  # нижняя и верхняя нога двигаются вразнобой
+            if front:
+                q = keys(t - d, (0, (0, 0, 0, -8, 0, 0)), (.13, (12, 8, 10, -5, 18, 6)), (.34, (14, 20, 30, -88, -40, -20)), (.78, (8, 12, 14, -52 if low else -34, -28, -10)),
+                         (1.25, (4, 6, 6, -40 if low else -22, -20, -8)), (1.6, (9, 12, 14, -55 if low else -48, -30, -10)), (1.95, (5, 8, 8, -44 if low else -28, -22, -8)),
+                         (2.3, (16, 28, 38, -138, -45, -15)), (2.85, (18, 32, 42, -152, -40, -10)), (3.2, (16, 22, 24, -60, -20, 0)), (CRASH, (0, 0, 0, 0, 0, 0)))
+                w = smooth((t - (3.12 if low else 3.02)) / .24)
+                off = .10 if low else .16
+            else:
+                q = keys(t - d, (0, (0, 0, 0, 0, 0)), (.14, (12, -12, 16, -8, 0)), (.36, (24, -32, 42, -25, -10)), (.8, (8, -12, 16, -16, -6)),
+                         (1.3, (2, -6, 8, -12, -5)), (1.65, (12, -18, 24, -18, -6)), (2.0, (5, -8, 10, -14, -6)), (2.35, (38, -66, 88, -26, -6)), (2.85, (44, -78, 104, -22, 0)), (3.5, (42, -66, 82, -28, 0)), (CRASH, (0, 0, 0, 0, 0)))
+                w = smooth((t - (3.40 if low else 3.30)) / .24)
+                off = .22 if low else .12
+            # Последний полушаг: ставит копыта ровно, приподнимая по одному.
+            s0 = {'FL': 4.30, 'BL': 4.45, 'FR': 4.60, 'BR': 4.75}[k]; h = np.sin(np.pi * np.clip((t - s0) / .32, 0, 1))
+            home = FRONT[-1][0] if front else HIND[-1][0]
+            toe = np.array([home + off * (1 - smooth((t - s0) / .32)), .021 + .07 * h])
+            if w > 0:
+                base = at['Chest'] if front else at['Pelvis']; angle = B.pitch + B.bend['Pelvis'] + (B.bend['Chest'] if front else 0)
+                reach = toe[0] - home
+                prior = [reach * 22, reach * 14, 6 * h, -50 * h, -20 * h] if front else [reach * 34 + 10 * h, -24 * h, 28 * h, -20 * h]
+                a, hoof, err = leg(front, base, angle, toe, -14 * h, prior, guess[k] if np.any(guess[k]) else np.array(q[:-1]))
+                guess[k] = a
+                if w >= 1: worst[int(h > .05)] = max(worst[int(h > .05)], err)
+                q = np.array(q) * (1 - w) + np.array(list(a) + [hoof]) * w
+            row[k] = list(q)
+        rows.append(row)
+    return rows, worst
+
+
+CLIPS = dict(Walk=walk, Trot=trot, Canter=canter, Gallop=gallop, Trample=trample, Idle=lambda: stand(240), Rest=lambda: stand(300, .6), Jump=jump, CrashR=crash, CrashL=crash)  # CrashL — зеркало CrashR
+ONCE = ('Jump', 'CrashR', 'CrashL')       # не замкнуты
 
 if __name__ == '__main__':
     for name, make in CLIPS.items():
         rows, worst = make()
         J = lambda k: np.array([r[k] for r in rows])
-        step = max(np.abs(np.diff(np.vstack([J(k), J(k)[:1]]) if name != 'Jump' else J(k), axis=0)).max() for k in LEGS)
+        step = max(np.abs(np.diff(np.vstack([J(k), J(k)[:1]]) if name not in ONCE else J(k), axis=0)).max() for k in LEGS)
         print('%-7s кадров %3d, промах копыта в опоре %.1f, в воздухе %.0f мм, наибольший шаг сустава %.0f° за кадр' % (name, len(rows), worst[0] * 1000, worst[1] * 1000, step),
               '| запястье %.0f..%.0f скакательный %.0f..%.0f' % (J('FL')[:, 3].min(), J('FL')[:, 3].max(), J('BL')[:, 2].min(), J('BL')[:, 2].max()))
