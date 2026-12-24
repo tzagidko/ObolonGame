@@ -26,7 +26,7 @@
 namespace ObolonProbe
 {
     constexpr float Top = 5000;   // верх площадки, высоко над картой
-    constexpr float Half = 90;    // полувысота капсулы стоя
+    constexpr float BodyHalf = 90;    // полувысота капсулы стоя
     constexpr float RunUp = -900; // откуда разбегаемся
 }
 using namespace ObolonProbe;
@@ -108,7 +108,7 @@ void AObolonProbe::Place(float X)
     ReleaseAll();
     AObolonCharacter* P = Me();
     P->GetCharacterMovement()->StopMovementImmediately();
-    P->SetActorLocation(FVector(X, 0, Top + Half + 3), false, nullptr, ETeleportType::TeleportPhysics);
+    P->SetActorLocation(FVector(X, 0, Top + BodyHalf + 3), false, nullptr, ETeleportType::TeleportPhysics);
     PC->SetControlRotation(FRotator::ZeroRotator);
     P->Stats->Refill();
 }
@@ -244,7 +244,7 @@ void AObolonProbe::AddWeaponChecks()
     {
         Fire(false);
         const FVector L = Me()->GetActorLocation();
-        Check(TEXT("Мишень падает и не толкает игрока"), Dummy->Stats->IsDead() && Gun()->GetHitMark().bKill && FVector::Dist(L, FVector(-7000, 0, Top + Half)) < 5, FString::Printf(TEXT("здоровье %.0f, сдвиг %.0f см"), Dummy->Stats->GetHealth(), FVector::Dist(L, FVector(-7000, 0, Top + Half))));
+        Check(TEXT("Мишень падает и не толкает игрока"), Dummy->Stats->IsDead() && Gun()->GetHitMark().bKill && FVector::Dist(L, FVector(-7000, 0, Top + BodyHalf)) < 5, FString::Printf(TEXT("здоровье %.0f, сдвиг %.0f см"), Dummy->Stats->GetHealth(), FVector::Dist(L, FVector(-7000, 0, Top + BodyHalf))));
     });
 
     // Перезарядка вручную.

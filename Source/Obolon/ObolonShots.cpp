@@ -42,7 +42,7 @@ struct FObolonShots : public FTickableGameObject
     int32 At = 0, Frames = 0;
     // -ShotFast: только картинки, без замера времени кадра и с короткой выдержкой.
     bool bFast = false;
-    float Clock = 0;
+    float Clock = 0, Waited = 0;
     double FrameMs = 0, GpuMs = 0, GameMs = 0, DrawMs = 0;
     TWeakObjectPtr<APlayerController> PC;
     TWeakObjectPtr<AObolonCity> City;
@@ -142,10 +142,18 @@ struct FObolonShots : public FTickableGameObject
             Cam->SetActorLocationAndRotation(FVector(V.X * 100, V.Y * 100, Z), FRotator(V.Pitch, V.Yaw, 0));
             Cam->GetCameraComponent()->SetFieldOfView(V.Fov);
             PC->SetViewTarget(Cam.Get());
-            Step = EStep::Settle; Clock = 0;
+            Step = EStep::Settle; Clock = Waited = 0;
             return;
         }
         case EStep::Settle:
+            // Дольше обычного: в журнале видно, чего ждёт камера.
+            if ((Waited += Dt) > 20)
+            {
+                const auto* Inside = UObolonInteriorSubsystem::Get(W);
+                Waited = 0;
+                UE_LOG(LogTemp, Warning, TEXT("ObolonShots: %s waits: player held %d, surroundings ready %d, rooms quiet %d, shaders %d; %s"), *Views[At].Name, City->IsHolding(), City->IsEnvironmentReady(),
+                    !Inside || Inside->IsQuiet(), GShaderCompilingManager && GShaderCompilingManager->IsCompiling(), *City->DescribeWork());
+            }
             // Пока шейдеры компилируются, материалы показаны запасными: ждём.
             if (const auto* Rooms = UObolonInteriorSubsystem::Get(W); Rooms && !Rooms->IsQuiet()) { Clock = FMath::Min(Clock, bFast ? .2f : 2.f); return; }
             if (City->IsHolding() || Clock < (bFast ? 1.4f : 3.5f) || !City->IsEnvironmentReady() || (GShaderCompilingManager && GShaderCompilingManager->IsCompiling())) return;
@@ -164,7 +172,7 @@ struct FObolonShots : public FTickableGameObject
                 for (TActorIterator<AObolonCell> It(W); It; ++It)
                 {
                     ++Cells;
-                    for (int32 S = 0; S < It->Surface->GetNumSections(); ++S) Tris += It->Surface->GetProcMeshSection(S)->ProcIndexBuffer.Num() / 3;
+                    It->ForEachComponent<UProceduralMeshComponent>(false, [&Tris](UProceduralMeshComponent* C) { for (int32 S = 0; S < C->GetNumSections(); ++S) Tris += C->GetProcMeshSection(S)->ProcIndexBuffer.Num() / 3; });
                 }
                 Perf.Add(FString::Printf(TEXT("%s,%.2f,%.2f,%.2f,%.2f,%d,%lld"), *Views[At].Name, FrameMs / Frames, GpuMs / Frames, GameMs / Frames, DrawMs / Frames, Cells, Tris));
             }

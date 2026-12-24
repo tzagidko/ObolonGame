@@ -1,7 +1,11 @@
 ﻿# Проверяет управление и измеряет прыжки без открытия окна. Результат: Saved\MovementProbe.txt
-# С ключом -City проверяет персонажа, машину, самокат и лошадь в городе: три части идут одновременно. Результат: Saved\CityProbe.txt
-#   Tools\MeasureJump.ps1 -City -Only Horse   только одна часть: City, Scooter или Horse
-param([switch]$City, [ValidateSet('City', 'Scooter', 'Horse')][string[]]$Only = @('City', 'Scooter', 'Horse'))
+# С ключом -City проверяет персонажа, машину, самокат, лошадь, коновязи, парковки и рельеф в городе: части идут одновременно. Результат: Saved\CityProbe.txt
+#   Tools\MeasureJump.ps1 -City -Only Horse   только одна часть: City, Scooter, Horse, Hitching, Parking или Terrain
+param([switch]$City, [string[]]$Only = @())
+$parts = 'City', 'Scooter', 'Horse', 'Hitching', 'Parking', 'Terrain'
+$Only = @($Only -split ',' | Where-Object { $_ })   # -File передаёт список одной строкой
+if (-not $Only.Count) { $Only = $parts }
+foreach ($o in $Only) { if ($o -notin $parts) { Write-Host "Нет такой части: $o. Есть: $($parts -join ', ')"; exit 1 } }
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot

@@ -149,6 +149,10 @@ def outside(x0, y0, x1, y1, st):
             g = top(p[0], p[1]); lo, hi = p[2] + d['min'][2] * s[2] - g, p[2] + d['max'][2] * s[2] - g
             if fl & 8 and hi < .3 or hi < .3 or lo > 1.9: continue
             fill(L.footprint(n, p[0], p[1], r[1], s, st * .45))   # a fence is thinner than a square of the grid
+    import json          # hitching posts and scooter parkings are objects of their own, not of the layer
+    for o in json.loads((HERE.parents[1] / 'Content/Obolon/Runtime/Stands.json').read_text(encoding='utf-8-sig')):
+        t, r, n = o['Transform']['Translation'], o['Transform']['Rotation'], o['Params']['Mesh'].split('/')[-1]; x, y = t['X'] / 100, t['Y'] / 100
+        if x0 - 5 < x < x1 + 5 and y0 - 5 < y < y1 + 5 and n in ENV.INFO: fill(L.footprint(n, x, y, math.degrees(2 * math.atan2(r['Z'], r['W'])), (1, 1, 1), st * .45))
     import world2
     for z in world2.CITY.clear: fill(Box(0, 0, 0, 0)) if 0 else None
     (i0, j0), (i1, j1) = cell_of(x0, y0), cell_of(x1, y1)

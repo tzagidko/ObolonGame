@@ -2,7 +2,7 @@
     .venv/Scripts/python.exe Tools/Interiors/route3.py [names]
 A1 the twenty steps of AE1, A2 broken actions (AE2), A3 the market without light (M4), A4 the long route from the metro to
 Obolon-Arena and back (AE4), B1 the scooter, the horse and the car, B2 every mount of the city. Every new thing once: XN_* and XS_* of sweep.py."""
-import sys
+import json, sys
 import route as R2
 from nav import *
 from layer import ROAD, BUILT, WATER, OUTSIDE
@@ -221,10 +221,31 @@ def on_foot():
     print('W1 crosses', n, 'borders of cells'); return R
 
 
+STANDS = {}
+def stand(id, slot=None):
+    """Place of a slot of a finished stand: x, y, yaw of the mount; without slot the first whole one."""
+    if not STANDS: STANDS.update({o['ObjectId']: o for o in json.loads((Path(__file__).resolve().parents[2] / 'Content/Obolon/Runtime/Stands.json').read_text(encoding='utf-8-sig'))})
+    o = STANDS[id]; t, q, p = o['Transform']['Translation'], o['Transform']['Rotation'], o['Params']; yaw = math.degrees(2 * math.atan2(q['Z'], q['W'])); rows = [list(map(float, r.split())) for r in p['Slots'].split(';')]
+    bad = {int(float(b.split()[0])) for b in p.get('Bad', '').split(';') if b.strip()}; k = slot if slot is not None else next(i for i in range(len(rows)) if i not in bad)
+    a, b, w = rows[k]; c, s = math.cos(math.radians(yaw)), math.sin(math.radians(yaw)); return t['X'] / 100 + (a * c - b * s) / 100, t['Y'] / 100 + (a * s + b * c) / 100, yaw + w, k
+
+
+def reach(id, k):
+    """Where a person stands to use a stand: beside the outer edge of slot k, an arm's length from the rail."""
+    x, y, yaw, _ = stand(id, k); o = STANDS[id]; t = o['Transform']['Translation']; rows = [list(map(float, r.split())) for r in o['Params']['Slots'].split(';')]; horse = 'Hitching' in o['ActorClass']; b = [r[1] for r in rows]
+    side = 1 if rows[k][1] >= (min(b) + max(b)) / 2 else -1; q = 2 * math.atan2(o['Transform']['Rotation']['Z'], o['Transform']['Rotation']['W']); a, e = (.95, rows[k][1] / 100 + side * .95) if horse else (-1.0, rows[k][1] / 100 + side * .85)
+    return t['X'] / 100 + math.cos(q) * a - math.sin(q) * e, t['Y'] / 100 + math.sin(q) * a + math.cos(q) * e
+
+
+def homes():
+    """Mounts of Config/DefaultGame.ini that begin the game at a stand: id -> (stand, slot)."""
+    import re; return {a: (b, int(c)) for a, b, c in re.findall(r'\+Spots=\(Id="([^"]+)".*?Stand="([^"]+)",Slot=(\d+)', (Path(__file__).resolve().parents[2] / 'Config/DefaultGame.ini').read_text(encoding='utf-8-sig'))}
+
+
 def spots():
-    """The scooters and horses of Config/DefaultGame.ini: id, x, y, yaw."""
-    import re
-    return [(q[0], *map(float, q[1:])) for q in re.findall(r'\+Spots=\(Id="([^"]+)".*?X=([-\d.]+),Y=([-\d.]+),Yaw=([-\d.]+)', (Path(__file__).resolve().parents[2] / 'Config/DefaultGame.ini').read_text(encoding='utf-8-sig'))]
+    """The scooters and horses of Config/DefaultGame.ini: id, x, y, yaw. One that begins at a stand stands where the stand holds it."""
+    import re; tied = homes()
+    return [(q[0], *(stand(*tied[q[0]])[:3] if q[0] in tied else map(float, q[1:]))) for q in re.findall(r'\+Spots=\(Id="([^"]+)".*?X=([-\d.]+),Y=([-\d.]+),Yaw=([-\d.]+)', (Path(__file__).resolve().parents[2] / 'Config/DefaultGame.ini').read_text(encoding='utf-8-sig'))]
 
 
 def beside(x, y, yaw, far=2.2): a = math.radians(yaw - 90); return x + math.cos(a) * far, y + math.sin(a) * far
@@ -248,8 +269,22 @@ def rides():
 def every_mount():
     """Each scooter and horse of the city where it stands: on the ground, within reach, lets on and off."""
     R = Script()
-    for id, x, y, yaw in spots(): p = beside(x, y, yaw, -2.2 if id == 'Mount.Horse.03' else 2.2); R.step(id); R.start(*p, top(*p), yaw + 90); R.add('use', id); R.add('mounted', id); R.add('ride', 2.5, 0, 0); R.add('leave')
+    tied = homes()
+    for id, x, y, yaw in spots(): p = reach(*tied[id]) if id in tied else beside(x, y, yaw); R.step(id); R.start(*p, top(*p), yaw + 90); R.add('use', id); R.add('mounted', id); away(R, stand(*tied[id]), 'Horse' if 'Horse' in id else 'Scooter') if id in tied else R.add('ride', 2.5, 0, 0); R.add('leave')
     return R
+
+
+def away(R, s, kind):
+    """From a stand one rides backwards and turns: ahead is the post."""
+    import ride as RD; q = math.radians(s[2]); back = lambda d: (s[0] - math.cos(q) * d, s[1] - math.sin(q) * d); W = RD.Way(s[0] - 30, s[1] - 30, s[0] + 30, s[1] + 30); a = back(2.4); ways = []
+    for t in range(0, 360, 30):          # the most level way of some eight metres
+        try: P = W.find(a, (a[0] + math.cos(math.radians(t)) * 8, a[1] + math.sin(math.radians(t)) * 8), kind)
+        except AssertionError: continue
+        h = [top(*p) for p in P]
+        if len(P) > 1 and W.length < 11: ways.append((max(h) - min(h) + abs(math.sin(math.radians(t - s[2]))) * -.1 + (math.cos(math.radians(t - s[2])) > .3) * 5, P))
+    P = min(ways)[1]
+    if kind == 'Scooter': R.add('ride', -2.5, 0, 0)
+    for k, (x, y) in enumerate(P): R.add('via', '%.2f' % x, '%.2f' % y, '%.2f' % top(x, y), 9, 1.8 if k < len(P) - 1 else 1.4) if k else None
 
 
 WALK = [(20., -40.), (20., 60.), (-20., 180.), (-60., 230.), (-20., 180.), (-10., 150.), (20., 40.)]

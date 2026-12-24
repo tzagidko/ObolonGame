@@ -216,7 +216,7 @@ def one(q):
 def main():
     for f in OUT.glob('X*.txt'): f.unlink()
     from concurrent.futures import ProcessPoolExecutor
-    total = {}
+    import sys; sys.path.insert(0, str(Path(__file__).resolve().parent)); total = {}          # Tools has a route.py of its own
     with ProcessPoolExecutor(6) as pool:
         for tag, n, bad in pool.map(one, [(tag, g) for g in GROUPS for tag in ('XB', 'XN', 'XD1', 'XD2')] + [('XS', 'P9')]): total[tag] = total.get(tag, 0) + n; [print('!', t) for t in bad]
     print(total)

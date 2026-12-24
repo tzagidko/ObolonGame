@@ -190,7 +190,11 @@ struct FObolonPass : public FTickableGameObject
     static FString Base(const AObolonCell& Cell)
     {
         FString Out;
-        UProceduralMeshComponent* Mesh = Cell.Surface;
+        // Земля и дома ячейки, затем здания слоя Sites: у них свои меши, в порядке постановки.
+        int32 Number = 0;
+        Cell.ForEachComponent<UProceduralMeshComponent>(false, [&](UProceduralMeshComponent* Mesh)
+        {
+        const FString Which = Mesh == Cell.Surface ? TEXT("base") : FString::Printf(TEXT("walls%d"), Number++);
         for (int32 K = 0; K < Mesh->GetNumSections(); ++K)
         {
             const FProcMeshSection* S = Mesh->GetProcMeshSection(K);
@@ -204,11 +208,12 @@ struct FObolonPass : public FTickableGameObject
             // У динамической копии имя с номером, который каждый раз другой: сравнивается материал, с которого она сделана.
             const UMaterialInterface* Look = Mesh->GetMaterial(K);
             if (const auto* Copy = Cast<UMaterialInstanceDynamic>(Look)) Look = Copy->Parent;
-            Out += FString::Printf(TEXT("%02d_%02d base section %d %d %d %08x %d %s\n"), Cell.TileX, Cell.TileY, K, S->ProcVertexBuffer.Num(), S->ProcIndexBuffer.Num() / 3, Crc, S->bEnableCollision, *GetNameSafe(Look));
+            Out += FString::Printf(TEXT("%02d_%02d %s section %d %d %d %08x %d %s\n"), Cell.TileX, Cell.TileY, *Which, K, S->ProcVertexBuffer.Num(), S->ProcIndexBuffer.Num() / 3, Crc, S->bEnableCollision, *GetNameSafe(Look));
         }
         int32 Solid = 0;
         if (const UBodySetup* Body = Mesh->GetBodySetup()) for (const auto& T : Body->TriMeshGeometries) Solid += T ? T->Elements().GetNumTriangles() : 0;
-        Out += FString::Printf(TEXT("%02d_%02d base collision %d bounds %s\n"), Cell.TileX, Cell.TileY, Solid, *Mesh->Bounds.BoxExtent.ToCompactString());
+        Out += FString::Printf(TEXT("%02d_%02d %s collision %d bounds %s\n"), Cell.TileX, Cell.TileY, *Which, Solid, *Mesh->Bounds.BoxExtent.ToCompactString());
+        });
         TArray<FString> Rows;
         Cell.ForEachComponent<UInstancedStaticMeshComponent>(false, [&](const UInstancedStaticMeshComponent* C)
         {

@@ -493,6 +493,9 @@ void AObolonProbe::AddMountChecks()
     Then([this] { if (City->GetCar()) City->GetCar()->SetAt(City->GetPlaces()[1], 0); }, [](float) { return true; });
     for (const EObolonMountKind Kind : {EObolonMountKind::Scooter, EObolonMountKind::Horse}) if (Wanted(Kind)) AddMountCycle(Kind);
     if (Part(TEXT("Scooter")) || Part(TEXT("Horse"))) { AddTrackChecks(); AddSaveChecks(); }
+    if (Part(TEXT("Hitching"))) AddHitchChecks();
+    if (Part(TEXT("Parking"))) AddParkingChecks();
+    if (Part(TEXT("Terrain"))) AddTerrainChecks();
     Then([this] { City->PlaceOnFoot(Me(), City->GetPlaces()[0] - FVector2D(3.5, 0), -89); }, [this](float T) { return (!City->IsHolding() && T > .5f) || T > 60; });
 }
 

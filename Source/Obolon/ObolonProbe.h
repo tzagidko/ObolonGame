@@ -27,7 +27,7 @@ class OBOLON_API AObolonProbe : public AActor
     GENERATED_BODY()
 public:
     AObolonProbe();
-    /** -ProbePart=City|Scooter|Horse: проверка города по частям, чтобы они шли одновременно. Без ключа — всё подряд. */
+    /** -ProbePart=City|Scooter|Horse|Hitching|Parking|Terrain: проверка города по частям, чтобы они шли одновременно. Без ключа — всё подряд. */
     static bool Part(const TCHAR* Name);
     virtual void Tick(float Dt) override;
 
@@ -54,6 +54,14 @@ private:
     void AddSpotChecks();
     void AddTrackChecks();
     void AddSaveChecks();
+    // Коновязи и парковки самокатов (ObolonProbeHitching.cpp, ObolonProbeParking.cpp), рельеф (ObolonProbeTerrain.cpp).
+    void AddHitchChecks();
+    void AddParkingChecks();
+    void AddTerrainChecks();
+    /** Настоящая стойка города: поставить, уйти до выгрузки ячейки, вернуться, сохранить и загрузить, уехать. */
+    void AddStandTrip(EObolonMountKind Kind, FName Id);
+    /** Все стойки города по очереди: стоят на земле, к целым местам можно подвести. */
+    void AddStandTour(EObolonMountKind Kind);
     void AddWalkCheck(const FString& Name);
     bool OnFeet() const;
     /** Точка проверочной трассы в небе: метры вдоль, поперёк, вверх. */
@@ -103,6 +111,8 @@ private:
     FString ReportName;
     FIntPoint TestCell = FIntPoint(-1, -1);
     TArray<uint8> Saved;
+    TArray<FName> Tour;
+    double Battery = 0;
 };
 
 /** Метка для проверки привязки объектов к ячейкам. Ставит её только проверка города, в игре её нет. */

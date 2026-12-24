@@ -54,6 +54,7 @@
 #include "ObolonHorse.h"
 #include "ObolonInterior.h"
 #include "ObolonMount.h"
+#include "ObolonStand.h"
 #include "ObolonMountComponent.h"
 #include "ObolonMountSubsystem.h"
 #include "ObolonScooter.h"
@@ -74,7 +75,7 @@ struct FObolonRooms : public FTickableGameObject
     FString OutFile, Title;
     int32 At = -1, Fails = 0, Phase = 0, Steps = 0, Hitches = 0, Marked = 0, Before = 0;
     FVector2D CarFrom = FVector2D::ZeroVector;
-    double CarWay = 0, CarTop = 0;
+    double CarWay = 0, CarTop = 0, ViaBest = 0, ViaAt = 0;
     /** Толчки машины: высота по времени за последние 0,3 с, наибольшее вертикальное ускорение и расхождение с асфальтом. */
     TArray<FVector2D> CarZ;
     double CarPush = 0, CarOff = 0, CarTurn = 0, LastPitch = 0;
@@ -127,6 +128,8 @@ struct FObolonRooms : public FTickableGameObject
         Title.Reset(); bStepBad = false; StepTime = Walked = 0; MaxRise = 0;
     }
     void Bad(const FString& Why) { ++Fails; bStepBad = true; Report.Add(FString::Printf(TEXT("      ! строка %d «%s»: %s, персонаж в %s"), At + 1, *FString::Join(Script[At], TEXT(" ")), *Why, *Here())); }
+    int32 Sweep = 0;
+    float SweepAt = 0;
     void Next() { ++At; Clock = 0; Phase = 0; Stuck = 0; Held = 0; Best = MAX_dbl; Key(EKeys::W, false); Key(Hand(), false); if (bSlant) Key(EKeys::D, false); if (bHop) Key(EKeys::SpaceBar, false); }
     /** Дальше идти некуда: продолжить со следующего места, куда персонажа ставит сам сценарий. */
     void Skip()
@@ -304,8 +307,9 @@ struct FObolonRooms : public FTickableGameObject
         else if (Do == TEXT("ride"))
         {
             const int32 Shifts = FCString::Atoi(*P[3]);
-            const float Long = FCString::Atof(*P[1]);
-            if (Phase == 0) { CarFrom = At_; CarTop = 0; Phase = 1; Clock = 0; Key(EKeys::W, true); return true; }
+            const float Long = FMath::Abs(FCString::Atof(*P[1]));
+            const bool bBack = FCString::Atof(*P[1]) < 0; // отрицательное время: задним ходом
+            if (Phase == 0) { CarFrom = At_; CarTop = 0; Phase = 1; Clock = 0; Key(bBack ? EKeys::S : EKeys::W, true); return true; }
             CarTop = FMath::Max(CarTop, double(M->GetVelocity().Size2D() * .036));
             if (Phase == 1)
             {
@@ -314,15 +318,47 @@ struct FObolonRooms : public FTickableGameObject
                 if (const double Turn = FCString::Atod(*P[2])) Key(Turn > 0 ? EKeys::D : EKeys::A, Clock > .8f);
                 if (P.IsValidIndex(4) && Held == 0 && Clock > Long * .7f) { FString Dir; Held = 1; if (FApp::CanEverRender() && FParse::Value(FCommandLine::Get(), TEXT("RoomsShots="), Dir)) FScreenshotRequest::RequestScreenshot(Dir / P[4] + TEXT(".png"), true, false); }
                 if (Clock < Long) return true;
-                for (const FKey& K : {EKeys::W, EKeys::A, EKeys::D, EKeys::LeftShift}) Key(K, false);
+                for (const FKey& K : {EKeys::W, EKeys::S, EKeys::A, EKeys::D, EKeys::LeftShift}) Key(K, false);
                 const double Way = FVector2D::Distance(CarFrom, At_);
-                if (Way < (FCString::Atod(*P[2]) ? 1.5f : Long)) Bad(FString::Printf(TEXT("проехал всего %.1f м"), Way) + Around(M, Ride->GetSeat()));
+                if (Way < (bBack ? Long * .4f : FCString::Atod(*P[2]) ? 1.5f : Long)) Bad(FString::Printf(TEXT("проехал всего %.1f м"), Way) + Around(M, Ride->GetSeat()));
                 Report.Add(FString::Printf(TEXT("      %s: %.0f м, до %.0f км/ч, стоит в (%.1f, %.1f)"), *Ride->GetSeat()->MountName.ToString(), Way, CarTop, At_.X, At_.Y));
                 CarTop = 0; Phase = 2; Clock = 0; Key(EKeys::LeftControl, true);
                 return true;
             }
             if (FMath::Abs(Ride->GetMountSpeed()) > 5 && Clock < 6) return true;
             Key(EKeys::LeftControl, false); Next();
+        }
+        else if (Do == TEXT("via")) // via x y z [км/ч] [метры]: едет к точке и проверяет высоту; несколько подряд — путь без остановок
+        {
+            const FVector2D Way = FVector2D(FCString::Atod(*P[1]), FCString::Atod(*P[2])) - At_;
+            const double Far = Way.Size(), Fast = P.IsValidIndex(4) ? FCString::Atod(*P[4]) : 12, Near = P.IsValidIndex(5) ? FCString::Atod(*P[5]) : 1.3;
+            const double Off = FMath::FindDeltaAngleDegrees(double(M->GetActorRotation().Yaw), FMath::RadiansToDegrees(FMath::Atan2(Way.Y, Way.X))), V = Ride->GetMountSpeed() * .036;
+            const bool bHorse = M->IsA<AObolonHorseCharacter>();
+            if (Phase == 2) // последняя точка: остановиться
+            {
+                if (FMath::Abs(Ride->GetMountSpeed()) < 5 || Clock > 6) { Key(EKeys::LeftControl, false); Next(); }
+                return true;
+            }
+            if (Phase == 0) { Phase = 1; Clock = 0; ViaBest = Far; ViaAt = 0; Key(EKeys::LeftControl, false); }
+            if (Far < ViaBest - .15) { ViaBest = Far; ViaAt = Clock; }
+            const double Rise = Ride->GetSeat()->GetGround().Z / 100 - FCString::Atod(*P[3]);
+            if (Far < Near || Clock - ViaAt > 7)
+            {
+                if (Far >= Near) Bad(FString::Printf(TEXT("не доехал до (%s, %s) %.1f м, стоит в (%.1f, %.1f)"), *P[1], *P[2], Far, At_.X, At_.Y) + Around(M, Ride->GetSeat()));
+                else if (FMath::Abs(Rise) > .5) Bad(FString::Printf(TEXT("проехал на другой высоте: на %.2f м"), Rise));
+                for (const FKey& K : {EKeys::W, EKeys::A, EKeys::D, EKeys::LeftShift, EKeys::LeftControl}) Key(K, false);
+                if (Far >= Near) { Mine->Abort(); Skip(); }
+                else if (Script.IsValidIndex(At + 1) && Script[At + 1][0] == TEXT("via")) Next();
+                else { Phase = 2; Clock = 0; Key(EKeys::LeftControl, true); }
+                return true;
+            }
+            const double Allow = FMath::Abs(Off) > 40 ? 5 : FMath::Abs(Off) > 14 ? FMath::Min(Fast, 9.) : Fast;
+            Key(EKeys::W, bHorse || V < Allow);
+            Key(EKeys::LeftControl, !bHorse && V > Allow * 1.25 + 2);
+            if (bHorse) Key(EKeys::LeftShift, Fast > 9 && V < 9 && FMath::Fmod(Clock, .8f) > .4f); // рысь
+            Key(EKeys::D, Off > 3);
+            Key(EKeys::A, Off < -3);
+            CarTop = FMath::Max(CarTop, V);
         }
         else if (Do == TEXT("leave"))
         {
@@ -355,6 +391,7 @@ struct FObolonRooms : public FTickableGameObject
             if (const auto* G = Cast<AObolonGenerator>(A)) return StaticEnum<EObolonGeneratorState>()->GetNameStringByValue(int64(G->GetState()));
             if (const auto* V = Cast<AObolonDevice>(A)) return V->IsWorking() ? TEXT("Works") : V->IsOn() ? TEXT("Waits") : TEXT("Off");
             if (const auto* N = Cast<AObolonNotice>(A)) return N->WasRead() ? TEXT("Read") : TEXT("New");
+            if (const auto* T = Cast<IObolonMountable>(A)) return T->GetSeat()->IsTied() ? T->GetSeat()->GetStand().ToString() : TEXT("Free"); // привязан или припаркован: где
             return TEXT("Here");
         }
         const FObolonCellObjectState* S = Registry->PeekState(Id);
@@ -502,7 +539,10 @@ struct FObolonRooms : public FTickableGameObject
                 const FVector Eye = Who->Camera->GetComponentLocation();
                 FVector C, E;
                 A->GetActorBounds(true, C, E, false);
-                const int32 Try = int32(Clock / .05f);
+                // Попал — прицел замирает: дальше точка меняется, только пока цель не найдена.
+                if (Clock <= Dt * 1.5f) { Sweep = 0; SweepAt = 0; }
+                if (Clock - SweepAt > .05f) { SweepAt = Clock; if (Who->FindUsable() != A) ++Sweep; }
+                const int32 Try = Sweep;
                 FVector To = Aim(A);
                 if (Try > 0) To += FVector(FMath::Sin(Try * 2.4f) * E.X, FMath::Cos(Try * 2.4f) * E.Y, FMath::Sin(Try * 1.1f) * E.Z) * FMath::Min(.85f, Try * .06f);
                 PC->SetControlRotation((To - Eye).Rotation());
@@ -524,6 +564,23 @@ struct FObolonRooms : public FTickableGameObject
                 }
                 // «use ID left»: нажатие на ходу, персонаж уже идёт боком.
                 if (Do == TEXT("use") && P.IsValidIndex(2) && Who->GetVelocity().Size2D() < 120) { Key(EKeys::A, true); return; }
+                if (Do == TEXT("use") && Cast<AObolonMountStand>(A))
+                {
+                    if (Clock < .3f) return;
+                    if (Who->Interaction->GetFocusedObject() != A && Clock < 2.5f) return; // нажимают, когда видна подсказка
+                    const FText Why = Who->Interaction->GetCurrentInteractionData().FailureText;
+                    if (!Why.IsEmpty() && Clock < 2.f) return; // подсказка обновляется не каждый кадр
+                    if (!Why.IsEmpty())
+                    {
+                        FString Near;
+                        for (const FName M : Registry->GetObjects(UObolonMountSubsystem::Category))
+                            if (const IObolonMountable* Ride = Cast<IObolonMountable>(Registry->GetCellObjectActor(M)); Ride && FVector::Dist2D(Ride->GetSeat()->GetGround(), A->GetActorLocation()) < 2500)
+                                Near += FString::Printf(TEXT("; %s в %.1f м, скорость %.1f, в воздухе %d, всадник %d, приставлен %d, ведут %d"), *M.ToString(), FVector::Dist2D(Ride->GetSeat()->GetGround(), A->GetActorLocation()) / 100,
+                                    Ride->GetMountSpeed(), Ride->IsMountAirborne(), Ride->GetSeat()->GetRider() != nullptr, Ride->GetSeat()->IsTied(), Ride->GetSeat()->IsLed());
+                        Bad(TEXT("стойка отказала: ") + Why.ToString() + Near);
+                    }
+                    if (Who->Interaction->GetFocusedObject() != A) Bad(TEXT("подсказка стойки не появилась"));
+                }
                 Before = Who->Interaction->GetCompleted();
                 Key(Hand(), true);
                 Phase = 1; Clock = 0;
@@ -601,6 +658,7 @@ struct FObolonRooms : public FTickableGameObject
             if (const auto* D = Cast<AObolonDoor>(A); D && (D->GetState() == EObolonDoorState::Opening || D->GetState() == EObolonDoorState::Closing)) return;
             if (const auto* D = Cast<AObolonDoor>(A)) { const auto* In = Registry->FindObject(Id); if (const FString* Way = In ? In->Params.Find(TEXT("Entrance")) : nullptr) if (const auto* Gate = Rooms->FindEntrance(FName(**Way)); Gate && Gate->IsBusy()) return; }
             if (const auto* Gate = Cast<AObolonInteriorEntrance>(A); Gate && (Gate->IsBusy() || Clock < 1.2f)) return;
+            if (Cast<AObolonMountStand>(A)) if (const AObolonPlayer* Mine = AObolonPlayer::Get(Who); Mine && Mine->GetLine().Until > W->GetTimeSeconds()) Report.Add(TEXT("      игра ответила: ") + Mine->GetLine().Text.ToString());
             Next();
         }
         else if (Do == TEXT("is")) { const FString S = StateOf(FName(*P[1])); if (S != P[2]) Bad(TEXT("на самом деле ") + S); Next(); }
@@ -635,6 +693,7 @@ struct FObolonRooms : public FTickableGameObject
             if (Phase == 0 && !Registry->FindObject(Id)) UObolonMountSubsystem::Get(W)->Put(Id, P[1].Contains(TEXT("Horse")) ? AObolonHorseCharacter::StaticClass() : AObolonScooterPawn::StaticClass(), FVector2D(Num(2), Num(3)), Num(5));
             AActor* A = Registry->GetCellObjectActor(Id);
             const IObolonMountable* Ride = Cast<IObolonMountable>(A);
+            if (!Ride && Phase == 0 && Clock > 1) { Registry->UnregisterCellObject(Id); return; } // остался в выгруженной ячейке: заводится заново
             if (!Ride) { if (Clock > 8) { Bad(TEXT("транспорта нет")); Next(); } return; }
             if (Phase == 0) { Ride->GetSeat()->MoveTo(FVector2D(Num(2), Num(3)), Num(5)); FVector To = A->GetActorLocation(); To.Z = Num(4) * 100 + Ride->GetSeat()->FootOffset; A->SetActorLocation(To, false, nullptr, ETeleportType::TeleportPhysics); Phase = 1; Clock = 0; return; }
             if (Clock < 1) return;
