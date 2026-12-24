@@ -25,8 +25,8 @@
 
 namespace ObolonProbe
 {
-    constexpr float Top = 5000;   // верх площадки, высоко над картой
-    constexpr float Half = 90;    // полувысота капсулы стоя
+    constexpr float PadTop = 5000;   // верх площадки, высоко над картой
+    constexpr float StandHalf = 90;    // полувысота капсулы стоя
     constexpr float RunUp = -900; // откуда разбегаемся
 }
 using namespace ObolonProbe;
@@ -58,7 +58,7 @@ void AObolonProbe::BeginPlay()
     };
     BlockA = Block();
     BlockB = Block();
-    Dummy = GetWorld()->SpawnActor<AObolonDummy>(FVector(-600, 0, Top), FRotator::ZeroRotator);
+    Dummy = GetWorld()->SpawnActor<AObolonDummy>(FVector(-600, 0, PadTop), FRotator::ZeroRotator);
     AddWeaponChecks();
     AddChecks();
 
@@ -99,8 +99,8 @@ void AObolonProbe::Layout(float Gap, float Rise)
         A->SetActorScale3D(FVector(Length, 2000, Depth) / 100);
         A->SetActorLocation(FVector(X, 0, Z - Depth / 2));
     };
-    Set(BlockA, -Length / 2, Top);
-    Set(BlockB, Gap + Length / 2, Top + Rise);
+    Set(BlockA, -Length / 2, PadTop);
+    Set(BlockB, Gap + Length / 2, PadTop + Rise);
 }
 
 void AObolonProbe::Place(float X)
@@ -108,7 +108,7 @@ void AObolonProbe::Place(float X)
     ReleaseAll();
     AObolonCharacter* P = Me();
     P->GetCharacterMovement()->StopMovementImmediately();
-    P->SetActorLocation(FVector(X, 0, Top + Half + 3), false, nullptr, ETeleportType::TeleportPhysics);
+    P->SetActorLocation(FVector(X, 0, PadTop + StandHalf + 3), false, nullptr, ETeleportType::TeleportPhysics);
     PC->SetControlRotation(FRotator::ZeroRotator);
     P->Stats->Refill();
 }
@@ -123,7 +123,7 @@ void AObolonProbe::AddChecks()
 {
     auto Speed = [this] { return float(Me()->GetVelocity().Size2D()); };
 
-    Wait(0.6f, [this] { Layout(0, 0); Dummy->SetActorLocation(FVector(-600, 1500, Top)); Place(-7000); });
+    Wait(0.6f, [this] { Layout(0, 0); Dummy->SetActorLocation(FVector(-600, 1500, PadTop)); Place(-7000); });
     Then([this] { Key(EKeys::W, true); Low = 99; High = -99; }, [this, Speed](float T)
     {
         const float Z = Me()->GetCameraShift().Z;
@@ -179,7 +179,7 @@ void AObolonProbe::AddChecks()
         const FRotator R = PC->GetControlRotation().GetNormalized();
         Check(TEXT("Мышь, обзор"), R.Yaw > 1 && R.Pitch > 0.5f, FString::Printf(TEXT("вправо %.1f°, вверх %.1f°"), R.Yaw, R.Pitch));
         Place(-7000);
-        Dummy->SetActorLocation(FVector(-6850, 0, Top));
+        Dummy->SetActorLocation(FVector(-6850, 0, PadTop));
         Dummy->Stats->Refill();
         Dummy->Stats->Damage(40);
         Key(EKeys::E, true);
@@ -193,7 +193,7 @@ void AObolonProbe::AddChecks()
         Me()->ObolonHurt(100);
     });
     Wait(2.5f, [] {});
-    Wait(0.7f, [this] { Dummy->SetActorLocation(FVector(0, 5000, Top)); Place(-7000); Key(EKeys::W, true); });
+    Wait(0.7f, [this] { Dummy->SetActorLocation(FVector(0, 5000, PadTop)); Place(-7000); Key(EKeys::W, true); });
     Wait(0.1f, [this, Speed]
     {
         Check(TEXT("Возрождение, управление работает"), Me()->Stats->GetHealth() == 100 && Speed() > 400 && Me()->Arsenal->GetAmmo() == 30, FString::Printf(TEXT("%.0f см/с, патронов %d"), Speed(), Me()->Arsenal->GetAmmo()));
@@ -222,7 +222,7 @@ void AObolonProbe::AddWeaponChecks()
     }, [Gun](float) { return Gun()->GetWeapon() != nullptr; });
 
     // Мишень в полутора метрах. Прямо — голова, ниже — тело.
-    Wait(0.6f, [this, Aim] { Layout(0, 0); Place(-7000); Dummy->SetActorLocation(FVector(-6850, 0, Top)); Aim(-20); });
+    Wait(0.6f, [this, Aim] { Layout(0, 0); Place(-7000); Dummy->SetActorLocation(FVector(-6850, 0, PadTop)); Aim(-20); });
     Then([this, Fire] { Fire(true); bAir = false; Count = 0; }, [this, Fx](float T) { bAir |= Me()->IsFlashing(); Count = FMath::Max(Count, Fx()->NumBits()); return T >= 0.05f; });
     Wait(0.3f, [this, Gun, Fx, Fire]
     {
@@ -244,14 +244,14 @@ void AObolonProbe::AddWeaponChecks()
     {
         Fire(false);
         const FVector L = Me()->GetActorLocation();
-        Check(TEXT("Мишень падает и не толкает игрока"), Dummy->Stats->IsDead() && Gun()->GetHitMark().bKill && FVector::Dist(L, FVector(-7000, 0, Top + Half)) < 5, FString::Printf(TEXT("здоровье %.0f, сдвиг %.0f см"), Dummy->Stats->GetHealth(), FVector::Dist(L, FVector(-7000, 0, Top + Half))));
+        Check(TEXT("Мишень падает и не толкает игрока"), Dummy->Stats->IsDead() && Gun()->GetHitMark().bKill && FVector::Dist(L, FVector(-7000, 0, PadTop + StandHalf)) < 5, FString::Printf(TEXT("здоровье %.0f, сдвиг %.0f см"), Dummy->Stats->GetHealth(), FVector::Dist(L, FVector(-7000, 0, PadTop + StandHalf))));
     });
 
     // Перезарядка вручную.
     Wait(0.1f, [this]
     {
         Check(TEXT("Мишень встаёт через 3 с"), !Dummy->Stats->IsDead(), FString::Printf(TEXT("здоровье %.0f"), Dummy->Stats->GetHealth()));
-        Dummy->SetActorLocation(FVector(-600, 1500, Top));
+        Dummy->SetActorLocation(FVector(-600, 1500, PadTop));
         Tries = Me()->Arsenal->GetAmmo();
         Key(EKeys::R, true);
     });
@@ -338,7 +338,7 @@ void AObolonProbe::AddWeaponChecks()
     Wait(1, [this]
     {
         Place(-7000);
-        const FTransform At(FVector(-6700, 0, Top + 75));
+        const FTransform At(FVector(-6700, 0, PadTop + 75));
         Pickup = GetWorld()->SpawnActorDeferred<AObolonPickup>(AObolonPickup::StaticClass(), At);
         Pickup->Weapon = LoadObject<UObolonWeapon>(nullptr, TEXT("/Game/Weapons/DA_Shotgun.DA_Shotgun"));
         Pickup->RespawnTime = 2;
@@ -349,7 +349,7 @@ void AObolonProbe::AddWeaponChecks()
     {
         Check(TEXT("Подбор с земли"), Gun()->GetSlots().Num() == 2 && Gun()->GetWeapon() == Pickup->Weapon && Pickup->IsHidden(), Gun()->GetWeapon()->DisplayName.ToString());
         Place(-7000);
-        Dummy->SetActorLocation(FVector(-6850, 0, Top));
+        Dummy->SetActorLocation(FVector(-6850, 0, PadTop));
         Dummy->Stats->Refill();
         Aim(-20);
     });
@@ -386,7 +386,7 @@ void AObolonProbe::AddWeaponChecks()
         Check(TEXT("Повторный подбор даёт патроны"), First == Tries + 6 && Gun()->GetSlots().Num() == 2 && S.Reserve == S.Weapon->MaxReserve && !Gun()->Give(S.Weapon, 0),
             FString::Printf(TEXT("%d -> %d, предел %d"), Tries, First, S.Reserve));
         Pickup->Destroy();
-        Dummy->SetActorLocation(FVector(-600, 1500, Top));
+        Dummy->SetActorLocation(FVector(-600, 1500, PadTop));
     }, [](float) { return true; });
 }
 
@@ -417,8 +417,8 @@ void AObolonProbe::AddJump(bool bSprint, float Gap, float Rise, float JumpX, TFu
         PeakZ = FMath::Max(PeakZ, float(L.Z));
         if (bFalling) { if (!bAir && bTuck) Key(EKeys::C, true); bAir = true; AirTime += GetWorld()->GetDeltaSeconds(); }
         const bool bLanded = bAir && !bFalling;
-        if (!bLanded && L.Z > Top - 200 && T < 6) return false;
-        Done(bLanded && L.Z - Me()->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() > Top + Rise - 10);
+        if (!bLanded && L.Z > PadTop - 200 && T < 6) return false;
+        Done(bLanded && L.Z - Me()->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() > PadTop + Rise - 10);
         return true;
     });
 }
