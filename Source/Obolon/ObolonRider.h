@@ -1,0 +1,89 @@
+﻿#pragma once
+#include "CoreMinimal.h"
+#include "ObolonMountable.h"
+
+/**
+ * Поза всадника без готовых клипов. Первая часть решает, что он делает на лошади, на самокате, при посадке и падении,
+ * вторая ставит скелет: корпус, шея, руки и ноги по IK, пальцы. Только математика: без мира и компонентов, поэтому проверяется отдельно.
+ * Скелет узнаётся по именам костей (pelvis, spine_01, upperarm_l…), их собственные оси не важны.
+ */
+namespace ObolonRider
+{
+    /** Что лошадь сообщает о себе в этот кадр. */
+    struct FHorse
+    {
+        FTransform Saddle;                    // X — вперёд, Z — вверх, в мире
+        FVector Rein[2], Stirrup[2];          // лево, право
+        float Gaits[4] = {1, 0, 0, 0};        // доли шага, рыси, кентера, галопа
+        float Move = 0, Phase = 0;            // 0 стоит — 1 идёт; фаза шага 0–1
+        float Acceleration = 0, TurnRate = 0, Slope = 0, Yaw = 0;
+        float Air = 0, Leap = 0;              // доля прыжка и его кадр: 0 толчок, 0,5 верх, 1 касание
+        float Time = 0;
+    };
+    struct FScooter
+    {
+        FTransform Board;                     // начало на земле, с наклоном и тангажом
+        FVector Grip[2], Foot[2];
+        float Share = 0, Push = 0, Lean = 0, Squat = 0, Steer = 0, Time = 0;
+        float Shake = 0;                      // дрожь от покрытия и износа, 0–1
+    };
+    OBOLON_API FObolonRiderPose OnHorse(const FHorse& H);
+    OBOLON_API FObolonRiderPose OnScooter(const FScooter& S);
+    /** Стоит на земле лицом по Yaw. */
+    OBOLON_API FObolonRiderPose Stand(const FVector& Ground, float Yaw);
+    /** Летит, падает плашмя, лежит и встаёт. Flat — насколько лежит, Drop — коснулся земли, Up — встаёт, Flail — машет руками. Flat меньше нуля — лежит на спине, ногами по Yaw. */
+    OBOLON_API FObolonRiderPose Tumble(const FVector& Middle, const FVector& Ground, float Yaw, float Time, float Flat, float Drop, float Up, float Flail);
+    /** Посадка: Part от 0 (стоит рядом) до 1 (в седле). Высадка — то же в обратную сторону. */
+    OBOLON_API FObolonRiderPose Climb(const FObolonRiderPose& Foot, const FObolonRiderPose& Ride, const FTransform& Seat, bool bHorse, float Part);
+    OBOLON_API FObolonRiderPose Mix(const FObolonRiderPose& A, const FObolonRiderPose& B, float Part);
+}
+
+/** Ставит скелет в позу. Повороты и места — в пространстве компонента. */
+class OBOLON_API FObolonRiderRig
+{
+public:
+    enum EBone
+    {
+        Pelvis, Spine1, Spine2, Spine3, Neck, Head,
+        Clavicle, UpperArm, LowerArm, Hand, Thigh, Calf, Foot,       // левые; правые — следом, через Side
+        ClavicleR, UpperArmR, LowerArmR, HandR, ThighR, CalfR, FootR,
+        LidTop, LidBottom, LidTopR, LidBottomR,
+        Fingers,                                                     // по три сустава: большой, указательный, средний, безымянный, мизинец; левая и правая
+        Count = Fingers + 30
+    };
+    static constexpr int32 Side = ClavicleR - Clavicle;
+    static FName NameOf(int32 Bone);
+
+    /** Места суставов в исходной позе. false — скелет не подходит. */
+    bool Init(TFunctionRef<bool(FName, FVector&)> Find);
+    bool IsReady() const { return bReady; }
+    /** Origin — где в мире начало компонента. */
+    void Solve(const FObolonRiderPose& P, const FVector& Origin);
+
+    /** Переход к этой позе от From: 0 — From, 1 — своя. Shift — на сколько начало компонента From выше, в мире. */
+    void BlendFrom(const FObolonRiderRig& From, const FVector& Shift, float Part);
+
+    /** Поворот кости от исходной позы. */
+    FQuat Turn[Count];
+    FVector PelvisAt = FVector::ZeroVector;
+    /** Где оказались суставы. */
+    FVector At[Count];
+    FVector Rest[Count];
+    /** Подушечки ступней в исходной позе. */
+    FVector RestToe[2];
+    const FQuat& GetRestBody() const { return RestBody; }
+    /** Ставит сустав Bone туда, где он держится за Parent. */
+    void Child(int32 Bone, int32 Parent) { At[Bone] = At[Parent] + Turn[Parent].RotateVector(Rest[Bone] - Rest[Parent]); }
+    /** Пальцы: 0 — раскрыты, 1 — кулак. */
+    void Grasp(int32 S, float Grip);
+    /** От запястья до середины кулака. */
+    FVector Hold[2];
+
+private:
+    void Arm(const FObolonRiderPose& P, int32 S, const FVector& Origin);
+    void Leg(const FObolonRiderPose& P, int32 S, const FVector& Origin);
+
+    FQuat RestBody = FQuat::Identity, RestHand[2], RestFoot[2];
+    FVector Palm[2], Along[2];
+    bool bReady = false;
+};

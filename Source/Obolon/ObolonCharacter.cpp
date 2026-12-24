@@ -530,7 +530,7 @@ void AObolonHUD::DrawHUD()
     const UObolonArsenal* A = P->Arsenal;
     const UObolonWeapon* Weapon = A->GetWeapon();
     const float CX = W / 2, CY = H / 2, T = FMath::Max(2 * S, 1.f);
-    if (Weapon && !St->IsDead() && !P->Mount->IsRiding())
+    if (Weapon && !St->IsDead() && !P->Mount->IsRiding() && !P->Mount->IsWatchingFall())
     {
         // Патроны: крупно в магазине, мельче в запасе. Ниже список оружия с цифрами.
         const bool bLowAmmo = A->GetAmmo() * 4 <= Weapon->MagazineSize;
@@ -546,7 +546,8 @@ void AObolonHUD::DrawHUD()
         const float HalfFOV = FMath::DegreesToRadians(P->Camera->FieldOfView / 2);
         const float Gap = FMath::Max(3 * S, FMath::Tan(FMath::DegreesToRadians(A->GetSpread())) / FMath::Tan(HalfFOV) * W / 2);
         const float L = 9 * S;
-        const FLinearColor Lines(1, 1, 1, (P->IsSprinting() ? 0.35f : 0.9f) * (1 - A->GetAimAlpha()));
+        const bool bBarred = A->IsFireBarred(); // по лошади стрелять нельзя: прицел тускнеет и перечёркнут
+        const FLinearColor Lines(1, 1, 1, (P->IsSprinting() || bBarred ? 0.35f : 0.9f) * (1 - A->GetAimAlpha()));
         auto Tick = [&](float X, float Y, float SizeX, float SizeY, FLinearColor C)
         {
             const float E = FMath::Max(1.f, S);
@@ -554,6 +555,12 @@ void AObolonHUD::DrawHUD()
             DrawRect(C, X, Y, SizeX, SizeY);
         };
         Tick(CX - T / 2, CY - T / 2, T, T, FLinearColor(1, 1, 1, 0.9f));
+        if (bBarred)
+        {
+            const float D = 8 * S;
+            DrawLine(CX - D, CY + D, CX + D, CY - D, FLinearColor(0, 0, 0, .6f), 5 * S);
+            DrawLine(CX - D, CY + D, CX + D, CY - D, FLinearColor(1, .22f, .12f), 3 * S);
+        }
         if (Lines.A > 0.02f)
         {
             Tick(CX - Gap - L, CY - T / 2, L, T, Lines);

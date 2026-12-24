@@ -7,13 +7,19 @@
 #include "ObolonWorldTypes.h"
 #include "ObolonScooter.generated.h"
 
+class UAudioComponent;
 class UBoxComponent;
 class UCameraComponent;
 class UObolonMountArm;
+class USoundAttenuation;
+class USoundBase;
 class UStaticMesh;
+class UStaticMeshComponent;
 
 /** Удар: составляющая скорости в преграду (см/с) и её нормаль. */
 DECLARE_MULTICAST_DELEGATE_TwoParams(FObolonScooterCrash, float, const FVector&);
+/** Толчок без падения: скорость, см/с. */
+DECLARE_MULTICAST_DELEGATE_OneParam(FObolonScooterBump, float);
 
 /**
  * Движение электросамоката без Chaos Vehicles. Сантиметры, секунды, градусы.
@@ -74,6 +80,17 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Scooter|Crash", meta=(ClampMin=0)) float ScrapeFriction = 420;
 
     FObolonScooterCrash OnCrash;
+    FObolonScooterBump OnBump;
+
+    /** Изношенный мотор: доли предела скорости и разгона. 0 — не тянет совсем. */
+    void SetPower(float Top, float Pull) { TopShare = Top; PullShare = Pull; }
+    float GetTopSpeed() const { return MaxSpeed * TopShare; }
+    /** Провал тяги на столько секунд. */
+    void Stutter(float Seconds) { Miss = Seconds; }
+    bool IsStuttering() const { return Miss > 0; }
+    /** Мотор сейчас разгоняет: газ нажат, предел ещё не набран. */
+    bool IsPulling() const { return bPull; }
+    float GetThrottle() const { return Throttle; }
 
     void SetInput(const FObolonMountInput& In)
     {
@@ -118,8 +135,20 @@ private:
     float Climb = 0, AirTime = 0, JumpWish = 0, Squat = 0;
     float Uneven = 0, Tilt = 0; // разница высот под колёсами; наклон в прыжке, только для вида
     // Climb — вертикальная скорость, JumpWish — сколько ещё ждёт нажатый прыжок.
+    float TopShare = 1, PullShare = 1, Miss = 0;
     double Front = 0, Rear = 0; // высота земли под колёсами
-    bool bWheels = false, bAir = false;
+    bool bWheels = false, bAir = false, bPull = false;
+};
+
+/** Насколько самокат побит. */
+UENUM(BlueprintType)
+enum class EObolonScooterWear : uint8
+{
+    Fine,      // целый
+    Scuffed,   // царапины, погнутый руль, дребезг
+    Sparking,  // искрит при разгоне, слабее тянет
+    Failing,   // мотор проваливается, дымит, фара мигает
+    Dead       // заглох
 };
 
 /** Электросамокат. Модель временная, из примитивов; свои модели — BodyMesh, BarMesh, WheelMesh в Blueprint-наследнике. */
@@ -151,6 +180,15 @@ public:
     /** Наклон корпуса седока на каждые 100 см/с² разгона, градусов. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon|Model") float BodyReaction = 2.4f;
 
+    /** Сколько ударов на полном ходу выдерживает: на последнем глохнет. Удары слабее изнашивают меньше. 0 — не ломается. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon|Wear", meta=(ClampMin=0, ClampMax=50)) int32 CrashesToBreak = 4;
+    /** Сколько секунд дымит, когда заглох. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon|Wear", meta=(ClampMin=0)) float SmokeTime = 40;
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon|Sound", meta=(ClampMin=0, ClampMax=4)) float MotorVolume = .5f;
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon|Sound", meta=(ClampMin=0, ClampMax=4)) float RollVolume = .55f;
+    /** Удары, искры, дребезг, сигнал включения. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon|Sound", meta=(ClampMin=0, ClampMax=4)) float NoiseVolume = .8f;
+
     virtual void Tick(float Dt) override;
     virtual void OnUsed_Implementation(AActor* User) override;
     virtual EObolonPrompt GetPrompt(const AActor* User, FText& Name) const override;
@@ -169,13 +207,50 @@ public:
     virtual void LoadCellState(const FObolonCellObjectState& State) override;
     virtual void SaveCellState(FObolonCellObjectState& State) const override;
     bool IsToppled() const { return bToppled; }
+    /** 0 — целый, 1 — заглох. */
+    UFUNCTION(BlueprintPure, Category="Obolon") float GetWear() const { return Wear; }
+    UFUNCTION(BlueprintPure, Category="Obolon") EObolonScooterWear GetWearStage() const;
+    /** Задать износ: 0 чинит полностью. */
+    UFUNCTION(BlueprintCallable, Category="Obolon") void SetWear(float Value);
+    int32 GetSoundCount() const;
+    /** Громкость мотора в этом кадре, 0 — молчит. */
+    float GetMotorLoudness() const { return Loud[0]; }
 
 protected:
     virtual void BeginPlay() override;
 
 private:
     void Crash(float Impact, const FVector& Normal);
+    void Bump(float Impact);
     void Place();
+    void Show();
+    void Light(bool bOn);
+    /** Искры, дым и провалы тяги. */
+    void Suffer(float Dt);
+    /** Мотор, качение и дребезг по скорости и газу. */
+    void Sing(float Dt);
+    void LoadSounds();
+    void Noise(const TArray<TObjectPtr<USoundBase>>& From, float Volume, float Pitch = 1);
+    FVector Motor() const;
+
     bool bToppled = false;
     float Fallen = 0; // 0 стоит, 1 лежит
+    float Wear = 0, Smoking = 0, Effort = 0, Spin = 0; // Effort — натуга мотора, Spin — фаза переднего колеса
+    float SparkDebt = 0, SmokeDebt = 0, NextMiss = 2, NextCrackle = 0;
+    float Loud[3] = {};
+    bool bLit = true, bFlew = false;
+    /** Царапины и копоть: появляются с износом. */
+    UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> Scars;
+    UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Lamp;
+    UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> StopLight;
+    UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Fender;
+    UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> FrontWheel;
+    /** Петли: мотор, качение, дребезг. */
+    UPROPERTY(Transient) TArray<TObjectPtr<UAudioComponent>> Voices;
+    UPROPERTY(Transient) TArray<TObjectPtr<USoundBase>> CrashSounds;
+    UPROPERTY(Transient) TArray<TObjectPtr<USoundBase>> SparkSounds;
+    UPROPERTY(Transient) TArray<TObjectPtr<USoundBase>> SputterSounds;
+    UPROPERTY(Transient) TArray<TObjectPtr<USoundBase>> StartSounds;
+    UPROPERTY(Transient) TArray<TObjectPtr<USoundBase>> StallSounds;
+    UPROPERTY(Transient) TObjectPtr<USoundAttenuation> Falloff;
 };

@@ -1,13 +1,21 @@
 ﻿#include "ObolonScooter.h"
 #include "Obolon.h"
 #include "ObolonCharacter.h"
+#include "ObolonExplore.h"
+#include "ObolonFx.h"
 #include "ObolonMount.h"
 #include "ObolonMountComponent.h"
+#include "ObolonRider.h"
 #include "Camera/CameraComponent.h"
+#include "Components/AudioComponent.h"
 #include "Components/BoxComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "Kismet/GameplayStatics.h"
+#include "Misc/PackageName.h"
+#include "Sound/SoundAttenuation.h"
+#include "Sound/SoundBase.h"
 
 // ---------------------------------------------------------------- Движение
 
@@ -22,9 +30,9 @@ namespace ObolonScooter
 void UObolonScooterMovementComponent::Halt()
 {
     Input = FObolonMountInput();
-    Speed = Throttle = Steer = YawRate = Pitch = Sink = Gain = HoldBack = Climb = AirTime = JumpWish = Squat = Uneven = Tilt = 0;
+    Speed = Throttle = Steer = YawRate = Pitch = Sink = Gain = HoldBack = Climb = AirTime = JumpWish = Squat = Uneven = Tilt = Miss = 0;
     Velocity = FVector::ZeroVector;
-    bWheels = bAir = false;
+    bWheels = bAir = bPull = false;
 }
 
 void UObolonScooterMovementComponent::TickComponent(float Dt, ELevelTick Type, FActorComponentTickFunction* Fn)
@@ -213,12 +221,16 @@ void UObolonScooterMovementComponent::Fly(float H, const UObolonMountSeat& Seat)
             {
                 const float Into = bHard ? float(FMath::Max(0., -(FVector(Way, 0) | N))) : 1.f, Impact = Into * FMath::Abs(Speed);
                 const FVector2D Along = (Way - FVector2D(N) * (Way | FVector2D(N))).GetSafeNormal();
-                if (bHard && Seat.GetRider() && Impact >= FallThreshold)
+                if (bHard && Seat.GetRider() && Impact >= FallThreshold * TopShare)
                 {
                     Speed = 0;
                     OnCrash.Broadcast(Impact, N); // самокат падает дальше без седока
                 }
-                else if (Into > .64f) Speed = 0;
+                else if (Into > .64f)
+                {
+                    Speed = 0;
+                    if (Seat.GetRider() && Impact > 120) OnBump.Broadcast(Impact);
+                }
                 else
                 {
                     Speed *= FMath::Sqrt(1 - Into * Into);
@@ -277,7 +289,10 @@ void UObolonScooterMovementComponent::Step(float H, const UObolonMountSeat& Seat
     if (bRider && JumpWish > 0 && !bAir) Leap(Seat);
 
     // Скорость. В воздухе остаётся той, с какой оттолкнулся.
-    const float Limit = MaxSpeed * (Input.bBoost ? 1.f : CruiseShare);
+    const float Limit = MaxSpeed * TopShare * (Input.bBoost ? 1.f : CruiseShare);
+    const bool bMotor = Gas > 0 && Miss <= 0;
+    Miss = FMath::Max(0.f, Miss - H);
+    bPull = bMotor && !bAir && !Input.bBrake && TopShare > 0 && Speed >= 0 && Speed < Limit - 1;
     if (bAir) {}
     else if (!bRider || Input.bBrake) Speed = Toward(Speed, 0, (bRider ? EmergencyDeceleration : BrakeDeceleration) * H);
     else if (Gas < 0)
@@ -285,7 +300,7 @@ void UObolonScooterMovementComponent::Step(float H, const UObolonMountSeat& Seat
         if (Speed > 0) { Speed = Toward(Speed, 0, BrakeDeceleration * H); HoldBack = 0; }
         else if ((HoldBack += H) > .35f) Speed = Toward(Speed, -ReverseSpeed, Acceleration * .5f * H); // отталкивается ногой, чтобы отъехать от стены
     }
-    else if (Gas > 0) Speed = Speed < 0 ? Toward(Speed, 0, BrakeDeceleration * H) : Speed <= Limit ? FMath::Min(Limit, Speed + Acceleration * Throttle * H) : Toward(Speed, Limit, RollingResistance * H);
+    else if (bMotor) Speed = Speed < 0 ? Toward(Speed, 0, BrakeDeceleration * H) : Speed <= Limit ? FMath::Min(Limit, Speed + Acceleration * PullShare * Throttle * H) : Toward(Speed, Limit, RollingResistance * H);
     else Speed = Toward(Speed, 0, RollingResistance * H);
     if (bRider && !bAir && FMath::Abs(Speed) > 20 && !Input.bBrake) Speed -= FMath::Sin(FMath::DegreesToRadians(Pitch)) * 980 * SlopeEffect * H;
     if (!bAir) Speed = FMath::Clamp(Speed, -ReverseSpeed, MaxSpeed);
@@ -318,13 +333,18 @@ void UObolonScooterMovementComponent::Step(float H, const UObolonMountSeat& Seat
     if (!bHard) { Speed = 0; return; }
 
     const float Into = float(FMath::Max(0., -(FVector(Way, 0) | N))), Impact = Into * FMath::Abs(Speed);
-    if (bRider && Impact >= FallThreshold)
+    if (bRider && Impact >= FallThreshold * TopShare)
     {
         Speed = 0;
         OnCrash.Broadcast(Impact, N);
         return;
     }
-    if (Into > .64f) { Speed = 0; return; } // почти в лоб
+    if (Into > .64f) // почти в лоб
+    {
+        Speed = 0;
+        if (bRider && Impact > 120) OnBump.Broadcast(Impact);
+        return;
+    }
     // Вскользь: теряет скорость в стену, доворачивает вдоль неё и скользит.
     const FVector2D Along = (Way - FVector2D(N) * (Way | FVector2D(N))).GetSafeNormal();
     Speed = Toward(Speed * FMath::Sqrt(1 - Into * Into), 0, ScrapeFriction * H);
@@ -364,8 +384,8 @@ AObolonScooterPawn::AObolonScooterPawn()
     Bar = Point(TEXT("Bar"), Model, FVector(44, 0, 16));   // ось руля
     HandL = Point(TEXT("HandL"), Bar, FVector(-12, -23, 90));
     HandR = Point(TEXT("HandR"), Bar, FVector(-12, 23, 90));
-    FootL = Point(TEXT("FootL"), Model, FVector(12, -5, 20));
-    FootR = Point(TEXT("FootR"), Model, FVector(-20, 6, 20));
+    FootL = Point(TEXT("FootL"), Model, FVector(12, -5, 18));
+    FootR = Point(TEXT("FootR"), Model, FVector(-20, 6, 18));
     Seat = CreateDefaultSubobject<UObolonMountSeat>(TEXT("Seat"));
     Seat->SetupAttachment(Model);
     Seat->SetRelativeLocation(FVector(-6, 0, 18)); // платформа
@@ -386,6 +406,7 @@ void AObolonScooterPawn::BeginPlay()
 {
     Super::BeginPlay();
     Movement->OnCrash.AddUObject(this, &AObolonScooterPawn::Crash);
+    Movement->OnBump.AddUObject(this, &AObolonScooterPawn::Bump);
     auto Mesh = [this](UStaticMesh* Asset, USceneComponent* Parent, const FVector& At)
     {
         UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this);
@@ -401,23 +422,29 @@ void AObolonScooterPawn::BeginPlay()
     else
     {
         ObolonShape::Add(this, Model, 0, FVector(-2, 0, 15), FVector(88, 17, 6), 0x2b2f36);   // платформа
-        ObolonShape::Add(this, Model, 0, FVector(-46, 0, 24), FVector(22, 9, 3), 0x2b2f36);   // заднее крыло
-        ObolonShape::Add(this, Model, 0, FVector(-55, 0, 22), FVector(3, 7, 4), 0xd0342c);    // стоп-сигнал
+        Fender = ObolonShape::Add(this, Model, 0, FVector(-46, 0, 24), FVector(22, 9, 3), 0x2b2f36);   // заднее крыло
+        StopLight = ObolonShape::Add(this, Model, 0, FVector(-55, 0, 22), FVector(3, 7, 4), 0xd0342c);    // стоп-сигнал
     }
     if (BarMesh) Mesh(BarMesh, Bar, -Bar->GetRelativeLocation());
     else
     {
         ObolonShape::Add(this, Bar, 1, FVector(-5, 0, 45), FVector(5, 5, 92), 0x39c26a, FRotator(6, 0, 0)); // стойка
         ObolonShape::Add(this, Bar, 1, FVector(-11, 0, 90), FVector(3.5, 3.5, 50), 0x23262b, FRotator(0, 0, 90));
-        ObolonShape::Add(this, Bar, 0, FVector(-4, 0, 80), FVector(6, 7, 6), 0xfff0cb);       // фара
+        Lamp = ObolonShape::Add(this, Bar, 0, FVector(-4, 0, 80), FVector(6, 7, 6), 0xfff0cb); // фара
     }
     for (double X : {-45., 45.})
     {
         USceneComponent* Parent = X > 0 ? Bar.Get() : Model.Get();
         const FVector At = X > 0 ? FVector(1, 0, -6) : FVector(X, 0, 10);
         if (WheelMesh) Mesh(WheelMesh, Parent, At);
-        else ObolonShape::Add(this, Parent, 1, At, FVector(20, 20, 5), 0x17191c, FRotator(0, 0, 90));
+        else
+        {
+            UStaticMeshComponent* Wheel = ObolonShape::Add(this, Parent, 1, At, FVector(20, 20, 5), 0x17191c, FRotator(0, 0, 90));
+            if (X > 0) FrontWheel = Wheel;
+        }
     }
+    LoadSounds();
+    SetWear(Wear); // состояние из сохранения могло прийти раньше
     Place();
 }
 
@@ -433,11 +460,12 @@ void AObolonScooterPawn::Tick(float Dt)
         // Дрожь от покрытия растёт со скоростью; силу задаёт Arm.BobIntensity.
         const float V = FMath::Abs(Movement->GetSpeed()) / Movement->MaxSpeed;
         Arm->Bob = Movement->GetSink() * .5f - Movement->GetSquat() * 6 + FMath::Sin(GetWorld()->GetTimeSeconds() * 17) * .5f * V;
-        Seat->PoseFigure(GetRiderPose());
     }
+    Suffer(Dt);
+    Sing(Dt);
     if (Movement->GetSpeed() != 0) Seat->Track(false);
     // Брошенный самокат докатывается и засыпает.
-    if (!bRider && Seat->Settle() && Movement->IsAtRest() && FMath::Abs(Fallen - (bToppled ? 1.f : 0.f)) < .01f)
+    if (!bRider && Smoking <= 0 && FMath::Max3(Loud[0], Loud[1], Loud[2]) < .01f && Seat->Settle() && Movement->IsAtRest() && FMath::Abs(Fallen - (bToppled ? 1.f : 0.f)) < .01f)
     {
         SetActorTickEnabled(false);
         Movement->SetComponentTickEnabled(false);
@@ -449,7 +477,10 @@ void AObolonScooterPawn::Place()
     const float Rest = Seat->GetRider() ? 0.f : 5.f; // подножка
     const float Roll = Movement->GetLean() + FMath::Lerp(Rest, 78.f, Fallen);
     Model->SetRelativeLocationAndRotation(FVector(0, 0, Movement->GetSink() - Seat->FootOffset + 6 * Fallen), FRotator(Movement->GetPitch(), 0, Roll));
-    Bar->SetRelativeRotation(FRotator(0, Movement->GetSteer() * 22, 0));
+    // Побитый руль стоит криво, переднее колесо виляет.
+    const float Bent = GetWearStage() == EObolonScooterWear::Fine ? 0.f : Wear;
+    Bar->SetRelativeRotation(FRotator(0, Movement->GetSteer() * 22 + Bent * 9, -Bent * 5));
+    if (FrontWheel) FrontWheel->SetRelativeRotation(FRotator(0, FMath::Sin(Spin) * Bent * 7, 90));
 }
 
 void AObolonScooterPawn::OnRiderChanged(AObolonCharacter* Rider)
@@ -459,6 +490,8 @@ void AObolonScooterPawn::OnRiderChanged(AObolonCharacter* Rider)
     Movement->SetComponentTickEnabled(true);
     Movement->SetInput(FObolonMountInput());
     Arm->Follow(Rider);
+    NextMiss = 2;
+    if (Rider) Noise(StartSounds, .5f, 1 - Wear * .12f);
 }
 
 void AObolonScooterPawn::Crash(float Impact, const FVector& Normal)
@@ -466,36 +499,238 @@ void AObolonScooterPawn::Crash(float Impact, const FVector& Normal)
     AObolonCharacter* Rider = Seat->GetRider();
     if (!Rider) return;
     bToppled = true;
-    // Перелетает через руль, но не в стену: вдоль неё и вверх.
     const FVector Forward = GetActorForwardVector(), Along = Forward - Normal * (Forward | Normal);
-    Rider->Mount->ThrowOff(Along * Impact * .6 + Normal * Impact * .15 + FVector(0, 0, 220));
+    const float Hard = FMath::Clamp(Impact / FMath::Max(1.f, Movement->GetTopSpeed() * .9f), 0.f, 1.f); // 1 — полный ход
+    Noise(CrashSounds, .6f + .4f * Hard, 1.06f - .12f * Hard);
+    if (AObolonFx* Fx = AObolonFx::Get(this)) Fx->Sparks(Bar->GetComponentLocation() + Forward * 12, Normal * 260 + FVector(0, 0, 160), 10 + FMath::RoundToInt(14 * Hard));
+    if (CrashesToBreak > 0) SetWear(Wear + Hard / CrashesToBreak);
+    if (GetWearStage() == EObolonScooterWear::Dead)
+    {
+        Smoking = SmokeTime;
+        Noise(StallSounds, 1);
+        if (AObolonPlayer* Player = Cast<AObolonPlayer>(Rider->GetController())) Player->Say(FText::FromString(TEXT("Самокат заглох: больше не поедет")));
+    }
+    // Перелетает через руль. Со стеной дальше разбирается физика тела: ударится и отскочит.
+    Rider->Mount->ThrowOff(Along * Impact * .5 + Forward * Impact * .45 + FVector(0, 0, 210), true);
+}
+
+void AObolonScooterPawn::Bump(float Impact) { Noise(CrashSounds, FMath::Clamp(Impact / 900, .12f, .5f), 1.3f); }
+
+// ---------------------------------------------------------------- Износ
+
+EObolonScooterWear AObolonScooterPawn::GetWearStage() const
+{
+    return Wear >= 1 ? EObolonScooterWear::Dead : Wear >= .7f ? EObolonScooterWear::Failing : Wear >= .38f ? EObolonScooterWear::Sparking : Wear >= .15f ? EObolonScooterWear::Scuffed : EObolonScooterWear::Fine;
+}
+
+void AObolonScooterPawn::SetWear(float Value)
+{
+    Wear = Value > .97f ? 1.f : FMath::Max(0.f, Value);
+    const EObolonScooterWear Stage = GetWearStage();
+    const bool bDead = Stage == EObolonScooterWear::Dead;
+    const float Tired = FMath::GetRangePct(.38f, 1.f, FMath::Clamp(Wear, .38f, 1.f));
+    Movement->SetPower(bDead ? 0.f : 1 - .3f * Tired, bDead ? 0.f : 1 - .35f * Tired);
+    Seat->bUsable = !bDead;
+    if (!bDead) Smoking = 0;
+    if (HasActorBegunPlay() || IsActorBeginningPlay()) Show();
+}
+
+void AObolonScooterPawn::Show()
+{
+    for (UStaticMeshComponent* C : Scars) if (C) C->DestroyComponent();
+    Scars.Reset();
+    const EObolonScooterWear Stage = GetWearStage();
+    auto Scar = [&](EObolonScooterWear From, bool bBar, int32 Type, const FVector& At, const FVector& Size, uint32 RGB, const FRotator& Turn)
+    {
+        if (Stage < From || (bBar ? BarMesh : BodyMesh)) return; // у своих моделей другая форма
+        Scars.Add(ObolonShape::Add(this, bBar ? Bar.Get() : Model.Get(), Type, At, Size, RGB, Turn));
+    };
+    // Содранная краска.
+    Scar(EObolonScooterWear::Scuffed, false, 0, FVector(14, 8.6, 16), FVector(30, .5, 1.4), 0xa7adb3, FRotator(4, 0, 0));
+    Scar(EObolonScooterWear::Scuffed, false, 0, FVector(-8, -8.6, 14.5), FVector(24, .5, 1.2), 0xa7adb3, FRotator(-5, 0, 0));
+    Scar(EObolonScooterWear::Scuffed, true, 1, FVector(-3.4, 0, 30), FVector(5.5, 5.5, 5), 0x8d9298, FRotator(6, 0, 0));
+    // Смятая кромка и вылезший провод.
+    Scar(EObolonScooterWear::Sparking, false, 0, FVector(41, 0, 18.4), FVector(5, 15, 1.6), 0x7b8086, FRotator(-14, 5, 0));
+    Scar(EObolonScooterWear::Sparking, true, 1, FVector(-6.6, 0, 60), FVector(5.5, 5.5, 9), 0x8d9298, FRotator(6, 0, 0));
+    Scar(EObolonScooterWear::Sparking, false, 1, FVector(-34, 7.5, 21), FVector(1.1, 1.1, 15), 0xe0862a, FRotator(58, 20, 0));
+    // Копоть у мотора.
+    Scar(EObolonScooterWear::Failing, false, 0, FVector(-35, 0, 18.1), FVector(20, 17.3, .5), 0x0e0d0c, FRotator::ZeroRotator);
+    Scar(EObolonScooterWear::Failing, false, 0, FVector(-46, 0, 25.6), FVector(18, 9.3, .6), 0x0e0d0c, FRotator(14, 0, 0));
+    Scar(EObolonScooterWear::Failing, true, 1, FVector(-1.5, 0, 12), FVector(5.6, 5.6, 16), 0x17150f, FRotator(6, 0, 0));
+    if (Fender) Fender->SetRelativeRotation(FRotator(Stage >= EObolonScooterWear::Sparking ? 14 : 0, 0, 0)); // повисло
+    if (AObolonCity* City = AObolonCity::Get(this); City && StopLight) StopLight->SetMaterial(0, City->Tint(Stage == EObolonScooterWear::Dead ? 0x3d1512 : 0xd0342c));
+    bLit = Stage == EObolonScooterWear::Dead;
+    Light(!bLit);
+}
+
+void AObolonScooterPawn::Light(bool bOn)
+{
+    if (bOn == bLit) return;
+    bLit = bOn;
+    if (AObolonCity* City = AObolonCity::Get(this); City && Lamp) Lamp->SetMaterial(0, City->Tint(bOn ? 0xfff0cb : 0x3b3a36));
+}
+
+FVector AObolonScooterPawn::Motor() const { return Model->GetComponentTransform().TransformPosition(FVector(-45, 0, 12)); } // мотор в заднем колесе
+
+void AObolonScooterPawn::Suffer(float Dt)
+{
+    const EObolonScooterWear Stage = GetWearStage();
+    Spin = FMath::Fmod(Spin + Movement->GetSpeed() * Dt / 10, 2 * PI);
+    Smoking = FMath::Max(0.f, Smoking - Dt);
+    if (Stage < EObolonScooterWear::Sparking) return;
+    AObolonFx* Fx = AObolonFx::Get(this);
+    if (!Fx) return;
+    const bool bRider = Seat->GetRider() != nullptr, bAlive = Stage != EObolonScooterWear::Dead;
+    const float V = FMath::Abs(Movement->GetSpeed()) / Movement->MaxSpeed;
+    const FVector Back = -GetActorForwardVector();
+
+    // Искры, пока набирает скорость; побитый сильнее искрит гуще.
+    if (bAlive && Movement->IsPulling()) SparkDebt += Dt * FMath::Lerp(28.f, 75.f, Wear) * FMath::FRandRange(0.f, 2.f);
+    if (const int32 N = FMath::Min(FMath::FloorToInt(SparkDebt), 8); N > 0)
+    {
+        SparkDebt = 0;
+        Fx->Sparks(Motor(), Back * (160 + 240 * V) + FVector(0, 0, 150) + Movement->Velocity * .35, N);
+        if (NextCrackle <= 0)
+        {
+            Noise(SparkSounds, .55f, 1);
+            NextCrackle = FMath::FRandRange(.12f, .45f);
+        }
+    }
+    NextCrackle -= Dt;
+
+    // Мотор проваливается: рывок, хлопок, клуб дыма.
+    if (Stage == EObolonScooterWear::Failing)
+    {
+        if (bRider && Movement->GetThrottle() > .5f && V > .15f && (NextMiss -= Dt) <= 0)
+        {
+            NextMiss = FMath::FRandRange(1.8f, 4.5f);
+            Movement->Stutter(FMath::FRandRange(.22f, .45f));
+            Noise(SputterSounds, .9f, FMath::FRandRange(.9f, 1.1f));
+            Fx->Sparks(Motor(), Back * 260 + FVector(0, 0, 220), 14);
+            for (int32 I = 0; I < 4; ++I) Fx->Smoke(Motor(), Back * 40, 11);
+        }
+        Light(!bRider || (!Movement->IsStuttering() && FMath::PerlinNoise1D(GetWorld()->GetTimeSeconds() * 7) > -.22f));
+    }
+    const float Rate = Smoking > 0 ? 3 + 11 * Smoking / FMath::Max(1.f, SmokeTime) : bAlive && bRider && Stage == EObolonScooterWear::Failing ? 5 + 5 * V : 0.f;
+    for (SmokeDebt = FMath::Min(SmokeDebt + Rate * Dt, 3.f); SmokeDebt >= 1; --SmokeDebt) Fx->Smoke(Motor(), Back * 25, bAlive ? 8 : 12);
+}
+
+// ---------------------------------------------------------------- Звук
+
+void AObolonScooterPawn::LoadSounds()
+{
+    // Синтез — Tools/Mounts/scooter_sounds.py, импорт — UE_Scooter.py при запуске редактора: до этого звуков может не быть.
+    auto Load = [](const FString& Name) -> USoundBase*
+    {
+        const FString Asset = TEXT("S_Scooter_") + Name, Package = TEXT("/Game/Obolon/Mounts/Scooter/") + Asset;
+        return FPackageName::DoesPackageExist(Package) ? LoadObject<USoundBase>(nullptr, *(Package + TEXT(".") + Asset)) : nullptr;
+    };
+    auto Several = [&Load](TArray<TObjectPtr<USoundBase>>& To, const TCHAR* Name, int32 Count)
+    {
+        for (int32 I = 1; I <= Count; ++I) if (USoundBase* S = Load(Count > 1 ? FString::Printf(TEXT("%s%d"), Name, I) : FString(Name))) To.Add(S);
+    };
+    Several(CrashSounds, TEXT("Crash"), 3);
+    Several(SparkSounds, TEXT("Spark"), 4);
+    Several(SputterSounds, TEXT("Sputter"), 2);
+    Several(StartSounds, TEXT("Start"), 1);
+    Several(StallSounds, TEXT("Stall"), 1);
+    Falloff = NewObject<USoundAttenuation>(this);
+    Falloff->Attenuation.AttenuationShapeExtents = FVector(450, 0, 0); // камера всадника внутри
+    Falloff->Attenuation.FalloffDistance = 3500;
+    for (const TCHAR* Name : {TEXT("Motor"), TEXT("Roll"), TEXT("Rattle")})
+    {
+        UAudioComponent* C = nullptr;
+        if (USoundBase* S = Load(Name))
+        {
+            C = NewObject<UAudioComponent>(this);
+            C->SetupAttachment(Model);
+            C->bAutoActivate = false;
+            C->SetSound(S);
+            C->AttenuationSettings = Falloff;
+            C->RegisterComponent();
+        }
+        Voices.Add(C);
+    }
+}
+
+int32 AObolonScooterPawn::GetSoundCount() const
+{
+    int32 N = CrashSounds.Num() + SparkSounds.Num() + SputterSounds.Num() + StartSounds.Num() + StallSounds.Num();
+    for (const UAudioComponent* C : Voices) N += C != nullptr;
+    return N;
+}
+
+void AObolonScooterPawn::Noise(const TArray<TObjectPtr<USoundBase>>& From, float Volume, float Pitch)
+{
+    if (From.Num()) UGameplayStatics::PlaySoundAtLocation(this, From[FMath::RandRange(0, From.Num() - 1)], Motor(), Volume * NoiseVolume, Pitch * FMath::FRandRange(.96f, 1.04f), 0, Falloff);
+}
+
+void AObolonScooterPawn::Sing(float Dt)
+{
+    const bool bRider = Seat->GetRider() != nullptr, bAir = Movement->IsAirborne(), bAlive = GetWearStage() != EObolonScooterWear::Dead;
+    const float V = FMath::Min(1.f, FMath::Abs(Movement->GetSpeed()) / Movement->MaxSpeed), T = float(FMath::Fmod(GetWorld()->GetTimeSeconds(), 1000.));
+    // Под нагрузкой мотор гудит громче и чуть выше, накатом едва слышен.
+    Effort = FMath::FInterpTo(Effort, Movement->IsPulling() ? 1.f : Movement->GetThrottle() > .3f ? .5f : .12f, Dt, 6);
+    const float Drive = bRider && bAlive && !Movement->IsStuttering() ? Effort * FMath::Min(1.f, V * 3 + Movement->GetThrottle() * .35f) : 0.f;
+    const float Shake = GetWearStage() == EObolonScooterWear::Fine ? 0.f : Wear;
+    const float Want[] = {Drive * MotorVolume, bAir ? 0.f : FMath::Min(1.f, V * 1.4f) * RollVolume, Shake * V * (bAir ? .3f : 1.f) * NoiseVolume};
+    const float Pitch[] = {.5f + 1.05f * V + .1f * Effort + Shake * (.05f * FMath::Sin(T * 23) + .1f * FMath::PerlinNoise1D(T * 9)), .7f + .5f * V, .75f + .4f * V};
+    for (int32 I = 0; I < 3; ++I)
+    {
+        Loud[I] = FMath::FInterpTo(Loud[I], Want[I], Dt, I == 0 && Want[I] < Loud[I] ? 18 : 10);
+        UAudioComponent* C = Voices.IsValidIndex(I) ? Voices[I].Get() : nullptr;
+        if (!C) continue;
+        if (Loud[I] > .01f)
+        {
+            C->SetVolumeMultiplier(Loud[I]);
+            C->SetPitchMultiplier(FMath::Max(.2f, Pitch[I]));
+            if (!C->IsPlaying()) C->Play(FMath::FRandRange(0.f, 1.5f));
+        }
+        else if (C->IsPlaying()) C->Stop();
+    }
+    if (bFlew && !bAir) Noise(CrashSounds, .1f + .22f * Movement->GetSquat(), 1.45f); // приземлился
+    bFlew = bAir;
 }
 
 void AObolonScooterPawn::OnUsed_Implementation(AActor* User)
 {
-    if (AObolonCharacter* Who = Cast<AObolonCharacter>(User)) Who->Mount->TryMount(this);
+    AObolonCharacter* Who = Cast<AObolonCharacter>(User);
+    if (!Who) return;
+    AObolonPlayer* Player = Cast<AObolonPlayer>(Who->GetController());
+    if (GetWearStage() == EObolonScooterWear::Dead && Player) Player->Say(FText::FromString(TEXT("Самокат заглох: больше не поедет")));
+    else Who->Mount->TryMount(this);
 }
 
-EObolonPrompt AObolonScooterPawn::GetPrompt(const AActor*, FText& Name) const { return Seat->GetPrompt(Name); }
+EObolonPrompt AObolonScooterPawn::GetPrompt(const AActor*, FText& Name) const
+{
+    const EObolonPrompt What = Seat->GetPrompt(Name);
+    if (GetWearStage() != EObolonScooterWear::Dead) return What;
+    Name = FText::Format(FText::FromString(TEXT("{0}: заглох")), Name);
+    return EObolonPrompt::None; // только название, без «[E]»
+}
 
 FText AObolonScooterPawn::GetMountStatus() const
 {
-    return FText::FromString(FString::Printf(TEXT("%.0f км/ч"), FMath::Abs(Movement->GetSpeed()) * .036f));
+    static const TCHAR* How[] = {TEXT(""), TEXT(", потрёпан"), TEXT(", искрит"), TEXT(", мотор сбоит"), TEXT(", заглох")};
+    return FText::FromString(FString::Printf(TEXT("%.0f км/ч%s"), FMath::Abs(Movement->GetSpeed()) * .036f, How[int32(GetWearStage())]));
 }
 
 FObolonRiderPose AObolonScooterPawn::GetRiderPose() const
 {
-    FObolonRiderPose P;
-    P.HandLeft = HandL->GetComponentLocation();
-    P.HandRight = HandR->GetComponentLocation();
-    P.FootLeft = FootL->GetComponentLocation();
-    P.FootRight = FootR->GetComponentLocation();
-    // Разгон отклоняет корпус вперёд, торможение — назад; в поворот тело ложится сильнее самоката.
-    const float Push = FMath::Clamp(Movement->GetAcceleration1D() / 100 * BodyReaction, -14.f, 14.f);
-    P.Body = FRotator(-6 - Push, GetActorRotation().Yaw, Movement->GetLean() * 1.25f);
-    // Приземление принимает на колени.
-    P.Hips = Seat->GetComponentTransform().TransformPosition(FVector(-4 - Push * .5f - 6 * Movement->GetSquat(), 0, 88 - FMath::Abs(Push) * .5f - 16 * Movement->GetSquat()));
-    return P;
+    ObolonRider::FScooter S;
+    S.Board = FTransform(Model->GetComponentQuat(), Model->GetComponentLocation());
+    S.Grip[0] = HandL->GetComponentLocation();
+    S.Grip[1] = HandR->GetComponentLocation();
+    S.Foot[0] = FootL->GetComponentLocation();
+    S.Foot[1] = FootR->GetComponentLocation();
+    S.Share = FMath::Min(1.f, FMath::Abs(Movement->GetSpeed()) / Movement->MaxSpeed);
+    S.Push = Movement->GetAcceleration1D() / 100 * BodyReaction;
+    S.Lean = Movement->GetLean();
+    S.Squat = Movement->GetSquat();
+    S.Steer = Movement->GetSteer();
+    S.Shake = S.Share * (.35f + Wear);
+    S.Time = float(FMath::Fmod(GetWorld()->GetTimeSeconds(), 3600.));
+    return ObolonRider::OnScooter(S);
 }
 
 void AObolonScooterPawn::Setup(const FObolonCellObject& Object) { Seat->SetObjectId(Object.ObjectId); }
@@ -505,6 +740,7 @@ void AObolonScooterPawn::SaveCellState(FObolonCellObjectState& State) const
     FObolonMountSaveState Own;
     Own.Kind = GetKind();
     Own.bToppled = bToppled;
+    Own.Wear = Wear;
     Seat->Save(State, Own);
 }
 
@@ -515,5 +751,7 @@ void AObolonScooterPawn::LoadCellState(const FObolonCellObjectState& State)
     Seat->Load(State, Own);
     bToppled = Own.bToppled;
     Fallen = bToppled ? 1 : 0;
+    SetWear(Own.Wear);
+    Smoking = 0;
     Movement->SetComponentTickEnabled(true);
 }

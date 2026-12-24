@@ -41,6 +41,13 @@ struct OBOLON_API FObolonHorseMotionProxy : public FAnimInstanceProxy
 
     TArray<FObolonClipShare> Parts;
     float Neck = 0; // поворот шеи, градусы, вправо плюс
+    /** Падение: повороты костей FObolonHorseBody::Bones() и место таза в осях модели, поверх клипов. */
+    TArray<FQuat> LimpTurns;
+    FVector LimpPelvis = FVector::ZeroVector;
+    float LimpShare = 0;
+private:
+    void TurnNeck(FPoseContext& Output) const;
+    void GoLimp(FPoseContext& Output) const;
 };
 
 /**
@@ -52,7 +59,7 @@ class OBOLON_API UObolonHorseMotion : public UObolonHorseAnimInstance
 {
     GENERATED_BODY()
 public:
-    enum EClip { Walk, Trot, Canter, Gallop, Trample, Idle, Rest, Jump, Count };
+    enum EClip { Walk, Trot, Canter, Gallop, Trample, Idle, Rest, Jump, CrashR, CrashL, Count };
     virtual void NativeInitializeAnimation() override;
     virtual void NativeUpdateAnimation(float Dt) override;
     /** Сколько клипов найдено из Count. */
@@ -65,6 +72,8 @@ private:
     UPROPERTY(Transient) TArray<TObjectPtr<UAnimSequence>> Clips;
     float Move = 0, Turn = 0, Relax = 0, Neck = 0;             // доли: идёт, переступает, отдыхает; поворот шеи
     float Air = 0, Leap = 0, Gaits[4] = {1, 0, 0, 0};          // переход в прыжок и обратно, кадр прыжка, доли аллюров
+    float Crash = 0, CrashTime = 0;                            // доля падения и его секунда
+    bool bCrashLeft = false;
     float TurnTime = 0, IdleTime = 0, RestTime = -1, Wait = 8; // секунды; RestTime меньше нуля — не отдыхает
 };
 

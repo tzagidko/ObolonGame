@@ -45,8 +45,8 @@ struct OBOLON_API FObolonMountSetup
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Obolon") FVector Offset = FVector(0, 0, 90);
     /** Дальше этого от седла сесть нельзя, см. */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Obolon") float Reach = 280;
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Obolon", meta=(ClampMin=0)) float MountTime = .4f;
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Obolon", meta=(ClampMin=0)) float DismountTime = .35f;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Obolon", meta=(ClampMin=0)) float MountTime = .55f;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Obolon", meta=(ClampMin=0)) float DismountTime = .5f;
     /** true — камера транспорта над плечом, false — вид из глаз персонажа. */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Obolon") bool bOwnCamera = true;
     /** Наклон взгляда, к которому камера возвращается сама. */
@@ -82,6 +82,31 @@ struct OBOLON_API FObolonRiderPose
     UPROPERTY(BlueprintReadOnly, Category="Obolon") FVector FootRight = FVector::ZeroVector;
     /** Поворот корпуса в мире: курс транспорта, наклон в повороте (Roll), реакция на разгон и торможение (Pitch). */
     UPROPERTY(BlueprintReadOnly, Category="Obolon") FRotator Body = FRotator::ZeroRotator;
+    UPROPERTY(BlueprintReadOnly, Category="Obolon") FRotator Head = FRotator::ZeroRotator;
+    /** Кисти: X — от запястья к костяшкам, Z — к большому пальцу. Hand* выше — середина того, что в кулаке. */
+    UPROPERTY(BlueprintReadOnly, Category="Obolon") FRotator HandTurnLeft = FRotator::ZeroRotator;
+    UPROPERTY(BlueprintReadOnly, Category="Obolon") FRotator HandTurnRight = FRotator::ZeroRotator;
+    /** Ступни: X — к носку, Z — вверх от подошвы. Foot* выше — опора под подушечкой ступни. */
+    UPROPERTY(BlueprintReadOnly, Category="Obolon") FRotator FootTurnLeft = FRotator::ZeroRotator;
+    UPROPERTY(BlueprintReadOnly, Category="Obolon") FRotator FootTurnRight = FRotator::ZeroRotator;
+    /** Изгиб спины вперёд, градусов: сверх наклона Body, который относится к середине спины. */
+    UPROPERTY(BlueprintReadOnly, Category="Obolon") float Curl = 0;
+    /** Пальцы: 0 — раскрыты, 1 — кулак. */
+    UPROPERTY(BlueprintReadOnly, Category="Obolon") float Grip = 0;
+    /** Насколько колени и локти смотрят в стороны. */
+    UPROPERTY(BlueprintReadOnly, Category="Obolon") float Knees = .15f;
+    UPROPERTY(BlueprintReadOnly, Category="Obolon") float Elbows = .5f;
+    UPROPERTY(BlueprintReadOnly, Category="Obolon") float Blink = 0;
+
+    // 0 — левая сторона, 1 — правая.
+    FVector& Hand(int32 S) { return S ? HandRight : HandLeft; }
+    FVector& Foot(int32 S) { return S ? FootRight : FootLeft; }
+    FRotator& HandTurn(int32 S) { return S ? HandTurnRight : HandTurnLeft; }
+    FRotator& FootTurn(int32 S) { return S ? FootTurnRight : FootTurnLeft; }
+    const FVector& Hand(int32 S) const { return S ? HandRight : HandLeft; }
+    const FVector& Foot(int32 S) const { return S ? FootRight : FootLeft; }
+    const FRotator& HandTurn(int32 S) const { return S ? HandTurnRight : HandTurnLeft; }
+    const FRotator& FootTurn(int32 S) const { return S ? FootTurnRight : FootTurnLeft; }
 };
 
 UINTERFACE(meta=(CannotImplementInterfaceInBlueprint))
@@ -101,6 +126,8 @@ public:
     virtual float GetMountSpeed() const = 0;
     /** В прыжке или падении: ни сесть, ни сойти. */
     virtual bool IsMountAirborne() const { return false; }
+    /** Лежит после падения: сесть нельзя, пока не встанет. */
+    virtual bool IsMountDown() const { return false; }
     /** Каждый кадр, пока игрок в седле. */
     virtual void DriveMount(const FObolonMountInput& Input) = 0;
     /** Мгновенная остановка: телепорт, загрузка сохранения. */

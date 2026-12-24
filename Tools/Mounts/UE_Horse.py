@@ -12,7 +12,7 @@ import unreal as u
 ROOT = os.path.abspath(u.Paths.convert_relative_path_to_full(u.Paths.project_dir()))
 SRC = os.path.join(ROOT, 'SourceArt', 'Mounts', 'Horse')
 DIR = '/Game/Obolon/Mounts/Horse'
-CLIPS = ['Walk', 'Trot', 'Canter', 'Gallop', 'Trample', 'Idle', 'Rest', 'Jump']
+CLIPS = ['Walk', 'Trot', 'Canter', 'Gallop', 'Trample', 'Idle', 'Rest', 'Jump', 'CrashR', 'CrashL']
 TAG = 'ObolonSource'
 E = u.EditorAssetLibrary
 M = u.MaterialEditingLibrary
@@ -96,6 +96,8 @@ def check(mesh, clips):
         s = P.get_bone_pose(P.get_reference_pose(mesh.get_editor_property('skeleton')), 'Saddle', W)
         at, fwd, up = s.translation, s.rotation.get_axis_x(), s.rotation.get_axis_z()
         u.log(LOG + 'saddle at (%.1f %.1f %.1f), forward (%.2f %.2f %.2f), up (%.2f %.2f %.2f)' % (at.x, at.y, at.z, fwd.x, fwd.y, fwd.z, up.x, up.y, up.z))
+        ref = P.get_reference_pose(mesh.get_editor_property('skeleton'))
+        if any(P.get_bone_pose(ref, b, W).translation.length() < 100 for b in ('BitL', 'BitR')): bad.append('bit bones')
         if abs(at.x + 15) > 2 or abs(at.z - 160) > 2 or fwd.x > -.99 or up.z < .99: bad.append('saddle axes')
         o = u.AnimPoseEvaluationOptions()
         for name, a in clips.items():
@@ -104,7 +106,7 @@ def check(mesh, clips):
                 pose = P.get_anim_pose_at_time(a, t * i / 8.01, o)
                 low = min([low] + [P.get_bone_pose(pose, 'Hoof_%s_%s' % (x, y), W).translation.z for x in ('Front', 'Back') for y in 'LR'])
             u.log(LOG + '%s %.2f s, lowest hoof joint %.1f cm' % (name, t, low))
-            if not 3 < low < 25: bad.append(name + ' hooves')
+            if not (1 if 'Crash' in name else 3) < low < 25: bad.append(name + ' hooves')
     except Exception as e: u.log_warning(LOG + 'pose check skipped: %s' % e)
     return bad
 

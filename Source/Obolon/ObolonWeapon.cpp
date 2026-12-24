@@ -2,6 +2,7 @@
 #include "ObolonExplore.h"
 #include "ObolonFx.h"
 #include "ObolonInteract.h"
+#include "ObolonMountable.h"
 #include "ObolonStats.h"
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -95,10 +96,30 @@ void UObolonArsenal::StartFire()
     Fire();
 }
 
+namespace
+{
+    bool IsHorse(const AActor* A)
+    {
+        const IObolonMountable* M = Cast<IObolonMountable>(A);
+        return M && M->GetKind() == EObolonMountKind::Horse;
+    }
+}
+
+bool UObolonArsenal::IsFireBarred() const
+{
+    const UObolonWeapon* W = GetWeapon();
+    const APawn* Pawn = GetOwner<APawn>();
+    if (!W || !Pawn) return false;
+    FHitResult Hit;
+    const FVector From = Pawn->GetPawnViewLocation();
+    return GetWorld()->LineTraceSingleByChannel(Hit, From, From + Pawn->GetControlRotation().Vector() * W->Range, ECC_Visibility, FCollisionQueryParams(TEXT("ObolonFireBar"), true, Pawn)) && IsHorse(Hit.GetActor());
+}
+
 void UObolonArsenal::Fire()
 {
     const UObolonWeapon* W = GetWeapon();
     if (!W || EquipLeft > 0 || ReloadLeft > 0) return;
+    if (IsFireBarred()) return; // очередь продолжится, когда прицел уйдёт с лошади
     if (GetAmmo() > 0) { Shoot(); return; }
     if (Reload()) return;
     Play(W->EmptySound);
@@ -129,7 +150,7 @@ void UObolonArsenal::Shoot()
         FCollisionQueryParams Q(TEXT("ObolonShot"), true, Pawn);
         const bool bBlocked = GetWorld()->LineTraceSingleByChannel(Hit, From, From + Dir * W->Range, ECC_Visibility, Q);
         Fx->Tracer(Muzzle, bBlocked ? Hit.ImpactPoint : From + Dir * W->Range, W->TracerColor);
-        if (!bBlocked || !Hit.GetActor()) continue;
+        if (!bBlocked || !Hit.GetActor() || IsHorse(Hit.GetActor())) continue; // дробь по краю разброса лошадь не трогает
 
         const UObolonStats* Target = Hit.GetActor()->FindComponentByClass<UObolonStats>();
         const bool bAlive = Target && !Target->IsDead();

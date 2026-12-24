@@ -6,6 +6,7 @@
 #include "ObolonMountable.h"
 #include "ObolonMountComponent.generated.h"
 
+class UObolonRiderFigure;
 class APlayerController;
 class UEnhancedInputComponent;
 class UInputMappingContext;
@@ -32,6 +33,8 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon") float LookReturn = 1.5f;
     /** Сколько лежит после падения, прежде чем управление вернётся, секунд. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon", meta=(ClampMin=0)) float RecoverTime = .7f;
+    /** То же, когда падение видно со стороны: сколько встаёт, когда тело уже улеглось. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon", meta=(ClampMin=0.5)) float WatchedRecoverTime = 1.8f;
     /** Для анимаций, звука и интерфейса. */
     UPROPERTY(BlueprintAssignable, Category="Obolon") FObolonMountStateChanged OnStateChanged;
 
@@ -51,10 +54,14 @@ public:
     UFUNCTION(BlueprintCallable, Category="Obolon") bool TryDismount();
     /** Сразу в седло, без подхода и проверки расстояния: восстановление сохранения, сделанного в поездке. */
     bool Restore(AActor* Target);
-    /** Сбрасывает седока с этой скоростью, см/с. */
-    UFUNCTION(BlueprintCallable, Category="Obolon") void ThrowOff(FVector Velocity);
+    /** Сбрасывает седока с этой скоростью, см/с. bWatch — камера остаётся у транспорта и показывает падение со стороны. */
+    UFUNCTION(BlueprintCallable, Category="Obolon") void ThrowOff(FVector Velocity, bool bWatch = false);
+    /** Падение видно со стороны: оружие и прицел не рисуются. */
+    bool IsWatchingFall() const { return bWatching; }
     /** Сразу прекращает поездку в любом состоянии: смерть, телепорт, загрузка игры. */
     UFUNCTION(BlueprintCallable, Category="Obolon") void Abort();
+    /** Поза тела всадника в этом кадре: посадка, езда, высадка, падение со стороны. false — показывать нечего. */
+    bool GetFigurePose(FObolonRiderPose& P) const;
     /** Середина капсулы на свободном месте рядом с транспортом. */
     bool FindDismountSpot(FVector& Centre) const;
 
@@ -85,12 +92,20 @@ private:
     void StandAt(const FVector& Centre);
     void Land();
     /** Отпускает транспорт и роняет персонажа с того места, где он сидел. */
-    void Fall(const FVector& Velocity);
+    void Fall(const FVector& Velocity, bool bWatch = false);
+    /** Кадр падения со стороны: поза летящего, лежащего и встающего всадника и камера за ним. */
+    void Watch(float Dt);
+    /** Тело улеглось: ищет рядом место, где можно стоять, и начинает вставать. */
+    void RiseUp();
+    void StopWatch(float Blend);
     void Scan();
     void Follow(float Dt);
     bool CheckSpot(const FVector& Base, const FVector& P, FVector& Centre) const;
     bool IsFree(const FVector& Centre, const AActor* Ignore) const;
     FCollisionShape Body() const;
+    FObolonRiderPose Tumble() const;
+    /** Тело того, чьё падение видно. */
+    UObolonRiderFigure* Fallen() const;
     UFUNCTION() void OnRideEnded(AActor* Actor, EEndPlayReason::Type Reason);
 
     void OnDrive(const FInputActionValue& Value);
@@ -117,5 +132,12 @@ private:
     FTransform From;   // начало движения к седлу (от седла) или к земле (в мире)
     FVector Exit = FVector::ZeroVector;
     float Clock = 0, Down = 0, ScanLeft = 0, LastYaw = 0, SinceLook = 0;
-    bool bHadCollision = true, bHadYaw = true, bWasHidden = false, bLooking = false;
+    bool bHadCollision = true, bHadYaw = true, bWasHidden = false, bLooking = false, bWatching = false;
+    /** Транспорт, чья камера показывает падение, и куда летит всадник. */
+    TWeakObjectPtr<AActor> Watched;
+    float FallYaw = 0;
+    FObolonRiderPose Beside, Thrown; // стоял рядом перед посадкой; в какой позе вылетел
+    FVector ThrownAt = FVector::ZeroVector;
+    /** Падением управляет физика тела; потом встаёт с груди или со спины. */
+    bool bLimp = false, bProne = true;
 };
