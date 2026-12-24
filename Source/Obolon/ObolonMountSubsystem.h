@@ -17,6 +17,9 @@ struct OBOLON_API FObolonMountSpot
     UPROPERTY(Config) double X = 0;
     UPROPERTY(Config) double Y = 0;
     UPROPERTY(Config) float Yaw = 0;
+    /** Стоит с начала игры на парковке или у коновязи (ID из Content/Obolon/Runtime/Stands.json) на этом месте. X, Y, Yaw — если такой стойки нет. */
+    UPROPERTY(Config) FName Stand;
+    UPROPERTY(Config) int32 Slot = 0;
 };
 
 /**
@@ -36,7 +39,12 @@ public:
 
     virtual void OnWorldBeginPlay(UWorld& InWorld) override;
     /** Ставит транспорт в городе. false, если такой ID уже есть или точка вне города. */
-    bool Put(FName Id, UClass* Class, FVector2D Metres, float Yaw);
+    bool Put(FName Id, UClass* Class, FVector2D Metres, float Yaw, FName Stand = NAME_None, int32 Slot = 0);
+    /** Кто записан за местом Slot стойки Stand: живой транспорт отвечает сам, за выгруженный отвечает его запись. Except — кроме этого. */
+    FName FindAt(FName Stand, int32 Slot, FName Except = NAME_None) const;
+    /** Коновязи и парковки: Content/Obolon/Runtime/Stands.json. */
+    int32 PlaceStands();
+    static const FName StandCategory;
     /** После загрузки: транспорт из сохранения, которого нет в списке мест. */
     void Restore(const TArray<FObolonCellObjectState>& Saved);
 

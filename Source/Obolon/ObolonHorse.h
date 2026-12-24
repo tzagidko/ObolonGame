@@ -133,6 +133,10 @@ public:
     virtual void Tick(float Dt) override;
     virtual void OnUsed_Implementation(AActor* User) override;
     virtual void GetInteractionData(const AActor* User, FObolonInteractionData& Data) const override;
+    /** «Отвязать лошадь» на второй клавише. */
+    virtual void InteractAlternate(AActor* User) override;
+    /** Кольцо недоуздка: конец верёвки. Идёт за головой в любой анимации. */
+    FVector GetHalterRing() const;
 
     virtual UObolonMountSeat* GetSeat() const override { return Seat; }
     virtual EObolonMountKind GetKind() const override { return EObolonMountKind::Horse; }
@@ -163,6 +167,11 @@ private:
     void UpdateGait();
     void Pose(float Dt);
     void Wake(bool bOn);
+    /** Кадр, когда лошадь ведут к коновязи или она переступает у неё. */
+    void Walked(float Dt);
+    /** На привязи время от времени переступает. */
+    void Shuffle();
+    void ShowHalter(bool bOn);
     void LoadSounds();
     /** Удар копыта: мягкий на шаге, звонкий на рыси и галопе. */
     void Hoof(bool bHard, float Volume);
@@ -187,6 +196,8 @@ private:
 
     UPROPERTY(Transient) TArray<TObjectPtr<USceneComponent>> Legs;
     UPROPERTY(Transient) TObjectPtr<USceneComponent> Neck;
+    UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Halter;
+    FTimerHandle ShuffleTimer;
     FObolonHorseAnim Anim;
     FObolonMountInput Input;
     EObolonHorseGait Wanted = EObolonHorseGait::Idle;

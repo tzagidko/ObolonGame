@@ -5,7 +5,7 @@ Result: SourceArt/Env/Meshes/<Category>/<name>.fbx and Tools/Env/meshes.json (si
 import subprocess, sys, tempfile, time
 from concurrent.futures import ThreadPoolExecutor
 from kit import *
-if __name__ == '__main__': import m_station, m_street, m_things, m_plants, m_landmarks   # Tools/Interiors/meshes.py brings its own models
+if __name__ == '__main__': import m_station, m_street, m_things, m_plants, m_landmarks, m_stage4   # Tools/Interiors/meshes.py brings its own models
 ROOT = HERE.parents[1]
 OUT = ROOT / 'SourceArt' / 'Env' / 'Meshes'
 BLENDER = r'C:\Program Files\Blender Foundation\Blender 5.0\blender.exe'

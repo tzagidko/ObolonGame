@@ -21,6 +21,9 @@ def main():
         L.surface = m['surface']; L.only = cells
         surfaces.stand(L)
         L.ways = STRtree([p.buffer(.45, cap_style='flat') for t, g in C if t['group'] == 'path' and not t['outside'] and not t['tunnel'] for p in (g.geoms if hasattr(g, 'geoms') else [g]) if p.geom_type == 'LineString'])
+        if not q.only: import embankment; say('embankment', embankment.build(L, C))
+        if not q.only: import parking; say('parking', parking.build(L, C))
+        if not q.only: import riverside; say('riverside', riverside.build(L, C))
         D = districts.City(C, L, M, cells, minska.BY_HAND); say('minska', dict(minska.build(L, C)))
         if not q.only: import landmarks; say('landmarks', dict(landmarks.build(L, C, M, D)))
         say('street things', dict(street.install(L, M, cells))); say('districts', dict(D.run())); say('trees', dict(surfaces.drop_trees(L, cells)))

@@ -1,10 +1,13 @@
 ﻿#include "ObolonMount.h"
 #include "Obolon.h"
 #include "ObolonCharacter.h"
+#include "ObolonExplore.h"
 #include "ObolonInteract.h"
 #include "ObolonInteraction.h"
 #include "ObolonInterior.h"
 #include "ObolonMountComponent.h"
+#include "ObolonMountSubsystem.h"
+#include "ObolonStand.h"
 #include "ObolonWorldRegistrySubsystem.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -178,6 +181,7 @@ EObolonMountFail UObolonMountSeat::CheckMount(const AObolonCharacter* Who) const
 {
     if (!bUsable) return EObolonMountFail::Unavailable;
     if (Rider && Rider != Who) return EObolonMountFail::Occupied;
+    if (IsLed(true)) return EObolonMountFail::Moving;
     const IObolonMountable* M = Cast<IObolonMountable>(GetOwner());
     return M && (M->IsMountAirborne() || FMath::Abs(M->GetMountSpeed()) > 100) ? EObolonMountFail::Moving : EObolonMountFail::None;
 }
@@ -191,6 +195,7 @@ EObolonMountFail UObolonMountSeat::CheckDismount() const
 bool UObolonMountSeat::Reserve(AObolonCharacter* Who)
 {
     if (!Who || (Rider && Rider != Who)) return false;
+    Untie(true); // верхом и на привязи сразу не бывает
     Rider = Who;
     if (IObolonMountable* M = Cast<IObolonMountable>(GetOwner())) M->OnRiderChanged(Who);
     return true;
@@ -215,7 +220,8 @@ void UObolonMountSeat::Describe(const AActor* User, FObolonInteractionData& D) c
     D.ObjectID = ObjectId;
     D.MaxDistance = S.VehicleDistance;
     D.Priority = S.PriorityVehicle;
-    ObolonUse::Fill(D, TEXT("Mount.Enter"), EObolonInteractionType::Mount, EnterText);
+    ObolonUse::Fill(D, TEXT("Mount.Enter"), EObolonInteractionType::Mount, IsTied() && !TiedEnterText.IsEmpty() ? TiedEnterText : EnterText);
+    if (IsTied() && !IsLed(true)) D.AlternateText = UntieText;
     // Busy — игрок в прыжке или его ещё ставит город: это доли секунды, подсказка из-за них не мигает.
     const EObolonMountFail Why = Who ? Who->Mount->CanMount(GetOwner()) : EObolonMountFail::Unavailable;
     if (Why != EObolonMountFail::None && Why != EObolonMountFail::Busy) ObolonUse::Deny(D, UObolonMountComponent::Reason(Why));
@@ -250,6 +256,7 @@ FCollisionQueryParams UObolonMountSeat::Query(const TCHAR* Name) const
 {
     FCollisionQueryParams Q(FName(Name), false, GetOwner());
     if (Rider) Q.AddIgnoredActor(Rider);
+    if (Beside.IsValid()) Q.AddIgnoredActor(Beside.Get());
     return Q;
 }
 
@@ -277,6 +284,7 @@ EObolonMountBar UObolonMountSeat::CheckPlace(const FVector2D& P, double Z) const
 void UObolonMountSeat::MoveTo(FVector2D P, float Yaw)
 {
     AActor* Owner = GetOwner();
+    Untie(false);
     if (IObolonMountable* M = Cast<IObolonMountable>(Owner)) M->HaltMount();
     const AObolonCity* City = AObolonCity::Get(this);
     const double Z = City ? City->GroundZ(P) : GetGround().Z;
@@ -305,6 +313,29 @@ bool UObolonMountSeat::Settle()
 {
     if (bSettled) return true;
     AActor* Owner = GetOwner();
+    if (IsTied())
+    {
+        const auto* Registry = UObolonWorldRegistrySubsystem::Get(this);
+        const auto* Mounts = UObolonMountSubsystem::Get(this);
+        // Стойку убрали из города, место сломано или его занял другой: дальше стоит сам по себе.
+        const AObolonMountStand* Stand = FindStand();
+        const FObolonStandSlot* Slot = Stand ? Stand->GetSlot(StandSlot) : nullptr;
+        if (!Registry || !Registry->FindObject(StandId) || (Stand && (!Slot || Slot->bBroken)) || (Mounts && Mounts->FindAt(StandId, StandSlot, ObjectId) != NAME_None)) { UE_LOG(LogObolonMount, Warning, TEXT("%s: place %d of %s is gone"), *ObjectId.ToString(), StandSlot, *StandId.ToString()); Untie(false); }
+        else
+        {
+            const FTransform Place = Stand ? Stand->GetPlace(StandSlot) : GetGroundTransform();
+            const AObolonCity* Map = AObolonCity::Get(this);
+            double Z = 0;
+            if (Map && Map->NearestUnbuilt(FVector2D(Place.GetLocation()) / 100) < 2) return false;
+            Beside = const_cast<AObolonMountStand*>(Stand);
+            if (!FindFloor(Place.GetLocation(), 150, 350, Z)) return false;
+            Owner->SetActorLocationAndRotation(FVector(Place.GetLocation().X, Place.GetLocation().Y, Z + FootOffset), Place.Rotator(), false, nullptr, ETeleportType::TeleportPhysics);
+            bSettled = true;
+            GiveUpAt = 0;
+            Track(true);
+            return true;
+        }
+    }
     const FVector Base = GetGround();
     const AObolonCity* City = AObolonCity::Get(this);
     if (City && City->NearestUnbuilt(FVector2D(Base) / 100) < 2) return false;
@@ -347,11 +378,209 @@ void UObolonMountSeat::CheckClear()
     const bool bWait = bSettled && !Rider && City && City->NearestPlain(FVector2D(Ground) / 100) < 2;
     if (bWait) return;
     GetWorld()->GetTimerManager().ClearTimer(Recheck);
-    if (!bSettled || Rider || TakenBy(Ground, Ground.Z).IsEmpty()) return;
+    if (!bSettled || Rider || IsTied() || bLed || TakenBy(Ground, Ground.Z).IsEmpty()) return;
     if (IObolonMountable* M = Cast<IObolonMountable>(GetOwner())) M->HaltMount();
     GetOwner()->SetActorTickEnabled(true);
     bSettled = false;
     TriedAt = GiveUpAt = 0;
+}
+
+// ---------------------------------------------------------------- Коновязь и парковка
+
+FVector2D UObolonMountSeat::At(const FWay& W, double S)
+{
+    const double Q = S * S, C = Q * S;
+    return W.A * (2 * C - 3 * Q + 1) + W.Ta * (C - 2 * Q + S) + W.B * (3 * Q - 2 * C) + W.Tb * (C - Q);
+}
+
+// Сначала поворачивается с места на путь, потом идёт вдоль него, в конце смотрит как стойка.
+float UObolonMountSeat::Heading(const FWay& W, double S)
+{
+    if (!W.bAlong) return W.YawA + FMath::FindDeltaAngleDegrees(W.YawA, W.YawB) * S;
+    const FVector2D D = At(W, FMath::Min(1., S + .02)) - At(W, FMath::Max(0., S - .02));
+    const float Along = D.IsNearlyZero(.01) ? W.YawB : FMath::RadiansToDegrees(FMath::Atan2(D.Y, D.X));
+    const float First = W.YawA + FMath::FindDeltaAngleDegrees(W.YawA, Along) * FMath::SmoothStep(0., .3, S);
+    return First + FMath::FindDeltaAngleDegrees(First, W.YawB) * FMath::SmoothStep(.72, 1., S);
+}
+
+bool UObolonMountSeat::IsClear(const FWay& W, const FCollisionQueryParams& Q) const
+{
+    double Z = GetGround().Z;
+    const FVector Half(HalfSize.X - 8, FMath::Max(8., HalfSize.Y - 4), FMath::Max(5., HalfSize.Z - 20));
+    const int32 Steps = FMath::Clamp(FMath::CeilToInt(FVector2D::Distance(W.A, W.B) / 45), 4, 24);
+    for (int32 I = 1; I <= Steps; ++I)
+    {
+        const double S = double(I) / Steps;
+        const FVector2D P = At(W, S);
+        double Next;
+        if (CheckPlace(P, Z) != EObolonMountBar::None || !FindFloor(FVector(P, Z), 45, 70, Next)) return false;
+        Z = Next;
+        if (GetWorld()->OverlapBlockingTestByChannel(FVector(P, Z + 40 + Half.Z), FRotator(0, Heading(W, S), 0).Quaternion(), ECC_Pawn, FCollisionShape::MakeBox(Half), Q)) return false;
+    }
+    return true;
+}
+
+bool UObolonMountSeat::FindWay(const FTransform& To, const AActor* Stand, const AActor* User)
+{
+    FCollisionQueryParams Q = Query(TEXT("ObolonMountLead"));
+    if (Stand) Q.AddIgnoredActor(Stand);
+    if (User) Q.AddIgnoredActor(User);
+    const FVector Ground = GetGround(), Goal = To.GetLocation();
+    const FVector2D Face(To.GetRotation().GetForwardVector()), Now(GetOwner()->GetActorForwardVector());
+    const double D = FVector2D::Distance(FVector2D(Ground), FVector2D(Goal));
+    // Прямо, шире, с заходом сзади, сначала туда, куда смотрит сейчас.
+    static const double Last[] = {1, 1.8, 2.6, 1.2, 0}, First[] = {0, 0, 0, 1, 0};
+    for (int32 I = 0; I < 5; ++I)
+    {
+        FWay W;
+        W.A = FVector2D(Ground);
+        W.B = FVector2D(Goal);
+        const FVector2D Entry = W.B - Face * FMath::Min(260., D * .8);
+        W.Tb = Face * FMath::Min(D, 320.) * Last[I];
+        W.Ta = First[I] > 0 ? Now * FMath::Min(D, 260.) : (Entry - W.A) * FMath::Max(1., Last[I]);
+        W.YawA = GetOwner()->GetActorRotation().Yaw;
+        W.YawB = To.Rotator().Yaw;
+        if (D < 45 || I == 4) W.bAlong = false; // уже почти на месте: сдвигается боком
+        if (!W.bAlong) W.Ta = W.Tb = W.B - W.A;
+        if (I == 4 && D > 260) break;
+        if (!IsClear(W, Q)) continue;
+        double Long = 0;
+        for (int32 K = 0; K < 8; ++K) Long += FVector2D::Distance(At(W, K / 8.), At(W, (K + 1) / 8.));
+        W.Seconds = FMath::Max3(.7, Long / 135, FMath::Abs(FMath::FindDeltaAngleDegrees(W.YawA, W.YawB)) / 80.);
+        Way = W;
+        return true;
+    }
+    return false;
+}
+
+bool UObolonMountSeat::TieTo(const AObolonMountStand* Stand, int32 Slot, AActor* User)
+{
+    if (!Stand || Rider || IsTied() || !Stand->GetSlot(Slot)) return false;
+    StandId = Stand->GetId();
+    StandSlot = Slot;
+    Beside = const_cast<AObolonMountStand*>(Stand);
+    Go(Way, User, false);
+    return true;
+}
+
+void UObolonMountSeat::Go(const FWay& W, AActor* User, bool bSmall)
+{
+    if (IObolonMountable* M = Cast<IObolonMountable>(GetOwner())) M->HaltMount();
+    Way = W;
+    bLed = true;
+    bFidget = bSmall;
+    LedFor = Waited = LeadSpeed = 0;
+    bMoved = bSettled = true;
+    bYield = User != nullptr;
+    if (AObolonCharacter* Who = Cast<AObolonCharacter>(User)) Passer = Who;
+    GetOwner()->SetActorTickEnabled(true);
+}
+
+bool UObolonMountSeat::Fidget(const FVector2D& Shift, float Turn, float Seconds)
+{
+    const AObolonMountStand* Stand = FindStand();
+    if (!IsTied() || bLed || Rider || !bSettled || !Stand) return false;
+    const FTransform To = FTransform(FRotator(0, Turn, 0), FVector(Shift, 0)) * Stand->GetPlace(StandSlot);
+    FWay W;
+    W.A = FVector2D(GetGround());
+    W.B = FVector2D(To.GetLocation());
+    W.Ta = W.Tb = W.B - W.A;
+    W.YawA = GetOwner()->GetActorRotation().Yaw;
+    W.YawB = To.Rotator().Yaw;
+    W.bAlong = false;
+    W.Seconds = Seconds;
+    if (!IsClear(W, Query(TEXT("ObolonMountFidget")))) return false;
+    Go(W, nullptr, true);
+    return true;
+}
+
+bool UObolonMountSeat::Lead(float Dt)
+{
+    if (!bLed) return false;
+    AActor* Owner = GetOwner();
+    const FVector Was = GetGround();
+    // Игрок стоит на пути: ждёт, пока отойдёт, а потом проходит, не толкая.
+    if (AObolonCharacter* Who = Passer.Get(); Who && bYield)
+    {
+        const double S = FMath::Min(1., (LedFor + .35) / Way.Seconds);
+        const FVector L = FTransform(FRotator(0, Heading(Way, S), 0), FVector(At(Way, S), Was.Z)).InverseTransformPositionNoScale(Who->GetActorLocation());
+        if (FMath::Abs(L.X) < HalfSize.X + 60 && FMath::Abs(L.Y) < HalfSize.Y + 38)
+        {
+            if (Waited <= 0) if (AObolonPlayer* P = AObolonPlayer::Get(Who)) P->Say(FText::FromString(TEXT("Отойдите немного: вы стоите на пути")));
+            if ((Waited += Dt) < 2.2f) { LeadSpeed = 0; return true; }
+            Who->MoveIgnoreActorAdd(Owner);
+            GetWorld()->GetTimerManager().SetTimer(PartTimer, this, &UObolonMountSeat::Part, .25f, true);
+        }
+    }
+    LedFor += Dt;
+    const double T = FMath::Min(1., double(LedFor) / FMath::Max(.05f, Way.Seconds)), S = T * T * (3 - 2 * T);
+    const FVector2D P = At(Way, S);
+    double Z;
+    if (!FindFloor(FVector(P, Was.Z), 60, 90, Z)) Z = Was.Z;
+    Owner->SetActorLocationAndRotation(FVector(P, Z + FootOffset), FRotator(0, Heading(Way, S), 0), false, nullptr, ETeleportType::TeleportPhysics);
+    LeadSpeed = Dt > 0 ? FVector::Dist2D(Was, GetGround()) / Dt : 0;
+    if (T < 1) { Track(false); return true; }
+    const bool bFar = !bFidget;
+    bLed = bFidget = false;
+    LeadSpeed = 0;
+    if (!IsTied()) Beside = nullptr; // отошёл от стойки: дальше она такая же преграда, как все
+    Track(true);
+    if (AObolonMountStand* Stand = bFar && IsTied() ? FindStand() : nullptr) Stand->SlotChanged(StandSlot);
+    return true;
+}
+
+void UObolonMountSeat::Part()
+{
+    AObolonCharacter* Who = Passer.Get();
+    if (Who && !Who->Mount->IsRiding())
+    {
+        const FVector L = GetGroundTransform().InverseTransformPositionNoScale(Who->GetActorLocation());
+        if (FMath::Abs(L.X) < HalfSize.X + 45 && FMath::Abs(L.Y) < HalfSize.Y + 45) return;
+    }
+    if (Who) Who->MoveIgnoreActorRemove(GetOwner());
+    GetWorld()->GetTimerManager().ClearTimer(PartTimer);
+}
+
+void UObolonMountSeat::Untie(bool bBack)
+{
+    if (!IsTied()) return;
+    AObolonMountStand* Stand = FindStand();
+    const int32 Slot = StandSlot;
+    Beside = Stand;
+    StandId = NAME_None;
+    StandSlot = INDEX_NONE;
+    bLed = bFidget = false;
+    bMoved = true;
+    const IObolonMountable* M = Cast<IObolonMountable>(GetOwner());
+    if (bBack && Stand && M && M->GetKind() == EObolonMountKind::Scooter)
+    {
+        // Колесо выходит из фиксатора назад; пока не вышло, стойка не мешает.
+        FWay W;
+        W.YawA = W.YawB = GetOwner()->GetActorRotation().Yaw;
+        W.A = FVector2D(GetGround());
+        W.bAlong = false;
+        for (const double Back : {95., 70., 45.})
+        {
+            W.B = W.A - FVector2D(GetOwner()->GetActorForwardVector()) * Back;
+            W.Ta = W.Tb = W.B - W.A;
+            W.Seconds = Back / 210;
+            FCollisionQueryParams Q = Query(TEXT("ObolonMountBack"));
+            if (const APlayerController* PC = GetWorld()->GetFirstPlayerController()) if (const APawn* Who = PC->GetPawn()) Q.AddIgnoredActor(Who);
+            if (!IsClear(W, Q)) continue;
+            Go(W, nullptr, false);
+            break;
+        }
+    }
+    if (!bLed) Beside = nullptr;
+    GetOwner()->SetActorTickEnabled(true);
+    Track(true);
+    if (Stand) Stand->SlotChanged(Slot);
+}
+
+AObolonMountStand* UObolonMountSeat::FindStand() const
+{
+    const auto* Registry = IsTied() ? UObolonWorldRegistrySubsystem::Get(this) : nullptr;
+    return Registry ? Cast<AObolonMountStand>(Registry->GetCellObjectActor(StandId)) : nullptr;
 }
 
 // ---------------------------------------------------------------- Реестр мира и сохранение
@@ -365,6 +594,14 @@ void UObolonMountSeat::Track(bool bAlways)
     if (auto* Registry = ObjectId.IsNone() ? nullptr : UObolonWorldRegistrySubsystem::Get(this)) Registry->NotifyObjectMoved(ObjectId);
 }
 
+void UObolonMountSeat::Setup(const FObolonCellObject& Object)
+{
+    ObjectId = Object.ObjectId;
+    const FString Stand = Object.Param(TEXT("Stand"));
+    HomeStand = Stand.IsEmpty() ? NAME_None : FName(*Stand);
+    HomeSlot = FCString::Atoi(*Object.Param(TEXT("Slot")));
+}
+
 void UObolonMountSeat::Save(FObolonCellObjectState& State, FObolonMountSaveState Own) const
 {
     State.bMoved = bMoved;
@@ -373,6 +610,13 @@ void UObolonMountSeat::Save(FObolonCellObjectState& State, FObolonMountSaveState
     Own.Class = FSoftClassPath(GetOwner()->GetClass());
     Own.bOccupied = Rider != nullptr;
     Own.Rider = Rider ? FName(TEXT("Player")) : NAME_None;
+    if (IsTied() && !Rider)
+    {
+        const bool bHorse = Own.Kind == EObolonMountKind::Horse;
+        (bHorse ? Own.HitchingPostID : Own.ParkingStationID) = StandId;
+        Own.ParkingSlotID = FName(*FString::FromInt(StandSlot));
+        (bHorse ? Own.bTethered : Own.bParked) = true;
+    }
     ObolonState::Pack(Own, State);
 }
 
@@ -383,5 +627,9 @@ void UObolonMountSeat::Load(const FObolonCellObjectState& State, FObolonMountSav
     bSettled = false;
     TriedAt = GiveUpAt = 0;
     ObolonState::Unpack(State, Own);
+    bLed = bFidget = false;
+    Beside = nullptr;
+    StandId = bMoved ? Own.Stand() : HomeStand;
+    StandSlot = StandId.IsNone() ? INDEX_NONE : bMoved ? Own.Slot() : HomeSlot;
     GetOwner()->SetActorTickEnabled(true);
 }

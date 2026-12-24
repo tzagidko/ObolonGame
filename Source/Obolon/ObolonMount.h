@@ -10,6 +10,7 @@
 class UMaterialInterface;
 class UStaticMesh;
 class UStaticMeshComponent;
+class AObolonMountStand;
 
 /** Почему транспорту сюда нельзя. */
 enum class EObolonMountBar : uint8
@@ -32,6 +33,20 @@ struct OBOLON_API FObolonMountSaveState
     UPROPERTY(SaveGame) FName Rider;
     /** Самокат лежит на боку после падения. */
     UPROPERTY(SaveGame) bool bToppled = false;
+    // Этап 4. В старых сохранениях этих полей нет: транспорт просто стоит сам по себе.
+    /** Парковка самокатов и место на ней. У коновязи место — тоже ParkingSlotID. */
+    UPROPERTY(SaveGame) FName ParkingStationID;
+    UPROPERTY(SaveGame) FName ParkingSlotID;
+    UPROPERTY(SaveGame) FName HitchingPostID;
+    UPROPERTY(SaveGame) bool bParked = false;
+    UPROPERTY(SaveGame) bool bTethered = false;
+    UPROPERTY(SaveGame) bool bCharging = false;
+    /** Процентов; меньше нуля — не записано. */
+    UPROPERTY(SaveGame) float BatteryCharge = -1;
+
+    /** Стойка, к которой приставлен, и номер места. NAME_None — ни к какой. */
+    FName Stand() const { return bOccupied ? NAME_None : bTethered ? HitchingPostID : bParked ? ParkingStationID : NAME_None; }
+    int32 Slot() const { return ParkingSlotID.IsNone() ? INDEX_NONE : FCString::Atoi(*ParkingSlotID.ToString()); }
 };
 
 /** Временные модели из стандартных примитивов: 0 — куб, 1 — цилиндр, 2 — шар. Размер в сантиметрах. */
@@ -89,6 +104,9 @@ public:
     /** Слова подсказки: сесть и сойти. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon") FText EnterText;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon") FText ExitText;
+    /** Они же, когда транспорт на привязи: «Отвязать и оседлать», второе действие «Отвязать лошадь». */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon") FText TiedEnterText;
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon") FText UntieText;
     /** false — сломан или закрыт. */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Obolon") bool bUsable = true;
     /** Половина длины, ширины и высоты, см. */
@@ -128,11 +146,32 @@ public:
     FCollisionQueryParams Query(const TCHAR* Name) const;
     /** Перенос вместе с седоком; P — метры на плоскости города. Встанет на пол, когда ячейка построится. */
     void MoveTo(FVector2D P, float Yaw);
+    // ---------------------------------------------------------------- Коновязь и парковка (ObolonStand.h)
+    /** Приставлен к стойке: с места не сходит, пока не отвяжут или не сядут. */
+    bool IsTied() const { return !StandId.IsNone(); }
+    FName GetStand() const { return StandId; }
+    int32 GetStandSlot() const { return StandSlot; }
+    /** Его ведут: на место, от него или он переступает. bFar — не считая переступаний. */
+    bool IsLed(bool bFar = false) const { return bLed && !(bFar && bFidget); }
+    /** Путь отсюда до места To без препятствий. Кривая остаётся в компоненте, по ней поведёт TieTo. */
+    bool FindWay(const FTransform& To, const AActor* Stand, const AActor* User);
+    bool TieTo(const AObolonMountStand* Stand, int32 Slot, AActor* User);
+    /** bBack — самокат выкатывается из фиксатора назад. */
+    void Untie(bool bBack);
+    /** Переступает рядом со своим местом: сдвиг в сантиметрах и градусах от него. */
+    bool Fidget(const FVector2D& Shift, float Turn, float Seconds);
+    /** Кадр движения к месту. false — никуда не идёт. */
+    bool Lead(float Dt);
+    /** Скорость, с которой ведут, см/с, и поворот, градусов в секунду: для анимации. */
+    float GetLeadSpeed() const { return LeadSpeed; }
+
     /** Ставит на пол и на свободное место. false, пока под транспортом нет земли: ехать рано. Зовите каждый кадр, после успеха ничего не стоит. */
     bool Settle();
 
     // ---------------------------------------------------------------- Реестр мира и сохранение
     void SetObjectId(FName Id) { ObjectId = Id; }
+    /** Запись реестра: номер и стойка, у которой транспорт стоит с начала игры. */
+    void Setup(const FObolonCellObject& Object);
     FName GetObjectId() const { return ObjectId; }
     /** Транспорт сдвинулся: сообщает реестру, когда сменилась ячейка. */
     void Track(bool bAlways);
@@ -146,6 +185,27 @@ private:
     FName CarrierSocket, ObjectId;
     FIntPoint Cell = FIntPoint(-1, -1);
     bool bMoved = false, bSettled = false;
+
+    /** Кривая Эрмита на плоскости: место, откуда и куда смотрит. */
+    struct FWay { FVector2D A, B, Ta, Tb; float YawA = 0, YawB = 0, Seconds = 1; bool bAlong = true; };
+    static FVector2D At(const FWay& W, double S);
+    static float Heading(const FWay& W, double S);
+    bool IsClear(const FWay& W, const FCollisionQueryParams& Q) const;
+    void Go(const FWay& W, AActor* User, bool bSmall);
+    AObolonMountStand* FindStand() const;
+    /** Игрок стоял на пути: столкновение с ним вернётся, когда разойдутся. */
+    void Part();
+    FWay Way;
+    FName StandId;
+    int32 StandSlot = INDEX_NONE;
+    /** Стойка из начала игры: пока транспорт не трогали, он стоит у неё. */
+    FName HomeStand;
+    int32 HomeSlot = 0;
+    bool bLed = false, bFidget = false, bYield = false;
+    float LedFor = 0, Waited = 0, LeadSpeed = 0;
+    TWeakObjectPtr<AActor> Beside; // стойка, вплотную к которой стоит: в проверках не мешает
+    TWeakObjectPtr<AObolonCharacter> Passer;
+    FTimerHandle PartTimer;
     double TriedAt = 0, GiveUpAt = 0;
     FTimerHandle Recheck;
     FString TakenBy(const FVector& At, double Z) const;

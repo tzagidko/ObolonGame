@@ -85,6 +85,8 @@ AObolonHorseCharacter::AObolonHorseCharacter()
     Seat->MountName = FText::FromString(TEXT("Лошадь"));
     Seat->EnterText = FText::FromString(TEXT("Сесть верхом"));
     Seat->ExitText = FText::FromString(TEXT("Спешиться"));
+    Seat->TiedEnterText = FText::FromString(TEXT("Отвязать и оседлать"));
+    Seat->UntieText = FText::FromString(TEXT("Отвязать лошадь"));
     Seat->HalfSize = FVector(95, 36, 80);
     Seat->FootOffset = ObolonHorse::Tall;
     Seat->Saddle.Offset = FVector(0, 0, 12); // бёдра на седле
@@ -201,6 +203,8 @@ void AObolonHorseCharacter::Tick(float Dt)
     Super::Tick(Dt);
     UCharacterMovementComponent* M = GetCharacterMovement();
     if (!Seat->Settle()) return; // ячейка ещё строится
+    if (Halter ? Halter->IsVisible() != Seat->IsTied() : Seat->IsTied()) ShowHalter(Seat->IsTied());
+    if (Seat->IsLed()) { Walked(FMath::Min(Dt, .1f)); return; }
     if (M->MovementMode == MOVE_None) M->SetMovementMode(MOVE_Walking);
     Dt = FMath::Min(Dt, .25f);
     const float Before = Pace, Yaw = GetActorRotation().Yaw;
@@ -270,6 +274,72 @@ void AObolonHorseCharacter::Tick(float Dt)
     // Оставленная лошадь остановилась: до следующей посадки кадр не тратит. Дыхание и ожидание — дело Animation Blueprint.
     Rest = !Anim.bIsMounted && Pace == 0 && M->IsMovingOnGround() ? Rest + Dt : 0;
     if (Rest > 1) Wake(false);
+}
+
+void AObolonHorseCharacter::Walked(float Dt)
+{
+    UCharacterMovementComponent* M = GetCharacterMovement();
+    if (M->MovementMode != MOVE_None) M->DisableMovement(); // путь уже проверен, капсулу ведёт Seat
+    const FVector Was = GetActorLocation();
+    const float Yaw = GetActorRotation().Yaw;
+    Seat->Lead(Dt);
+    const FVector Step = GetActorLocation() - Was;
+    const float V = Seat->GetLeadSpeed(), Way = (Step | GetActorForwardVector()) < -.01 ? -1.f : 1.f;
+    Pace = V * Way;
+    Anim.Acceleration = 0;
+    Anim.Speed = V;
+    Anim.Direction = Way < 0 ? 180 : 0;
+    Anim.TurnRate = Dt > 0 ? FMath::FindDeltaAngleDegrees(Yaw, float(GetActorRotation().Yaw)) / Dt : 0;
+    Anim.bIsMounted = Anim.bIsFalling = Anim.bIsStopping = false;
+    Anim.bIsMoving = V > 5;
+    double Fore, Back;
+    const FVector Ground = Seat->GetGround(), Dir = GetActorForwardVector() * ObolonHorse::Hoof;
+    if (Seat->FindFloor(Ground + Dir, 40, 60, Fore) && Seat->FindFloor(Ground - Dir, 40, 60, Back)) Anim.Slope = FMath::Lerp(Anim.Slope, FMath::RadiansToDegrees(float(FMath::Atan2(Fore - Back, 2. * ObolonHorse::Hoof))), ObolonHorse::Ease(6, Dt));
+    UpdateGait();
+    Pose(Dt);
+    if (!Seat->IsLed()) Pace = 0;
+    Rest = 0;
+}
+
+void AObolonHorseCharacter::Shuffle()
+{
+    GetWorldTimerManager().SetTimer(ShuffleTimer, this, &AObolonHorseCharacter::Shuffle, FMath::FRandRange(11.f, 27.f), false);
+    if (!Seat->IsTied() || Seat->IsLed() || !GetMesh()->WasRecentlyRendered(1)) return; // никто не видит
+    const float Turn = FMath::FRandRange(-9.f, 9.f);
+    if (Seat->Fidget(FVector2D(FMath::FRandRange(-22.f, 6.f), FMath::FRandRange(-14.f, 14.f)), Turn, FMath::FRandRange(1.1f, 1.7f))) Wake(true);
+}
+
+void AObolonHorseCharacter::ShowHalter(bool bOn)
+{
+    if (bOn && !Halter && bSkinned)
+    {
+        // Недоуздок смоделирован на голове в позе покоя, поэтому его начало — начало модели, а не кость.
+        const FReferenceSkeleton& Bones = GetMesh()->GetSkeletalMeshAsset()->GetRefSkeleton();
+        const int32 Head = Bones.FindBoneIndex(TEXT("Head"));
+        UStaticMesh* Model3D = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Obolon/Props/Hitching/SM_HitchHalter.SM_HitchHalter"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+        if (Head != INDEX_NONE && Model3D)
+        {
+            Halter = NewObject<UStaticMeshComponent>(this);
+            Halter->SetStaticMesh(Model3D);
+            Halter->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+            Halter->SetupAttachment(GetMesh(), TEXT("Head"));
+            Halter->SetRelativeTransform(FAnimationRuntime::GetComponentSpaceTransformRefPose(Bones, Head).Inverse());
+            Halter->RegisterComponent();
+        }
+    }
+    if (Halter) Halter->SetVisibility(bOn);
+    if (bOn != GetWorldTimerManager().IsTimerActive(ShuffleTimer))
+    {
+        GetWorldTimerManager().ClearTimer(ShuffleTimer);
+        if (bOn) GetWorldTimerManager().SetTimer(ShuffleTimer, this, &AObolonHorseCharacter::Shuffle, FMath::FRandRange(6.f, 18.f), false);
+    }
+}
+
+FVector AObolonHorseCharacter::GetHalterRing() const
+{
+    if (Halter) return Halter->GetComponentTransform().TransformPosition(FVector(-132.8, 0, 156));
+    if (bSkinned && GetMesh()->DoesSocketExist(TEXT("Head"))) return GetMesh()->GetSocketLocation(TEXT("Head")) - FVector(0, 0, 25);
+    return Neck ? Neck->GetComponentTransform().TransformPosition(FVector(76, 0, 38)) : GetActorLocation() + GetActorForwardVector() * 130 + FVector(0, 0, 60);
 }
 
 void AObolonHorseCharacter::Drive(float H)
@@ -590,8 +660,15 @@ void AObolonHorseCharacter::OnUsed_Implementation(AActor* User)
     EnterVehicle(Cast<AObolonCharacter>(User));
 }
 
+void AObolonHorseCharacter::InteractAlternate(AActor* User)
+{
+    if (!Seat->IsTied() || Seat->GetRider()) return;
+    Seat->Untie(true);
+    Wake(true);
+}
+
 void AObolonHorseCharacter::GetInteractionData(const AActor* User, FObolonInteractionData& Data) const { Seat->Describe(User, Data); }
-void AObolonHorseCharacter::Setup(const FObolonCellObject& Object) { Seat->SetObjectId(Object.ObjectId); }
+void AObolonHorseCharacter::Setup(const FObolonCellObject& Object) { Seat->Setup(Object); }
 
 void AObolonHorseCharacter::SaveCellState(FObolonCellObjectState& State) const
 {
