@@ -1,0 +1,2238 @@
+[
+ {
+  "ObjectId": "HITCH.MIN.1",
+  "Category": "Stand",
+  "ActorClass": "/Script/Obolon.ObolonHitchingPost",
+  "InteriorId": "None",
+  "Params": {
+   "Name": "Коновʼязь біля метро",
+   "Slots": "235 155 180; 235 -155 180",
+   "Ties": "3.6 155 111.5; 3.6 -155 111.5",
+   "Tint": "b79a6a 8f7f63",
+   "Rope": "175",
+   "Mesh": "/Game/Obolon/Props/Hitching/SM_HitchRack_Double"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": -0.017818,
+    "Y": 0.010986,
+    "Z": 0.45251,
+    "W": 0.891514
+   },
+   "Translation": {
+    "X": 3236.0,
+    "Y": 1828.0,
+    "Z": 621.4
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "HITCH.MIN.2",
+  "Category": "Stand",
+  "ActorClass": "/Script/Obolon.ObolonHitchingPost",
+  "InteriorId": "None",
+  "Params": {
+   "Name": "Коновʼязь біля метро",
+   "Slots": "235 -0 180",
+   "Ties": "3.6 -0 111.5",
+   "Tint": "b79a6a",
+   "Rope": "175",
+   "Mesh": "/Game/Obolon/Props/Hitching/SM_HitchRack_A"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0.003124,
+    "Y": 0.000432,
+    "Z": 0.007853,
+    "W": 0.999964
+   },
+   "Translation": {
+    "X": -3122.0,
+    "Y": 5948.0,
+    "Z": 629.7
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "HITCH.PLZ.1",
+  "Category": "Stand",
+  "ActorClass": "/Script/Obolon.ObolonHitchingPost",
+  "InteriorId": "None",
+  "Params": {
+   "Name": "Коновʼязь біля Smart Plaza",
+   "Slots": "235 -0 180",
+   "Ties": "3.4 -0 104.5",
+   "Tint": "b79a6a",
+   "Rope": "175",
+   "Mesh": "/Game/Obolon/Props/Hitching/SM_HitchRack_B"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": -0.001798,
+    "Y": -0.0028,
+    "Z": -0.999981,
+    "W": 0.005241
+   },
+   "Translation": {
+    "X": -7092.0,
+    "Y": -5552.0,
+    "Z": 639.2
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "HITCH.RES.1",
+  "Category": "Stand",
+  "ActorClass": "/Script/Obolon.ObolonHitchingPost",
+  "InteriorId": "None",
+  "Params": {
+   "Name": "Коновʼязь біля Residences",
+   "Slots": "235 -0 180",
+   "Ties": "3.6 -0 111.5",
+   "Tint": "b79a6a",
+   "Rope": "175",
+   "Mesh": "/Game/Obolon/Props/Hitching/SM_HitchRack_A"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0.000631,
+    "Y": -0.000617,
+    "Z": 0.019198,
+    "W": 0.999815
+   },
+   "Translation": {
+    "X": 6297.0,
+    "Y": -2915.0,
+    "Z": 605.5
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "HITCH.MKT.1",
+  "Category": "Stand",
+  "ActorClass": "/Script/Obolon.ObolonHitchingPost",
+  "InteriorId": "None",
+  "Params": {
+   "Name": "Коновʼязь ринку",
+   "Slots": "235 155 180; 235 -155 180",
+   "Ties": "3.6 155 111.5; 3.6 -155 111.5",
+   "Tint": "b79a6a 8f7f63",
+   "Rope": "175",
+   "Mesh": "/Game/Obolon/Props/Hitching/SM_HitchRack_C"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": -0.000699,
+    "Y": 0.002588,
+    "Z": -0.99999,
+    "W": 0.003489
+   },
+   "Translation": {
+    "X": -6669.0,
+    "Y": 6182.0,
+    "Z": 635.2
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "HITCH.MKT.2",
+  "Category": "Stand",
+  "ActorClass": "/Script/Obolon.ObolonHitchingPost",
+  "InteriorId": "None",
+  "Params": {
+   "Name": "Коновʼязь ринку",
+   "Slots": "235 310 180; 235 -0 180; 235 -310 180",
+   "Ties": "3.6 310 111.5; 3.6 -0 111.5; 3.6 -310 111.5",
+   "Tint": "b79a6a 8f7f63 7a8b92",
+   "Rope": "175",
+   "Mesh": "/Game/Obolon/Props/Hitching/SM_HitchRack_Triple"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": -9e-05,
+    "Y": -0.002521,
+    "Z": -0.999995,
+    "W": 0.001746
+   },
+   "Translation": {
+    "X": -8524.0,
+    "Y": 5476.0,
+    "Z": 644.7
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "HITCH.MKT.3",
+  "Category": "Stand",
+  "ActorClass": "/Script/Obolon.ObolonHitchingPost",
+  "InteriorId": "None",
+  "Params": {
+   "Name": "Коновʼязь ринку",
+   "Slots": "235 -0 180",
+   "Ties": "3.4 -0 104.5",
+   "Tint": "b79a6a",
+   "Rope": "175",
+   "Mesh": "/Game/Obolon/Props/Hitching/SM_HitchRack_B"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": -0.000489,
+    "Y": 0.001061,
+    "Z": -0.705871,
+    "W": 0.70834
+   },
+   "Translation": {
+    "X": -11251.0,
+    "Y": 1762.0,
+    "Z": 635.6
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "HITCH.DRM.1",
+  "Category": "Stand",
+  "ActorClass": "/Script/Obolon.ObolonHitchingPost",
+  "InteriorId": "None",
+  "Params": {
+   "Name": "Коновʼязь біля DREAM",
+   "Slots": "235 155 180; 235 -155 180",
+   "Ties": "3.6 155 111.5; 3.6 -155 111.5",
+   "Tint": "b79a6a 8f7f63",
+   "Rope": "175",
+   "Mesh": "/Game/Obolon/Props/Hitching/SM_HitchRack_Double"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": -0.004906,
+    "Y": -0.006039,
+    "Z": 0.658005,
+    "W": 0.752973
+   },
+   "Translation": {
+    "X": 2669.0,
+    "Y": -12760.0,
+    "Z": 637.6
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "HITCH.OBO.1",
+  "Category": "Stand",
+  "ActorClass": "/Script/Obolon.ObolonHitchingPost",
+  "InteriorId": "None",
+  "Params": {
+   "Name": "Коновʼязь біля метро",
+   "Slots": "235 155 180; 235 -155 180",
+   "Ties": "3.6 155 111.5; 3.6 -155 111.5",
+   "Tint": "b79a6a 8f7f63",
+   "Rope": "175",
+   "Mesh": "/Game/Obolon/Props/Hitching/SM_HitchRack_C"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": -0.006222,
+    "Y": 0.011034,
+    "Z": 0.709484,
+    "W": 0.704607
+   },
+   "Translation": {
+    "X": -4147.0,
+    "Y": 60362.0,
+    "Z": 675.9
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "HITCH.HER.1",
+  "Category": "Stand",
+  "ActorClass": "/Script/Obolon.ObolonHitchingPost",
+  "InteriorId": "None",
+  "Params": {
+   "Name": "Коновʼязь біля метро",
+   "Slots": "235 155 180; 235 -155 180",
+   "Ties": "3.6 155 111.5; 3.6 -155 111.5",
+   "Tint": "b79a6a 8f7f63",
+   "Rope": "175",
+   "Mesh": "/Game/Obolon/Props/Hitching/SM_HitchRack_Double"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": -0.000358,
+    "Y": -0.001459,
+    "Z": 0.194233,
+    "W": 0.980954
+   },
+   "Translation": {
+    "X": -2307.0,
+    "Y": -56038.0,
+    "Z": 655.7
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "HITCH.HER.2",
+  "Category": "Stand",
+  "ActorClass": "/Script/Obolon.ObolonHitchingPost",
+  "InteriorId": "None",
+  "Params": {
+   "Name": "Зламана коновʼязь",
+   "Slots": "235 -0 180",
+   "Ties": "36 14 90",
+   "Tint": "b79a6a",
+   "Rope": "175",
+   "Damaged": "1",
+   "Mesh": "/Game/Obolon/Props/Hitching/SM_HitchRack_Damaged"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0.002472,
+    "Y": -0.002249,
+    "Z": -0.969012,
+    "W": 0.246993
+   },
+   "Translation": {
+    "X": 4354.0,
+    "Y": -60113.0,
+    "Z": 671.6
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "HITCH.CHU.1",
+  "Category": "Stand",
+  "ActorClass": "/Script/Obolon.ObolonHitchingPost",
+  "InteriorId": "None",
+  "Params": {
+   "Name": "Коновʼязь біля храму",
+   "Slots": "235 155 180; 235 -155 180",
+   "Ties": "3.6 155 111.5; 3.6 -155 111.5",
+   "Tint": "b79a6a 8f7f63",
+   "Rope": "175",
+   "Mesh": "/Game/Obolon/Props/Hitching/SM_HitchRack_Double"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": -0.013003,
+    "Y": -0.010894,
+    "Z": -0.705788,
+    "W": 0.70822
+   },
+   "Translation": {
+    "X": 44719.0,
+    "Y": 5666.0,
+    "Z": 636.5
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "HITCH.QUA.1",
+  "Category": "Stand",
+  "ActorClass": "/Script/Obolon.ObolonHitchingPost",
+  "InteriorId": "None",
+  "Params": {
+   "Name": "Коновʼязь на набережній",
+   "Slots": "235 -0 180",
+   "Ties": "3.6 -0 111.5",
+   "Tint": "b79a6a",
+   "Rope": "175",
+   "Mesh": "/Game/Obolon/Props/Hitching/SM_HitchRack_A"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0.005217,
+    "Y": 0.042032,
+    "Z": -0.000219,
+    "W": 0.999103
+   },
+   "Translation": {
+    "X": 51564.0,
+    "Y": 20286.0,
+    "Z": 558.2
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "HITCH.QUA.2",
+  "Category": "Stand",
+  "ActorClass": "/Script/Obolon.ObolonHitchingPost",
+  "InteriorId": "None",
+  "Params": {
+   "Name": "Коновʼязь на набережній",
+   "Slots": "235 -0 180",
+   "Ties": "3.4 -0 104.5",
+   "Tint": "b79a6a",
+   "Rope": "175",
+   "Mesh": "/Game/Obolon/Props/Hitching/SM_HitchRack_B"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": -0.007841,
+    "Y": 0.007946,
+    "Z": 0.06459,
+    "W": 0.997849
+   },
+   "Translation": {
+    "X": 56746.0,
+    "Y": -21584.0,
+    "Z": 590.1
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "HITCH.NAT.1",
+  "Category": "Stand",
+  "ActorClass": "/Script/Obolon.ObolonHitchingPost",
+  "InteriorId": "None",
+  "Params": {
+   "Name": "Коновʼязь у парку",
+   "Slots": "235 155 180; 235 -155 180",
+   "Ties": "3.6 155 111.5; 3.6 -155 111.5",
+   "Tint": "b79a6a 8f7f63",
+   "Rope": "175",
+   "Mesh": "/Game/Obolon/Props/Hitching/SM_HitchRack_C"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": -0.003012,
+    "Y": 0.014861,
+    "Z": 0.912328,
+    "W": 0.409179
+   },
+   "Translation": {
+    "X": 93694.0,
+    "Y": 84012.0,
+    "Z": 533.9
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "HITCH.NAT.2",
+  "Category": "Stand",
+  "ActorClass": "/Script/Obolon.ObolonHitchingPost",
+  "InteriorId": "None",
+  "Params": {
+   "Name": "Коновʼязь у парку",
+   "Slots": "235 -0 180",
+   "Ties": "3.6 -0 111.5",
+   "Tint": "b79a6a",
+   "Rope": "175",
+   "Mesh": "/Game/Obolon/Props/Hitching/SM_HitchRack_A"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": -0.002071,
+    "Y": 0.000641,
+    "Z": -0.70957,
+    "W": 0.704631
+   },
+   "Translation": {
+    "X": 90412.0,
+    "Y": 98701.0,
+    "Z": 576.5
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "HITCH.ARE.1",
+  "Category": "Stand",
+  "ActorClass": "/Script/Obolon.ObolonHitchingPost",
+  "InteriorId": "None",
+  "Params": {
+   "Name": "Коновʼязь біля арени",
+   "Slots": "235 310 180; 235 -0 180; 235 -310 180",
+   "Ties": "3.6 310 111.5; 3.6 -0 111.5; 3.6 -310 111.5",
+   "Tint": "b79a6a 8f7f63 7a8b92",
+   "Rope": "175",
+   "Mesh": "/Game/Obolon/Props/Hitching/SM_HitchRack_Triple"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0.001528,
+    "Y": 0.003114,
+    "Z": 0.007849,
+    "W": 0.999963
+   },
+   "Translation": {
+    "X": 33122.0,
+    "Y": -72478.0,
+    "Z": 650.8
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "HITCH.ARE.2",
+  "Category": "Stand",
+  "ActorClass": "/Script/Obolon.ObolonHitchingPost",
+  "InteriorId": "None",
+  "Params": {
+   "Name": "Коновʼязь біля арени",
+   "Slots": "235 -0 180",
+   "Ties": "3.6 -0 111.5",
+   "Tint": "b79a6a",
+   "Rope": "175",
+   "Mesh": "/Game/Obolon/Props/Hitching/SM_HitchRack_A"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": -0.006119,
+    "Y": -0.004776,
+    "Z": -0.999801,
+    "W": 0.018353
+   },
+   "Translation": {
+    "X": 30967.0,
+    "Y": -80039.0,
+    "Z": 600.7
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "HITCH.IND.1",
+  "Category": "Stand",
+  "ActorClass": "/Script/Obolon.ObolonHitchingPost",
+  "InteriorId": "None",
+  "Params": {
+   "Name": "Коновʼязь біля броварні",
+   "Slots": "235 -0 180",
+   "Ties": "3.4 -0 104.5",
+   "Tint": "b79a6a",
+   "Rope": "175",
+   "Mesh": "/Game/Obolon/Props/Hitching/SM_HitchRack_B"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": -0.000223,
+    "Y": 0.004303,
+    "Z": 0.024432,
+    "W": 0.999692
+   },
+   "Translation": {
+    "X": -57141.0,
+    "Y": 363.0,
+    "Z": 622.5
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "HITCH.IND.2",
+  "Category": "Stand",
+  "ActorClass": "/Script/Obolon.ObolonHitchingPost",
+  "InteriorId": "None",
+  "Params": {
+   "Name": "Зламана коновʼязь",
+   "Slots": "235 -0 180",
+   "Ties": "36 14 90",
+   "Tint": "b79a6a",
+   "Rope": "175",
+   "Damaged": "1",
+   "Mesh": "/Game/Obolon/Props/Hitching/SM_HitchRack_Damaged"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0.0017,
+    "Y": 0.002104,
+    "Z": 0.012213,
+    "W": 0.999922
+   },
+   "Translation": {
+    "X": -73029.0,
+    "Y": -42162.0,
+    "Z": 622.9
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "HITCH.YRD.1",
+  "Category": "Stand",
+  "ActorClass": "/Script/Obolon.ObolonHitchingPost",
+  "InteriorId": "None",
+  "Params": {
+   "Name": "Коновʼязь у дворі",
+   "Slots": "235 -0 180",
+   "Ties": "3.6 -0 111.5",
+   "Tint": "b79a6a",
+   "Rope": "175",
+   "Mesh": "/Game/Obolon/Props/Hitching/SM_HitchRack_A"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": -0.002742,
+    "Y": 0.003637,
+    "Z": 0.70833,
+    "W": 0.705866
+   },
+   "Translation": {
+    "X": -12694.0,
+    "Y": 15606.0,
+    "Z": 680.5
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "HITCH.YRD.2",
+  "Category": "Stand",
+  "ActorClass": "/Script/Obolon.ObolonHitchingPost",
+  "InteriorId": "None",
+  "Params": {
+   "Name": "Коновʼязь у дворі",
+   "Slots": "235 -0 180",
+   "Ties": "3.4 -0 104.5",
+   "Tint": "b79a6a",
+   "Rope": "175",
+   "Mesh": "/Game/Obolon/Props/Hitching/SM_HitchRack_B"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0.001528,
+    "Y": -0.006413,
+    "Z": 0.005245,
+    "W": 0.999965
+   },
+   "Translation": {
+    "X": 21372.0,
+    "Y": 16854.0,
+    "Z": 650.4
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "HITCH.YRD.3",
+  "Category": "Stand",
+  "ActorClass": "/Script/Obolon.ObolonHitchingPost",
+  "InteriorId": "None",
+  "Params": {
+   "Name": "Коновʼязь у дворі",
+   "Slots": "235 155 180; 235 -155 180",
+   "Ties": "3.6 155 111.5; 3.6 -155 111.5",
+   "Tint": "b79a6a 8f7f63",
+   "Rope": "175",
+   "Mesh": "/Game/Obolon/Props/Hitching/SM_HitchRack_Double"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0.003288,
+    "Y": 0.005234,
+    "Z": 0.707087,
+    "W": 0.707099
+   },
+   "Translation": {
+    "X": 22196.0,
+    "Y": -30298.0,
+    "Z": 573.2
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "HITCH.YRD.4",
+  "Category": "Stand",
+  "ActorClass": "/Script/Obolon.ObolonHitchingPost",
+  "InteriorId": "None",
+  "Params": {
+   "Name": "Коновʼязь у дворі",
+   "Slots": "235 -0 180",
+   "Ties": "3.6 -0 111.5",
+   "Tint": "b79a6a",
+   "Rope": "175",
+   "Mesh": "/Game/Obolon/Props/Hitching/SM_HitchRack_A"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": -0.003824,
+    "Y": 0.006925,
+    "Z": -0.960753,
+    "W": 0.277293
+   },
+   "Translation": {
+    "X": -27561.0,
+    "Y": 42517.0,
+    "Z": 713.7
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "DOCK.MIN.1",
+  "Category": "Stand",
+  "ActorClass": "/Script/Obolon.ObolonScooterParking",
+  "InteriorId": "None",
+  "Params": {
+   "Name": "Зарядна станція «Мінська»",
+   "Slots": "-55 279 0; -55 217 0; -55 155 0; -55 93 0; -55 31 0; -55 -31 0; -55 -93 0; -55 -155 0; -55 -217 0; -55 -279 0",
+   "Ties": "24 279 90; 24 217 90; 24 155 90; 24 93 90; 24 31 90; 24 -31 90; 24 -93 90; 24 -155 90; 24 -217 90; 24 -279 90",
+   "Bad": "7",
+   "Charge": "1",
+   "Rate": "12",
+   "Power": "DOCK.MIN.1.Panel",
+   "Lamps": "24.4 279 84.5; 24.4 217 84.5; 24.4 155 84.5; 24.4 93 84.5; 24.4 31 84.5; 24.4 -31 84.5; 24.4 -93 84.5; 24.4 -155 84.5; 24.4 -217 84.5; 24.4 -279 84.5",
+   "Light": "-20 0 236",
+   "Mesh": "/Game/Obolon/Props/ScooterParking/SM_ScooterDock_C10"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": -0.002868,
+    "Y": -0.003446,
+    "Z": 0.005226,
+    "W": 0.999976
+   },
+   "Translation": {
+    "X": 2779.0,
+    "Y": -1002.0,
+    "Z": 609.5
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "DOCK.MIN.1.Panel",
+  "Category": "Stand",
+  "ActorClass": "/Script/Obolon.ObolonSwitch",
+  "InteriorId": "None",
+  "Params": {
+   "Mesh": "/Game/Obolon/Props/ScooterParking/SM_ScooterDock_Cabinet",
+   "Name": "Щит зарядної станції",
+   "Type": "Panel",
+   "On": "0",
+   "Verb": "Включить зарядку самокатов|Выключить зарядку самокатов",
+   "Lamp": "-24 24 140"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0.0,
+    "Y": 0.0,
+    "Z": 0.005236,
+    "W": 0.999986
+   },
+   "Translation": {
+    "X": 2798.0,
+    "Y": -1383.8,
+    "Z": 614.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "DOCK.MIN.2",
+  "Category": "Stand",
+  "ActorClass": "/Script/Obolon.ObolonScooterParking",
+  "InteriorId": "None",
+  "Params": {
+   "Name": "Парковка самокатів",
+   "Slots": "-55 124 0; -55 62 0; -55 -0 0; -55 -62 0; -55 -124 0",
+   "Ties": "24 124 90; 24 62 90; 24 -0 90; 24 -62 90; 24 -124 90",
+   "Bad": "3",
+   "Mesh": "/Game/Obolon/Props/ScooterParking/SM_ScooterDock_B5"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0.000802,
+    "Y": 0.001553,
+    "Z": -0.894543,
+    "W": 0.446979
+   },
+   "Translation": {
+    "X": -3740.0,
+    "Y": -2635.0,
+    "Z": 616.9
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "DOCK.MIN.3",
+  "Category": "Stand",
+  "ActorClass": "/Script/Obolon.ObolonScooterParking",
+  "InteriorId": "None",
+  "Params": {
+   "Name": "Парковка самокатів",
+   "Slots": "-55 62 0; -55 -0 0; -55 -62 0",
+   "Ties": "24 62 90; 24 -0 90; 24 -62 90",
+   "Mesh": "/Game/Obolon/Props/ScooterParking/SM_ScooterDock_A3"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": -0.007575,
+    "Y": -0.010763,
+    "Z": 0.879582,
+    "W": 0.475565
+   },
+   "Translation": {
+    "X": 3025.0,
+    "Y": 5137.0,
+    "Z": 629.9
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "DOCK.PLZ.1",
+  "Category": "Stand",
+  "ActorClass": "/Script/Obolon.ObolonScooterParking",
+  "InteriorId": "None",
+  "Params": {
+   "Name": "Зарядна станція Smart Plaza",
+   "Slots": "-55 279 0; -55 217 0; -55 155 0; -55 93 0; -55 31 0; -55 -31 0; -55 -93 0; -55 -155 0; -55 -217 0; -55 -279 0",
+   "Ties": "24 279 90; 24 217 90; 24 155 90; 24 93 90; 24 31 90; 24 -31 90; 24 -93 90; 24 -155 90; 24 -217 90; 24 -279 90",
+   "Bad": "7",
+   "Charge": "1",
+   "Rate": "12",
+   "Power": "DOCK.PLZ.1.Panel",
+   "Lamps": "24.4 279 84.5; 24.4 217 84.5; 24.4 155 84.5; 24.4 93 84.5; 24.4 31 84.5; 24.4 -31 84.5; 24.4 -93 84.5; 24.4 -155 84.5; 24.4 -217 84.5; 24.4 -279 84.5",
+   "Light": "-20 0 236",
+   "Mesh": "/Game/Obolon/Props/ScooterParking/SM_ScooterDock_C10"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0.011192,
+    "Y": -0.006917,
+    "Z": 0.710765,
+    "W": 0.703307
+   },
+   "Translation": {
+    "X": -7235.0,
+    "Y": -3291.0,
+    "Z": 639.4
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "DOCK.PLZ.1.Panel",
+  "Category": "Stand",
+  "ActorClass": "/Script/Obolon.ObolonSwitch",
+  "InteriorId": "None",
+  "Params": {
+   "Mesh": "/Game/Obolon/Props/ScooterParking/SM_ScooterDock_Cabinet",
+   "Name": "Щит зарядної станції",
+   "Type": "Panel",
+   "On": "0",
+   "Verb": "Включить зарядку самокатов|Выключить зарядку самокатов",
+   "Lamp": "-24 24 140",
+   "Power": "PLZ.Switch.Main"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0.0,
+    "Y": 0.0,
+    "Z": 0.710799,
+    "W": 0.703395
+   },
+   "Translation": {
+    "X": -6853.2,
+    "Y": -3272.0,
+    "Z": 634.5
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "DOCK.PLZ.2",
+  "Category": "Stand",
+  "ActorClass": "/Script/Obolon.ObolonScooterParking",
+  "InteriorId": "None",
+  "Params": {
+   "Name": "Парковка самокатів",
+   "Slots": "-55 62 0; -55 -0 0; -55 -62 0",
+   "Ties": "24 62 90; 24 -0 90; 24 -62 90",
+   "Mesh": "/Game/Obolon/Props/ScooterParking/SM_ScooterDock_A3"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": -0.003506,
+    "Y": 0.001625,
+    "Z": 0.001751,
+    "W": 0.999991
+   },
+   "Translation": {
+    "X": -3422.0,
+    "Y": -8002.0,
+    "Z": 653.6
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "DOCK.RES.1",
+  "Category": "Stand",
+  "ActorClass": "/Script/Obolon.ObolonScooterParking",
+  "InteriorId": "None",
+  "Params": {
+   "Name": "Зарядна станція Residences",
+   "Slots": "-55 279 0; -55 217 0; -55 155 0; -55 93 0; -55 31 0; -55 -31 0; -55 -93 0; -55 -155 0; -55 -217 0; -55 -279 0",
+   "Ties": "24 279 90; 24 217 90; 24 155 90; 24 93 90; 24 31 90; 24 -31 90; 24 -93 90; 24 -155 90; 24 -217 90; 24 -279 90",
+   "Bad": "7",
+   "Charge": "1",
+   "Rate": "12",
+   "Power": "DOCK.RES.1.Panel",
+   "Lamps": "24.4 279 84.5; 24.4 217 84.5; 24.4 155 84.5; 24.4 93 84.5; 24.4 31 84.5; 24.4 -31 84.5; 24.4 -93 84.5; 24.4 -155 84.5; 24.4 -217 84.5; 24.4 -279 84.5",
+   "Light": "-20 0 236",
+   "Mesh": "/Game/Obolon/Props/ScooterParking/SM_ScooterDock_C10"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0.007602,
+    "Y": 0.00638,
+    "Z": -0.708311,
+    "W": 0.705831
+   },
+   "Translation": {
+    "X": 9183.0,
+    "Y": -6720.0,
+    "Z": 614.1
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "DOCK.RES.1.Panel",
+  "Category": "Stand",
+  "ActorClass": "/Script/Obolon.ObolonSwitch",
+  "InteriorId": "None",
+  "Params": {
+   "Mesh": "/Game/Obolon/Props/ScooterParking/SM_ScooterDock_Cabinet",
+   "Name": "Щит зарядної станції",
+   "Type": "Panel",
+   "On": "0",
+   "Verb": "Включить зарядку самокатов|Выключить зарядку самокатов",
+   "Lamp": "-24 24 140"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0.0,
+    "Y": 0.0,
+    "Z": -0.70834,
+    "W": 0.705872
+   },
+   "Translation": {
+    "X": 8800.9,
+    "Y": -6733.7,
+    "Z": 612.2
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "DOCK.RES.2",
+  "Category": "Stand",
+  "ActorClass": "/Script/Obolon.ObolonScooterParking",
+  "InteriorId": "None",
+  "Params": {
+   "Name": "Парковка самокатів",
+   "Slots": "-55 62 0; -55 -0 0; -55 -62 0",
+   "Ties": "24 62 90; 24 -0 90; 24 -62 90",
+   "Mesh": "/Game/Obolon/Props/ScooterParking/SM_ScooterDock_A3"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": -0.000718,
+    "Y": -0.0004,
+    "Z": -0.697165,
+    "W": 0.71691
+   },
+   "Translation": {
+    "X": 4124.0,
+    "Y": -3793.0,
+    "Z": 604.6
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "DOCK.MKT.1",
+  "Category": "Stand",
+  "ActorClass": "/Script/Obolon.ObolonScooterParking",
+  "InteriorId": "None",
+  "Params": {
+   "Name": "Парковка самокатів",
+   "Slots": "-55 124 0; -55 62 0; -55 -0 0; -55 -62 0; -55 -124 0",
+   "Ties": "24 124 90; 24 62 90; 24 -0 90; 24 -62 90; 24 -124 90",
+   "Bad": "3",
+   "Mesh": "/Game/Obolon/Props/ScooterParking/SM_ScooterDock_B5"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0.001234,
+    "Y": 0.000538,
+    "Z": 0.702774,
+    "W": 0.711412
+   },
+   "Translation": {
+    "X": -7225.0,
+    "Y": 1354.0,
+    "Z": 619.2
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "DOCK.MKT.2",
+  "Category": "Stand",
+  "ActorClass": "/Script/Obolon.ObolonScooterParking",
+  "InteriorId": "None",
+  "Params": {
+   "Name": "Покинута парковка",
+   "Slots": "-55 155 0; -55 93 0; -55 31 0; -55 -31 0; -55 -93 0; -55 -155 0",
+   "Ties": "24 155 90; 24 93 90; 24 31 90; 24 -31 90; 24 -93 90; 24 -155 90",
+   "Bad": "0 2 3 5",
+   "Mesh": "/Game/Obolon/Props/ScooterParking/SM_ScooterDock_D6"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0.001444,
+    "Y": -0.000399,
+    "Z": 0.707107,
+    "W": 0.707105
+   },
+   "Translation": {
+    "X": -10919.0,
+    "Y": 3165.0,
+    "Z": 629.9
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "DOCK.DRM.1",
+  "Category": "Stand",
+  "ActorClass": "/Script/Obolon.ObolonScooterParking",
+  "InteriorId": "None",
+  "Params": {
+   "Name": "Зарядна станція DREAM",
+   "Slots": "-55 279 0; -55 217 0; -55 155 0; -55 93 0; -55 31 0; -55 -31 0; -55 -93 0; -55 -155 0; -55 -217 0; -55 -279 0",
+   "Ties": "24 279 90; 24 217 90; 24 155 90; 24 93 90; 24 31 90; 24 -31 90; 24 -93 90; 24 -155 90; 24 -217 90; 24 -279 90",
+   "Bad": "7",
+   "Charge": "1",
+   "Rate": "12",
+   "Power": "DOCK.DRM.1.Panel",
+   "Lamps": "24.4 279 84.5; 24.4 217 84.5; 24.4 155 84.5; 24.4 93 84.5; 24.4 31 84.5; 24.4 -31 84.5; 24.4 -93 84.5; 24.4 -155 84.5; 24.4 -217 84.5; 24.4 -279 84.5",
+   "Light": "-20 0 236",
+   "Mesh": "/Game/Obolon/Props/ScooterParking/SM_ScooterDock_C10"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0.00226,
+    "Y": 0.015736,
+    "Z": -0.000908,
+    "W": 0.999873
+   },
+   "Translation": {
+    "X": 2296.0,
+    "Y": -10554.0,
+    "Z": 633.7
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "DOCK.DRM.1.Panel",
+  "Category": "Stand",
+  "ActorClass": "/Script/Obolon.ObolonSwitch",
+  "InteriorId": "None",
+  "Params": {
+   "Mesh": "/Game/Obolon/Props/ScooterParking/SM_ScooterDock_Cabinet",
+   "Name": "Щит зарядної станції",
+   "Type": "Panel",
+   "On": "0",
+   "Verb": "Включить зарядку самокатов|Выключить зарядку самокатов",
+   "Lamp": "-24 24 140"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0.0,
+    "Y": -0.0,
+    "Z": -0.000873,
+    "W": 1.0
+   },
+   "Translation": {
+    "X": 2310.3,
+    "Y": -10936.0,
+    "Z": 630.5
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "DOCK.DRM.2",
+  "Category": "Stand",
+  "ActorClass": "/Script/Obolon.ObolonScooterParking",
+  "InteriorId": "None",
+  "Params": {
+   "Name": "Парковка самокатів",
+   "Slots": "-55 124 0; -55 62 0; -55 -0 0; -55 -62 0; -55 -124 0",
+   "Ties": "24 124 90; 24 62 90; 24 -0 90; 24 -62 90; 24 -124 90",
+   "Bad": "3",
+   "Mesh": "/Game/Obolon/Props/ScooterParking/SM_ScooterDock_B5"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0.014413,
+    "Y": 0.003754,
+    "Z": -0.99987,
+    "W": 0.006161
+   },
+   "Translation": {
+    "X": -2736.0,
+    "Y": 15376.0,
+    "Z": 691.5
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "DOCK.DRM.3",
+  "Category": "Stand",
+  "ActorClass": "/Script/Obolon.ObolonScooterParking",
+  "InteriorId": "None",
+  "Params": {
+   "Name": "Покинута парковка",
+   "Slots": "-55 155 0; -55 93 0; -55 31 0; -55 -31 0; -55 -93 0; -55 -155 0",
+   "Ties": "24 155 90; 24 93 90; 24 31 90; 24 -31 90; 24 -93 90; 24 -155 90",
+   "Bad": "0 2 3 5",
+   "Mesh": "/Game/Obolon/Props/ScooterParking/SM_ScooterDock_D6"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": -0.001273,
+    "Y": -0.007331,
+    "Z": 0.007844,
+    "W": 0.999942
+   },
+   "Translation": {
+    "X": 1551.0,
+    "Y": 32712.0,
+    "Z": 703.9
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "DOCK.OBO.1",
+  "Category": "Stand",
+  "ActorClass": "/Script/Obolon.ObolonScooterParking",
+  "InteriorId": "None",
+  "Params": {
+   "Name": "Парковка самокатів",
+   "Slots": "-55 124 0; -55 62 0; -55 -0 0; -55 -62 0; -55 -124 0",
+   "Ties": "24 124 90; 24 62 90; 24 -0 90; 24 -62 90; 24 -124 90",
+   "Bad": "3",
+   "Mesh": "/Game/Obolon/Props/ScooterParking/SM_ScooterDock_B5"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0.007392,
+    "Y": 0.015288,
+    "Z": -0.214768,
+    "W": 0.976517
+   },
+   "Translation": {
+    "X": 1780.0,
+    "Y": 57208.0,
+    "Z": 720.7
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "DOCK.OBO.2",
+  "Category": "Stand",
+  "ActorClass": "/Script/Obolon.ObolonScooterParking",
+  "InteriorId": "None",
+  "Params": {
+   "Name": "Покинута парковка",
+   "Slots": "-55 155 0; -55 93 0; -55 31 0; -55 -31 0; -55 -93 0; -55 -155 0",
+   "Ties": "24 155 90; 24 93 90; 24 31 90; 24 -31 90; 24 -93 90; 24 -155 90",
+   "Bad": "0 2 3 5",
+   "Mesh": "/Game/Obolon/Props/ScooterParking/SM_ScooterDock_D6"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": -0.008584,
+    "Y": 0.013826,
+    "Z": -0.198357,
+    "W": 0.979995
+   },
+   "Translation": {
+    "X": -2101.0,
+    "Y": 65210.0,
+    "Z": 643.9
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "DOCK.HER.1",
+  "Category": "Stand",
+  "ActorClass": "/Script/Obolon.ObolonScooterParking",
+  "InteriorId": "None",
+  "Params": {
+   "Name": "Парковка самокатів",
+   "Slots": "-55 124 0; -55 62 0; -55 -0 0; -55 -62 0; -55 -124 0",
+   "Ties": "24 124 90; 24 62 90; 24 -0 90; 24 -62 90; 24 -124 90",
+   "Bad": "3",
+   "Mesh": "/Game/Obolon/Props/ScooterParking/SM_ScooterDock_B5"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": -0.027738,
+    "Y": -0.005222,
+    "Z": -0.893892,
+    "W": 0.447393
+   },
+   "Translation": {
+    "X": 3803.0,
+    "Y": -57217.0,
+    "Z": 680.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "DOCK.HER.2",
+  "Category": "Stand",
+  "ActorClass": "/Script/Obolon.ObolonScooterParking",
+  "InteriorId": "None",
+  "Params": {
+   "Name": "Парковка самокатів",
+   "Slots": "-55 62 0; -55 -0 0; -55 -62 0",
+   "Ties": "24 62 90; 24 -0 90; 24 -62 90",
+   "Mesh": "/Game/Obolon/Props/ScooterParking/SM_ScooterDock_A3"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0.000936,
+    "Y": -0.0115,
+    "Z": 0.420177,
+    "W": 0.907369
+   },
+   "Translation": {
+    "X": -1978.0,
+    "Y": -53782.0,
+    "Z": 674.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "DOCK.CHU.1",
+  "Category": "Stand",
+  "ActorClass": "/Script/Obolon.ObolonScooterParking",
+  "InteriorId": "None",
+  "Params": {
+   "Name": "Парковка самокатів",
+   "Slots": "-55 62 0; -55 -0 0; -55 -62 0",
+   "Ties": "24 62 90; 24 -0 90; 24 -62 90",
+   "Mesh": "/Game/Obolon/Props/ScooterParking/SM_ScooterDock_A3"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": -0.00337,
+    "Y": -0.006252,
+    "Z": -0.358365,
+    "W": 0.933555
+   },
+   "Translation": {
+    "X": 50477.0,
+    "Y": 5243.0,
+    "Z": 650.7
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "DOCK.QUA.1",
+  "Category": "Stand",
+  "ActorClass": "/Script/Obolon.ObolonScooterParking",
+  "InteriorId": "None",
+  "Params": {
+   "Name": "Парковка самокатів",
+   "Slots": "-55 124 0; -55 62 0; -55 -0 0; -55 -62 0; -55 -124 0",
+   "Ties": "24 124 90; 24 62 90; 24 -0 90; 24 -62 90; 24 -124 90",
+   "Bad": "3",
+   "Mesh": "/Game/Obolon/Props/ScooterParking/SM_ScooterDock_B5"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0.007678,
+    "Y": -0.016403,
+    "Z": -0.998083,
+    "W": 0.059184
+   },
+   "Translation": {
+    "X": 51939.0,
+    "Y": 6264.0,
+    "Z": 643.5
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "DOCK.QUA.2",
+  "Category": "Stand",
+  "ActorClass": "/Script/Obolon.ObolonScooterParking",
+  "InteriorId": "None",
+  "Params": {
+   "Name": "Парковка самокатів",
+   "Slots": "-55 62 0; -55 -0 0; -55 -62 0",
+   "Ties": "24 62 90; 24 -0 90; 24 -62 90",
+   "Mesh": "/Game/Obolon/Props/ScooterParking/SM_ScooterDock_A3"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": -0.025747,
+    "Y": 0.002083,
+    "Z": 0.986535,
+    "W": 0.161496
+   },
+   "Translation": {
+    "X": 53663.0,
+    "Y": 31468.0,
+    "Z": 540.8
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "DOCK.QUA.3",
+  "Category": "Stand",
+  "ActorClass": "/Script/Obolon.ObolonScooterParking",
+  "InteriorId": "None",
+  "Params": {
+   "Name": "Парковка самокатів",
+   "Slots": "-55 62 0; -55 -0 0; -55 -62 0",
+   "Ties": "24 62 90; 24 -0 90; 24 -62 90",
+   "Mesh": "/Game/Obolon/Props/ScooterParking/SM_ScooterDock_A3"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0.015725,
+    "Y": 0.013872,
+    "Z": -0.474878,
+    "W": 0.879802
+   },
+   "Translation": {
+    "X": 55046.0,
+    "Y": -12285.0,
+    "Z": 655.7
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "DOCK.QUA.4",
+  "Category": "Stand",
+  "ActorClass": "/Script/Obolon.ObolonScooterParking",
+  "InteriorId": "None",
+  "Params": {
+   "Name": "Покинута парковка",
+   "Slots": "-55 155 0; -55 93 0; -55 31 0; -55 -31 0; -55 -93 0; -55 -155 0",
+   "Ties": "24 155 90; 24 93 90; 24 31 90; 24 -31 90; 24 -93 90; 24 -155 90",
+   "Bad": "0 2 3 5",
+   "Mesh": "/Game/Obolon/Props/ScooterParking/SM_ScooterDock_D6"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0.011415,
+    "Y": 0.002235,
+    "Z": 0.713246,
+    "W": 0.700817
+   },
+   "Translation": {
+    "X": 74176.0,
+    "Y": 59527.0,
+    "Z": 342.4
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "DOCK.NAT.1",
+  "Category": "Stand",
+  "ActorClass": "/Script/Obolon.ObolonScooterParking",
+  "InteriorId": "None",
+  "Params": {
+   "Name": "Парковка самокатів",
+   "Slots": "-55 62 0; -55 -0 0; -55 -62 0",
+   "Ties": "24 62 90; 24 -0 90; 24 -62 90",
+   "Mesh": "/Game/Obolon/Props/ScooterParking/SM_ScooterDock_A3"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0.006289,
+    "Y": 0.009993,
+    "Z": 0.894878,
+    "W": 0.446154
+   },
+   "Translation": {
+    "X": 94436.0,
+    "Y": 88775.0,
+    "Z": 439.2
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "DOCK.NAT.2",
+  "Category": "Stand",
+  "ActorClass": "/Script/Obolon.ObolonScooterParking",
+  "InteriorId": "None",
+  "Params": {
+   "Name": "Парковка самокатів",
+   "Slots": "-55 124 0; -55 62 0; -55 -0 0; -55 -62 0; -55 -124 0",
+   "Ties": "24 124 90; 24 62 90; 24 -0 90; 24 -62 90; 24 -124 90",
+   "Bad": "3",
+   "Mesh": "/Game/Obolon/Props/ScooterParking/SM_ScooterDock_B5"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": -0.003352,
+    "Y": 0.002503,
+    "Z": -0.266389,
+    "W": 0.963856
+   },
+   "Translation": {
+    "X": 84442.0,
+    "Y": 81318.0,
+    "Z": 541.8
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "DOCK.ARE.1",
+  "Category": "Stand",
+  "ActorClass": "/Script/Obolon.ObolonScooterParking",
+  "InteriorId": "None",
+  "Params": {
+   "Name": "Зарядна станція «Арена»",
+   "Slots": "-55 279 0; -55 217 0; -55 155 0; -55 93 0; -55 31 0; -55 -31 0; -55 -93 0; -55 -155 0; -55 -217 0; -55 -279 0",
+   "Ties": "24 279 90; 24 217 90; 24 155 90; 24 93 90; 24 31 90; 24 -31 90; 24 -93 90; 24 -155 90; 24 -217 90; 24 -279 90",
+   "Bad": "7",
+   "Charge": "1",
+   "Rate": "12",
+   "Power": "DOCK.ARE.1.Panel",
+   "Lamps": "24.4 279 84.5; 24.4 217 84.5; 24.4 155 84.5; 24.4 93 84.5; 24.4 31 84.5; 24.4 -31 84.5; 24.4 -93 84.5; 24.4 -155 84.5; 24.4 -217 84.5; 24.4 -279 84.5",
+   "Light": "-20 0 236",
+   "Mesh": "/Game/Obolon/Props/ScooterParking/SM_ScooterDock_C10"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0.009723,
+    "Y": 0.014425,
+    "Z": -0.702008,
+    "W": 0.711957
+   },
+   "Translation": {
+    "X": 33152.0,
+    "Y": -74122.0,
+    "Z": 624.7
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "DOCK.ARE.1.Panel",
+  "Category": "Stand",
+  "ActorClass": "/Script/Obolon.ObolonSwitch",
+  "InteriorId": "None",
+  "Params": {
+   "Mesh": "/Game/Obolon/Props/ScooterParking/SM_ScooterDock_Cabinet",
+   "Name": "Щит зарядної станції",
+   "Type": "Panel",
+   "On": "0",
+   "Verb": "Включить зарядку самокатов|Выключить зарядку самокатов",
+   "Lamp": "-24 24 140"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0.0,
+    "Y": -0.0,
+    "Z": -0.702153,
+    "W": 0.712026
+   },
+   "Translation": {
+    "X": 32770.2,
+    "Y": -74142.3,
+    "Z": 624.9
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "DOCK.ARE.2",
+  "Category": "Stand",
+  "ActorClass": "/Script/Obolon.ObolonScooterParking",
+  "InteriorId": "None",
+  "Params": {
+   "Name": "Парковка самокатів",
+   "Slots": "-55 124 0; -55 62 0; -55 -0 0; -55 -62 0; -55 -124 0",
+   "Ties": "24 124 90; 24 62 90; 24 -0 90; 24 -62 90; 24 -124 90",
+   "Bad": "3",
+   "Mesh": "/Game/Obolon/Props/ScooterParking/SM_ScooterDock_B5"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0.001207,
+    "Y": 0.011786,
+    "Z": 0.397065,
+    "W": 0.917714
+   },
+   "Translation": {
+    "X": 29842.0,
+    "Y": -79235.0,
+    "Z": 598.8
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "DOCK.IND.1",
+  "Category": "Stand",
+  "ActorClass": "/Script/Obolon.ObolonScooterParking",
+  "InteriorId": "None",
+  "Params": {
+   "Name": "Покинута парковка",
+   "Slots": "-55 155 0; -55 93 0; -55 31 0; -55 -31 0; -55 -93 0; -55 -155 0",
+   "Ties": "24 155 90; 24 93 90; 24 31 90; 24 -31 90; 24 -93 90; 24 -155 90",
+   "Bad": "0 2 3 5",
+   "Mesh": "/Game/Obolon/Props/ScooterParking/SM_ScooterDock_D6"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0.000407,
+    "Y": 7e-05,
+    "Z": 0.005236,
+    "W": 0.999986
+   },
+   "Translation": {
+    "X": -56243.0,
+    "Y": 6060.0,
+    "Z": 615.2
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "DOCK.YRD.1",
+  "Category": "Stand",
+  "ActorClass": "/Script/Obolon.ObolonScooterParking",
+  "InteriorId": "None",
+  "Params": {
+   "Name": "Парковка самокатів",
+   "Slots": "-55 62 0; -55 -0 0; -55 -62 0",
+   "Ties": "24 62 90; 24 -0 90; 24 -62 90",
+   "Mesh": "/Game/Obolon/Props/ScooterParking/SM_ScooterDock_A3"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0.0,
+    "Y": 0.0,
+    "Z": 1.0,
+    "W": 3.1e-05
+   },
+   "Translation": {
+    "X": -8136.0,
+    "Y": 20627.0,
+    "Z": 649.3
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "DOCK.YRD.2",
+  "Category": "Stand",
+  "ActorClass": "/Script/Obolon.ObolonScooterParking",
+  "InteriorId": "None",
+  "Params": {
+   "Name": "Парковка самокатів",
+   "Slots": "-55 62 0; -55 -0 0; -55 -62 0",
+   "Ties": "24 62 90; 24 -0 90; 24 -62 90",
+   "Mesh": "/Game/Obolon/Props/ScooterParking/SM_ScooterDock_A3"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0.000802,
+    "Y": 0.001239,
+    "Z": -0.002619,
+    "W": 0.999995
+   },
+   "Translation": {
+    "X": 16867.0,
+    "Y": 25930.0,
+    "Z": 675.8
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "DOCK.YRD.3",
+  "Category": "Stand",
+  "ActorClass": "/Script/Obolon.ObolonScooterParking",
+  "InteriorId": "None",
+  "Params": {
+   "Name": "Парковка самокатів",
+   "Slots": "-55 124 0; -55 62 0; -55 -0 0; -55 -62 0; -55 -124 0",
+   "Ties": "24 124 90; 24 62 90; 24 -0 90; 24 -62 90; 24 -124 90",
+   "Bad": "3",
+   "Mesh": "/Game/Obolon/Props/ScooterParking/SM_ScooterDock_B5"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0.005761,
+    "Y": 0.010043,
+    "Z": 0.441421,
+    "W": 0.897226
+   },
+   "Translation": {
+    "X": 29147.0,
+    "Y": -15874.0,
+    "Z": 624.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "DOCK.YRD.4",
+  "Category": "Stand",
+  "ActorClass": "/Script/Obolon.ObolonScooterParking",
+  "InteriorId": "None",
+  "Params": {
+   "Name": "Парковка самокатів",
+   "Slots": "-55 62 0; -55 -0 0; -55 -62 0",
+   "Ties": "24 62 90; 24 -0 90; 24 -62 90",
+   "Mesh": "/Game/Obolon/Props/ScooterParking/SM_ScooterDock_A3"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": -0.001884,
+    "Y": -0.011471,
+    "Z": -0.248662,
+    "W": 0.968521
+   },
+   "Translation": {
+    "X": -30526.0,
+    "Y": -24402.0,
+    "Z": 643.3
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "DOCK.YRD.5",
+  "Category": "Stand",
+  "ActorClass": "/Script/Obolon.ObolonScooterParking",
+  "InteriorId": "None",
+  "Params": {
+   "Name": "Покинута парковка",
+   "Slots": "-55 155 0; -55 93 0; -55 31 0; -55 -31 0; -55 -93 0; -55 -155 0",
+   "Ties": "24 155 90; 24 93 90; 24 31 90; 24 -31 90; 24 -93 90; 24 -155 90",
+   "Bad": "0 2 3 5",
+   "Mesh": "/Game/Obolon/Props/ScooterParking/SM_ScooterDock_D6"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0.003454,
+    "Y": -0.018178,
+    "Z": 0.011402,
+    "W": 0.999764
+   },
+   "Translation": {
+    "X": 41677.0,
+    "Y": -41571.0,
+    "Z": 599.7
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "RIV.Church.Box.Store",
+  "Category": "Loot",
+  "ActorClass": "/Script/Obolon.ObolonLootContainer",
+  "InteriorId": "None",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Furniture/Industrial/SM_Ind_Crate",
+   "Lid": "/Game/Obolon/Interiors/Furniture/Industrial/SM_Ind_Crate_Lid",
+   "LidAt": "-32 0 50",
+   "LidTurn": "108 0 0",
+   "Table": "Hardware",
+   "Name": "Ящик",
+   "Sound": "Container"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0.0,
+    "Y": 0.0,
+    "Z": 0.707107,
+    "W": 0.707107
+   },
+   "Translation": {
+    "X": 51440.0,
+    "Y": -2060.0,
+    "Z": 643.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "RIV.Church.Box.Pavilion",
+  "Category": "Loot",
+  "ActorClass": "/Script/Obolon.ObolonLootContainer",
+  "InteriorId": "None",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Decorations/SM_Deco_Backpack",
+   "Lid": "/Game/Obolon/Interiors/Decorations/SM_Deco_Backpack_Lid",
+   "LidAt": "-13 0 43",
+   "LidTurn": "112 0 0",
+   "Table": "Flat",
+   "Name": "Рюкзак",
+   "Sound": "Take"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0.0,
+    "Y": 0.0,
+    "Z": 1.0,
+    "W": 0.0
+   },
+   "Translation": {
+    "X": 50800.0,
+    "Y": 3020.0,
+    "Z": 677.6
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "RIV.Yard.Box.Play",
+  "Category": "Loot",
+  "ActorClass": "/Script/Obolon.ObolonLootContainer",
+  "InteriorId": "None",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Decorations/SM_Deco_Suitcase",
+   "Lid": "/Game/Obolon/Interiors/Decorations/SM_Deco_Suitcase_Lid",
+   "LidAt": "-21 0 12",
+   "LidTurn": "108 0 0",
+   "Table": "Flat",
+   "Name": "Валіза",
+   "Sound": "Container"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0.0,
+    "Y": 0.0,
+    "Z": 1.0,
+    "W": 0.0
+   },
+   "Translation": {
+    "X": 35360.0,
+    "Y": -760.0,
+    "Z": 666.2
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "RIV.Yard.Box.Camp",
+  "Category": "Loot",
+  "ActorClass": "/Script/Obolon.ObolonLootContainer",
+  "InteriorId": "None",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Decorations/SM_Deco_Suitcase",
+   "Lid": "/Game/Obolon/Interiors/Decorations/SM_Deco_Suitcase_Lid",
+   "LidAt": "-21 0 12",
+   "LidTurn": "108 0 0",
+   "Table": "Clothes",
+   "Name": "Валіза",
+   "Sound": "Container"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0.0,
+    "Y": 0.0,
+    "Z": -0.707107,
+    "W": 0.707107
+   },
+   "Translation": {
+    "X": 37240.0,
+    "Y": 1660.0,
+    "Z": 649.2
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "RIV.Yard.Box.Shed",
+  "Category": "Loot",
+  "ActorClass": "/Script/Obolon.ObolonLootContainer",
+  "InteriorId": "None",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Furniture/Industrial/SM_Ind_Crate",
+   "Lid": "/Game/Obolon/Interiors/Furniture/Industrial/SM_Ind_Crate_Lid",
+   "LidAt": "-32 0 50",
+   "LidTurn": "108 0 0",
+   "Table": "Workshop",
+   "Name": "Ящик",
+   "Sound": "Container"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0.0,
+    "Y": 0.0,
+    "Z": 1.0,
+    "W": 0.0
+   },
+   "Translation": {
+    "X": 45160.0,
+    "Y": 820.0,
+    "Z": 633.6
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "RIV.Yard.Box.Service",
+  "Category": "Loot",
+  "ActorClass": "/Script/Obolon.ObolonLootContainer",
+  "InteriorId": "None",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Furniture/Industrial/SM_Ind_Toolbox",
+   "Lid": "/Game/Obolon/Interiors/Furniture/Industrial/SM_Ind_Toolbox_Lid",
+   "LidAt": "-12 0 21",
+   "LidTurn": "105 0 0",
+   "Table": "Hardware",
+   "Name": "Скринька з інструментом",
+   "Sound": "Container"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0.0,
+    "Y": 0.0,
+    "Z": -0.707107,
+    "W": 0.707107
+   },
+   "Translation": {
+    "X": 40880.0,
+    "Y": 840.0,
+    "Z": 662.6
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "RIV.Yard.Box.Shop",
+  "Category": "Loot",
+  "ActorClass": "/Script/Obolon.ObolonLootContainer",
+  "InteriorId": "None",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Decorations/SM_Deco_Box",
+   "Lid": "/Game/Obolon/Interiors/Decorations/SM_Deco_Box_Lid",
+   "LidAt": "-20 0 32",
+   "LidTurn": "122 0 0",
+   "Table": "Grocery",
+   "Name": "Коробка",
+   "Sound": "Take"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0.0,
+    "Y": 0.0,
+    "Z": 0.382683,
+    "W": 0.92388
+   },
+   "Translation": {
+    "X": 44760.0,
+    "Y": 3380.0,
+    "Z": 641.6
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "RIV.Yard.Box.Aid",
+  "Category": "Loot",
+  "ActorClass": "/Script/Obolon.ObolonLootContainer",
+  "InteriorId": "None",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Decorations/SM_Deco_Medkit",
+   "Lid": "/Game/Obolon/Interiors/Decorations/SM_Deco_Medkit_Lid",
+   "LidAt": "17 20 0",
+   "LidTurn": "0 100 0",
+   "Table": "Pharmacy",
+   "Name": "Аптечка",
+   "Sound": "Container"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0.0,
+    "Y": 0.0,
+    "Z": 0.707107,
+    "W": 0.707107
+   },
+   "Translation": {
+    "X": 42400.0,
+    "Y": 3320.0,
+    "Z": 661.8
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "RIV.Lot.Box.Tools",
+  "Category": "Loot",
+  "ActorClass": "/Script/Obolon.ObolonLootContainer",
+  "InteriorId": "None",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Furniture/Industrial/SM_Ind_Toolbox",
+   "Lid": "/Game/Obolon/Interiors/Furniture/Industrial/SM_Ind_Toolbox_Lid",
+   "LidAt": "-12 0 21",
+   "LidTurn": "105 0 0",
+   "Table": "Workshop",
+   "Name": "Скринька з інструментом",
+   "Sound": "Container"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0.0,
+    "Y": 0.0,
+    "Z": -0.707107,
+    "W": 0.707107
+   },
+   "Translation": {
+    "X": 42460.0,
+    "Y": -3290.0,
+    "Z": 670.6
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "RIV.Lot.Box.Crate",
+  "Category": "Loot",
+  "ActorClass": "/Script/Obolon.ObolonLootContainer",
+  "InteriorId": "None",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Furniture/Industrial/SM_Ind_Crate",
+   "Lid": "/Game/Obolon/Interiors/Furniture/Industrial/SM_Ind_Crate_Lid",
+   "LidAt": "-32 0 50",
+   "LidTurn": "108 0 0",
+   "Table": "Cache",
+   "Name": "Ящик",
+   "Sound": "Container"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0.0,
+    "Y": 0.0,
+    "Z": -0.707107,
+    "W": 0.707107
+   },
+   "Translation": {
+    "X": 42760.0,
+    "Y": -3340.0,
+    "Z": 669.9
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ }
+]

@@ -3,6 +3,9 @@
 #include "ObolonCharacter.h"
 #include "ObolonMount.h"
 #include "ObolonMountComponent.h"
+#include "ObolonStand.h"
+#include "ObolonWorldRegistrySubsystem.h"
+#include "TimerManager.h"
 #include "Camera/CameraComponent.h"
 #include "Components/BoxComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -373,6 +376,8 @@ AObolonScooterPawn::AObolonScooterPawn()
     Seat->MountName = FText::FromString(TEXT("Электросамокат"));
     Seat->HalfSize = FVector(58, 20, Z);
     Seat->FootOffset = Z;
+    Seat->TiedEnterText = FText::FromString(TEXT("Снять с парковки и ехать"));
+    Seat->UntieText = FText::FromString(TEXT("Выкатить самокат"));
     Arm = CreateDefaultSubobject<UObolonMountArm>(TEXT("Arm"));
     Arm->SetupAttachment(Hull);
     Arm->SetRelativeLocation(FVector(0, 0, 165 - Z));
@@ -436,7 +441,20 @@ void AObolonScooterPawn::Tick(float Dt)
         Arm->Bob = Movement->GetSink() * .5f - Movement->GetSquat() * 6 + FMath::Sin(GetWorld()->GetTimeSeconds() * 17) * .5f * V;
         Seat->PoseFigure(GetRiderPose());
     }
-    if (Movement->GetSpeed() != 0) Seat->Track(false);
+    if (Seat->IsLed())
+    {
+        // Колесо входит в фиксатор или выходит из него: путь проверен, физика ждёт.
+        Movement->SetComponentTickEnabled(false);
+        Seat->Lead(FMath::Min(Dt, .1f));
+        if (!Seat->IsLed()) Movement->SetComponentTickEnabled(true); // меряет наклон под колёсами
+        return;
+    }
+    if (Seat->IsTied() && !GetWorldTimerManager().IsTimerActive(ChargeTimer)) { GetWorldTimerManager().SetTimer(ChargeTimer, this, &AObolonScooterPawn::Charge, 1, true, .1f); }
+    if (Movement->GetSpeed() != 0)
+    {
+        Seat->Track(false);
+        BatteryCharge = FMath::Max(MaxBatteryCharge * .03f, BatteryCharge - FMath::Abs(Movement->GetSpeed()) * Dt / 10000 * BatteryPerHundredMetres);
+    }
     // Брошенный самокат докатывается и засыпает.
     if (!bRider && Seat->Settle() && Movement->IsAtRest() && FMath::Abs(Fallen - (bToppled ? 1.f : 0.f)) < .01f)
     {
@@ -445,9 +463,23 @@ void AObolonScooterPawn::Tick(float Dt)
     }
 }
 
+void AObolonScooterPawn::Charge()
+{
+    const auto* Registry = UObolonWorldRegistrySubsystem::Get(this);
+    const AObolonScooterParking* Dock = Seat->IsTied() && Registry ? Cast<AObolonScooterParking>(Registry->GetCellObjectActor(Seat->GetStand())) : nullptr;
+    if (!Seat->IsTied()) GetWorldTimerManager().ClearTimer(ChargeTimer);
+    bCharging = Dock && Dock->CanCharge() && BatteryCharge < MaxBatteryCharge;
+    if (bCharging) BatteryCharge = FMath::Min(MaxBatteryCharge, BatteryCharge + Dock->ChargeRate * MaxBatteryCharge / 100);
+}
+
+void AObolonScooterPawn::InteractAlternate(AActor* User)
+{
+    if (Seat->IsTied() && !Seat->GetRider()) Seat->Untie(true);
+}
+
 void AObolonScooterPawn::Place()
 {
-    const float Rest = Seat->GetRider() ? 0.f : 5.f; // подножка
+    const float Rest = Seat->GetRider() || Seat->IsTied() ? 0.f : 5.f; // подножка; в фиксаторе стоит прямо
     const float Roll = Movement->GetLean() + FMath::Lerp(Rest, 78.f, Fallen);
     Model->SetRelativeLocationAndRotation(FVector(0, 0, Movement->GetSink() - Seat->FootOffset + 6 * Fallen), FRotator(Movement->GetPitch(), 0, Roll));
     Bar->SetRelativeRotation(FRotator(0, Movement->GetSteer() * 22, 0));
@@ -477,7 +509,11 @@ void AObolonScooterPawn::OnUsed_Implementation(AActor* User)
     EnterVehicle(Cast<AObolonCharacter>(User));
 }
 
-void AObolonScooterPawn::GetInteractionData(const AActor* User, FObolonInteractionData& Data) const { Seat->Describe(User, Data); }
+void AObolonScooterPawn::GetInteractionData(const AActor* User, FObolonInteractionData& Data) const
+{
+    Seat->Describe(User, Data);
+    if (Seat->IsTied()) Data.Details = FText::FromString(FString::Printf(TEXT("Заряд %.0f %%%s"), GetCharge(), bCharging ? TEXT(", заряжается") : TEXT("")));
+}
 
 FText AObolonScooterPawn::GetMountStatus() const
 {
@@ -499,13 +535,15 @@ FObolonRiderPose AObolonScooterPawn::GetRiderPose() const
     return P;
 }
 
-void AObolonScooterPawn::Setup(const FObolonCellObject& Object) { Seat->SetObjectId(Object.ObjectId); }
+void AObolonScooterPawn::Setup(const FObolonCellObject& Object) { Seat->Setup(Object); }
 
 void AObolonScooterPawn::SaveCellState(FObolonCellObjectState& State) const
 {
     FObolonMountSaveState Own;
     Own.Kind = GetKind();
     Own.bToppled = bToppled;
+    Own.bCharging = bCharging;
+    Own.BatteryCharge = BatteryCharge;
     Seat->Save(State, Own);
 }
 
@@ -514,7 +552,9 @@ void AObolonScooterPawn::LoadCellState(const FObolonCellObjectState& State)
     FObolonMountSaveState Own;
     Movement->Halt();
     Seat->Load(State, Own);
-    bToppled = Own.bToppled;
+    bToppled = Own.bToppled && !Seat->IsTied();
+    bCharging = false; // решит парковка, когда загрузится
+    if (Own.BatteryCharge >= 0) BatteryCharge = FMath::Min(Own.BatteryCharge, MaxBatteryCharge);
     Fallen = bToppled ? 1 : 0;
     Movement->SetComponentTickEnabled(true);
 }

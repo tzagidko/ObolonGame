@@ -1,6 +1,58 @@
 What,X_m,Y_m,Cell,Source,Note
+steps,557.5,-50.0,11_08,w108518977,"18 steps, 2.91 m up, tread 0.29, riser 0.161"
+steps,527.5,55.9,10_08,w239832064,"18 steps, 3.38 m up, tread 0.26, riser 0.188"
+steps,524.1,104.9,10_09,w239832087,"18 steps, 2.61 m up, tread 0.26, riser 0.145"
+steps,537.9,6.6,11_08,w239832092,"18 steps, 2.33 m up, tread 0.26, riser 0.129"
+steps,563.2,364.5,11_10,w347361982,"18 steps, 2.44 m up, tread 0.35, riser 0.135"
+steps,658.8,541.5,11_11,w347361984,"18 steps, 1.98 m up, tread 0.30, riser 0.110"
+steps,542.7,301.2,11_10,w347657633,"18 steps, 2.69 m up, tread 0.39, riser 0.149"
+steps,524.5,166.4,10_09,w347657635,"18 steps, 2.35 m up, tread 0.26, riser 0.130"
+steps,528.2,228.5,10_09,w347657639,"18 steps, 2.59 m up, tread 0.26, riser 0.144"
+steps,1090.2,1166.9,14_15,w384023297,"18 steps, 2.44 m up, tread 0.26, riser 0.136"
+steps,724.8,-920.7,12_02,w477131529,"18 steps, 2.62 m up, tread 0.28, riser 0.145"
+steps,734.9,-897.1,12_03,w477131530,"18 steps, 2.79 m up, tread 0.26, riser 0.155"
+steps,781.9,-785.5,12_03,w477131537,"18 steps, 2.25 m up, tread 0.36, riser 0.125"
+steps,1002.5,1062.9,13_14,w529684127,"18 steps, 2.85 m up, tread 0.37, riser 0.158"
+steps,261.7,1195.1,09_15,w542980872,"9 steps, 1.27 m up, tread 0.30, riser 0.142"
+steps,600.7,446.7,11_11,w546078403,"18 steps, 1.89 m up, tread 0.26, riser 0.105"
+steps,819.5,-440.4,12_05,w627584324,"9 steps, 1.57 m up, tread 0.82, riser 0.175"
+steps,314.5,-339.3,09_06,w627827987,"18 steps, 2.42 m up, tread 0.52, riser 0.134"
+steps,404.4,-362.7,10_06,w627827990,"18 steps, 3.12 m up, tread 0.30, riser 0.173"
+steps,877.8,669.3,13_12,w641001977,"9 steps, 0.70 m up, tread 0.31, riser 0.077"
+steps,397.8,-411.5,10_05,w677659671,"18 steps, 3.10 m up, tread 0.54, riser 0.172"
+steps,384.0,1218.8,10_15,w767524246,"18 steps, 2.52 m up, tread 0.45, riser 0.140"
+steps,1088.1,1164.9,14_15,w795791860,"18 steps, 2.61 m up, tread 0.26, riser 0.145"
+steps,337.6,-410.4,09_05,w923437540,"18 steps, 2.64 m up, tread 0.40, riser 0.147"
+steps,333.0,1277.4,09_16,w957238702,"9 steps, 1.16 m up, tread 0.25, riser 0.129"
+steps,451.2,1197.4,10_15,w1106647155,"9 steps, 1.82 m up, tread 0.41, riser 0.202"
+steps,237.9,1141.6,09_15,w1111184066,"18 steps, 3.31 m up, tread 0.69, riser 0.184"
+steps,575.9,1165.3,11_15,w1184465351,"18 steps, 2.70 m up, tread 0.36, riser 0.150"
+steps,311.9,-358.9,09_06,w1230102507,"18 steps, 1.87 m up, tread 0.33, riser 0.104"
+steps,-450.6,412.1,05_10,w1263552999,"18 steps, 2.38 m up, tread 0.45, riser 0.132"
+steps,-434.1,412.5,05_10,w1263553000,"18 steps, 2.84 m up, tread 0.42, riser 0.158"
+steps,217.2,1198.5,09_15,w1275084378,"9 steps, 0.76 m up, tread 0.20, riser 0.084"
+steps,311.5,-283.6,09_06,w1339087784,"9 steps, 0.89 m up, tread 0.47, riser 0.099"
+steps,1021.2,883.8,13_13,w1461306975,"9 steps, 1.67 m up, tread 0.92, riser 0.186"
+steps,1084.2,1140.7,14_15,w1559941791,"9 steps, 1.31 m up, tread 0.42, riser 0.146"
+steps,1035.1,1085.5,13_14,w1559941805,"9 steps, 1.68 m up, tread 0.26, riser 0.186"
+steps,546.5,1173.1,11_15,w1565795755,"18 steps, 1.84 m up, tread 0.41, riser 0.102"
+steps,352.1,1220.3,09_15,w1565795761,"18 steps, 2.16 m up, tread 0.21, riser 0.120"
+landmark: memorial cross,476.6,31.4,10_08,stage4,
+landmark: spring house,465.2,24.4,10_08,stage4,
+landmark: bell taken down,504.2,19.6,10_08,stage4,
+landmark: pavilion,511.4,33.4,10_08,stage4,
+yard_garden,366.6,-5.6,09_08,landmark,6
+yard_home,374.2,-5.6,10_08,landmark,3
+yard_shelter,367.6,12.6,09_08,landmark,9
+yard_garden,435,-6,10_08,landmark,5
+yard_home,446.6,-6,10_08,landmark,5
+yard_home,419,10.4,10_08,landmark,5
+yard_dry,435.6,10.2,10_08,landmark,5
+yard_store,447.2,10.4,10_08,landmark,2
+yard_dump,361.6,40.0,09_08,landmark,6
+yard_shelter,441.6,38.2,10_08,landmark,6
+yard_ruin,420.4,-31.6,10_08,landmark,3
 street_trade,35.4,-29.6,08_08,minska,3
-trade_stock,40.6,-41.6,08_08,minska,2
 trade_row,-37.5,22,07_08,minska,5
 trade_row,-37.5,34.5,07_08,minska,4
 trade_row,-45.5,22,07_08,minska,4
@@ -10,7 +62,7 @@ trade_stock,-50.2,41.2,07_08,minska,4
 barr_corner,-35.2,45.4,07_08,minska,4
 street_trade,-64,38,07_08,minska,4
 yard_dump,-60,17.5,07_08,minska,6
-checkpoint,22.6,-3.0,07_08,minska,2
+checkpoint,22.6,-1.8,07_08,minska,2
 street_clean,32.4,34.0,08_08,minska,2
 park_rest,47.6,42.4,08_08,minska,1
 yard_garden,77.2,45.6,08_08,minska,6
@@ -94,21 +146,17 @@ ind_barrels,-700.0,-20.0,03_08,landmark,5
 yard_ruin,-640,-150,04_07,landmark,5
 park_log,547.8,-3.8,11_08,landmark,1
 "landmark: Оболонська набережна, pier",565.0,9.6,11_08,w23855841,
-park_camp,534.1,86.9,10_08,landmark,2
 "landmark: Оболонська набережна, pier",540.2,128.0,11_09,w23855841,
-park_rest,533.9,181.3,10_09,landmark,2
 "landmark: Оболонська набережна, pier",555.4,243.9,11_09,w23855841,
-park_log,539.3,276.0,11_10,landmark,1
+park_log,545.0,273.9,11_10,landmark,1
 "landmark: Оболонська набережна, pier",584.8,350.5,11_10,w23855841,
 "landmark: Оболонська набережна, pier",634.2,463.1,11_11,w23855841,
-park_log,654.9,531.1,11_11,landmark,1
 "landmark: Оболонська набережна, pier",696.5,563.5,11_11,w23855841,
-landmark: Оболонська набережна,537.9,310.5,11_10,w23855841,parapet 518 m
-park_log,1057.5,1140.0,14_15,landmark,1
+landmark: Оболонська набережна,537.9,310.5,11_10,w23855841,parapet 61 m
 "landmark: Оболонська набережна, pier",1088.8,1131.0,14_15,w159826904,
 park_camp,1130.2,1207.0,14_15,landmark,1
-landmark: Оболонська набережна,1091.9,1179.3,14_15,w159826904,parapet 122 m
-"landmark: Парк «Наталка», arch",1120.1,1211.5,14_15,w159826904,
+landmark: Оболонська набережна,1091.9,1179.3,14_15,w159826904,parapet 79 m
+"landmark: Парк «Наталка», arch",1108.8,1196.6,14_15,w159826904,
 "landmark: Парк «Наталка», arch",931.0,731.8,13_12,w856654978,
 "landmark: Парк «Наталка», arch",888.9,887.8,13_13,w1561509285,
 "landmark: Парк «Наталка», arch",1001.7,1072.2,13_14,w616350768,
@@ -118,13 +166,8 @@ landmark: Парк «Наталка»,975.9,932.4,13_13,w23858027,"arches 4, gaz
 "landmark: Парк «Вербний», arch",694.9,1149.2,11_15,w633871868,
 "landmark: Парк «Вербний», arch",352.2,1213.5,09_15,w1565795763,
 "landmark: Парк «Вербний», arch",874.1,1179.0,13_15,w493330815,
-park_gazebo,427.7,1262.3,10_15,r17502705,1
-"landmark: Парк «Вербний», gazebo",427.7,1262.3,10_15,r17502705,
-park_gazebo,437.6,1261.5,10_15,r17502705,1
-"landmark: Парк «Вербний», gazebo",437.6,1261.5,10_15,r17502705,
-yard_sport,339.3,1230.9,09_15,landmark,4
-landmark: Парк «Вербний»,342.7,1234.3,09_15,r17502705,"arches 4, gazebos 2"
-"landmark: tower, beacon on the roof",48.5,-794.2,08_03,w619555447,roof 71.27 m
+landmark: Парк «Вербний»,342.7,1234.3,09_15,r17502705,"arches 4, gazebos 0"
+"landmark: tower, beacon on the roof",48.5,-794.2,08_03,w619555447,roof 73.01 m
 checkpoint,38.8,-793.8,08_03,landmark,4
 barr_line,19.4,-780.1,07_03,landmark,4
 yard_store,39.2,-802.8,08_03,landmark,4
@@ -155,7 +198,7 @@ street_clean,-501.8,-808.9,04_03,landmark,2
 landmark: big crossroads,-518.8,-791.9,04_03,,"4 signals, railings and signs 74"
 street_clean,-642.7,-293.5,03_06,landmark,2
 street_pillar,-676.7,-293.5,03_06,landmark,1
-street_damaged,-676.7,-327.5,03_06,landmark,3
+street_damaged,-676.7,-325.1,03_06,landmark,2
 street_dirty,-642.7,-325.7,03_06,landmark,1
 landmark: big crossroads,-659.7,-310.5,03_06,,"4 signals, railings and signs 24"
 street_damaged,-515.1,-7.9,04_08,landmark,3
@@ -169,15 +212,15 @@ street_clean,-217.0,43.7,06_08,landmark,2
 street_pillar,-183.4,43.2,06_08,landmark,1
 landmark: big crossroads,-202.1,58.5,06_08,,"4 signals, railings and signs 42"
 street_dirty,-315.6,299.3,05_10,landmark,4
-street_clean,-350.2,300.5,05_10,landmark,1
+street_clean,-351.1,300.2,05_10,landmark,1
 street_pillar,-353.6,261.9,05_09,landmark,1
 street_damaged,-311.4,265.3,05_09,landmark,4
-landmark: big crossroads,-333.2,282.3,05_10,,"9 signals, railings and signs 81"
+landmark: big crossroads,-333.2,282.3,05_10,,"9 signals, railings and signs 82"
 street_damaged,-6.5,-877.9,07_03,landmark,5
 street_dirty,-4.1,-911.9,07_02,landmark,2
 street_clean,27.5,-911.9,07_02,landmark,2
 landmark: big crossroads,16.5,-894.9,07_03,,"4 signals, railings and signs 36"
-street_clean,11.2,609.0,07_12,landmark,2
+street_clean,11.2,609.0,07_12,landmark,1
 street_pillar,-23.4,609.0,07_12,landmark,2
 street_damaged,-23.4,575.0,07_11,landmark,3
 street_dirty,0.4,575.0,07_11,landmark,4
@@ -200,10 +243,9 @@ street_pillar,833.3,1066.0,12_14,landmark,2
 street_damaged,795.7,1066.0,12_14,landmark,4
 street_dirty,793.2,1034.5,12_14,landmark,3
 street_clean,829.3,1032.4,12_14,landmark,2
-landmark: big crossroads,812.7,1049.0,12_14,,"4 signals, railings and signs 32"
+landmark: big crossroads,812.7,1049.0,12_14,,"4 signals, railings and signs 31"
 street_pillar,921.3,1202.8,13_15,landmark,2
-street_damaged,883.9,1206.2,13_15,landmark,4
-street_dirty,879.2,1176.9,13_15,landmark,3
+street_damaged,888.5,1201.5,13_15,landmark,4
 street_clean,917.9,1172.2,13_15,landmark,2
 landmark: big crossroads,900.9,1189.2,13_15,,"5 signals, railings and signs 36"
 bus stop,-681.4,-318.4,03_06,,SM_Street_BusStop_Broken
@@ -234,7 +276,7 @@ bus stop,-13.7,-526.9,07_05,,SM_Street_BusStop_Broken
 bus stop,31.8,-519.2,07_05,,SM_Street_BusStop
 bus stop,23.0,-133.9,07_07,,SM_Street_BusStop_Broken
 bus stop without room for a shelter,-83.8,-20.6,07_08,,position of the map is on the carriageway or on a narrow sidewalk
-bus stop,-74.7,14.9,07_08,,SM_Street_BusStop
+bus stop,-75.4,15.3,07_08,,SM_Street_BusStop
 bus stop,-42.9,-26.2,07_08,,SM_Street_BusStop_Broken
 bus stop,-50.5,15.5,07_08,,SM_Street_BusStop_Broken
 bus stop,-26.1,80.1,07_08,,SM_Street_BusStop_Broken
@@ -272,7 +314,7 @@ bus stop without room for a shelter,258.4,477.2,09_11,,position of the map is on
 bus stop without room for a shelter,236.7,767.3,09_12,,position of the map is on the carriageway or on a narrow sidewalk
 bus stop,243.6,740.2,09_12,,SM_Street_BusStop
 bus stop,299.8,962.7,09_14,,SM_Street_BusStop
-bus stop,296.1,1178.2,09_15,,SM_Street_BusStop
+bus stop,295.9,1177.9,09_15,,SM_Street_BusStop
 bus stop,338.2,1313.5,09_16,,SM_Street_BusStop_Broken
 bus stop without room for a shelter,363.4,1293.9,09_16,,position of the map is on the carriageway or on a narrow sidewalk
 bus stop,415.6,-588.5,10_04,,SM_Street_BusStop
@@ -303,7 +345,7 @@ bus stop,630.0,912.8,11_13,,SM_Street_BusStop
 bus stop,610.5,892.2,11_13,,SM_Street_BusStop
 bus stop,685.3,1136.7,11_15,,SM_Street_BusStop_Broken
 bus stop,745.8,-833.9,12_03,,SM_Street_BusStop
-bus stop,847.1,-624.0,12_04,,SM_Street_BusStop
+bus stop without room for a shelter,841.1,-627.5,12_04,,position of the map is on the carriageway or on a narrow sidewalk
 bus stop,827.0,-646.1,12_04,,SM_Street_BusStop
 bus stop without room for a shelter,825.1,-475.4,12_05,,position of the map is on the carriageway or on a narrow sidewalk
 bus stop,736.3,-338.3,12_06,,SM_Street_BusStop
@@ -311,13 +353,14 @@ bus stop,735.7,954.0,12_14,,SM_Street_BusStop
 bus stop,801.8,1015.2,12_14,,SM_Street_BusStop_Broken
 bus stop,803.3,1049.4,12_14,,SM_Street_BusStop
 bus stop,773.1,1343.4,12_16,,SM_Street_BusStop
-bus stop,877.8,1194.5,13_15,,SM_Street_BusStop
+bus stop without room for a shelter,884.4,1188.4,13_15,,position of the map is on the carriageway or on a narrow sidewalk
 bus stop,891.3,1145.6,13_15,,SM_Street_BusStop
 bus stop without room for a shelter,895.1,1325.3,13_16,,position of the map is on the carriageway or on a narrow sidewalk
 bus stop,964.8,1313.8,13_16,,SM_Street_BusStop
 bench not placed,-358.2,-271.5,05_06,,no free place within 1.8 m of the map point
 bench not placed,-381.7,-99.4,05_07,,no free place within 1.8 m of the map point
 bench not placed,-389.6,-89.6,05_07,,no free place within 1.8 m of the map point
+bench not placed,-435.9,406.9,05_10,,no free place within 1.8 m of the map point
 bench not placed,-379.4,363.2,05_10,,no free place within 1.8 m of the map point
 bench not placed,-396.9,313.7,05_10,,no free place within 1.8 m of the map point
 bench not placed,-138.2,-512.6,06_05,,no free place within 1.8 m of the map point
@@ -340,6 +383,9 @@ bench not placed,27.2,-45.7,07_08,,no free place within 1.8 m of the map point
 bench not placed,29.7,-60.8,07_08,,no free place within 1.8 m of the map point
 bench not placed,-92.7,166.8,07_09,,no free place within 1.8 m of the map point
 bench not placed,-64.5,362.4,07_10,,no free place within 1.8 m of the map point
+bench not placed,-64.5,761.2,07_12,,no free place within 1.8 m of the map point
+bench not placed,-66.8,756.4,07_12,,no free place within 1.8 m of the map point
+bench not placed,-66.2,721.1,07_12,,no free place within 1.8 m of the map point
 bench not placed,19.6,704.0,07_12,,no free place within 1.8 m of the map point
 bench not placed,20.6,708.9,07_12,,no free place within 1.8 m of the map point
 bench not placed,28.9,706.7,07_12,,no free place within 1.8 m of the map point
@@ -371,11 +417,19 @@ bench not placed,66.1,604.2,08_12,,no free place within 1.8 m of the map point
 bench not placed,138.6,669.8,08_12,,no free place within 1.8 m of the map point
 bench not placed,171.4,682.6,08_12,,no free place within 1.8 m of the map point
 bench not placed,49.8,618.2,08_12,,no free place within 1.8 m of the map point
+bench not placed,112.4,933.2,08_13,,no free place within 1.8 m of the map point
 bench not placed,105.0,922.9,08_13,,no free place within 1.8 m of the map point
+bench not placed,160.5,1032.9,08_14,,no free place within 1.8 m of the map point
+bench not placed,196.5,1096.6,08_14,,no free place within 1.8 m of the map point
+bench not placed,127.9,979.8,08_14,,no free place within 1.8 m of the map point
 bench not placed,171.2,1021.6,08_14,,no free place within 1.8 m of the map point
+bench not placed,119.9,943.8,08_14,,no free place within 1.8 m of the map point
+bench not placed,165.4,1011.2,08_14,,no free place within 1.8 m of the map point
 bench not placed,315.5,-404.3,09_05,,no free place within 1.8 m of the map point
 bench not placed,336.1,-440.7,09_05,,no free place within 1.8 m of the map point
+bench not placed,340.8,-396.4,09_06,,no free place within 1.8 m of the map point
 bench not placed,327.6,-249.2,09_06,,no free place within 1.8 m of the map point
+bench not placed,339.4,-396.0,09_06,,no free place within 1.8 m of the map point
 bench not placed,323.4,-380.1,09_06,,no free place within 1.8 m of the map point
 bench not placed,321.5,-373.3,09_06,,no free place within 1.8 m of the map point
 bench not placed,355.5,32.9,09_08,,no free place within 1.8 m of the map point
@@ -405,17 +459,23 @@ bench not placed,320.9,783.1,09_13,,no free place within 1.8 m of the map point
 bench not placed,359.5,846.5,09_13,,no free place within 1.8 m of the map point
 bench not placed,211.1,1085.1,09_14,,no free place within 1.8 m of the map point
 bench not placed,211.4,1053.4,09_14,,no free place within 1.8 m of the map point
+bench not placed,338.4,1238.0,09_15,,no free place within 1.8 m of the map point
 bench not placed,334.4,1244.7,09_15,,no free place within 1.8 m of the map point
 bench not placed,329.5,1255.7,09_15,,no free place within 1.8 m of the map point
+bench not placed,249.6,1182.4,09_15,,no free place within 1.8 m of the map point
+bench not placed,207.9,1109.0,09_15,,no free place within 1.8 m of the map point
 bench not placed,216.5,1196.9,09_15,,no free place within 1.8 m of the map point
 bench not placed,201.5,1190.4,09_15,,no free place within 1.8 m of the map point
+bench not placed,212.3,1195.8,09_15,,no free place within 1.8 m of the map point
 bench not placed,219.7,1197.7,09_15,,no free place within 1.8 m of the map point
 bench not placed,402.1,-623.2,10_04,,no free place within 1.8 m of the map point
 bench not placed,435.0,-462.3,10_05,,no free place within 1.8 m of the map point
+bench not placed,400.3,-289.4,10_06,,no free place within 1.8 m of the map point
 bench not placed,402.6,-291.3,10_06,,no free place within 1.8 m of the map point
 bench not placed,456.1,-145.6,10_07,,no free place within 1.8 m of the map point
 bench not placed,496.4,-78.3,10_07,,no free place within 1.8 m of the map point
 bench not placed,447.7,-160.8,10_07,,no free place within 1.8 m of the map point
+bench not placed,532.1,-3.4,10_08,,no free place within 1.8 m of the map point
 bench not placed,531.9,-6.7,10_08,,no free place within 1.8 m of the map point
 bench not placed,531.6,-3.8,10_08,,no free place within 1.8 m of the map point
 bench not placed,532.8,-6.8,10_08,,no free place within 1.8 m of the map point
@@ -450,12 +510,17 @@ bench not placed,465.5,664.5,10_12,,no free place within 1.8 m of the map point
 bench not placed,534.7,700.2,10_12,,no free place within 1.8 m of the map point
 bench not placed,528.1,744.2,10_12,,no free place within 1.8 m of the map point
 bench not placed,513.1,821.3,10_13,,no free place within 1.8 m of the map point
+bench not placed,503.8,1194.3,10_15,,no free place within 1.8 m of the map point
+bench not placed,497.5,1196.1,10_15,,no free place within 1.8 m of the map point
 bench not placed,435.5,1209.7,10_15,,no free place within 1.8 m of the map point
 bench not placed,516.5,1113.8,10_15,,no free place within 1.8 m of the map point
 bench not placed,528.8,1184.8,10_15,,no free place within 1.8 m of the map point
 bench not placed,436.5,1209.5,10_15,,no free place within 1.8 m of the map point
 bench not placed,487.3,1196.2,10_15,,no free place within 1.8 m of the map point
+bench not placed,428.4,1210.9,10_15,,no free place within 1.8 m of the map point
 bench not placed,486.5,1196.5,10_15,,no free place within 1.8 m of the map point
+bench not placed,414.0,1214.8,10_15,,no free place within 1.8 m of the map point
+bench not placed,488.2,1200.8,10_15,,no free place within 1.8 m of the map point
 bench not placed,378.4,1224.3,10_15,,no free place within 1.8 m of the map point
 bench not placed,648.5,-727.8,11_04,,no free place within 1.8 m of the map point
 bench not placed,649.4,-727.8,11_04,,no free place within 1.8 m of the map point
@@ -469,14 +534,18 @@ bench not placed,549.6,-88.6,11_07,,no free place within 1.8 m of the map point
 bench not placed,572.2,-132.7,11_07,,no free place within 1.8 m of the map point
 bench not placed,580.6,-127.6,11_07,,no free place within 1.8 m of the map point
 bench not placed,537.0,-112.3,11_07,,no free place within 1.8 m of the map point
+bench not placed,549.1,-39.4,11_08,,no free place within 1.8 m of the map point
 bench not placed,579.9,-44.3,11_08,,no free place within 1.8 m of the map point
 bench not placed,577.4,-40.3,11_08,,no free place within 1.8 m of the map point
+bench not placed,584.0,-42.2,11_08,,no free place within 1.8 m of the map point
+bench not placed,541.0,-24.9,11_08,,no free place within 1.8 m of the map point
 bench not placed,566.3,707.1,11_12,,no free place within 1.8 m of the map point
 bench not placed,556.9,701.2,11_12,,no free place within 1.8 m of the map point
 bench not placed,556.9,706.8,11_12,,no free place within 1.8 m of the map point
 bench not placed,548.3,731.0,11_12,,no free place within 1.8 m of the map point
 bench not placed,538.1,705.4,11_12,,no free place within 1.8 m of the map point
 bench not placed,564.0,696.7,11_12,,no free place within 1.8 m of the map point
+bench not placed,681.6,705.2,11_12,,no free place within 1.8 m of the map point
 bench not placed,536.7,753.4,11_12,,no free place within 1.8 m of the map point
 bench not placed,581.7,755.6,11_12,,no free place within 1.8 m of the map point
 bench not placed,567.6,755.6,11_12,,no free place within 1.8 m of the map point
@@ -489,6 +558,10 @@ bench not placed,605.4,850.1,11_13,,no free place within 1.8 m of the map point
 bench not placed,618.2,815.1,11_13,,no free place within 1.8 m of the map point
 bench not placed,618.4,816.5,11_13,,no free place within 1.8 m of the map point
 bench not placed,635.1,813.6,11_13,,no free place within 1.8 m of the map point
+bench not placed,613.3,1160.9,11_15,,no free place within 1.8 m of the map point
+bench not placed,785.9,-767.6,12_03,,no free place within 1.8 m of the map point
+bench not placed,817.5,-686.8,12_04,,no free place within 1.8 m of the map point
+bench not placed,829.1,-667.3,12_04,,no free place within 1.8 m of the map point
 bench not placed,856.1,-574.8,12_04,,no free place within 1.8 m of the map point
 bench not placed,793.9,-724.4,12_04,,no free place within 1.8 m of the map point
 bench not placed,788.0,-724.6,12_04,,no free place within 1.8 m of the map point
@@ -500,10 +573,13 @@ bench not placed,757.5,-354.7,12_06,,no free place within 1.8 m of the map point
 bench not placed,746.3,-353.1,12_06,,no free place within 1.8 m of the map point
 bench not placed,713.3,-384.9,12_06,,no free place within 1.8 m of the map point
 bench not placed,728.8,-361.3,12_06,,no free place within 1.8 m of the map point
+bench not placed,753.4,-160.1,12_07,,no free place within 1.8 m of the map point
 bench not placed,764.1,-161.2,12_07,,no free place within 1.8 m of the map point
 bench not placed,836.6,-81.8,12_07,,no free place within 1.8 m of the map point
+bench not placed,822.9,-102.3,12_07,,no free place within 1.8 m of the map point
 bench not placed,750.1,-161.6,12_07,,no free place within 1.8 m of the map point
 bench not placed,861.8,26.7,12_08,,no free place within 1.8 m of the map point
+bench not placed,797.4,58.4,12_08,,no free place within 1.8 m of the map point
 bench not placed,835.6,98.0,12_08,,no free place within 1.8 m of the map point
 bench not placed,825.9,153.8,12_09,,no free place within 1.8 m of the map point
 bench not placed,810.0,155.0,12_09,,no free place within 1.8 m of the map point
@@ -536,6 +612,7 @@ bench not placed,841.9,956.0,12_14,,no free place within 1.8 m of the map point
 bench not placed,842.0,957.8,12_14,,no free place within 1.8 m of the map point
 bench not placed,840.0,958.0,12_14,,no free place within 1.8 m of the map point
 bench not placed,825.5,976.9,12_14,,no free place within 1.8 m of the map point
+bench not placed,826.6,1164.7,12_15,,no free place within 1.8 m of the map point
 bench not placed,902.2,770.5,13_12,,no free place within 1.8 m of the map point
 bench not placed,901.8,905.8,13_13,,no free place within 1.8 m of the map point
 bench not placed,903.6,894.5,13_13,,no free place within 1.8 m of the map point
@@ -573,14 +650,25 @@ bench not placed,1018.7,978.3,13_14,,no free place within 1.8 m of the map point
 bench not placed,971.6,1031.1,13_14,,no free place within 1.8 m of the map point
 bench not placed,971.1,1030.1,13_14,,no free place within 1.8 m of the map point
 bench not placed,1034.8,1087.7,13_14,,no free place within 1.8 m of the map point
+bench not placed,1019.1,1071.8,13_14,,no free place within 1.8 m of the map point
+bench not placed,1007.6,1063.1,13_14,,no free place within 1.8 m of the map point
+bench not placed,1021.7,1075.0,13_14,,no free place within 1.8 m of the map point
+bench not placed,1025.0,1078.6,13_14,,no free place within 1.8 m of the map point
+bench not placed,1016.2,1068.7,13_14,,no free place within 1.8 m of the map point
 bench not placed,1007.7,1056.8,13_14,,no free place within 1.8 m of the map point
 bench not placed,921.3,946.0,13_14,,no free place within 1.8 m of the map point
 bench not placed,969.9,1068.4,13_14,,no free place within 1.8 m of the map point
 bench not placed,1011.0,1085.1,13_14,,no free place within 1.8 m of the map point
 bench not placed,1009.2,1060.4,13_14,,no free place within 1.8 m of the map point
 bench not placed,893.3,1108.9,13_15,,no free place within 1.8 m of the map point
+bench not placed,1042.7,1002.5,14_14,,no free place within 1.8 m of the map point
+bench not placed,1046.5,1099.1,14_14,,no free place within 1.8 m of the map point
+bench not placed,1043.5,1094.8,14_14,,no free place within 1.8 m of the map point
+bench not placed,1045.1,1095.8,14_14,,no free place within 1.8 m of the map point
 bench not placed,1043.5,1004.0,14_14,,no free place within 1.8 m of the map point
+bench not placed,1050.1,1101.8,14_14,,no free place within 1.8 m of the map point
 bench not placed,1070.4,958.9,14_14,,no free place within 1.8 m of the map point
+bench not placed,1061.2,1172.7,14_15,,no free place within 1.8 m of the map point
 bench not placed,1070.4,1168.2,14_15,,no free place within 1.8 m of the map point
 bench not placed,1055.6,1167.8,14_15,,no free place within 1.8 m of the map point
 bench not placed,1054.6,1166.6,14_15,,no free place within 1.8 m of the map point
@@ -588,13 +676,17 @@ bench not placed,1072.6,1166.0,14_15,,no free place within 1.8 m of the map poin
 bench not placed,1059.6,1163.2,14_15,,no free place within 1.8 m of the map point
 bench not placed,1049.5,1152.1,14_15,,no free place within 1.8 m of the map point
 bench not placed,1078.5,1131.4,14_15,,no free place within 1.8 m of the map point
+bench not placed,1068.9,1116.3,14_15,,no free place within 1.8 m of the map point
+bench not placed,1072.0,1118.9,14_15,,no free place within 1.8 m of the map point
 bench not placed,1104.8,1151.1,14_15,,no free place within 1.8 m of the map point
 bench not placed,1109.8,1204.0,14_15,,no free place within 1.8 m of the map point
 bench not placed,1120.6,1238.2,14_15,,no free place within 1.8 m of the map point
 bench not placed,1116.9,1232.4,14_15,,no free place within 1.8 m of the map point
+bench not placed,1101.5,1149.5,14_15,,no free place within 1.8 m of the map point
 bench not placed,1052.4,1119.5,14_15,,no free place within 1.8 m of the map point
 bench not placed,1108.3,1158.8,14_15,,no free place within 1.8 m of the map point
 bench not placed,1100.1,1152.5,14_15,,no free place within 1.8 m of the map point
+bench not placed,1104.2,1151.4,14_15,,no free place within 1.8 m of the map point
 bench not placed,1099.9,1204.4,14_15,,no free place within 1.8 m of the map point
 bench not placed,1103.4,1201.8,14_15,,no free place within 1.8 m of the map point
 bench not placed,1062.8,1237.4,14_15,,no free place within 1.8 m of the map point
@@ -840,12 +932,11 @@ street_damaged,-70.8,1082.2,07_14,w5156132,4
 street_pillar,-58.0,1080.8,07_14,w5156132,2
 street_clean,919.4,1266.2,13_15,w5158650,2
 street_sign,891.6,1300.0,13_16,w5158650,1
-street_sign,872.5,1311.5,13_16,w5158650,1
 street_clean,1057.8,1286.4,14_16,w5158651,2
 street_clean,1034.6,1275.8,13_15,w5158651,2
 street_clean,1055.8,1272.8,14_15,w5158651,2
 street_clean,1033.0,1262.9,13_15,w5158651,2
-street_sign,1009.0,1255.7,13_15,w5158651,1
+street_sign,1009.8,1254.1,13_15,w5158651,1
 street_clean,-900.3,-887.2,02_03,w5169596,2
 street_clean,-742.4,-891.5,03_03,w5169596,2
 street_clean,-710.8,-892.2,03_03,w5169596,2
@@ -855,7 +946,7 @@ street_clean,-839.2,-880.3,02_03,w5169596,2
 street_clean,-814.1,-880.5,02_03,w5169596,1
 street_sign,-788.9,-882.6,03_03,w5169596,1
 street_clean,-763.7,-882.2,03_03,w5169596,2
-street_sign,-738.5,-884.0,03_03,w5169596,1
+street_sign,-738.5,-883.2,03_03,w5169596,1
 street_pillar,-713.3,-883.3,03_03,w5169596,2
 street_damaged,-67.0,-766.5,07_03,w5169622,4
 street_sign,-156.8,-767.7,06_03,w5169622,1
@@ -869,12 +960,12 @@ street_damaged,-477.1,-750.5,04_03,w5169622,3
 street_sign,-498.0,-724.6,04_04,w5169622,1
 street_sign,-6.1,-762.0,07_03,w5169623,1
 street_clean,-532.3,-739.8,04_04,w5169629,2
-street_sign,-583.1,285.5,04_10,w23240015,1
+street_sign,-583.1,286.5,04_10,w23240015,1
 street_dirty,830.6,1118.3,12_15,w23672803,3
 street_dirty,808.5,1132.2,12_15,w23672803,2
 street_sign,708.2,918.9,12_13,w23674451,1
 street_pillar,84.5,16.8,08_08,w23678765,1
-street_sign,-508.4,-685.1,04_04,w27920606,1
+street_sign,-507.6,-685.2,04_04,w27920606,1
 street_pillar,653.9,-910.7,11_02,w31136440,2
 street_damaged,704.8,-908.6,12_02,w31145927,4
 street_clean,639.3,-906.1,11_03,w31145943,1
@@ -903,7 +994,6 @@ street_clean,162.0,18.5,08_08,w60401403,2
 street_pillar,187.2,19.1,08_08,w60401403,1
 street_pillar,235.1,22.3,09_08,w60401403,2
 street_pillar,591.8,-874.6,11_03,w60417577,2
-street_pillar,593.6,-888.1,11_03,w60417577,1
 street_clean,545.5,-874.1,11_03,w60417578,2
 street_clean,514.9,-873.0,10_03,w60417578,2
 street_pillar,422.9,-871.7,10_03,w60417578,2
@@ -948,10 +1038,9 @@ street_damaged,-1.5,552.5,07_11,w141048515,5
 street_sign,268.6,1287.6,09_16,w141054092,1
 street_sign,369.9,902.5,10_13,w141054355,1
 street_sign,-64.3,1117.4,07_15,w141132393,1
-street_sign,-25.0,1125.6,07_15,w141132395,1
+street_sign,-25.8,1125.6,07_15,w141132395,1
 street_dirty,-18.9,1035.6,07_14,w141132690,2
 street_sign,-8.0,1056.4,07_14,w141132690,1
-street_dirty,-5.1,974.4,07_14,w141132690,5
 street_clean,-342.0,269.7,05_10,w141135153,2
 street_pillar,-174.2,14.6,06_08,w141138214,1
 street_damaged,-150.5,-6.3,06_08,w141138216,3
@@ -960,7 +1049,7 @@ street_dirty,772.3,1002.3,12_14,w141217403,2
 street_pillar,413.6,1207.0,10_15,w141218916,1
 street_sign,760.9,1318.3,12_16,w141219056,1
 street_sign,728.2,1317.0,12_16,w141219056,1
-street_sign,966.4,1289.3,13_16,w141220419,1
+street_sign,965.8,1289.7,13_16,w141220419,1
 street_dirty,952.0,1270.1,13_15,w141220419,3
 street_sign,300.3,-76.9,09_07,w141246608,1
 street_clean,838.0,-479.3,12_05,w141250232,2
@@ -973,7 +1062,6 @@ street_clean,752.1,-359.7,12_06,w141250232,1
 street_clean,723.5,-318.2,12_06,w141250232,2
 street_clean,620.1,-174.1,11_07,w141250232,2
 street_pillar,575.1,-112.9,11_07,w141250232,2
-street_damaged,854.8,-532.2,12_05,w141250233,3
 street_sign,847.5,-508.4,12_05,w141250233,1
 street_clean,-528.5,313.5,04_10,w171037554,1
 street_dirty,-396.0,778.7,05_13,w171037558,4
@@ -989,15 +1077,13 @@ street_damaged,-601.0,-910.8,04_02,w192290623,4
 street_damaged,-574.2,-896.2,04_03,w192290623,4
 street_sign,-199.4,-971.6,06_02,w192290625,1
 street_sign,-255.0,-966.5,06_02,w192290625,1
-street_sign,-366.2,-964.5,05_02,w192290625,1
-street_sign,-477.5,-964.2,04_02,w192290625,1
+street_sign,-477.6,-965.4,04_02,w192290625,1
 street_clean,-452.4,-984.6,05_02,w192290626,2
-street_sign,-496.7,-1032.5,04_02,w192290626,1
+street_sign,-496.1,-1033.0,04_02,w192290626,1
 street_sign,-458.0,-1008.5,05_02,w192290626,1
 street_sign,-494.2,-1044.9,04_02,w192290626,1
 street_pillar,-382.3,-315.1,05_06,w194239220,1
 street_sign,-490.4,-326.9,04_06,w194239220,1
-street_sign,-96.1,-961.0,07_02,w235858016,1
 street_sign,-322.0,-947.1,05_02,w235858016,1
 street_sign,-86.2,-950.9,07_02,w235858016,1
 street_sign,-27.2,-952.1,07_02,w235858016,1
@@ -1015,7 +1101,6 @@ street_sign,385.3,306.8,10_10,w263604423,1
 street_sign,383.1,343.2,10_10,w263605118,1
 street_sign,388.7,352.6,10_10,w263605118,1
 street_pillar,317.3,-64.5,09_08,w263608829,1
-street_dirty,607.6,1154.3,11_15,w263612729,3
 street_sign,579.0,1150.6,11_15,w263612729,1
 street_pillar,527.0,1163.0,10_15,w263612729,2
 street_dirty,475.2,1176.3,10_15,w263612729,4
@@ -1028,8 +1113,6 @@ street_sign,-14.0,-436.2,07_05,w263626411,1
 street_damaged,16.7,-548.1,07_05,w263626412,4
 street_sign,28.4,-541.7,07_05,w263626412,1
 street_pillar,10.2,-558.1,07_05,w263626414,1
-street_clean,814.5,-703.4,12_04,w263634280,2
-street_sign,849.8,-607.7,12_04,w263634280,1
 street_pillar,735.7,-857.1,12_03,w263634280,2
 street_sign,790.7,-729.0,12_04,w263634280,1
 street_sign,803.0,-704.0,12_04,w263634280,1
@@ -1091,7 +1174,6 @@ street_clean,-459.4,-911.6,05_02,w548517683,2
 street_pillar,-489.7,-892.9,04_03,w548517683,2
 street_clean,-471.5,-939.3,05_02,w548517683,2
 street_sign,-481.2,-903.5,04_03,w548517683,1
-street_dirty,623.2,1151.3,11_15,w601389947,3
 street_dirty,775.8,1138.3,12_15,w601389947,2
 street_dirty,713.5,1139.4,12_15,w601389947,3
 street_sign,13.6,-433.5,07_05,w602550615,1
@@ -1138,10 +1220,9 @@ street_sign,-327.6,835.5,05_13,w859227108,1
 street_pillar,-170.8,985.5,06_14,w859227108,2
 street_sign,-211.5,944.2,06_14,w859227108,1
 street_pillar,-230.8,922.5,06_13,w859227108,2
-street_damaged,-250.8,901.5,06_13,w859227108,3
 street_damaged,-269.7,879.5,06_13,w859227108,4
 street_sign,683.1,-922.4,11_02,w957738752,1
-street_sign,-576.5,-908.4,04_02,w1011296120,1
+street_sign,-576.9,-907.7,04_03,w1011296120,1
 street_damaged,-553.8,-906.4,04_03,w1011296120,5
 street_damaged,-577.4,-920.0,04_02,w1011296120,3
 street_sign,-505.3,-940.1,04_02,w1070668944,1
@@ -1152,11 +1233,11 @@ street_sign,248.9,-25.5,09_08,w1087664435,1
 street_sign,498.1,896.4,10_13,w1088010682,1
 street_sign,318.7,905.8,09_13,w1111141158,1
 street_sign,680.9,890.1,11_13,w1137823583,1
-street_sign,341.8,902.6,09_13,w1137826986,1
+street_sign,341.0,902.4,09_13,w1137826986,1
 street_clean,-548.6,-964.7,04_02,w1161683988,2
 street_sign,-506.1,211.5,04_09,w1186489236,1
 street_sign,-518.0,184.3,04_09,w1186489236,1
-street_sign,-461.0,264.8,05_09,w1186489236,1
+street_sign,-461.0,264.0,05_09,w1186489236,1
 street_sign,-484.6,258.9,04_09,w1186489236,1
 street_dirty,173.9,621.2,08_12,w1200163718,2
 street_clean,251.6,791.1,09_13,w1200163720,2
@@ -1164,12 +1245,6 @@ street_clean,265.4,811.6,09_13,w1200163720,2
 street_clean,278.5,832.6,09_13,w1200163720,2
 street_sign,292.6,852.8,09_13,w1200163720,1
 street_sign,-18.7,995.8,07_14,w1200209610,1
-street_dirty,-28.0,825.4,07_13,w1200209610,2
-street_sign,-27.1,852.3,07_13,w1200209610,1
-street_dirty,-29.3,879.0,07_13,w1200209610,3
-street_dirty,-29.7,932.7,07_13,w1200209610,3
-street_pillar,-30.5,959.5,07_14,w1200209610,2
-street_pillar,-31.2,986.2,07_14,w1200209610,2
 street_sign,231.3,724.2,09_12,w1200234529,1
 street_clean,521.4,-585.4,10_04,w1200308588,2
 street_sign,605.6,-694.9,11_04,w1200308589,1
@@ -1181,7 +1256,7 @@ street_dirty,16.1,-959.3,07_02,w1221434644,3
 street_sign,12.8,-970.2,07_02,w1221434644,1
 street_sign,4.8,-957.2,07_02,w1221434650,1
 street_pillar,-587.5,-318.0,04_06,w1284851680,2
-street_sign,-580.2,-352.4,04_06,w1284851680,1
+street_sign,-581.1,-352.9,04_06,w1284851680,1
 street_pillar,-552.7,-374.5,04_06,w1284851680,2
 street_damaged,-549.7,-363.2,04_06,w1284851680,2
 street_clean,-568.8,-246.9,04_06,w1293856471,2
@@ -1197,13 +1272,13 @@ street_damaged,-506.0,-730.9,04_04,w1315323481,3
 street_clean,-367.9,281.5,05_10,w1315860837,2
 street_clean,-420.0,290.1,05_10,w1315860837,2
 street_pillar,817.2,1073.6,12_14,w1324029018,2
-street_sign,-333.8,671.0,05_12,w1327295194,1
+street_sign,-333.5,671.7,05_12,w1327295194,1
 street_dirty,-381.5,684.4,05_12,w1327295194,2
 street_dirty,-406.2,685.7,05_12,w1327295194,2
 street_dirty,-381.0,674.1,05_12,w1327295194,3
 street_sign,-413.3,673.7,05_12,w1327295194,1
 street_damaged,-519.2,126.9,04_09,w1364934829,4
-street_sign,515.2,-548.2,10_05,w1366475500,1
+street_sign,513.3,-545.8,10_05,w1366475500,1
 street_pillar,22.0,-672.6,07_04,w1369969423,2
 street_pillar,548.4,-517.1,11_05,w1371832441,1
 street_damaged,548.3,-547.4,11_05,w1371832441,5
@@ -1232,7 +1307,7 @@ street_sign,72.1,601.0,08_11,w1413469745,1
 street_damaged,-121.0,598.7,07_11,w1413469750,5
 street_damaged,-228.3,582.1,06_11,w1413469752,5
 street_sign,-307.6,340.3,05_10,w1413469757,1
-street_sign,-316.1,311.0,05_10,w1413469757,1
+street_sign,-315.3,311.0,05_10,w1413469757,1
 street_sign,315.1,153.1,09_09,w1414821607,1
 street_clean,357.2,297.2,09_10,w1414821608,1
 street_sign,355.2,318.8,09_10,w1414821608,1
@@ -1259,19 +1334,19 @@ street_damaged,985.8,1298.5,13_16,w1451322364,3
 street_sign,907.5,1200.0,13_15,w1451322365,1
 street_sign,-90.6,598.4,07_11,w1451327994,1
 street_sign,-530.7,-176.9,04_07,w1493861850,1
-street_sign,-540.4,-202.3,04_07,w1493861850,1
+street_sign,-541.2,-202.3,04_07,w1493861850,1
 street_sign,-530.1,-214.5,04_07,w1493861851,1
 street_dirty,-351.2,827.7,05_13,w1499256188,1
 street_dirty,-332.8,848.6,05_13,w1499256188,3
 street_pillar,-523.2,15.5,04_08,w1509459722,2
-street_sign,-523.4,-10.2,04_08,w1509459722,1
-street_sign,-638.6,-297.1,04_06,w1534246450,1
+street_sign,-524.2,-10.2,04_08,w1509459722,1
+street_sign,-638.5,-300.1,04_06,w1534246450,1
 street_sign,-622.7,-302.2,04_06,w1534246451,1
 street_sign,-819.1,-320.8,02_06,w1534246451,1
 street_sign,546.0,620.0,11_12,w1563711997,1
 street_sign,275.9,473.2,09_11,w1563711999,1
 street_sign,294.0,420.3,09_10,w1563711999,1
-street_sign,317.0,414.9,09_10,w1563712000,1
+street_sign,314.4,413.4,09_10,w1563712000,1
 street_dirty,172.9,589.2,08_11,w1563712005,3
 street_sign,468.6,449.2,10_11,w1563712006,1
 street_sign,464.7,442.5,10_11,w1563712007,1
@@ -1282,15 +1357,10 @@ street_sign,668.6,795.0,11_13,w1563717184,1
 street_sign,-243.0,562.9,06_11,w1563719433,1
 street_sign,-251.0,513.7,06_11,w1563719433,1
 street_sign,-14.4,788.4,07_13,w1563722596,1
-street_sign,-6.3,955.2,07_14,w1563722596,1
-street_damaged,-4.1,925.4,07_13,w1563722596,3
-street_sign,-5.4,895.5,07_13,w1563722596,1
-street_sign,-5.1,865.7,07_13,w1563722596,1
-street_sign,-3.0,776.2,07_13,w1563722596,1
 street_damaged,2.1,687.5,07_12,w1563722596,5
 street_dirty,-20.0,1057.4,07_14,w1563722599,4
 street_dirty,-22.7,1088.0,07_14,w1563722599,2
-street_dirty,-33.6,1055.0,07_14,w1563722599,2
+street_dirty,-33.6,1055.0,07_14,w1563722599,1
 street_sign,-35.5,1106.9,07_14,w1563722599,1
 street_dirty,-21.5,1106.5,07_14,w1563722605,3
 street_dirty,-19.5,1079.5,07_14,w1563722605,3
@@ -1503,7 +1573,7 @@ road closed at the map edge,-13.6,1159.1,07_15,w1563722605,Оболонськи�
 "play ground, neglected",-267.5,-296.1,06_06,w326211246,4
 "play ground, kept",-174.3,-123.1,06_07,w326271832,5
 "play ground, kept",215.2,63.9,09_08,w336755734,5
-"play ground, kept",543.1,251.4,11_09,w347657627,2
+"play ground, kept",543.1,251.4,11_09,w347657627,3
 "play ground, kept",209.7,944.4,09_14,w349213245,5
 "play ground, kept",313.7,-121.4,09_07,w349215284,4
 "play ground, neglected",359.6,-175.7,09_07,w349215610,5
@@ -1605,7 +1675,7 @@ road closed at the map edge,-13.6,1159.1,07_15,w1563722605,Оболонськи�
 "play ground, neglected",-189.4,174.2,06_09,w542427638,2
 "play ground, neglected",113.5,-225.1,08_07,w542494907,2
 "play ground, kept",58.8,-239.1,08_06,w542494913,4
-"play ground, kept",267.6,1169.8,09_15,w542980877,3
+"play ground, kept",267.6,1169.8,09_15,w542980877,4
 "play ground, neglected",225.6,876.0,09_13,w543059582,5
 "play ground, neglected",223.5,903.3,09_13,w543059584,3
 "play ground, kept",476.8,1095.1,10_14,w543099954,3
@@ -1715,7 +1785,7 @@ road closed at the map edge,-13.6,1159.1,07_15,w1563722605,Оболонськи�
 "play ground, neglected",102.4,686.6,08_12,w622110175,2
 "play ground, neglected",-59.9,445.7,07_11,w622377441,3
 "play ground, neglected",71.4,-489.7,08_05,w623030621,6
-"play ground, neglected",557.4,-126.0,11_07,w628028881,8
+"play ground, neglected",557.4,-126.0,11_07,w628028881,6
 "play ground, neglected",405.2,-142.4,10_07,w628241805,2
 "play ground, neglected",448.0,-140.8,10_07,w628241809,2
 "play ground, kept",424.3,-110.4,10_07,w628241811,1
@@ -1723,7 +1793,7 @@ road closed at the map edge,-13.6,1159.1,07_15,w1563722605,Оболонськи�
 "play ground, kept",823.3,-625.9,12_04,w632632079,3
 "play ground, kept",337.9,579.5,09_11,w677233646,2
 "play ground, kept",507.4,1194.8,10_15,w688575600,2
-"play ground, kept",496.9,1197.8,10_15,w688575601,2
+"play ground, kept",496.9,1197.8,10_15,w688575601,1
 "play ground, kept",493.4,-516.2,10_05,w722138571,3
 "play ground, kept",378.9,-113.9,10_07,w755894311,2
 "play ground, kept",376.4,1182.2,10_15,w767524250,2
@@ -1736,14 +1806,14 @@ road closed at the map edge,-13.6,1159.1,07_15,w1563722605,Оболонськи�
 "play ground, kept",-465.3,-560.4,05_05,w800498257,3
 "play ground, kept",749.9,-427.4,12_05,w801722445,2
 "play ground, kept",-51.6,-761.8,07_03,w809705387,3
-"play ground, kept",140.3,959.9,08_14,w819803570,3
+"play ground, kept",140.3,959.9,08_14,w819803570,2
 "play ground, kept",444.7,-176.0,10_07,w843004547,4
 "play ground, kept",198.2,-74.2,08_07,w858613351,7
 "play ground, kept",874.3,848.5,13_13,w887002233,8
 "play ground, neglected",-308.6,16.8,05_08,w1052983701,2
 "play ground, neglected",840.5,-101.6,12_07,w1110615989,1
 "play ground, neglected",797.4,717.8,12_12,w1110892103,7
-"play ground, kept",35.2,1123.6,08_15,w1111184075,4
+"play ground, kept",35.2,1123.6,08_15,w1111184075,3
 "play ground, neglected",1081.1,1242.2,14_15,w1112396968,12
 "play ground, kept",275.9,219.5,09_09,w1148144298,2
 "play ground, neglected",-58.5,695.8,07_12,w1191257131,1
@@ -1761,7 +1831,7 @@ road closed at the map edge,-13.6,1159.1,07_15,w1563722605,Оболонськи�
 sport ground,316.6,-827.7,09_03,w4325428,4
 sport ground,381.7,966.2,10_14,w23706884,5
 sport ground,62.4,722.6,08_12,w23706894,12
-sport ground,459.4,1119.9,10_15,w24528351,18
+sport ground,459.4,1119.9,10_15,w24528351,19
 sport ground,398.4,1183.3,10_15,w24528388,17
 sport ground,-119.9,287.0,07_10,w27814031,46
 sport ground,182.0,72.5,08_08,w37628297,3
@@ -1770,11 +1840,11 @@ sport ground,329.4,686.1,09_12,w54354526,5
 sport ground,-160.6,85.0,06_08,w80346651,5
 sport ground,-64.3,181.4,07_09,w80346654,6
 sport ground,479.7,595.0,10_11,w104584269,5
-sport ground,198.1,227.8,08_09,w108848626,17
+sport ground,198.1,227.8,08_09,w108848626,18
 sport ground,408.7,-1028.8,10_02,w120724602,6
 sport ground,248.8,970.9,09_14,w241125777,4
 sport ground,817.9,-583.7,12_04,w260471987,4
-sport ground,658.1,959.0,11_14,w272698693,9
+sport ground,658.1,959.0,11_14,w272698693,10
 sport ground,612.1,992.0,11_14,w272698694,4
 sport ground,580.4,-309.1,11_06,w312745666,5
 sport ground,542.9,-172.6,11_07,w312747725,7
@@ -1783,15 +1853,15 @@ sport ground,-201.1,-188.2,06_07,w326210481,9
 sport ground,280.7,256.5,09_09,w336752037,14
 sport ground,195.5,953.7,08_14,w339214425,3
 sport ground,688.5,716.9,11_12,w339214724,5
-sport ground,557.1,305.2,11_10,w347657629,9
+sport ground,557.1,305.2,11_10,w347657629,6
 sport ground,248.2,1054.7,09_14,w349213605,5
 sport ground,404.8,823.9,10_13,w349213853,5
 sport ground,398.2,657.2,10_12,w349213910,3
 sport ground,332.6,665.4,09_12,w349214286,4
 sport ground,350.3,711.8,09_12,w349214564,5
 sport ground,261.4,-274.7,09_06,w349215699,4
-sport ground,412.1,-262.5,10_06,w349219470,4
-sport ground,483.6,-349.0,10_06,w349244613,19
+sport ground,412.1,-262.5,10_06,w349219470,5
+sport ground,483.6,-349.0,10_06,w349244613,18
 sport ground,546.1,714.0,11_12,w383982973,4
 sport ground,634.9,833.0,11_13,w383985681,8
 sport ground,757.1,829.4,12_13,w383993469,8
@@ -1804,7 +1874,7 @@ sport ground,877.4,1055.6,13_14,w389876841,3
 sport ground,407.5,476.4,10_11,w395542242,9
 sport ground,424.5,476.5,10_11,w395542243,7
 sport ground,156.0,481.0,08_11,w400039680,5
-sport ground,642.8,-620.5,11_04,w401524101,5
+sport ground,642.8,-620.5,11_04,w401524101,4
 sport ground,760.3,-460.2,12_05,w407858624,6
 sport ground,-193.2,207.0,06_09,w429443822,4
 sport ground,612.2,-1026.3,11_02,w440872500,4
@@ -1815,23 +1885,23 @@ sport ground,-84.3,-185.3,07_07,w453762695,4
 sport ground,-54.6,-396.2,07_06,w456013504,4
 sport ground,-55.4,-291.7,07_06,w456013506,2
 sport ground,70.8,-82.7,08_07,w467643476,3
-sport ground,-144.0,-482.3,06_05,w470160303,10
+sport ground,-144.0,-482.3,06_05,w470160303,9
 sport ground,70.9,-229.3,08_07,w472521103,4
 sport ground,321.7,-415.7,09_05,w473328919,7
 sport ground,-445.0,-19.3,05_08,w473874177,3
 sport ground,-417.6,14.8,05_08,w473874182,9
 sport ground,-417.7,-49.0,05_08,w473874183,9
-sport ground,-417.9,-28.6,05_08,w473874184,7
+sport ground,-417.9,-28.6,05_08,w473874184,6
 sport ground,-122.4,-686.4,07_04,w473878474,4
 sport ground,-122.6,-336.5,07_06,w474186729,10
 sport ground,-103.5,-336.6,07_06,w474186730,4
 sport ground,-111.6,-352.4,07_06,w474186731,5
 sport ground,-206.7,394.9,06_10,w474201648,13
-sport ground,-269.9,280.1,06_10,w474201653,10
-sport ground,65.0,776.5,08_13,w474233651,28
-sport ground,-82.5,536.3,07_11,w474686873,6
+sport ground,-269.9,280.1,06_10,w474201653,9
+sport ground,65.0,776.5,08_13,w474233651,26
+sport ground,-82.5,536.3,07_11,w474686873,5
 sport ground,-137.1,471.2,06_11,w474686874,5
-sport ground,-69.4,341.0,07_10,w474686877,8
+sport ground,-69.4,341.0,07_10,w474686877,9
 sport ground,247.6,-271.6,09_06,w477175209,13
 sport ground,252.9,-375.1,09_06,w477175210,5
 sport ground,262.8,-374.8,09_06,w477175211,4
@@ -1844,12 +1914,12 @@ sport ground,139.8,714.8,08_12,w478600137,4
 sport ground,148.8,717.9,08_12,w478600138,8
 sport ground,180.1,-694.1,08_04,w478666145,4
 sport ground,173.3,-644.8,08_04,w478666146,3
-sport ground,224.5,-849.3,09_03,w478667501,4
+sport ground,224.5,-849.3,09_03,w478667501,5
 sport ground,-319.2,-697.7,05_04,w478937613,3
 sport ground,-245.5,-558.8,06_05,w478937618,7
 sport ground,349.3,500.1,09_11,w484177335,13
 sport ground,-211.7,-237.2,06_06,w485005245,3
-sport ground,938.8,845.2,13_13,w504065584,8
+sport ground,938.8,845.2,13_13,w504065584,7
 sport ground,547.1,-832.9,11_03,w511243519,7
 sport ground,425.1,-818.3,10_03,w511243523,5
 sport ground,410.5,-855.8,10_03,w511243525,5
@@ -1863,13 +1933,13 @@ sport ground,-80.2,-534.3,07_05,w527826878,4
 sport ground,-188.2,-396.2,06_06,w527826889,7
 sport ground,-357.1,-738.3,05_04,w529488017,10
 sport ground,-220.3,-687.7,06_04,w529488083,4
-sport ground,-395.5,75.8,05_08,w529708529,19
+sport ground,-395.5,75.8,05_08,w529708529,20
 sport ground,-277.9,-25.4,06_08,w530503498,5
 sport ground,67.0,-337.6,08_06,w531117310,3
 sport ground,73.1,-522.4,08_05,w531117342,6
-sport ground,322.0,637.2,09_12,w533890983,10
+sport ground,322.0,637.2,09_12,w533890983,9
 sport ground,320.1,649.5,09_12,w533890984,4
-sport ground,320.8,729.7,09_12,w533890998,56
+sport ground,320.8,729.7,09_12,w533890998,54
 sport ground,325.4,-750.6,09_03,w536482229,7
 sport ground,379.0,-747.1,10_03,w536482235,4
 sport ground,174.7,356.9,08_10,w539302645,3
@@ -1913,10 +1983,10 @@ sport ground,715.2,1134.5,12_15,w567065921,4
 sport ground,727.4,1132.2,12_15,w567065922,5
 sport ground,268.3,923.1,09_13,w595421000,3
 sport ground,438.5,943.4,10_14,w595421059,4
-sport ground,619.0,832.8,11_13,w599233550,10
-sport ground,1046.1,1112.9,14_15,w601166699,10
-sport ground,1061.9,1128.4,14_15,w601166701,5
-sport ground,542.5,1054.9,11_14,w601364007,10
+sport ground,619.0,832.8,11_13,w599233550,11
+sport ground,1046.1,1112.9,14_15,w601166699,6
+sport ground,1061.9,1128.4,14_15,w601166701,4
+sport ground,542.5,1054.9,11_14,w601364007,9
 sport ground,561.7,1119.6,11_15,w601364013,4
 sport ground,552.1,1119.2,11_15,w601364014,6
 sport ground,584.1,1054.4,11_14,w601389938,4
@@ -1932,7 +2002,7 @@ sport ground,203.8,-433.3,09_05,w613752585,4
 sport ground,427.9,270.6,10_10,w614184979,4
 sport ground,436.3,270.6,10_10,w614184980,2
 sport ground,441.4,-527.3,10_05,w614499547,5
-sport ground,560.1,320.2,11_10,w616350780,3
+sport ground,560.1,320.2,11_10,w616350780,2
 sport ground,217.5,-73.7,09_07,w618992573,4
 sport ground,225.7,-59.5,09_08,w618992574,5
 sport ground,458.1,-79.1,10_07,w628241813,7
@@ -1942,18 +2012,18 @@ sport ground,563.0,714.2,11_12,w629087674,16
 sport ground,230.7,-861.4,09_03,w696035175,4
 sport ground,300.6,-161.7,09_07,w755894310,4
 sport ground,-218.7,-792.1,06_03,w770599564,3
-sport ground,-51.2,789.2,07_13,w778546446,4
+sport ground,-51.2,789.2,07_13,w778546446,1
 sport ground,944.6,813.7,13_13,w796565713,4
-sport ground,941.9,827.7,13_13,w796565714,6
+sport ground,941.9,827.7,13_13,w796565714,4
 sport ground,269.3,-118.9,09_07,w800133315,4
 sport ground,-422.0,-651.6,05_04,w800498260,13
-sport ground,733.0,-800.0,12_03,w802137008,10
+sport ground,733.0,-800.0,12_03,w802137008,9
 sport ground,252.0,321.4,09_10,w808490022,5
 sport ground,166.5,420.9,08_10,w808764370,6
 sport ground,60.9,738.7,08_12,w818872434,13
-sport ground,664.6,-526.7,11_05,w857909327,17
+sport ground,664.6,-526.7,11_05,w857909327,18
 sport ground,405.3,-988.6,10_02,w946006125,21
-sport ground,198.0,233.1,08_09,w1094456183,12
+sport ground,198.0,233.1,08_09,w1094456183,11
 sport ground,777.3,-832.1,12_03,w1112391392,4
 sport ground,269.7,239.0,09_09,w1148144297,1
 sport ground,152.1,415.4,08_10,w1239407384,5
@@ -2148,9 +2218,9 @@ trade_stock,-53.1,36.2,07_08,w79932649,3
 street_trade,455.6,1334.9,10_16,w139421274,2
 barr_small,-126.4,-610.3,07_04,w478650582,2
 barr_small,-703.1,-355.1,03_06,w530401814,2
-barr_small,-698.0,-340.4,03_06,w530401814,2
 trade_stock,-649.8,-553.4,03_05,w530401814,4
 trade_row,-660.4,-554.1,03_05,w530401814,5
+trade_stock,-700.2,-339.7,03_06,w530401814,4
 barr_small,-566.6,-482.1,04_05,w530401814,2
 trade_row,-827.0,-275.1,02_06,w532075395,2
 street_trade,-111.9,-29.9,07_08,w1551829553,3
@@ -2170,7 +2240,6 @@ ind_barrels,-572.8,-139.5,04_07,w410552433,5
 ind_barrels,-662.5,62.4,03_08,w410552433,3
 barr_line,-661.1,-146.6,03_07,w410552433,4
 ind_scrap,-569.6,22.0,04_08,w410552433,2
-ind_store,-687.0,-148.2,03_07,w410552433,4
 ind_store,-591.5,-27.0,04_08,w410552433,3
 ind_containers,-724.6,11.2,03_08,w410552433,2
 ind_scrap,-659.9,5.4,03_08,w410552433,2
@@ -2184,7 +2253,6 @@ ind_deck,-580.5,30.1,04_08,w410552433,2
 ind_barrels,-590.5,-44.9,04_08,w410552433,4
 ind_scrap,-697.3,-73.3,03_07,w410552433,3
 ind_scrap,-719.9,-159.8,03_07,w410552435,3
-ind_containers,-699.3,-285.3,03_06,w410552435,2
 ind_barrels,-671.0,-252.3,03_06,w410552435,4
 ind_containers,-723.4,-273.3,03_06,w410552435,2
 ind_pipes,-672.5,-174.3,03_07,w410552435,4
@@ -2196,7 +2264,7 @@ ind_barrels,-701.2,-276.4,03_06,w410552435,4
 ind_deck,-683.5,-160.1,03_07,w410552435,2
 ind_barrels,-721.7,-260.5,03_06,w410552435,4
 yard_ruin,-707.5,-183.8,03_07,w410552435,3
-ind_scrap,-721.6,-252.2,03_06,w410552435,2
+ind_store,-663.7,-260.3,03_06,w410552435,5
 ind_containers,-647.7,-277.8,03_06,w410552735,2
 ind_deck,-646.1,-254.6,03_06,w410552735,3
 ind_barrels,-640.8,-266.9,03_06,w410552735,3
@@ -2215,8 +2283,8 @@ ind_store,-824.5,-804.2,02_03,w521084252,4
 ind_tank,-659.7,-157.0,03_07,w521084272,1
 ind_scrap,-637.0,-168.5,04_07,w521084272,2
 ind_containers,-769.1,-134.5,03_07,w521084276,2
-ind_store,-779.3,-151.5,03_07,w521084276,4
 ind_containers,-776.7,-128.0,03_07,w521084276,2
+ind_scrap,-764.5,-120.5,03_07,w521084276,2
 ind_scrap,-754.3,-64.3,03_08,w521930653,2
 ind_scrap,-783.9,-118.1,03_07,w521930653,2
 ind_store,-766.1,-76.5,03_07,w521930653,5
@@ -2243,7 +2311,6 @@ ind_containers,-734.7,-506.2,03_05,w528690247,2
 yard_ruin,-763.9,-436.5,03_05,w528690247,5
 ind_deck,-834.4,-528.3,02_05,w528690247,2
 ind_scrap,-746.0,-511.6,03_05,w528690247,3
-ind_store,-731.1,-417.0,03_05,w528690247,5
 ind_scrap,-744.0,-476.7,03_05,w528690247,3
 ind_scrap,-839.2,-505.1,02_05,w528690247,2
 ind_scrap,-728.1,-486.0,03_05,w528690247,3
@@ -2277,7 +2344,6 @@ ind_store,-768.5,-424.0,03_05,w528690247,5
 ind_barrels,-776.2,-456.2,03_05,w528690247,4
 ind_tank,-832.2,-571.8,02_05,w528690247,1
 barr_line,-751.2,-416.7,03_05,w528690247,4
-ind_containers,-870.6,-420.5,02_05,w528690247,1
 ind_store,-838.2,-392.4,02_06,w528690247,5
 ind_containers,-806.1,-495.7,03_05,w528690247,2
 ind_barrels,-750.3,-352.3,03_06,w528690247,3
@@ -2286,6 +2352,8 @@ ind_barrels,-760.2,-497.1,03_05,w528690247,5
 ind_tank,-866.4,-565.1,02_05,w528690247,1
 ind_barrels,-850.1,-510.0,02_05,w528690247,4
 ind_scrap,-770.1,-473.6,03_05,w528690247,3
+ind_pipes,-756.9,-489.7,03_05,w528690247,4
+ind_scrap,-856.5,-579.8,02_04,w528690247,2
 ind_deck,-729.1,-567.8,03_05,w528690249,1
 ind_deck,-730.8,-579.4,03_04,w528690249,3
 ind_containers,126.6,-738.6,08_04,w528884946,2
@@ -2398,9 +2466,7 @@ barr_line,-626.4,-772.4,04_03,w530221339,4
 ind_containers,-689.9,-771.2,03_03,w530221339,2
 yard_ruin,-670.2,-727.2,03_04,w530221339,3
 ind_barrels,-661.9,-738.9,03_04,w530221339,3
-ind_pipes,-640.3,-843.6,03_03,w530221339,3
 ind_store,-589.8,-725.1,04_04,w530221339,5
-ind_store,-668.5,-809.6,03_03,w530221339,5
 ind_tank,-671.4,-737.0,03_04,w530221339,1
 ind_barrels,-652.6,-821.8,03_03,w530221339,3
 ind_tank,-594.0,-754.7,04_03,w530221339,1
@@ -2448,8 +2514,6 @@ ind_scrap,-781.2,-698.5,03_04,w530331237,2
 ind_barrels,-831.5,-689.0,02_04,w530331237,4
 ind_deck,-748.9,-644.9,03_04,w530331237,2
 ind_barrels,-826.5,-695.9,02_04,w530331237,4
-ind_containers,-917.4,-794.4,02_03,w530331248,2
-ind_store,-906.1,-793.8,02_03,w530331248,5
 ind_store,-818.0,-667.7,02_04,w530401808,4
 ind_deck,-584.2,-563.8,04_05,w530401816,3
 ind_barrels,-614.9,-560.4,04_05,w530401816,5
@@ -2464,9 +2528,9 @@ ind_store,-753.5,-897.1,03_03,w530401819,4
 ind_tank,-687.2,-912.4,03_02,w530401819,1
 ind_containers,-691.3,-903.0,03_03,w530401819,2
 ind_scrap,-754.7,-908.1,03_02,w530401819,2
-ind_barrels,-644.1,-911.0,03_02,w530401819,3
 ind_scrap,-650.6,-896.1,03_03,w530401819,3
 ind_pipes,-741.6,-913.4,03_02,w530401819,4
+ind_store,-748.1,-902.5,03_03,w530401819,5
 ind_tank,-771.4,-198.8,03_07,w532075394,1
 ind_store,83.7,352.5,08_10,w539302656,5
 yard_ruin,-171.5,615.2,06_12,w540267458,1
@@ -2562,7 +2626,6 @@ yard_home,-213.6,-208.0,06_07,w23814629,6
 yard_ruin,-200.3,-129.9,06_07,w23814691,5
 yard_dump,-201.2,-148.5,06_07,w23814691,5
 yard_sport,750.2,689.6,12_12,w23856161,2
-yard_dump,695.0,667.2,11_12,w23856161,5
 yard_garden,588.9,747.1,11_12,w23862529,5
 yard_store,509.5,788.1,10_13,w23862548,4
 yard_dry,564.9,843.8,11_13,w23862575,1
@@ -2665,7 +2728,6 @@ yard_sport,140.1,-636.6,08_04,w24559548,4
 yard_home,147.6,-796.0,08_03,w24559564,5
 yard_garden,147.5,-781.2,08_03,w24559564,7
 yard_dry,231.9,-757.7,09_03,w24559806,5
-barr_corner,294.7,-787.4,09_03,w24559809,4
 yard_store,571.0,-193.5,11_07,w24559928,3
 yard_home,537.6,-240.8,11_06,w24559928,4
 yard_home,599.6,-204.5,11_07,w24559928,6
@@ -2703,7 +2765,6 @@ yard_dump,604.9,-464.6,11_05,w31136003,4
 yard_home,636.5,-467.4,11_05,w31136003,5
 yard_ruin,779.5,-520.3,12_05,w31136011,5
 yard_garden,815.1,-626.2,12_04,w31136011,6
-yard_store,859.9,-547.1,12_05,w31136011,2
 yard_dump,595.0,-809.5,11_03,w31136079,5
 yard_ruin,693.4,-677.7,11_04,w31145922,4
 yard_dump,-368.0,-181.5,05_07,w32352698,5
@@ -2730,10 +2791,8 @@ yard_shelter,449.9,-205.1,10_07,w57360058,9
 yard_home,704.6,-538.7,12_05,w57360065,5
 yard_home,562.2,-215.3,11_07,w57360066,4
 yard_dump,600.5,-374.3,11_06,w57360068,7
-yard_home,552.7,-548.0,11_05,w57360080,6
 yard_ruin,554.9,-582.6,11_04,w57360080,1
 yard_dry,557.4,-507.7,11_05,w57360080,3
-yard_garages,556.1,-529.5,11_05,w57360080,3
 yard_store,119.6,830.6,08_13,w60123714,4
 yard_ruin,183.1,725.5,08_12,w60205651,2
 yard_dry,184.9,744.9,08_12,w60205651,5
@@ -2751,9 +2810,7 @@ yard_store,687.3,-299.8,11_06,w108152018,4
 barr_corner,679.2,-383.9,11_06,w108152018,3
 yard_sport,689.1,-381.1,11_06,w108152018,4
 barr_corner,657.3,-255.8,11_06,w108152018,4
-yard_home,456.3,34.3,10_08,w108518976,5
-yard_home,439.0,33.0,10_08,w108518976,4
-yard_ruin,409.8,33.4,10_08,w108518976,4
+yard_dump,434.1,36.3,10_08,w108518976,6
 yard_sport,414.8,37.2,10_08,w108518976,3
 yard_dry,147.5,-288.0,08_06,w108528290,4
 yard_home,131.4,-346.2,08_06,w108528296,5
@@ -2769,7 +2826,6 @@ yard_sport,153.4,-764.0,08_03,w108655237,4
 yard_ruin,138.8,-721.6,08_04,w108655239,5
 yard_garden,108.8,-834.2,08_03,w108655258,6
 yard_home,365.5,-679.5,09_04,w108655271,6
-yard_home,507.2,-640.9,10_04,w108655275,5
 yard_garden,496.2,-487.9,10_05,w108731147,6
 yard_store,217.5,-522.8,09_05,w108840936,4
 yard_home,227.9,-460.7,09_05,w108840936,4
@@ -2783,11 +2839,8 @@ yard_home,362.0,537.2,09_11,w110981995,4
 yard_dump,365.0,560.3,09_11,w110981995,6
 yard_garden,337.3,598.8,09_11,w110981999,3
 yard_dump,337.5,588.2,09_11,w110981999,6
-yard_dry,527.1,220.1,10_09,w148316195,3
 yard_home,717.0,811.5,12_13,w148430247,4
-yard_dump,722.1,727.1,12_12,w148449762,5
 yard_home,666.1,720.0,11_12,w148449762,6
-yard_garden,668.5,666.5,11_12,w148455936,5
 yard_dry,532.4,660.2,10_12,w175624457,3
 yard_ruin,513.0,664.9,10_12,w175624457,4
 yard_dry,399.6,431.0,10_10,w202310915,5
@@ -2798,7 +2851,6 @@ yard_sport,83.0,842.4,08_13,w533890969,4
 yard_garden,-297.6,534.9,06_11,w555150362,6
 yard_dry,-297.3,522.3,06_11,w555150362,4
 yard_home,1024.2,1191.3,13_15,w597394032,6
-yard_sport,1017.7,1180.2,13_15,w597394032,2
 yard_home,228.5,865.2,09_13,w602476305,6
 yard_garden,231.4,851.8,09_13,w602476305,5
 yard_ruin,-221.9,-707.3,06_04,w605308139,1
@@ -2821,70 +2873,42 @@ checkpoint,72.5,-455.4,08_05,w1033957954,4
 yard_garden,38.8,-480.0,08_05,w1033957954,5
 yard_dump,33.0,-502.6,08_05,w1033957954,4
 yard_dump,317.3,-33.5,09_08,w1093120304,6
-yard_dry,336.3,-35.3,09_08,w1093120304,6
 yard_dry,316.3,21.2,09_08,w1093120305,6
-yard_ruin,365.3,38.8,09_08,w1093120305,4
-yard_home,334.3,39.8,09_08,w1093120305,7
 yard_dump,1033.8,1241.6,13_15,r18109877,5
 yard_dump,1066.3,1198.9,14_15,w1549318075,6
 park_rest,1016.6,1005.1,13_14,w23858027,2
 park_log,962.8,922.9,13_13,w23858027,1
-park_rest,954.5,1015.2,13_14,w23858027,1
 park_camp,946.1,898.3,13_13,w23858027,1
 park_log,1023.5,995.9,13_14,w23858027,1
 park_log,882.4,754.2,13_12,w23858027,1
 park_rest,945.4,965.1,13_14,w23858027,2
-park_log,1143.3,1210.9,14_15,w23858027,1
 park_log,1006.6,883.1,13_13,w23858027,1
 park_log,782.4,251.5,12_09,w26382755,1
-park_log,794.5,250.1,12_09,w26382755,2
-park_rest,760.3,197.3,12_09,w26382755,1
 park_log,817.6,382.5,12_10,w26382755,1
 park_log,804.4,329.1,12_10,w26382755,1
-park_rest,862.9,76.3,12_08,w26382755,2
 park_log,820.3,124.3,12_09,w26382755,1
-park_gazebo,787.2,393.9,12_10,w26382755,1
-park_rest,806.1,241.7,12_09,w26382755,3
-park_rest,755.8,155.8,12_09,w26382755,1
 park_log,744.8,185.7,12_09,w26382755,1
-park_log,826.2,500.5,12_11,w26382755,1
-park_log,758.9,148.1,12_09,w26382755,1
 park_rest,535.6,1354.1,10_16,w561094700,2
 park_rest,564.4,1340.4,11_16,w561094700,1
-park_log,319.5,1243.4,09_15,r17502705,1
-park_log,462.3,1263.8,10_15,r17502705,1
-park_log,658.9,1165.0,11_15,r17502705,1
-park_camp,772.1,1165.2,12_15,r17502705,3
-park_log,837.1,1170.3,12_15,r17502705,1
-park_rest,374.8,1271.2,10_15,r17502705,1
-park_camp,706.6,1291.9,12_16,r17502705,2
 park_log,-241.0,589.0,06_11,w1392647593,1
 park_rest,-254.6,589.1,06_11,w1392647593,2
 park_log,-556.6,-1046.3,04_02,w422072388,1
 park_log,125.3,-998.6,08_02,w422078274,1
 park_log,-303.9,-1006.9,06_02,w422079568,1
 park_log,-435.7,-1023.4,05_02,w422080160,1
-park_log,1100.5,-383.9,14_06,w430037811,1
-park_rest,1086.6,-697.1,14_04,w430037811,3
 park_log,868.7,642.1,12_12,w435029063,1
-park_log,1196.6,1205.8,14_15,w435029066,1
-park_log,1179.6,1187.8,14_15,w435029066,1
-park_log,951.8,946.2,13_14,w435029067,1
+park_rest,1141.1,1218.5,14_15,w435029066,2
 park_log,1018.2,961.0,13_14,w435029067,1
 park_log,985.6,869.9,13_13,w435029067,1
 park_log,944.8,919.7,13_13,w435029067,1
 park_log,821.2,767.0,12_12,w438182967,1
-park_camp,941.3,-1032.4,13_02,w438182969,1
 park_log,-188.2,909.3,06_13,w438287374,1
 park_log,-162.2,953.0,06_14,w438287374,1
-park_log,-225.6,898.4,06_13,w438287374,1
 park_log,-180.3,926.0,06_13,w438287374,1
 park_log,-346.8,753.2,05_12,w438287388,1
 park_log,-371.0,760.7,05_12,w438287388,1
 park_log,770.3,-995.7,12_02,w440654565,2
-park_log,-906.5,-498.5,02_05,w565484512,1
 park_log,729.8,-213.3,12_07,w627584345,1
-park_log,685.7,-140.9,11_07,w627584345,1
 park_log,777.8,-348.0,12_06,w627584345,1
 park_log,784.4,-277.5,12_06,w627584345,1
 park_log,811.5,-131.7,12_07,w627584345,1
@@ -2894,14 +2918,12 @@ park_log,1189.7,-1029.3,14_02,w864940025,1
 park_log,714.7,-983.4,12_02,w864946526,1
 park_log,1108.3,-883.8,14_03,w1186703815,1
 park_log,357.9,-987.3,09_02,w1556632657,1
-park_log,218.7,-987.5,09_02,w1556632657,1
 park_camp,243.5,1274.0,09_15,w566990350,3
 park_log,249.7,1239.4,09_15,w566990350,1
 park_log,-281.6,831.4,06_13,w568707507,2
 park_log,-432.4,630.5,05_12,w572032047,1
 park_log,1014.7,1001.6,13_14,w621759671,1
 park_camp,331.9,-997.8,09_02,w716593733,2
-park_rest,270.3,-947.4,09_02,w716593733,1
 park_camp,406.6,-1004.8,10_02,w716593733,1
 park_log,385.3,-1015.0,10_02,w716593733,1
 park_log,228.3,-993.4,09_02,w716593733,1
@@ -2924,54 +2946,34 @@ park_log,1157.1,-530.4,14_05,w864940028,1
 park_log,1185.9,-794.2,14_03,w864940028,1
 park_log,1245.4,-749.3,15_03,w864940028,1
 park_log,1150.8,-610.6,14_04,w864940028,1
-park_log,-625.6,-1013.9,04_02,w959176607,1
 park_log,-634.9,-1005.8,04_02,w959176607,1
-park_camp,-726.7,-1002.9,03_02,w959176607,2
 park_log,-648.2,-990.5,03_02,w959176607,1
 park_log,-735.0,-973.4,03_02,w959176607,1
 park_log,-729.1,-984.6,03_02,w959176607,1
 park_log,-676.7,-1035.5,03_02,w959176607,1
-park_log,-45.3,804.1,07_13,w1137826549,1
+park_log,-701.6,-1029.8,03_02,w959176607,1
+park_log,-846.2,-986.6,02_02,w959176607,1
 park_log,-114.7,255.0,07_09,w1271385967,1
 park_camp,-357.2,-1013.8,05_02,w1484485262,3
 park_log,-299.5,-1016.6,06_02,w1484485262,1
-park_log,359.7,-298.8,09_06,w138155471,1
 bank_boat,928.5,-1011.3,13_02,w223642579,1
-bank_boat,953.5,-1003.7,13_02,w223642579,1
 park_log,873.5,-985.7,13_02,w223642579,1
-park_log,194.0,1200.2,08_15,w451840392,1
+park_camp,914.0,-993.6,13_02,w223642579,1
 park_log,752.8,134.7,12_09,w497022002,1
-park_camp,766.6,157.7,12_09,w497022002,2
-park_log,556.6,15.6,11_08,r17516358,1
-park_log,560.6,-14.0,11_08,r17516358,1
-park_camp,812.7,1170.2,12_15,r17516350,2
-park_camp,652.8,1172.9,11_15,r17516350,3
-park_camp,537.9,193.3,11_09,w239832068,2
+park_camp,756.4,111.4,12_09,w497022002,2
 bank_boat,-259.5,802.1,06_13,w568334631,1
 park_log,924.2,-64.9,13_08,w627584331,1
-park_log,853.7,-641.7,12_04,w627584336,1
-park_log,841.3,-664.8,12_04,w627584336,1
-park_camp,864.0,-494.1,12_05,w627584336,2
-park_camp,750.5,-910.1,12_02,w627584336,2
-park_log,824.1,-720.3,12_04,w627584336,1
-park_log,795.8,-785.5,12_03,w627584336,1
-bank_boat,769.1,-851.8,12_03,w627584336,1
-park_camp,588.1,-63.2,11_08,w627745708,2
-park_camp,613.0,-98.3,11_07,w627745708,2
 park_camp,225.0,-959.1,09_02,w858453909,2
 park_log,102.1,-966.2,08_02,w858453909,1
-park_log,1227.4,-1092.2,15_01,r11811057,1
 park_log,1169.5,-1038.8,14_02,r11811057,2
 park_log,1218.9,-974.0,15_02,r11811057,1
 park_log,1193.2,-1056.4,14_02,r11811057,1
 bank_boat,1240.7,-1054.4,15_02,r11811057,1
 park_log,1211.9,-1093.0,15_01,r11811057,1
 park_camp,1215.5,-901.7,15_03,r11811057,2
-bank_boat,1268.3,-769.9,15_03,r11811057,1
-bank_boat,1278.2,-858.6,15_03,r11811057,1
-park_log,1109.7,-924.4,14_02,w867329659,1
-bank_boat,1128.7,-889.5,14_03,w867329659,2
-bank_boat,1131.8,-857.7,14_03,w867329659,1
-park_camp,1140.5,-845.9,14_03,w867329659,2
+park_log,1148.1,-915.6,14_02,w867329659,2
+bank_boat,1177.6,-902.8,14_03,w867329659,1
+park_log,1153.3,-856.1,14_03,w867329659,1
+park_log,1159.7,-837.3,14_03,w867329659,1
 bank_boat,1241.2,-821.0,15_03,w1092598556,1
-park_camp,387.2,1264.2,10_15,r17516353,2
+park_log,382.1,1272.7,10_15,r17516353,1

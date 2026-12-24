@@ -154,6 +154,18 @@ public:
     virtual void Tick(float Dt) override;
     virtual void OnUsed_Implementation(AActor* User) override;
     virtual void GetInteractionData(const AActor* User, FObolonInteractionData& Data) const override;
+    /** «Выкатить самокат» на второй клавише. */
+    virtual void InteractAlternate(AActor* User) override;
+
+    // Батарея. Пока только показание: на скорость и дальность не влияет, это основа для будущего ограничения.
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Scooter|Battery", meta=(ClampMin=1)) float MaxBatteryCharge = 100;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Scooter|Battery", meta=(ClampMin=0)) float BatteryCharge = 72;
+    /** Сколько уходит на сто метров пути. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Scooter|Battery", meta=(ClampMin=0)) float BatteryPerHundredMetres = .5f;
+    /** Процентов. */
+    UFUNCTION(BlueprintPure, Category="Obolon") float GetCharge() const { return 100 * BatteryCharge / MaxBatteryCharge; }
+    /** Стоит на парковке с питанием и ещё не заряжен. */
+    UFUNCTION(BlueprintPure, Category="Obolon") bool IsCharging() const { return bCharging; }
 
     virtual UObolonMountSeat* GetSeat() const override { return Seat; }
     virtual EObolonMountKind GetKind() const override { return EObolonMountKind::Scooter; }
@@ -176,6 +188,9 @@ protected:
 private:
     void Crash(float Impact, const FVector& Normal);
     void Place();
-    bool bToppled = false;
+    /** Раз в секунду, пока стоит на парковке. */
+    void Charge();
+    FTimerHandle ChargeTimer;
+    bool bToppled = false, bCharging = false;
     float Fallen = 0; // 0 стоит, 1 лежит
 };
