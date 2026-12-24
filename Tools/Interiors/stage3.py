@@ -4,6 +4,8 @@ generators, storages, trade, rest points and small things into them. Things that
 from insides import *
 from furnish import ITEMS, BOXES
 from shapely.geometry import LineString
+import sys as _s; from pathlib import Path as _P; _s.path.append(str(_P(__file__).resolve().parents[1] / 'Terrain'))
+from terrain_buildings import rise          # stage 4: how much the ground of a place went up as a whole
 C = CITY
 G_ = lambda name: INFO[name]['path']
 HOLDS = {'SM_Ind_Workbench': .88, 'SM_Shop_Counter': 1.04, 'SM_Furn_Dresser': .85, 'SM_Furn_Desk': .75, 'SM_Furn_Table_Coffee': .43, 'SM_Furn_Table_Kitchen': .75, 'SM_Furn_Desk_Office': .75, 'SM_Mkt_Counter_Tile': .92}
@@ -236,7 +238,7 @@ def streets():
         id = 'MIN.Under.Switch.' + tag; street_turn('SM_Under_ElectricBox', x, y, id, 'Switch', Type='Lever', Name='Аварійне освітлення переходу', Verb='Включить аварийный свет|Выключить аварийный свет', On=0, Hold=.6)
         for k, (a, b) in enumerate(lamps): street_turn('SM_Under_Lamp_Off', a, b, 'MIN.Under.Lamp.%s%d' % (tag, k + 1), 'Device', Name='Аварійна лампа', Power=id, On=1, Glow=1, Light=5, Radius=650, Color='ffb46a', LightAt='0 0 -30')
     U = -44.5; z = 1.3
-    street('MIN.Under.Rest', 'RestPoint', 14.6, -47.45, 1.32, 0, Mesh=G_('SM_Deco_Bedroll'), Name='Спальний мішок у переході', Heal=10, Safe=1)
+    street('MIN.Under.Rest', 'RestPoint', 14.6, -47.45, 1.32 + rise('station'), 0, Mesh=G_('SM_Deco_Bedroll'), Name='Спальний мішок у переході', Heal=10, Safe=1)
 
 
 def objects():

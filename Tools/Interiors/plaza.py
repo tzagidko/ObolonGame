@@ -1,7 +1,10 @@
 """Smart Plaza Obolon: a trade podium of three storeys with a tower on it. Hall with a gallery, seven shops, service rooms, stairs to the green roof, fire stairs down.
 Rooms are given in plan metres: a = x (east), b = y (south)."""
 from styles import *
-B = 'PLZ.r9264546'; CAT = 'Locations/SmartPlaza'; F0 = 4.6; H1 = 3.97; TOP = 3 * H1
+import sys as _s; from pathlib import Path as _P; _s.path.append(str(_P(__file__).resolve().parents[1] / 'Terrain'))
+from terrain_buildings import rise          # stage 4: how much the ground here went up as a whole (Geo/Terrain/Pads.json)
+UP = rise('r9264546')
+B = 'PLZ.r9264546'; CAT = 'Locations/SmartPlaza'; F0 = 4.6 + UP; H1 = 3.97; TOP = 3 * H1
 POD = [(-62.35, -28.94), (-37.66, -28.9), (-28.42, -38.09), (-28.39, -64.15), (-52.01, -64.18), (-52.03, -54.61), (-62.31, -54.63)]
 BLACK, MINT, GREY, COAL = ('stone', '4b4f52'), ('metal', '8fcdb5'), ('plaster', 'cfcdc5'), ('plaster', '55585a')
 SHOPS = dict(wear=.25, wall=BLACK, pitch=3.5, gpitch=3.5, shop=(2.9, .05, 3.2), frame='23282a', gframe='23282a', reveal=('metal', '2b2f31'), mix=(6, 1.8, .5, 1.1), pier=(.5, .2, 'metal', '2f3335'), bands=((3.3, 3.97, .16, 'metal', '2b2f31'),), plinth=('stone', '4a4846'))
@@ -34,7 +37,7 @@ def slim(id, outline, z, heights, gone=None, crown=None, hide=()):
 def plaza():
     r = random.Random('plaza')
     # ================================================= shell of the podium
-    P = CITY.shell('r9264546', F0, [H1] * 3, low=3.8, outline=POD, name='PLZ_Podium'); brick = Polygon(OUT_['w139380475']['pts']); dock = Polygon(OUT_['w666769918']['pts']); ground(P, SHOPS, [dock]); dress(P, (1, 2), HIGH)
+    P = CITY.shell('r9264546', F0, [H1] * 3, low=3.8 + UP, outline=POD, name='PLZ_Podium'); brick = Polygon(OUT_['w139380475']['pts']); dock = Polygon(OUT_['w666769918']['pts']); ground(P, SHOPS, [dock]); dress(P, (1, 2), HIGH)
     diag = P.edge_near(-33.04, -33.5); D = diag.L / 2; P.set(0, diag, [Hole(D + t - w / 2, D + t + w / 2, .15, 3.2, 'win', True, mesh=m, tag='glass') for t, w, m in ((-4.95, 1.9, 'SM_Int_Shopfront_Broken'), (-2.5, 2.5, 'SM_Int_Shopfront_Glass'), (2.5, 2.5, 'SM_Int_Shopfront_Broken'), (4.95, 1.9, 'SM_Int_Shopfront_Glass'))] + [Hole(D - 1., D + 1., 0, 2.6, 'door', True)])
     P.set(1, diag, [Hole(D + t - 1.2, D + t + 1.2, .3, 3.5, 'win', True, mesh='SM_Int_Shopfront_Broken' if k == 3 else 'SM_Int_Shopfront_Glass', tag='glass') for k, t in enumerate((-5.05, -2.5, 0, 2.5, 5.05))]); P.set(2, diag, [Hole(D + t - 1.2, D + t + 1.2, .4, 3.5, look='mix', bars=1, cross=.32, frame='23282a', layer='metal', deep=.22, sill=False) for t in (-5.05, -2.5, 0, 2.5, 5.05)])
     glass = lambda s, x, y, w=2.7, bad=0, z0=.15, z1=3.2: real(P, s, x, y, w, z0, z1, mesh='SM_Int_Shopfront_Broken' if bad else 'SM_Int_Shopfront_Glass', tag='glass')
@@ -47,7 +50,7 @@ def plaza():
     notch = P.edge_near(-57, -54.62)
     for s in (0, 1, 2): P.set(s, notch, [])   # fire stairs stand here
     def low(m):
-        paint(m, P, 0, SHOPS); base(m, P, 3.8, SHOPS); [steps(m, e, t, w, 0, z - F0, layer='stone', col='8f8a82', deep=2.2 if k == 'M' else 1.25) for k, (e, t, w, z) in g.items()]
+        paint(m, P, 0, SHOPS); base(m, P, 3.8 + UP, SHOPS); [steps(m, e, t, w, 0, z - F0, layer='stone', col='8f8a82', deep=2.2 if k == 'M' else 1.25) for k, (e, t, w, z) in g.items()]
         lining(m, diag, P.get(0, diag), 0, H1, 'plaster', 'e4e2da')
         for k in 'WNB': e, t, w, z = g[k]; bar(m, e, t - w / 2 - .2, t + w / 2 + .2, 2.75, 2.9, -.05, 1.5, 'metal', '2b2f31')
         bar(m, diag, D - 3.9, D + 3.9, 3.42, 3.66, -.05, 2.5, 'metal', '2b2f31'); bar(m, diag, D - 3.95, D + 3.95, 3.36, 3.5, 2.45, 2.56, *MINT); [beam(m, diag.at(D + s * 3.4, 3.6, 2.3), diag.at(D + s * 3.4, 5.2, .1), .05, .05) for s in (-1, 1)]
@@ -76,8 +79,8 @@ def plaza():
     CITY.part(P, 'PLZ_Garden', CAT, TOP, garden, 'Int')
     # loading dock behind the store room
     real(P, 0, -47.3, -64.17, 2.4, 0, 2.5, 'door', tag='gate')
-    K = CITY.shell('w666769918', F0, [3.4], low=4.0, name='PLZ_Dock'); DS = dict(wall=('corrugated', '6f7a7d'), pitch=99, win=(1, 0, 1), frame='2b2f31', plinth=('concrete', '8c8478')); real(K, 0, -44.62, -66.2, 2.4, 0, 2.4, 'door', tag='gate'); ek = K.edge_near(-47.3, -64.18); K.set(0, ek, [Hole(.1, ek.L - .1, 0, 3.2, 'door', True, tag='open')]); gk = K.edge_near(-44.62, -66.2); tk = K.along(gk, -44.62, -66.2); zk = porch_way(K, gk, tk, F0, 3.)
-    def box_(m): paint(m, K, 0, DS); base(m, K, 4.0, DS); cap(m, K, 3.4, 'metal', '7f8689', thick=.15); [bar(m, e, -.1, e.L + .1, 3.3, 3.5, -.02, .12, 'metal', '2b2f31') for e in K.edges if e is not ek]; steps(m, gk, tk, 3., 0, zk - F0)
+    K = CITY.shell('w666769918', F0, [3.4], low=4.0 + UP, name='PLZ_Dock'); DS = dict(wall=('corrugated', '6f7a7d'), pitch=99, win=(1, 0, 1), frame='2b2f31', plinth=('concrete', '8c8478')); real(K, 0, -44.62, -66.2, 2.4, 0, 2.4, 'door', tag='gate'); ek = K.edge_near(-47.3, -64.18); K.set(0, ek, [Hole(.1, ek.L - .1, 0, 3.2, 'door', True, tag='open')]); gk = K.edge_near(-44.62, -66.2); tk = K.along(gk, -44.62, -66.2); zk = porch_way(K, gk, tk, F0, 3.)
+    def box_(m): paint(m, K, 0, DS); base(m, K, 4.0 + UP, DS); cap(m, K, 3.4, 'metal', '7f8689', thick=.15); [bar(m, e, -.1, e.L + .1, 3.3, 3.5, -.02, .12, 'metal', '2b2f31') for e in K.edges if e is not ek]; steps(m, gk, tk, 3., 0, zk - F0)
     CITY.part(K, 'PLZ_Dock', CAT, 0, box_, 'Int')
     # ================================================= tower
     A = [(-51.61, -52.), (-51.61, -37.4), *arc(-43., -41.9, 4.5, 90, 0, 5), (-38.5, -52.)]; T2 = [(-51.61, -47.6), (-51.61, -37.4), *arc(-43., -41.9, 4.5, 90, 0, 5), (-38.5, -47.6)]

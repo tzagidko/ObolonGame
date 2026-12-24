@@ -2,6 +2,9 @@
 Every number here is explained in Docs/Art/Minska_Station_Audit.md. Metres, x east, y south.
 """
 from layer import *
+import sys as _s; from pathlib import Path as _P; _s.path.append(str(_P(__file__).resolve().parents[1] / 'Terrain'))
+from terrain_buildings import rise          # stage 4: how much the ground here went up as a whole (Geo/Terrain/Pads.json)
+UP = rise('station')
 
 # id: OSM node, corridor, centre x of the stairs, y of the street edge, direction (-1 north, 1 south), canopy, pylon side (forward-left frame)
 STAIRS = {
@@ -16,8 +19,8 @@ STAIRS = {
 }
 #          inner x0, x1,   inner y0, y1,   floor, width name, hall x, hall direction
 CORRIDORS = {
-    'north': (-28.30, 26.85, -48.10, -44.50, 1.30, '36', -.35, 1),
-    'south': (-27.75, 27.00, 35.95, 38.75, 1.42, '28', -.15, -1),
+    'north': (-28.30, 26.85, -48.10, -44.50, 1.30 + UP, '36', -.35, 1),
+    'south': (-27.75, 27.00, 35.95, 38.75, 1.42 + UP, '28', -.15, -1),
 }
 H, W2, WARM, COLD, GREEN = 2.55, 1.2, (1., .76, .46), (.72, .92, 1.), (.62, 1., .74)
 U = UNDER | LARGE

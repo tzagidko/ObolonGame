@@ -54,6 +54,65 @@ def triangles(ps):
     return (np.concatenate(P), np.concatenate(T_)) if P else (np.zeros((0, 2)), np.zeros((0, 3), int))
 
 
+class Leaves:
+    """Stage 4: squares of 12 m where the relief is flat, down to 1.5 m where it bends. A square is divided when the heights
+    inside it leave the plane of its corners (Tools/Terrain/terrain_build.py, settle, made them planes); a big square takes the corners of its smaller neighbours
+    into its outline, so there are no slits."""
+    FINE = ((8, .004), (4, .004), (2, .004))
+    def __init__(self):
+        z = np.load(G / 'Filtered.npy').astype('f8'); self.split = {}; up = None; self.corner = np.zeros((N, N), bool); self.kept = {}
+        for s, eps in self.FINE:
+            n = (N - 1) // s; c = z[::s, ::s]; e = np.zeros((n, n)); t = np.arange(s + 1) / s
+            for a in range(s + 1):
+                for b in range(s + 1): e = np.maximum(e, np.abs(z[a:a + (n - 1) * s + 1:s, b:b + (n - 1) * s + 1:s] - ((1 - t[a]) * ((1 - t[b]) * c[:-1, :-1] + t[b] * c[:-1, 1:]) + t[a] * ((1 - t[b]) * c[1:, :-1] + t[b] * c[1:, 1:]))))
+            q = e > eps
+            if up is not None: q &= np.kron(up, np.ones((2, 2), bool))
+            self.split[s] = up = q; j, i = np.nonzero(q); h = s // 2
+            for a in (0, h, s):
+                for b in (0, h, s): self.corner[j * s + a, i * s + b] = True
+        self.corner[::8, ::8] = True
+
+    def of(self, i, j):
+        """The squares of one 12 m tile: node of the corner, side in nodes, outlines, True where a neighbour is finer."""
+        if (i, j) in self.kept: return self.kept[i, j]
+        L = [(i * 8, j * 8, 8)]
+        for s in (8, 4, 2): L = [q for a, b, n in L for q in ([(a + u, b + v, s // 2) for u in (0, s // 2) for v in (0, s // 2)] if n == s and self.split[s][b // s, a // s] else [(a, b, n)])]
+        L = np.array(L); x, y, s = X0 + L[:, 0] * STEP, Y0 + L[:, 1] * STEP, L[:, 2] * STEP; c = self.corner
+        fine = np.array([n > 1 and bool(c[b, a + 1:a + n].any() or c[b + n, a + 1:a + n].any() or c[b + 1:b + n, a].any() or c[b + 1:b + n, a + n].any()) for a, b, n in L]); got = self.kept[i, j] = (L, sh.box(x, y, x + s, y + s), fine); return got
+
+    def knit(self, p, a, b, n):
+        """The outline of a piece of a square with the corners of the finer neighbours added."""
+        x0, y0, x1, y1 = X0 + a * STEP, Y0 + b * STEP, X0 + (a + n) * STEP, Y0 + (b + n) * STEP; k = np.arange(1, n); c = self.corner
+        side = [(0, x0, Y0 + (b + k[c[b + 1:b + n, a]]) * STEP), (0, x1, Y0 + (b + k[c[b + 1:b + n, a + n]]) * STEP), (1, y0, X0 + (a + k[c[b, a + 1:a + n]]) * STEP), (1, y1, X0 + (a + k[c[b + n, a + 1:a + n]]) * STEP)]
+        def ring(r):
+            r = np.asarray(r.coords)[:, :2]; out = []
+            for p, q in zip(r, r[1:]):
+                out.append(p)
+                for ax, v, at in side:
+                    if p[ax] == v == q[ax] and len(at):
+                        lo, hi = sorted((p[1 - ax], q[1 - ax])); m = at[(at > lo + .02) & (at < hi - .02)]
+                        for w in (m if q[1 - ax] > p[1 - ax] else m[::-1]): out.append(np.array([v, w] if ax == 0 else [w, v]))
+            return out
+        return Polygon(ring(p.exterior), [ring(h) for h in p.interiors])
+
+    def pave(self, g, step=None, hidden=None):
+        """Points and triangles of an area; step: longest edge of a triangle on its outline; squares wholly inside hidden are left out."""
+        ps, sq = [], []
+        for p in tiles(g, 12):
+            if p.area <= 1e-3: continue
+            q = p.representative_point(); L, B, fine = self.of(int((q.x - X0) // 12), int((q.y - Y0) // 12)); seen = None if hidden is None else ~sh.contains_properly(hidden, B); full = p.area > 144 - 1e-3 and step is None; cut_ = B if full else [p] if len(L) == 1 else sh.intersection(B, p)
+            for m, ((a, b, n), f, w) in enumerate(zip(L, fine, [p] * len(L) if len(cut_) != len(L) else cut_)):
+                if seen is not None and not seen[m]: continue
+                if full and not f: sq.append((a, b, n)); continue
+                for r in parts(w, 'Polygon'):
+                    if r.area > 1e-3: r = self.knit(r, a, b, n) if f else r; ps.append(r.segmentize(step) if step else r)
+        P, T = triangles(ps)
+        if sq:
+            a, b, n = np.array(sq).T; x, y, s = X0 + a * STEP, Y0 + b * STEP, n * STEP; Q = np.stack([np.stack([x, y], 1), np.stack([x + s, y], 1), np.stack([x + s, y + s], 1), np.stack([x, y + s], 1)], 1).reshape(-1, 2); k = len(P) + 4 * np.arange(len(a))[:, None]
+            P, T = np.concatenate([P, Q]), np.concatenate([T, np.concatenate([k + [[0, 1, 2]], k + [[0, 2, 3]]])])
+        return P, T
+
+
 class Ground:
     """z(x, y, d): height of the ground layer that lies d above the relief away from the roads."""
     def __init__(self, relief, edge, road, houses, openings=()):
@@ -96,10 +155,12 @@ def layers(C, wet, paint):
             quay = t['name'] == 'Оболонська набережна'; r = max(2.15, t['width'] / 2) if quay else t['width'] / 2
             by[TOP, 'ddc79b' if quay else 'ad7358' if t['kind'] == 'cycleway' else 'c4bba9'].append(g.buffer(r, cap_style='flat', join_style='mitre', mitre_limit=2))
         elif k in paint and (k != 'parking' or t['outside']): by[paint[k][1], paint[k][0]] += [q for p in parts(g) for q in parts(p.simplify(.23).buffer(0), 'Polygon')]
+    f = G / 'Terrain' / 'Ramps.json'          # ramps between the two walks of the embankment, drawn by hand
+    if f.exists(): by[TOP, 'c4bba9'] += [sh.LineString(r['line']).buffer(r['width'] / 2, cap_style='flat', join_style='mitre', mitre_limit=2) for r in json.loads(f.read_text(encoding='utf8'))['ramps']]
     order = sorted(by, key=lambda k: (-k[0], PATHS.index(k[1]) if k[1] in PATHS else 9)); return [(c, d, sh.STRtree(by[d, c])) for d, c in order]
 
 
-def lay(R, C, ground, wet, paint, emit, count, say=print):
+def lay(R, C, ground, wet, paint, emit, count, say=print, asphalt=None):
     """Soil, lawns and paths of the whole map, cut out where the roads are."""
     from concurrent.futures import ThreadPoolExecutor
     import road_intersections as ri
@@ -116,7 +177,7 @@ def lay(R, C, ground, wet, paint, emit, count, say=print):
     def only(g): return sh.union_all([p for p in parts(g, 'Polygon') if p.area > .004]) if g.geom_type not in ('Polygon', 'MultiPolygon') else g
     def minus(a, b): return a if a.is_empty or b.is_empty else only(sh.difference(a, b, grid_size=.001))
     def common(a, b): return Polygon() if a.is_empty or b.is_empty else only(sh.intersection(a, b, grid_size=.001))
-    def small(g, step): return [p.segmentize(step) for p in tiles(g, 12) if p.area > 1e-3]
+    leaves = Leaves(); pave = leaves.pave; say('divided squares', {12 / 2 ** k: int(q.sum()) for k, q in enumerate(leaves.split.values())})
     def one(job):
         sq, (land, road, near) = job; land, road, near = only(land), only(road), only(near); free = minus(land, road); taken = Polygon(); out = []
         for colour, d, T in stack:
@@ -126,19 +187,28 @@ def lay(R, C, ground, wet, paint, emit, count, say=print):
             g = sh.union_all([p for p in parts(g, 'Polygon') if p.area > .02])
             if g.is_empty: continue
             taken = only(sh.union(taken, g, grid_size=.001)); far, by = minus(g, near), common(g, near)
-            P, t = triangles(small(far, 12.)); out.append((P, grade.Z(*P.T) + d if len(P) else None, t, colour))
-            if not by.is_empty: P, t = triangles(small(by, 3.5)); out.append((P, grade.z(*P.T, d) if len(P) else None, t, colour))
-        far = minus(free, near); P, t = triangles(small(far, 12.)); out.append((P, grade.Z(*P.T) if len(P) else None, t, SOIL))
+            P, t = pave(far); out.append((P, grade.Z(*P.T) + d if len(P) else None, t, colour))
+            if not by.is_empty: P, t = pave(by, 3.5); out.append((P, grade.z(*P.T, d) if len(P) else None, t, colour))
+        lid = None if taken.is_empty else taken.buffer(-.5, quad_segs=1, join_style='mitre')          # soil under a lawn is not seen: only its rim is made
+        if lid is not None: lid = None if lid.is_empty else lid; sh.prepare(lid)
+        far = minus(minus(free, near), taken.buffer(-.12, quad_segs=1, join_style='mitre'))          # on a slope two sheets of different triangles would cross each other
+        P, t = pave(far); out.append((P, grade.Z(*P.T) if len(P) else None, t, SOIL))
         if not near.is_empty:
             by = common(free, near); open_ = minus(by, taken); under = common(by, taken)
-            P, t = triangles(small(open_, 3.5)); out.append((P, grade.z(*P.T, 0.) if len(P) else None, t, SOIL))
-            P, t = triangles(small(under, 12.)); out.append((P, grade.under(*P.T) if len(P) else None, t, SOIL))
+            P, t = pave(open_, 3.5); out.append((P, grade.z(*P.T, 0.) if len(P) else None, t, SOIL))
+            P, t = pave(under, None, lid); out.append((P, grade.under(*P.T) if len(P) else None, t, SOIL))
         return out
+    from cells import height
+    pieces = sh.STRtree(list(tiles(hard, 42))); lowered = 0
     with ThreadPoolExecutor(8) as pool:
         for got in pool.map(one, jobs):
             for P, z, t, colour in got:
-                if len(t): count['tris_ground'] += emit(0, np.column_stack([P, z]), P / 8, np.tile(np.frombuffer(bytes.fromhex(colour) + b'\xff', 'u1'), (len(P), 1)), t, True)
-    say('ground', count['tris_ground'])
+                if not len(t): continue
+                if asphalt is not None:          # the soil is tucked under the edge of the asphalt: there it stays below the real surface, not below its raster
+                    i = np.unique(pieces.query(sh.points(P), 'intersects')[0])
+                    if len(i): h, _ = height(P[i], asphalt[((asphalt[:, :, :2].max(1) > P[i].min(0) - .1) & (asphalt[:, :, :2].min(1) < P[i].max(0) + .1)).all(1)]); b = np.isfinite(h) & (z[i] > h - .012) & (z[i] < h + .3); z[i[b]] = h[b] - .012; lowered += int(b.sum())
+                count['tris_ground'] += emit(0, np.column_stack([P, z]), P / 8, np.tile(np.frombuffer(bytes.fromhex(colour) + b'\xff', 'u1'), (len(P), 1)), t, True)
+    say('ground', count['tris_ground'], 'points lowered under the asphalt', lowered)
 
 
 SOIL = 'c6ae79'
@@ -146,7 +216,7 @@ SOIL = 'c6ae79'
 
 def grid(R, base):
     """Runtime/Ground.bin from the finished surfaces: base (Tools/height.py) keeps the flags of houses, water and border."""
-    i = np.arange(rp.SIDE); X, Y = rp.GX + PITCH * i, rp.GY + PITCH * i; h = (base & 4095).astype('f8') / 100 - 5.12; flags = base & 0xf000; low = h - R.grade.relief < 1.
+    i = np.arange(rp.SIDE); X, Y = rp.GX + PITCH * i, rp.GY + PITCH * i; h = (base & 4095).astype('f8') / 100 - 5.12; flags = base & 0xf000; low = h - R.grade.relief < .3
     new = R.grade.relief + R.grade.a + .105 + (TOP - .105) * R.grade.f; out = np.where(low | ((flags & 4096) > 0), new, h)      # footbridges keep their height
     on = R.hard_mask; out = np.where(on, R.edge, out); road = rp.raster([R.road]).astype(bool)
     for part in R.high:                      # a bridge covers the road below it: one height per square, the upper

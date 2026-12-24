@@ -91,12 +91,14 @@ print('Relief',flush=True)
 # Clip to the shell around the playable area. Water is separate and flat, with shoreline walls.
 outer=A.buffer(195).intersection(world)
 ground=outer.difference(wet);sh.prepare(ground)
+PONDS=read(G/'Terrain'/'Ponds.json') if (G/'Terrain'/'Ponds.json').exists() else []          # fountains that lie on the plateau, not at the level of the river
 for p in parts(wet):
-    flat(p,'399EAE',1,uniform=0,spacing=TILE)
+    level=next((q['level'] for q in PONDS if p.distance(Point(q['x'],q['y']))<.1),0)
+    flat(p,'399EAE',1,uniform=level,spacing=TILE)
     for ring in [p.exterior,*p.interiors]:
-        pts=list(ring.segmentize(12).coords)
+        pts=list(ring.segmentize(3).coords)
         for a,b in zip(pts,pts[1:]):
-            quad([(*a,-.4),(*b,-.4),(*b,Z(*b)+.02),(*a,Z(*a)+.02)],'c0aa7d')
+            quad([(*a,level-.4),(*b,level-.4),(*b,Z(*b)+.02),(*a,Z(*a)+.02)],'c0aa7d')
 paint={'wood':('668656',.045),'grass':('91b355',.074),'garden':('7ca352',.063),'grassland':('97aa5a',.054),'park':('89ab61',.038),'scrub':('799851',.062),'retail':('b9b4a5',.035),'garages':('9a9584',.05),'industrial':('ada998',.034),'recreation_ground':('76a464',.041),'pitch':('5c9976',.105),'playground':('d59d65',.104),'fitness_station':('b47754',.108),'flowerbed':('d8866a',.098),'parking':('959793',.091),'sand':('e6ce90',.075),'beach':('ead397',.088),'wetland':('728456',.05)}
 import road_surface,road_grading,time
 T0=time.time()
@@ -108,7 +110,11 @@ if '--reuse' in sys.argv:          # the roads of the last run; only what comes 
 else:
     ROADS=road_surface.build(C,Z,emit,block,count,say);pickle.dump((ROADS,meshes,dict(instances),roads.GROUND[:],count),KEPT.open('wb'))
 fixes=ROADS.fixes
-road_grading.lay(ROADS,C,ground,wet,paint,emit,count,say)
+asphalt=[]
+for (_,_,slot),(dest,tris) in meshes.items():
+    if slot!=4:continue
+    p=np.frombuffer(bytes(dest),VERTEX)['p'].astype('f8')[np.array(tris,'i8').reshape(-1,3)];n=np.cross(p[:,1]-p[:,0],p[:,2]-p[:,0]);asphalt.append(p[np.abs(n[:,2])>.7*np.linalg.norm(n,axis=1)])
+road_grading.lay(ROADS,C,ground,wet,paint,emit,count,say,np.concatenate(asphalt))
 print('Streets',flush=True)
 # Offset strips use the averaged segment normal. The centreline carries the original OSM nodes.
 degree=Counter()
@@ -140,12 +146,13 @@ def bands(t,p):
     base=.181 if main else .153 if road else .119
     base+=(t['spline']%7)*.00052
     prev=None
+    arch=footbridge(p,Z) if not road and t['bridge'] and p.intersects(wet) else None
     for j,(x,y,lift) in enumerate(points):
         a,b=norm[max(0,j-1)];c,d=norm[min(len(norm)-1,j)]
         den=max(.94,1+a*c+b*d)
         nx,ny=(a+c)/den,(b+d)/den
         if abs(nx)+abs(ny)<.02:nx,ny=c,d
-        z=Z(x,y)+base+lift
+        z=arch(x,y)+base if arch else Z(x,y)+base+lift
         cur=(x,y,nx,ny,z)
         if prev:
             u,v,ox,oy,oz=prev

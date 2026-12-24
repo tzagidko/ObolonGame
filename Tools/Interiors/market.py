@@ -1,7 +1,10 @@
 """Covered market «Мінський» (Явір-95) on its own lot: a nave of ten bays with lean-to roofs on both sides and a southern hall with a store, a closed section and a platform.
 Rooms are given in plan metres: a = x (east), b = y (south). Models: m_market.py. The bearing structure, roof and outer walls stand in the city for good; counters, goods and lamps are loaded with the rooms."""
 from styles import *
-B, OSM, F0, BAY = 'MIN.w79932649', 'w79932649', 4.56, 5.75
+import sys as _s; from pathlib import Path as _P; _s.path.append(str(_P(__file__).resolve().parents[1] / 'Terrain'))
+from terrain_buildings import rise          # stage 4: how much the ground here went up as a whole (Geo/Terrain/Pads.json)
+UP = rise('w79932649')
+B, OSM, F0, BAY = 'MIN.w79932649', 'w79932649', 4.56 + UP, 5.75
 XS = [-95 + BAY * k for k in range(11)]; Y1, Y2, Y3, Y4, Y5 = 16., 21.4, 32.2, 37.6, 49.2   # lines of columns
 LOW, SHED, NAVE, RIDGE, SRIDGE = 4.25, 5.05, 5.95, 7.55, 6.2
 UPPER = 3.15; S0, S1 = 5, 10   # platform; bays of the southern hall
@@ -58,7 +61,7 @@ def structure(r):
 def market():
     r = random.Random('market'); shafts = structure(r); O = OUT_[OSM] if OSM in OUT_ else None
     # ================================================= floor: concrete slabs on the lot, ramps at the entrances
-    out = [(XS[0] - .45, Y1 - .45), (XS[10] + .45, Y1 - .45), (XS[10] + .45, Y5 + .45), (XS[S0] - .45, Y5 + .45), (XS[S0] - .45, Y4 + .45), (XS[0] - .45, Y4 + .45)]; G = CITY.shell(OSM, F0, [3.], low=3.9, outline=out, name='MKT_Floor')
+    out = [(XS[0] - .45, Y1 - .45), (XS[10] + .45, Y1 - .45), (XS[10] + .45, Y5 + .45), (XS[S0] - .45, Y5 + .45), (XS[S0] - .45, Y4 + .45), (XS[0] - .45, Y4 + .45)]; G = CITY.shell(OSM, F0, [3.], low=3.9 + UP, outline=out, name='MKT_Floor')
     ENTRY = (('E', XS[10], 26.8, 0, 5.2), ('W', XS[0], 26.8, 180, 5.2), ('N', XS[5] + BAY / 2, Y1, 270, 5.2), ('S', XS[8] + BAY / 2, Y5, 90, 5.2))
     def ground_(m):
         m.wear = .7; pts = G.poly; m.prism(pts, -.75, 0, 'concrete', 'a8a297', solid=False, bottom=False)

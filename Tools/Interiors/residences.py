@@ -1,7 +1,10 @@
 """Obolon Residences: three towers on a common base. Lobby, guard, stairs of 24 floors, the seventh floor with two flats, machine room, roof."""
 from styles import *
 from houses import climb, shut_door
-B = 'RES.w1221945662'; CAT = 'Locations/ObolonResidences'; F0 = 4.55
+import sys as _s; from pathlib import Path as _P; _s.path.append(str(_P(__file__).resolve().parents[1] / 'Terrain'))
+from terrain_buildings import rise          # stage 4: how much the ground here went up as a whole (Geo/Terrain/Pads.json)
+UP = rise('w1221945662')
+B = 'RES.w1221945662'; CAT = 'Locations/ObolonResidences'; F0 = 4.55 + UP
 BROWN, DARK, CREAM = ('stone', '7a5743'), ('stone', '453a35'), ('plaster', 'e2d2ac')
 OUTER = [(32.1, -90.75), (32.1, -60.8), (33.3, -59.7), (42.7, -59.5), (44.6, -55.5), (45.25, -51.4), (44.55, -32.7), (72., -31.55), (72.25, -44.5), (72.5, -50.7), (74.65, -50.7), (75.25, -75.2), (75.41, -89.57), (59.3, -89.8), (59.2, -79.), (55.7, -79.), (50.8, -79.), (49.1, -80.9), (49.1, -90.75)]
 TA = [(37.75, -66.75), (55.7, -66.75), (55.7, -79.), (50.8, -79.), (49.1, -80.9), (49.1, -90.75), (37.75, -90.75)]
@@ -50,14 +53,14 @@ def crown(blocks, deck, holes=(), spots=()):
 def residences():
     A, Bt, C = Polygon(TA), Polygon(TB), Polygon(TC); r = random.Random('residences')
     # ---- shells
-    G = CITY.shell('w1221945662', F0, [4.5], low=3.6, outline=OUTER, name='RES_Base'); ground(G, SHOPS)
+    G = CITY.shell('w1221945662', F0, [4.5], low=3.6 + UP, outline=OUTER, name='RES_Base'); ground(G, SHOPS)
     X, Y = 32.1, -90.75; door_y = Y + 18.6
     for b in (15.55, 21.65): real(G, 0, X, Y + b, 2.2, .3, 3.3, mesh='SM_Int_Shopfront_Glass' if b < 20 else 'SM_Int_Shopfront_Broken')
     _, west = real(G, 0, X, door_y, 1.9, 0, 2.6, 'door', tag='main door'); _, back = real(G, 0, X + 15.45, Y, 1., 0, 2.12, 'door', tag='service exit')
     td, tb = G.along(west, X, door_y), G.along(back, X + 15.45, Y)
     g1, g2 = porch_way(G, west, td, F0, 4.4, 1.9), porch_way(G, back, tb, F0, 1.8)
     def base_mesh(m):
-        paint(m, G, 0, SHOPS); base(m, G, 3.6, SHOPS); steps(m, west, td, 4.4, 0, g1 - F0, col='c9b48e', deep=1.9); steps(m, back, tb, 1.8, 0, g2 - F0)
+        paint(m, G, 0, SHOPS); base(m, G, 3.6 + UP, SHOPS); steps(m, west, td, 4.4, 0, g1 - F0, col='c9b48e', deep=1.9); steps(m, back, tb, 1.8, 0, g2 - F0)
         # polygonal canopy with a golden edge, wedge pillars; ramp with a rail beside the steps
         bar(m, west, td - 3.4, td + 3.4, 3.5, 3.72, -.05, 2.9, 'metal', '3a322e'); bar(m, west, td - 3.5, td + 3.5, 3.44, 3.56, 2.85, 3., 'metal', 'c99a3f'); [bar(m, west, td + s * 2.9 - .16, td + s * 2.9 + .16, -.7, 3.5, 2.45, 2.75, 'stone', '5f4335') for s in (-1, 1)]; [m.hull_box(west.at(td + s * 2.9, 1.4, 2.6), (.32, .32, 4.2), yaw=west.yaw) for s in (-1, 1)]
         bar(m, back, tb - .9, tb + .9, 2.4, 2.5, 0, 1.2, 'metal', '5d6468'); d = F0 - g1; L = d / math.tan(math.radians(5.5)); s0 = td - 2.5
