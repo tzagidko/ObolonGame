@@ -153,6 +153,8 @@ public:
     bool WantsAim() const { return bAim; }
     bool IsAiming() const { return bAim && GetWeapon() && ReloadLeft <= 0 && EquipLeft <= 0; }
     float GetAimAlpha() const { return AimAlpha; }
+    /** Прицел смотрит на лошадь: огонь запрещён. */
+    bool IsFireBarred() const;
     bool IsReloading() const { return ReloadLeft > 0; }
     /** 0..1, вне перезарядки 0. */
     float GetReloadProgress() const { return ReloadLeft > 0 ? 1 - ReloadLeft / GetWeapon()->ReloadTime : 0; }

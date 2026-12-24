@@ -30,7 +30,7 @@ void UObolonHorseAnimInstance::NativeUpdateAnimation(float Dt)
 void UObolonHorseMotion::NativeInitializeAnimation()
 {
     Super::NativeInitializeAnimation();
-    static const TCHAR* Names[Count] = {TEXT("Walk"), TEXT("Trot"), TEXT("Canter"), TEXT("Gallop"), TEXT("Trample"), TEXT("Idle"), TEXT("Rest"), TEXT("Jump")};
+    static const TCHAR* Names[Count] = {TEXT("Walk"), TEXT("Trot"), TEXT("Canter"), TEXT("Gallop"), TEXT("Trample"), TEXT("Idle"), TEXT("Rest"), TEXT("Jump"), TEXT("CrashR"), TEXT("CrashL")};
     Clips.Init(nullptr, Count);
     const USkeletalMeshComponent* Body = GetSkelMeshComponent();
     const USkeletalMesh* Mesh = Body ? Body->GetSkeletalMeshAsset() : nullptr;
@@ -68,6 +68,10 @@ void UObolonHorseMotion::NativeUpdateAnimation(float Dt)
     // Прыжок входит за 0,16 с, а выходит за 0,38 с, мягко в начале и в конце. После касания клип доигрывает до конца, а не замирает.
     Air = bIsFalling ? FMath::Min(1.f, Air + Dt / .16f) : FMath::Max(0.f, Air - Dt / .38f);
     Leap = bIsFalling ? Horse->GetLeap() : FMath::Min(1.f, Leap + Dt * 2.5f);
+    // Падение перекрывает всё сразу, а в конце переходит в покой: клип кончается той же стойкой.
+    if (Horse->GetCrash() >= 0) { CrashTime = Horse->GetCrash(); bCrashLeft = Horse->IsCrashLeft(); Crash = FMath::Min(1.f, Crash + Dt / .1f); }
+    else { CrashTime += Dt; Crash = FMath::Max(0.f, Crash - Dt / .4f); }
+    const float Lie = FMath::SmoothStep(0.f, 1.f, Crash), Keep = 1 - Lie;
     Ease(Neck, bIsFalling ? 0.f : FMath::Clamp(TurnRate * .32f, -26.f, 26.f), 4); // смотрит, куда поворачивает
     IdleTime = FMath::Fmod(IdleTime + Dt, Length(Idle));
     TurnTime = FMath::Fmod(TurnTime + Dt * FMath::Clamp(FMath::Abs(TurnRate) / 70, .4f, 1.4f) * 1.1f * Length(Trample), Length(Trample));
@@ -81,6 +85,7 @@ void UObolonHorseMotion::NativeUpdateAnimation(float Dt)
     Parts.Reset();
     auto Add = [&](EClip I, float Time, float Weight)
     {
+        Weight *= I == CrashR || I == CrashL ? Lie : Keep;
         if (Weight > .01f && Clips[I]) Parts.Add({Clips[I], FMath::Clamp(Time, 0.f, Clips[I]->GetPlayLength()), Weight});
     };
     // Аллюры сменяются постепенно, даже если скорость изменилась рывком. Пока ног не видно в шаге, доли встают сразу.
@@ -93,7 +98,10 @@ void UObolonHorseMotion::NativeUpdateAnimation(float Dt)
     Add(Trample, TurnTime, Stand * Turn);
     for (int32 I = 0; I < 4; ++I) Add(EClip(I), Horse->GetPhase() * Length(EClip(I)), Ground * Move * Gaits[I]);
     Add(Jump, Leap * Length(Jump), Fly);
-    GetProxyOnGameThread<FObolonHorseMotionProxy>().Neck = Neck;
+    Add(bCrashLeft ? CrashL : CrashR, CrashTime, 1);
+    FObolonHorseMotionProxy& Proxy = GetProxyOnGameThread<FObolonHorseMotionProxy>();
+    Proxy.Neck = Neck * Keep;
+    if (!Horse->GetLimp(Proxy.LimpShare, Proxy.LimpTurns, Proxy.LimpPelvis)) Proxy.LimpShare = 0;
 }
 
 bool FObolonHorseMotionProxy::Evaluate(FPoseContext& Output)
@@ -116,8 +124,14 @@ bool FObolonHorseMotionProxy::Evaluate(FPoseContext& Output)
     }
     if (Sum <= 0) return false; // клипов нет: поза покоя
 
-    // Шея и голова поворачивают вокруг вертикали поверх любого клипа.
-    if (FMath::Abs(Neck) < .1f) return true;
+    if (FMath::Abs(Neck) >= .1f) TurnNeck(Output);
+    if (LimpShare > 0) GoLimp(Output);
+    return true;
+}
+
+// Шея и голова поворачивают вокруг вертикали поверх любого клипа.
+void FObolonHorseMotionProxy::TurnNeck(FPoseContext& Output) const
+{
     static const FName Names[] = {TEXT("Neck_01"), TEXT("Neck_02"), TEXT("Neck_03"), TEXT("Head")};
     static const float Shares[] = {.3f, .27f, .23f, .2f};
     const FBoneContainer& Bones = Output.Pose.GetBoneContainer();
@@ -131,7 +145,37 @@ bool FObolonHorseMotionProxy::Evaluate(FPoseContext& Output)
         for (FCompactPoseBoneIndex Up = Bones.GetParentBoneIndex(Bone); Up.GetInt() != INDEX_NONE; Up = Bones.GetParentBoneIndex(Up)) Turn = Output.Pose[Up].GetRotation() * Turn;
         Output.Pose[Bone].SetRotation((Output.Pose[Bone].GetRotation() * FQuat(Turn.UnrotateVector(FVector::UpVector), FMath::DegreesToRadians(Neck * Shares[I]))).GetNormalized());
     }
-    return true;
+}
+
+// Кости с телом встают по физике, остальные — хвост, грива, уши — едут за ними.
+void FObolonHorseMotionProxy::GoLimp(FPoseContext& Output) const
+{
+    const FBoneContainer& Bones = Output.Pose.GetBoneContainer();
+    const TArray<FName>& Names = FObolonHorseBody::Bones();
+    const int32 Num = Output.Pose.GetNumBones();
+    TArray<int32, TInlineAllocator<128>> Own;
+    TArray<FTransform, TInlineAllocator<128>> Whole;
+    Own.Init(INDEX_NONE, Num);
+    Whole.SetNum(Num);
+    for (int32 I = 0; I < Names.Num() && I < LimpTurns.Num(); ++I)
+    {
+        const int32 Index = Bones.GetPoseBoneIndexForBoneName(Names[I]);
+        const FCompactPoseBoneIndex Bone = Index != INDEX_NONE ? Bones.MakeCompactPoseIndex(FMeshPoseBoneIndex(Index)) : FCompactPoseBoneIndex(INDEX_NONE);
+        if (Bone.GetInt() != INDEX_NONE) Own[Bone.GetInt()] = I;
+    }
+    for (const FCompactPoseBoneIndex Bone : Output.Pose.ForEachBoneIndex())
+    {
+        const FCompactPoseBoneIndex Up = Bones.GetParentBoneIndex(Bone);
+        const FTransform Parent = Up.GetInt() != INDEX_NONE ? Whole[Up.GetInt()] : FTransform::Identity;
+        FTransform& Local = Output.Pose[Bone];
+        if (const int32 I = Own[Bone.GetInt()]; I != INDEX_NONE)
+        {
+            const FTransform Now = Local * Parent;
+            Local.SetRotation((Parent.GetRotation().Inverse() * FQuat::Slerp(Now.GetRotation(), LimpTurns[I], LimpShare)).GetNormalized());
+            if (I == 0) Local.SetLocation(Parent.InverseTransformPosition(FMath::Lerp(Now.GetLocation(), LimpPelvis, double(LimpShare)))); // Pelvis — первый в списке
+        }
+        Whole[Bone.GetInt()] = Local * Parent;
+    }
 }
 
 // ---------------------------------------------------------------- Всадник

@@ -217,7 +217,7 @@ AActor* AObolonMountStand::FindMount(int32 Slot, bool& bFallen) const
         AActor* A = Registry->GetCellObjectActor(Id);
         const IObolonMountable* M = Cast<IObolonMountable>(A);
         const UObolonMountSeat* Seat = M ? M->GetSeat() : nullptr;
-        if (!Seat || M->GetKind() != GetKind() || Seat->GetRider() || Seat->IsTied() || Seat->IsLed() || M->IsMountAirborne() || FMath::Abs(M->GetMountSpeed()) > 5) continue;
+        if (!Seat || M->GetKind() != GetKind() || Seat->GetRider() || Seat->IsTied() || Seat->IsLed() || M->IsMountDown() || M->IsMountAirborne() || FMath::Abs(M->GetMountSpeed()) > 5) continue;
         const FVector Ground = Seat->GetGround();
         const double D = FVector::Dist2D(Ground, At);
         if (D > Least || FMath::Abs(Ground.Z - At.Z) > 160) continue;
