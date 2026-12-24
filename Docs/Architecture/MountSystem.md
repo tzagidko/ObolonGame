@@ -1,6 +1,6 @@
 # Транспорт: самокат и лошадь (этап 9)
 
-Отчёт со статусами — [Stage9_Report.md](../Stage9_Report.md).
+Отчёт со статусами — [Stage9_Report.md](../Stage9_Report.md). Стоянки этапа 4 — [MountParkingSystem.md](MountParkingSystem.md) и [HitchingSystem.md](HitchingSystem.md).
 
 ## Части
 
