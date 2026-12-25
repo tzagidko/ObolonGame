@@ -223,6 +223,19 @@ void AObolonFx::Casing(FVector At, FVector Velocity, float Size)
     Bits.Add(B);
 }
 
+void AObolonFx::DropMagazine(FVector At, FRotator Turn, FVector Velocity)
+{
+    const int32 Was = Bits.Num();
+    Casing(At, Velocity, 5.5f);
+    if (Bits.Num() == Was) return;
+    FBit& B = Bits.Last();
+    B.Rotation = Turn;
+    B.Color = FLinearColor(.002f, .002f, .002f);
+    B.Stretch = 4;
+    B.Life = 2.6f;
+    B.Spin = FRotator(FMath::FRandRange(60.f, 150.f), FMath::FRandRange(-60.f, 60.f), 0);
+}
+
 void AObolonFx::Blast(FVector At, float Radius, USoundBase* Sound)
 {
     FBit B;

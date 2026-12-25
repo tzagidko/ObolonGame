@@ -146,6 +146,15 @@ struct FObolonWalkFilm : public FTickableGameObject
         for (const TCHAR* G : {TEXT("PM"), TEXT("Colt"), TEXT("Rifle")})
             Scenes.Add({FString::Printf(TEXT("sweep%s_game"), G), 6, Game, {}, [this] { for (int32 I = -2; I <= 2; ++I) Box(FRotator(0, I * 9, 0).RotateVector(FVector(I % 2 ? 600 : 300, 0, 150)), FVector(20, 22, 400)); },
                 [this](float T) { Me()->Arsenal->SetAim(T > .3f); PC->SetControlRotation(FRotator(0, Yaw + 22 * FMath::Sin(FMath::Max(0.f, T - 1.2f) * 1.4f), 0)); }, {G}});
+        // Перезарядка крупно, с тех же трёх сторон, что и на видео: из прицела и с опущенного.
+        for (const TCHAR* G : {TEXT("PM"), TEXT("Beretta"), TEXT("Colt"), TEXT("C96")})
+        {
+            TArray<FPress> Show = {{.2f, Aim, true}, {5.2f, Aim, false}};
+            Click(Show, 1.f, Fire);
+            Click(Show, 1.6f, Load);
+            for (const auto& V : TArray<TPair<const TCHAR*, FVector>>{{TEXT("right"), FVector(45, 230, 95)}, {TEXT("left"), FVector(45, -230, 95)}, {TEXT("front"), FVector(280, 0, 95)}, {TEXT("game"), Game}})
+                Scenes.Add({FString::Printf(TEXT("load%s_%s"), G, V.Key), 5.8f, V.Value, Show, nullptr, nullptr, {G}});
+        }
         // Редкие движения с пистолетом.
         for (const TCHAR* G : {TEXT("PM"), TEXT("Colt"), TEXT("C96")})
             for (int32 K = 1; K <= 3; ++K)

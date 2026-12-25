@@ -286,6 +286,9 @@ private:
     FVector WalkFeet = FVector::ZeroVector;
     double WalkedAt = 0;
     float FlashLeft = 0, GunKick = 0, GunPush = 0, GunJolt = 0, GunLift = 0, GunLow = 0, GunMove = 0, GunReady = 0, LookFOV = 90;
+    /** Что высыпается при перезарядке: пустой магазин пистолета, гильзы револьвера. */
+    void SpillGun();
+    float LoadWas = 0;
     /** Единица, делённая на расстояние до точки под прицелом: угол руки зависит именно от неё. AimSlip — остаток последнего скачка, он тает. */
     float AimNear = 0, AimSlip = 0, AimSlipRate = 0;
     float EyeZ = 72, LandZ = 0, LandSpeed = 0;

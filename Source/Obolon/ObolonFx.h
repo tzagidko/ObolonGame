@@ -30,6 +30,8 @@ public:
     static EObolonSurface SurfaceOf(const FHitResult& Hit, bool bTarget);
     /** Гильза: вылетает, звякает о пол и пропадает. Size — длина, см. */
     void Casing(FVector At, FVector Velocity, float Size);
+    /** Пустой магазин: выпал из рукояти, ударился о пол, полежал и пропал. */
+    void DropMagazine(FVector At, FRotator Turn, FVector Velocity);
     /** Взрыв: вспышка, искры, дым, копоть, звук. */
     void Blast(FVector At, float Radius, USoundBase* Sound);
     /** Сноп искр: из точки At по направлению Dir (его длина — скорость, см/с). */

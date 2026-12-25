@@ -786,7 +786,25 @@ void AObolonCharacter::UpdateGun(float Dt)
     GunLift = bPistol ? FMath::FInterpTo(GunLift, bUp && GunReady < 1 ? 1 : 0, Dt, GunReady < 1 ? 12 : 8) : 0;
     GunMove = FMath::FInterpTo(GunMove, float(FMath::Min(1., GetVelocity().Size2D() / 260)), Dt, 7);
     GunLow = FMath::FInterpTo(GunLow, bSprinting ? 1 : 0, Dt, 9);
+    SpillGun();
     UpdateTrick(Dt);
+}
+
+void AObolonCharacter::SpillGun()
+{
+    const float Now = Arsenal->IsReloading() ? Arsenal->GetReloadProgress() : 0, Was = LoadWas;
+    LoadWas = Now;
+    if (!Shown || bSwap || !bGunShown || !Shown->ForePoint.IsZero() || Shown->Hold != EObolonHold::Pistol) return;
+    const bool bMagazine = Shown->ReloadKind == EObolonReload::PistolMagazine;
+    const float At = bMagazine ? .165f : .12f;
+    if ((!bMagazine && Shown->ReloadKind != EObolonReload::Revolver) || Was >= At || Now < At) return;
+    const FTransform G = Gun->GetComponentTransform();
+    AObolonFx* Fx = AObolonFx::Get(this);
+    const FVector Down = -G.GetUnitAxis(EAxis::Z), Place = G.TransformPosition(Shown->LoadPoint);
+    if (bMagazine) { Fx->DropMagazine(Place + Down * 4, Down.Rotation(), Down * 70 + GetVelocity()); return; }
+    // Высыпаются только стреляные: сколько в барабане пусто, столько и гильз.
+    for (int32 I = Arsenal->GetAmmo(); I < Arsenal->GetStats().MagazineSize; ++I)
+        Fx->Casing(Place + FMath::VRand() * 1.6, -G.GetUnitAxis(EAxis::X) * FMath::FRandRange(40.f, 90.f) - G.GetUnitAxis(EAxis::Y) * FMath::FRandRange(20.f, 60.f) + GetVelocity(), 3.4f);
 }
 
 bool AObolonCharacter::IsIdle() const

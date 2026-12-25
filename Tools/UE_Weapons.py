@@ -274,7 +274,7 @@ weapon('DA_Colt', [], **dict(PISTOL, display_name='Револьвер', item_id=
        mod_slots=slots('SIGHT GRIP BARREL TUNING'), bleed=bleed(.4, 2.5),
        **model('Colt', (.2, 0, -1.4), 180, (23.4, 0, 7.75), load_point=(8, 0, 6.3), sight_point=(8, 0, 9.3)),
        fire_sounds=[say('Colt', 'Fire_01'), say('Colt', 'Fire_02')], fire_volume=2.6, equip_sound=say('Colt', 'Draw'), empty_sound=say('Colt', 'Action'),
-       reload_cues=cues((.1, say('Colt', 'Reload'), 1.4)), cycle_cues=cues((.35, say('Colt', 'Action'), .5))))
+       reload_cues=cues((.1, say('Colt', 'Reload'), 1.4), *[(t, 'S_ClipPush', .35) for t in (.43, .5, .57, .71)]), cycle_cues=cues((.35, say('Colt', 'Action'), .5))))
 weapon('DA_C96', [], **dict(PISTOL, display_name='Маузер', item_id='Gun_C96', ammo_type='Ammo_763', damage=29, rounds_per_minute=280, magazine_size=10, start_reserve=20, max_reserve=80, reload_time=2.7, equip_time=.45,
        base_spread=.8, recoil_up=1.7, kick_back=3.3, range=12000, length=29, mass=1.13, rarity=RARE.RARE, reload_kind=LOAD.CLIP, one_handed=True, casing_size=2.5, mod_slots=slots('SIGHT MUZZLE BARREL TUNING'),
        **model('C96', (.4, 0, .2), 0, (24.7, 0, 8.8), load_point=(6.5, 0, 10.4), sight_point=(2, 0, 10.4), casing_point=(6, 0, 10)),

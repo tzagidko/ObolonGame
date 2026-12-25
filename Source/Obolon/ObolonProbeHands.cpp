@@ -247,6 +247,41 @@ void AObolonProbe::AddHandChecks()
             ReleaseAll();
         }, [](float) { return true; });
     }
+    // Перезарядка, как на видео: правая рука остаётся вытянутой, левая достаёт запас из-за бедра и приносит точно к оружию.
+    struct FLoad { float Back = 100, Touch = 100, Elbow = 0, TouchAt = 0; int32 Spilled = 0; };
+    static const TTuple<const TCHAR*, float, float> Loads[] = {{TEXT("PM"), .535f, 3.f}, {TEXT("Beretta"), .535f, 3.f}, {TEXT("Colt"), .507f, 12.f}, {TEXT("C96"), .59f, 3.f}};
+    for (const auto& G : Loads)
+    {
+        const TCHAR* Name = G.Get<0>();
+        const float In = G.Get<1>(), Near = G.Get<2>();
+        const TSharedRef<FLoad> R = MakeShared<FLoad>();
+        Wait(.9f, [this, Give, Name] { Give({Name}); });
+        Then([this] { Key(EKeys::RightMouseButton, true); }, [](float T) { return T > 1.f; });
+        Then([this] { Key(EKeys::R, true); }, [=, this](float T)
+        {
+            using K = FObolonRiderRig;
+            const UObolonRiderFigure* F = Me()->GetFigure();
+            const float U = Me()->Arsenal->GetReloadProgress();
+            if (T > .1f) Key(EKeys::R, false);
+            if (U > .02f)
+            {
+                const FVector Left = F->GetPalm(0).GetLocation();
+                R->Back = FMath::Min(R->Back, float(Me()->GetActorRotation().UnrotateVector(Left - F->GetPose().Hips).X));
+                if (FMath::Abs(U - In) < FMath::Abs(R->TouchAt - In)) { R->TouchAt = U; R->Touch = float(FVector::Dist(Left, Me()->GetGrip().TransformPositionNoScale(Me()->GetShownWeapon()->LoadPoint))); }
+                const FVector Upper = F->GetJoint(K::LowerArm + K::Side) - F->GetJoint(K::UpperArm + K::Side), Lower = F->GetJoint(K::Hand + K::Side) - F->GetJoint(K::LowerArm + K::Side);
+                R->Elbow = FMath::Max(R->Elbow, float(FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(Upper.GetSafeNormal() | Lower.GetSafeNormal(), -1., 1.)))));
+                R->Spilled = FMath::Max(R->Spilled, AObolonFx::Get(Me())->NumBits());
+            }
+            return T > .3f && !Me()->Arsenal->IsReloading();
+        });
+        Then([=, this]
+        {
+            const bool bSpills = FCString::Strcmp(Name, TEXT("C96")) != 0; // обойму маузера не роняют
+            Check(FString::Printf(TEXT("%s: перезарядка на вытянутой руке, запас из-за бедра"), Name), R->Back < -8 && R->Touch < Near && R->Elbow < 95 && (R->Spilled > 0 || !bSpills),
+                FString::Printf(TEXT("левая за бедром на %.0f см, при вставке до места %.1f см (надо меньше %.0f), правый локоть согнут до %.0f°, выпало деталей %d"), -R->Back, R->Touch, Near, R->Elbow, R->Spilled));
+            ReleaseAll();
+        }, [](float) { return true; });
+    }
     // Стоит без дела — движение начинается само, шаг его прерывает.
     Wait(.9f, [this, Give] { Give({TEXT("PM")}); });
     Then([] {}, [this](float T)

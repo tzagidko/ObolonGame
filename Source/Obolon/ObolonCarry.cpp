@@ -25,17 +25,27 @@ namespace ObolonCarry
     }
 
     // ---- Перезарядка: левая рука идёт от точки к точке. Точка задана от оружия или от тела, поэтому на ходу от них не отстаёт.
-    enum EPlace { Hold, Load, Rack, Belt };
-    struct FKey { float At; EPlace Place; FVector Off; int32 Turn; float Grip; };
+    // Back — за левым бедром, где запасные магазины; Side — сбоку от тела, путь туда и обратно.
+    enum EPlace { Hold, Load, Rack, Belt, Back, Side };
+    /** bFlow — рука проходит точку не останавливаясь. */
+    struct FKey { float At; EPlace Place; FVector Off; int32 Turn; float Grip; bool bFlow = false; };
     // Повороты кисти: снизу ладонью вверх; сверху ладонью вниз, пальцы вправо; сбоку слева; к поясу.
-    enum { Under, Over, Beside, Down, Same };
+    // Atop — вытянутой рукой сверху на кожух, пальцы вперёд; Feed — к барабану, лежащему боком: ладонь вниз и вправо.
+    enum { Under, Over, Beside, Down, Same, Atop, Feed };
 
-    static const FKey PistolKeys[] = {{0, Hold, {}, Same, .5f}, {.05f, Hold, {}, Same, .4f}, {.16f, Load, {0, 0, 1}, Under, .25f}, {.19f, Load, {0, 0, 1}, Under, .5f}, {.26f, Load, {-1.5, -2, -11}, Under, .55f}, {.365f, Belt, {}, Down, .5f},
-        {.385f, Belt, {}, Down, .6f}, {.49f, Load, {-1, -1, -10}, Under, .55f}, {.535f, Load, {0, 0, 1.4}, Under, .35f}, {.555f, Load, {0, 0, 1.4}, Under, .25f}, {.68f, Rack, {0, 0, 1}, Over, .3f}, {.7f, Rack, {}, Over, .6f}, {.76f, Rack, {-4, 0, 0}, Over, .62f},
-        {.855f, Rack, {-4, 0, 0}, Over, .6f}, {.895f, Rack, {-7, -2, 2}, Over, .3f}, {1, Hold, {}, Same, .5f}};
-    static const FKey RevolverKeys[] = {{0, Hold, {}, Same, .5f}, {.14f, Load, {0, -2.5, 0}, Beside, .45f}, {.22f, Load, {1, -4, -1}, Beside, .4f}, {.33f, Load, {8, -3, 0}, Beside, .3f}, {.365f, Load, {4.5, -3, 0}, Beside, .3f},
-        {.475f, Belt, {}, Down, .45f}, {.505f, Belt, {}, Down, .55f}, {.62f, Load, {-6, -4.5, 1}, Beside, .5f}, {.66f, Load, {-4, -4, 1}, Beside, .5f}, {.72f, Load, {-6, -4.5, 1}, Beside, .4f}, {.82f, Load, {0, -5.5, 0}, Beside, .25f}, {.86f, Load, {0, -2.5, 0}, Beside, .3f},
-        {.89f, Load, {0, -3, 0}, Beside, .35f}, {1, Hold, {}, Same, .5f}};
+    // Пистолет, с видео: магазин выпадает сам, рука широко уходит за спину, приносит новый ладонью вверх, вбивает его и тянет затвор сверху.
+    static const FKey PistolKeys[] = {{0, Hold, {}, Same, .5f}, {.17f, Hold, {}, Same, .35f}, {.25f, Side, {20, -31, 14}, Same, .3f, true}, {.325f, Back, {}, Down, .35f}, {.37f, Back, {}, Down, .6f},
+        {.435f, Side, {19, -29, 20}, Same, .58f, true}, {.505f, Load, {-2, -2, -10}, Under, .55f, true}, {.535f, Load, {0, 0, 1.4}, Under, .4f}, {.59f, Load, {0, 0, 1.4}, Under, .3f},
+        {.685f, Rack, {3, 0, 1}, Atop, .3f}, {.71f, Rack, {3, 0, 0}, Atop, .62f}, {.775f, Rack, {-1.5, 0, 0}, Atop, .64f}, {.85f, Rack, {-1.5, 0, 0}, Atop, .6f}, {.885f, Rack, {-4, -4, 2}, Atop, .3f}, {1, Hold, {}, Same, .5f}};
+    // Револьвер, с видео: патроны из-за бедра, по одному в барабан, ладонью закрыть. Сами патроны — Pecks ниже.
+    static const FKey RevolverKeys[] = {{0, Hold, {}, Same, .5f}, {.08f, Hold, {}, Same, .45f}, {.19f, Back, {}, Down, .4f}, {.235f, Back, {}, Down, .58f}, {.29f, Side, {22, -26, 25}, Same, .55f, true},
+        {.35f, Load, {-9, -7, 3}, Feed, .55f}, {.366f, Load, {-7.5, -5.5, 0}, Feed, .55f}, {.72f, Load, {-7.5, -5.5, 0}, Feed, .55f}, {.79f, Load, {-5, -10, 3}, Feed, .25f}, {.85f, Load, {-3, -5.5, 0}, Feed, .25f}, {.863f, Load, {-3, -6.2, .6}, Feed, .28f},
+        {1, Hold, {}, Same, .5f}};
+    constexpr float FirstRound = .366f, NextRound = .0703f; // шесть патронов; первый и пятый слышны в записи Colt
+    // Маузер: те же вытянутые руки, но затвор назад, обойма сверху, затвор вперёд.
+    static const FKey MauserKeys[] = {{0, Hold, {}, Same, .5f}, {.14f, Rack, {3, 0, 1}, Atop, .4f}, {.16f, Rack, {3, 0, 0}, Atop, .6f}, {.21f, Rack, {-2, 0, 0}, Atop, .6f}, {.235f, Rack, {-4, -4, 2}, Atop, .35f}, {.3f, Side, {20, -30, 16}, Same, .35f, true},
+        {.355f, Back, {}, Down, .45f}, {.378f, Back, {}, Down, .6f}, {.44f, Side, {20, -28, 24}, Same, .55f, true}, {.522f, Load, {-1, -1, 7}, Over, .5f}, {.54f, Load, {0, 0, 5}, Over, .45f}, {.59f, Load, {0, 0, .5}, Over, .35f}, {.635f, Load, {-2, -1, 4}, Over, .35f},
+        {.71f, Rack, {-1.5, 0, .5}, Atop, .55f}, {.78f, Rack, {-1.5, 0, 0}, Atop, .55f}, {.85f, Rack, {-3, -4, 2}, Atop, .3f}, {1, Hold, {}, Same, .5f}};
     static const FKey ClipKeys[] = {{0, Hold, {}, Same, .5f}, {.15f, Rack, {}, Over, .55f}, {.22f, Rack, {-4, 0, 0}, Over, .6f}, {.25f, Rack, {-4, -1, 1}, Over, .35f}, {.365f, Belt, {}, Down, .5f}, {.385f, Belt, {}, Down, .6f},
         {.495f, Load, {0, 0, 7}, Over, .5f}, {.52f, Load, {0, 0, 5}, Over, .45f}, {.59f, Load, {0, 0, .5}, Over, .35f}, {.64f, Load, {-2, 0, 3}, Over, .4f}, {.73f, Rack, {-4, 0, 0}, Over, .55f}, {.8f, Rack, {-4, 0, 0}, Over, .55f}, {.86f, Rack, {-1, 0, 1}, Over, .35f}, {1, Hold, {}, Same, .5f}};
     static const FKey ShellKeys[] = {{0, Hold, {}, Same, .8f}, {.1f, Belt, {}, Down, .5f}, {.24f, Load, {0, 0, -4}, Under, .55f}, {.29f, Load, {1.5, 0, -.5}, Under, .5f}, {.42f, Belt, {}, Down, .5f}, {.55f, Load, {0, 0, -4}, Under, .55f}, {.6f, Load, {1.5, 0, -.5}, Under, .5f},
@@ -43,9 +53,13 @@ namespace ObolonCarry
     static const FKey MagazineKeys[] = {{0, Hold, {}, Same, .8f}, {.03f, Hold, {}, Same, .6f}, {.15f, Load, {0, 0, 2}, Under, .6f}, {.25f, Load, {-3, -3, -12}, Under, .65f}, {.37f, Belt, {}, Down, .6f}, {.39f, Belt, {}, Down, .65f}, {.5f, Load, {-2, -2, -9}, Under, .65f},
         {.56f, Load, {0, 0, 2}, Under, .6f}, {.58f, Load, {0, 0, 2}, Under, .4f}, {.74f, Rack, {}, Over, .5f}, {.79f, Rack, {-6, 0, 0}, Over, .6f}, {.83f, Rack, {-7, -2, 1}, Over, .4f}, {1, Hold, {}, Same, .8f}};
 
-    static TArrayView<const FKey> KeysOf(ELoad L)
+    /** Пистолет, револьвер и маузер заряжают на вытянутой руке, остальное — у груди. */
+    static bool IsFar(const FCarry& C) { return C.Grasp == EGrasp::Pistol && !C.bFore && (C.Load == ELoad::PistolMagazine || C.Load == ELoad::Revolver || C.Load == ELoad::Clip); }
+
+    static TArrayView<const FKey> KeysOf(const FCarry& C)
     {
-        switch (L)
+        if (C.Load == ELoad::Clip && IsFar(C)) return MauserKeys;
+        switch (C.Load)
         {
         case ELoad::PistolMagazine: return PistolKeys;
         case ELoad::Revolver: return RevolverKeys;
@@ -61,25 +75,29 @@ namespace ObolonCarry
     {
         switch (L)
         {
-        case ELoad::PistolMagazine: return T > .19f && T < .535f;
+        case ELoad::PistolMagazine: return T > .35f && T < .535f;
         case ELoad::Magazine: return T > .16f && T < .57f;
-        case ELoad::Clip: return T > .38f && T < .59f;
-        case ELoad::Revolver: return T > .49f && T < .66f;
+        case ELoad::Clip: return T > .37f && T < .59f;
+        case ELoad::Revolver: return T > .22f && T < .72f;
         case ELoad::Shells: return FMath::Fmod(FMath::Max(0.f, T - .1f), .31f) < .19f && T > .1f && T < .9f;
         default: return false;
         }
     }
 
     /** Место левой кисти в миг T. Held — где она держит оружие вне перезарядки. */
-    static FTransform Reach(const FCarry& C, const FTransform& Gun, const FTransform& Held, const FQuat& Way, const FVector& Hips, float HeldGrip, float& Grip)
+    static FTransform Reach(const FCarry& C, const FTransform& Gun, const FTransform& Held, const FQuat& Way, const FQuat& Trunk, const FVector& Hips, float HeldGrip, float& Grip)
     {
-        const TArrayView<const FKey> Keys = KeysOf(C.Load);
+        const TArrayView<const FKey> Keys = KeysOf(C);
         auto Spot = [&](const FKey& K)
         {
             if (K.Place == Hold) return Held;
             if (K.Place == Belt) return FTransform(Way * Frame(FVector(-.1, .35, -1), FVector(1, .1, 0)), Hips + Way.RotateVector(FVector(13, -18, 5)));
+            if (K.Place == Back) return FTransform(Trunk * Frame(FVector(.35, .35, -.87), FVector(.74, -.44, .12)), Hips + Trunk.RotateVector(FVector(-13, -19, 7)));
+            if (K.Place == Side) return FTransform(Held.GetRotation(), Hips + Way.RotateVector(K.Off));
+            // К барабану рука идёт от тела: он лежит боком, и от него самого «сверху» было бы вбок.
+            if (K.Turn == Feed) return FTransform(Way * Frame(FVector(.8, .55, -.22), FVector(-.05, .4, .9)), Gun.TransformPositionNoScale(C.LoadAt) + Way.RotateVector(K.Off));
             const FVector At = (K.Place == Load ? C.LoadAt : C.Rack) + K.Off;
-            const FQuat Turn = K.Turn == Over ? Frame(FVector(.25, 1, -.12), FVector(-1, .25, .1)) : K.Turn == Beside ? Frame(FVector(.8, .15, .5), FVector(-.5, 0, .85)) : Frame(FVector(.6, .72, .34), FVector(.7, -.62, .3));
+            const FQuat Turn = K.Turn == Atop ? Frame(FVector(.77, .64, 0), FVector(-.64, .77, 0)) : K.Turn == Over ? Frame(FVector(.25, 1, -.12), FVector(-1, .25, .1)) : K.Turn == Beside ? Frame(FVector(.8, .15, .5), FVector(-.5, 0, .85)) : Frame(FVector(.6, .72, .34), FVector(.7, -.62, .3));
             return FTransform(Gun.GetRotation() * Turn, Gun.TransformPositionNoScale(At));
         };
         // Рука к поясу и обратно проходит через спокойное положение большим пальцем вверх, а из ладони вверх в ладонь вниз — через бок: так не выворачивается предплечье.
@@ -88,13 +106,26 @@ namespace ObolonCarry
         {
             if (C.Loading > Keys[I].At && I + 1 < Keys.Num()) continue;
             const FKey &A = Keys[I - 1], &B = Keys[I];
-            const float U = Ease(0, 1, (C.Loading - A.At) / FMath::Max(.001f, B.At - A.At));
+            const float Raw = FMath::Clamp((C.Loading - A.At) / FMath::Max(.001f, B.At - A.At), 0.f, 1.f), U = Ease(0, 1, Raw);
             const FTransform X = Spot(A), Y = Spot(B);
             Grip = FMath::Lerp(A.Place == Hold ? HeldGrip : A.Grip, B.Place == Hold ? HeldGrip : B.Grip, U);
             FVector P = FMath::Lerp(X.GetLocation(), Y.GetLocation(), double(U));
+            if (A.bFlow || B.bFlow)
+            {
+                // Точка на пути: место — гладкой кривой без остановки, поворот — сразу от прежнего дела к следующему.
+                auto Pace = [&](int32 K) { return Keys[K].bFlow ? (Spot(Keys[K + 1]).GetLocation() - Spot(Keys[K - 1]).GetLocation()) / (Keys[K + 1].At - Keys[K - 1].At) * (B.At - A.At) : FVector::ZeroVector; };
+                P = FMath::CubicInterp(X.GetLocation(), Pace(I - 1), Y.GetLocation(), Pace(I), double(Raw));
+                int32 From = I - 1, To = I;
+                while (Keys[From].bFlow) --From;
+                while (Keys[To].bFlow) ++To;
+                const float V = Ease(Keys[From].At, Keys[To].At, C.Loading);
+                return FTransform(FQuat::Slerp(FQuat::Slerp(Spot(Keys[From]).GetRotation(), Level, V), FQuat::Slerp(Level, Spot(Keys[To]).GetRotation(), V), V), P);
+            }
+            // Патроны по одному: рука отходит за каждым на несколько сантиметров.
+            if (C.Load == ELoad::Revolver && C.Loading > FirstRound && C.Loading < FirstRound + 5 * NextRound) P += Way.RotateVector(FVector(-2.6, -2.2, 2)) * (1 - FMath::Cos((C.Loading - FirstRound) / NextRound * UE_TWO_PI)) * .5;
             // Между оружием и поясом кисть идёт дугой наружу, а не сквозь живот и чужие пальцы.
             if (A.Place != B.Place) P += Way.RotateVector(FVector(3, -7, -2)) * (4 * U * (1 - U)) * FMath::Min(1., FVector::Dist(X.GetLocation(), Y.GetLocation()) / 25);
-            const bool bBelt = (A.Place == Belt) != (B.Place == Belt) || (C.bOne && (A.Place == Hold) != (B.Place == Hold));
+            const bool bBelt = (A.Place >= Belt) != (B.Place >= Belt) || (C.bOne && (A.Place == Hold) != (B.Place == Hold));
             if (!bBelt && (A.Turn == B.Turn || A.Turn == Same || B.Turn == Same)) return FTransform(FQuat::Slerp(X.GetRotation(), Y.GetRotation(), U), P);
             const FQuat& Via = bBelt ? Level : Aside;
             return FTransform(FQuat::Slerp(FQuat::Slerp(X.GetRotation(), Via, U), FQuat::Slerp(Via, Y.GetRotation(), U), U), P);
@@ -106,17 +137,50 @@ namespace ObolonCarry
     /** Наклон оружия по ходу перезарядки: тангаж, курс, крен. */
     static FRotator LoadTilt(ELoad L, float T)
     {
-        static const float RT[] = {0, .1f, .22f, .3f, .37f, .5f, .68f, .84f, 1};
-        static const FVector RV[] = {{14, -14, -8}, {12, -22, -30}, {28, -18, -26}, {42, -10, -18}, {38, -10, -20}, {-12, -20, -24}, {-10, -20, -24}, {8, -14, -8}, {14, -10, 0}};
         static const float PT[] = {0, .16f, .56f, .7f, .85f, 1};
         static const FVector PV[] = {{16, -12, -6}, {26, -20, -18}, {26, -20, -18}, {8, -26, -6}, {8, -26, -6}, {12, -10, 0}};
         static const float CT[] = {0, .1f, .45f, .6f, .85f, 1};
         static const FVector CV[] = {{8, -22, 0}, {2, -28, 6}, {-6, -20, 10}, {-6, -20, 10}, {4, -26, 4}, {10, -10, 0}};
-        const FVector V = L == ELoad::Revolver ? Curve(RT, RV, T) : L == ELoad::Clip ? Curve(CT, CV, T) : Curve(PT, PV, T);
+        const FVector V = L == ELoad::Clip ? Curve(CT, CV, T) : Curve(PT, PV, T);
         return FRotator(V.X, V.Y, V.Z);
     }
 
-    /** 1 — оружие у груди, где его заряжают. */
+    /** Правая рука, корпус и голова при перезарядке на вытянутой руке. */
+    struct FFar { FVector At, Tilt, Body, Head; }; // от плеч: вперёд, вправо, вверх; оружие: тангаж, курс, крен; курс груди; голова: тангаж, курс, крен
+    static FFar Far(ELoad L, float T)
+    {
+        if (L == ELoad::PistolMagazine)
+        {
+            // Взмах вверх и вниз — магазин выпал. Левое плечо уходит назад, взгляд за рукой. Вбил — оружие подскочило, легло набок, правая толкает его вперёд из-под левой.
+            static const float A[] = {0, .06f, .12f, .185f, .31f, .43f, .515f, .555f, .6f, .69f, .72f, .79f, .85f, .9f, 1};
+            static const FVector P[] = {{63, 3, 9}, {63, 4, 11}, {62, 4, 13}, {60, 5, 8}, {67, 14, 6}, {66, 13, 6}, {57, 7, 4}, {56, 6, 8}, {57, 6, 6}, {57, 5, 3}, {56, 5, 3}, {61, 5, 3}, {61, 5, 4}, {61, 4, 6}, {63, 3, 9}};
+            static const FVector V[] = {{0, 0, 0}, {12, -2, 1}, {22, -5, 3}, {8, -10, 5}, {22, -28, 10}, {26, -32, 11}, {23, -27, 9}, {29, -25, 7}, {24, -24, 0}, {4, -18, -56}, {1, -16, -62}, {0, -14, -62}, {1, -11, -52}, {2, -5, -22}, {0, 0, 0}};
+            static const float B[] = {0, .17f, .31f, .39f, .52f, .7f, .85f, 1};
+            static const FVector C[] = {{7, 0, 0}, {5, 0, 0}, {-25, 0, 0}, {-24, 0, 0}, {4, 0, 0}, {7, 0, 0}, {6, 0, 0}, {7, 0, 0}};
+            static const FVector H[] = {{-5, 0, 3}, {-9, -6, 0}, {-22, -46, 0}, {-22, -46, 0}, {-11, -10, 0}, {-9, -4, 0}, {-7, -2, 0}, {-5, 0, 3}};
+            return {Curve(A, P, T), Curve(A, V, T), Curve(B, C, T), Curve(B, H, T)};
+        }
+        if (L == ELoad::Revolver)
+        {
+            // Ствол вверх — гильзы высыпались. Рука опускается к груди и поворачивается ладонью вверх, барабан смотрит на левую руку. Зарядил — вскинул.
+            static const float A[] = {0, .055f, .12f, .17f, .25f, .36f, .43f, .78f, .855f, .885f, .94f, 1};
+            static const FVector P[] = {{78, 8, 9}, {70, 9, 15}, {62, 10, 20}, {64, 13, 9}, {65, 17, -6}, {59, 13, -9}, {55, 10, -9}, {55, 10, -9}, {54, 11, -9}, {55, 11, -7}, {66, 9, 3}, {78, 8, 9}};
+            static const FVector V[] = {{0, 0, 0}, {26, -4, 6}, {52, -8, 12}, {26, -16, 28}, {-4, -30, 54}, {-7, -36, 62}, {-8, -38, 64}, {-7, -37, 62}, {-5, -34, 57}, {0, -26, 42}, {5, -8, 10}, {0, 0, 0}};
+            static const float B[] = {0, .1f, .2f, .26f, .37f, .46f, .8f, .88f, 1};
+            static const FVector C[] = {{-38, 0, 0}, {-34, 0, 0}, {-34, 0, 0}, {-30, 0, 0}, {-6, 0, 0}, {6, 0, 0}, {5, 0, 0}, {-6, 0, 0}, {-38, 0, 0}};
+            static const FVector H[] = {{-3, 0, 0}, {2, -4, 0}, {-22, -40, 0}, {-24, -42, 0}, {-20, -6, -5}, {-22, 2, -8}, {-21, 2, -7}, {-12, 0, -3}, {-3, 0, 0}};
+            return {Curve(A, P, T), Curve(A, V, T), Curve(B, C, T), Curve(B, H, T)};
+        }
+        static const float A[] = {0, .08f, .14f, .21f, .3f, .42f, .5f, .6f, .7f, .78f, .87f, 1};
+        static const FVector P[] = {{78, 8, 9}, {62, 7, 6}, {56, 6, 2}, {60, 6, 2}, {64, 12, 3}, {61, 11, 1}, {53, 6, -3}, {53, 6, -5}, {57, 6, 0}, {56, 6, 1}, {61, 7, 4}, {78, 8, 9}};
+        static const FVector V[] = {{0, 0, 0}, {4, -8, -26}, {2, -16, -54}, {2, -16, -54}, {10, -24, -14}, {12, -28, 10}, {4, -25, 10}, {2, -24, 8}, {2, -18, -46}, {2, -16, -50}, {3, -8, -26}, {0, 0, 0}};
+        static const float B[] = {0, .13f, .22f, .345f, .4f, .5f, .8f, .88f, 1};
+        static const FVector C[] = {{-38, 0, 0}, {-2, 0, 0}, {0, 0, 0}, {-25, 0, 0}, {-23, 0, 0}, {6, 0, 0}, {5, 0, 0}, {-6, 0, 0}, {-38, 0, 0}};
+        static const FVector H[] = {{-3, 0, 0}, {-12, -3, 0}, {-13, -6, 0}, {-22, -42, 0}, {-22, -42, 0}, {-20, -3, 0}, {-14, -2, 0}, {-9, 0, 0}, {-3, 0, 0}};
+        return {Curve(A, P, T), Curve(A, V, T), Curve(B, C, T), Curve(B, H, T)};
+    }
+
+    /** 1 — оружие там, где его заряжают. */
     static float Working(const FCarry& C) { return C.Loading < 0 || C.Load == ELoad::None ? 0 : Ease(0, .13f, C.Loading) * (1 - Ease(.86f, 1, C.Loading)); }
 
     // ---------------------------------------------------------------- Редкие движения с опущенным пистолетом: сняты с видео
@@ -241,12 +305,14 @@ namespace ObolonCarry
         }
         P.Body.Pitch += (Up * .3f + Bow) * Ready * (1 - .6f * Work) - 3 * Work;
         const float Stood = Ready * (1 - C.Stow); // у кобуры стоит прямо: стойки прежнего и нового оружия сходятся
-        const float Yaw = (Blade + Turn + Side * .55f) * Stood;
+        const bool bFar = IsFar(C) && Work > 0;
+        const FFar Pull = bFar ? Far(C.Load, C.Loading) : FFar{FVector(33, 7, -7), FVector::ZeroVector, FVector::ZeroVector, FVector(-26, -4, 0)};
+        const float Yaw = FMath::Lerp((Blade + Turn + Side * .55f) * Stood, float(Pull.Body.X), bFar ? Work : 0.f);
         P.Body = (P.Body.Quaternion() * FRotator(0, Yaw, 0).Quaternion()).Rotator();
-        P.Twist -= (Blade + Turn * .55f) * .7f * Stood;
+        P.Twist -= FMath::Lerp((Blade + Turn * .55f) * .7f * Stood, float(Pull.Body.X) * .7f, bFar ? Work : 0.f);
         P.Wrist = 1;
         FQuat Face = FQuat::Slerp(P.Head.Quaternion(), FRotator(Up * .9f - (bGun && !C.bOne ? 9 : 4), C.Aim.Yaw, bGun && !C.bOne ? 3 : 0).Quaternion(), Ready);
-        Face = FQuat::Slerp(Face, Way * FRotator(-26 + Up * .3f, -4, 0).Quaternion(), .75f * Work); // смотрит, что заряжает
+        Face = FQuat::Slerp(Face, Way * FRotator(Pull.Head.X + Up * .3f, Pull.Head.Y, Pull.Head.Z).Quaternion(), (bFar ? .92f : .75f) * Work); // смотрит, что заряжает
         P.Head = Face.Rotator();
 
         const FQuat Chest = P.Body.Quaternion();
@@ -357,9 +423,9 @@ namespace ObolonCarry
         FQuat Pointed = FQuat::Slerp(Loose, GoalTurn, Ready);
         if (Work > 0)
         {
-            const FVector Table = Pivot + Way.RotateVector(FVector(33, 7, -7) + C.Sway * .5);
+            const FVector Table = Pivot + Way.RotateVector(Pull.At + C.Sway * .5);
             Grip = FMath::Lerp(Grip, Table, double(Work));
-            Pointed = FQuat::Slerp(Pointed, Way * FRotator(Up * .25f, 0, 0).Quaternion() * LoadTilt(C.Load, FMath::Max(0.f, C.Loading)).Quaternion(), Work);
+            Pointed = FQuat::Slerp(Pointed, Way * FRotator(Up * .25f, 0, 0).Quaternion() * (bFar ? FRotator(Pull.Tilt.X, Pull.Tilt.Y, Pull.Tilt.Z) : LoadTilt(C.Load, FMath::Max(0.f, C.Loading))).Quaternion(), Work);
         }
         if (C.Stow > 0)
         {
@@ -397,7 +463,7 @@ namespace ObolonCarry
             if (C.Loading >= 0 && C.Load != ELoad::None)
             {
                 float Grab = LeftGrip;
-                Left = Reach(C, Gun, Left, Way, P.Hips, LeftGrip, Grab);
+                Left = Reach(C, Gun, Left, Way, Way * FRotator(0, Pull.Body.X * .6, 0).Quaternion(), P.Hips, LeftGrip, Grab);
                 LeftGrip = Grab;
                 Out.bItem = HasItem(C.Load, C.Loading) && !(C.bFore && C.Loading > .7f);
             }
@@ -477,7 +543,7 @@ FTransform ObolonRider::Carry(FObolonRiderPose& P, const FCarry& C, FHeld* Held)
     if (C.Loading >= 0 && C.Load != ELoad::None)
     {
         float Grab = P.Grip;
-        Hand = Reach(C, Gun, Hand, Way, P.Hips, P.Grip, Grab);
+        Hand = Reach(C, Gun, Hand, Way, Way, P.Hips, P.Grip, Grab);
         P.GripLeft = Grab;
         Out.bItem = HasItem(C.Load, C.Loading);
         // До магазина у пояса рука дотягивается не из всякого наклона: ладонь останавливается, где может.

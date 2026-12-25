@@ -1,6 +1,6 @@
 ﻿# Записывает движения пешего героя и падения с лошади в окне игры. Результат: Saved\WalkFilm\<сцена>.mjpg, 30 кадров/с
 #   Tools\WalkFilm.ps1 -Only fall   только сцены с этим словом в имени: idle, paces, crouch, around, aim, swap, lowaim, camera, turn, stairs, fall,
-#   gun (gunPM, gunColt, gunC96…), melee (meleeArmyKnife, meleeFists…), trick (trickPM1 — подброс, 2 — осмотр, 3 — кручение), sweep (взгляд мимо столбов), hard, pitch. Несколько слов — через плюс: gunPM_right+trickPM1. Без ключа — все сцены подряд, это долго
+#   gun (gunPM, gunColt, gunC96…), melee (meleeArmyKnife, meleeFists…), trick (trickPM1 — подброс, 2 — осмотр, 3 — кручение), load<оружие> (перезарядка крупно), sweep (взгляд мимо столбов), hard, pitch. Несколько слов — через плюс: gunPM_right+trickPM1. Без ключа — все сцены подряд, это долго
 param([string]$Only = '')
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot

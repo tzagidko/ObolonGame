@@ -34,7 +34,7 @@
 | `Tools\MeasureJump.ps1` | 89 OK, 1 старый сбой |
 | `Tools\MeasureJump.ps1 -View -Fps 60`, `30`, `120` | по 48 OK |
 | `Tools\MeasureJump.ps1 -Combat` | 61 OK |
-| `Tools\MeasureJump.ps1 -Hands -Fps 60`, `30`, `120` | по 92 OK |
+| `Tools\MeasureJump.ps1 -Hands -Fps 60`, `30`, `120` | по 96 OK |
 | `Tools\MeasureJump.ps1 -City`, шесть частей | 242 OK; одна сцена плавает, см. ниже |
 | `Tools\CheckDistrict.ps1 -Bots 0` | 29 OK |
 | `Tools\UE_Weapons.py` два раза подряд | второй запуск файлы не изменил |
@@ -58,6 +58,7 @@
 Просмотрены раскадровками, а не сплошным видео:
 
 - ПМ, Colt, C96: сбоку, спереди, из-за плеча (`gunPM_right`, `_front`, `_game` и так же для остальных), руки вблизи; прицел и отдача сверены с видео заказчика;
+- перезарядка `loadPM`, `loadColt`, `loadC96` (`_right`, `_left`, `_front`), сверена с видео заказчика;
 - редкие движения `trickPM1`–`3`, `trickColt1`, `trickColt3`, `trickC961`, `trickC962` (1 — подброс, 2 — осмотр, 3 — кручение);
 - автомат, АК-47, дробовик, Kar98k, Вулкан, Беретта, обрез: один вид каждый;
 - нож, кулаки, граната, заряд;
