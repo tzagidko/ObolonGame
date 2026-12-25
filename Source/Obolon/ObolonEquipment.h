@@ -1,0 +1,180 @@
+#pragma once
+#include "CoreMinimal.h"
+#include "Components/ActorComponent.h"
+#include "Engine/DataAsset.h"
+#include "ObolonCombat.h"
+#include "ObolonWeaponInstance.h"
+#include "ObolonEquipment.generated.h"
+
+class UObolonRiderFigure;
+class UObolonStats;
+class UObolonWeaponDisplayComponent;
+class UStaticMesh;
+class UStaticMeshComponent;
+class UTexture2D;
+
+/** Места экипировки. Четыре последних занимает оружие: их ведёт UObolonInventory (EObolonWeaponPlace), здесь они нужны только для показа и проверки. */
+UENUM(BlueprintType)
+enum class EObolonGearSlot : uint8 { Head, Face, Torso, Back, Hands, Legs, PrimaryWeapon, SecondaryWeapon, Sidearm, Melee };
+
+/** Деталь модели на теле. У перчаток и наколенников их две. */
+USTRUCT(BlueprintType)
+struct FObolonGearPart
+{
+    GENERATED_BODY()
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon") TSoftObjectPtr<UStaticMesh> Mesh;
+    /** Точка тела из UObolonEquipmentComponent::Points: Armor_Chest, Helmet, Backpack… */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon") FName Point;
+};
+
+/** Предмет экипировки. Новый — новый файл этого типа в /Game/Weapons/Gear. */
+UCLASS(BlueprintType)
+class OBOLON_API UObolonArmor : public UDataAsset
+{
+    GENERATED_BODY()
+public:
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Gear") FName GearID;
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Gear") FText DisplayName;
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Gear") EObolonGearSlot Slot = EObolonGearSlot::Torso;
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Gear") TArray<FObolonGearPart> Parts;
+    /** Модель целиком для полки и земли. Пусто — первая из Parts. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Gear") TSoftObjectPtr<UStaticMesh> ShelfMesh;
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Gear") TSoftObjectPtr<UTexture2D> Icon;
+
+    /** 0 — прочности нет: одежда. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Protection", meta=(ClampMin=0)) float MaxDurability = 80;
+    /** Доля урона, которую удерживает целая броня. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Protection", meta=(ClampMin=0, ClampMax=1)) float Protection = .3f;
+    /** Поправка по виду урона: 0,5 — вдвое хуже. Нет в списке — 1. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Protection") TMap<EObolonDamageKind, float> KindScale;
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Protection") TArray<EObolonHitZone> Zones;
+    /** Сколько прочности уходит на единицу удержанного урона. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Protection", meta=(ClampMin=0)) float WearRate = 1;
+
+    /** Килограммы, множители скорости и расхода выносливости. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Load") float Mass = 3;
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Load", meta=(ClampMin=0.3, ClampMax=1)) float MoveScale = 1;
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Load", meta=(ClampMin=1)) float StaminaScale = 1;
+    /** Рюкзак: сколько мест для вещей и оружия добавляет. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Load") int32 ExtraSlots = 0;
+    /** Насколько оружие на спине отодвигается от тела, см. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Load") float Thickness = 0;
+    /** Насколько труднее заметить в темноте: маскировка. 1 — без разницы. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Load") float VisibilityScale = 1;
+};
+
+/** Конкретный предмет экипировки со своей прочностью. */
+USTRUCT(BlueprintType)
+struct OBOLON_API FObolonGearItem
+{
+    GENERATED_BODY()
+    UPROPERTY(SaveGame, EditAnywhere, BlueprintReadOnly, Category="Obolon") FGuid InstanceID;
+    UPROPERTY(SaveGame, EditAnywhere, BlueprintReadOnly, Category="Obolon") FName GearID;
+    UPROPERTY(SaveGame, EditAnywhere, BlueprintReadOnly, Category="Obolon") float Durability = 0;
+    static FObolonGearItem Make(const UObolonArmor* Armor);
+    UObolonArmor* GetArmor() const;
+    bool IsValid() const { return InstanceID.IsValid() && !GearID.IsNone(); }
+    /** 0–1; у одежды всегда 1. */
+    float GetShare() const;
+    /** Цела, повреждена, разбита. */
+    EObolonWearLevel GetWear() const;
+};
+
+/** Точка крепления на теле: кость и место в осях стоящего человека (X вперёд, Y вправо, Z от земли, см). Скелет не меняется. */
+USTRUCT(BlueprintType)
+struct FObolonBodyPoint
+{
+    GENERATED_BODY()
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon") FName Bone;
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon") FTransform At;
+};
+
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FObolonGearChanged);
+
+/** Броня и всё, что видно на теле: предметы экипировки и убранное оружие. Описание: Docs/Combat/Armor.md. */
+UCLASS(ClassGroup=(Obolon), meta=(BlueprintSpawnableComponent))
+class OBOLON_API UObolonEquipmentComponent : public UActorComponent
+{
+    GENERATED_BODY()
+public:
+    UObolonEquipmentComponent();
+    /** Weapon_Back_Primary, Weapon_Holster_R, Armor_Chest, Helmet… Значения по умолчанию — под SK_Rider. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon") TMap<FName, FObolonBodyPoint> Points;
+    /** Пояс с кобурами и ножнами: появляется, когда есть что на нём носить. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon") TSoftObjectPtr<UStaticMesh> BeltMesh = TSoftObjectPtr<UStaticMesh>(FSoftObjectPath(TEXT("/Game/Weapons/Meshes/Gear/SM_Gear_Belt.SM_Gear_Belt")));
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon") TSoftObjectPtr<UStaticMesh> HolsterMesh = TSoftObjectPtr<UStaticMesh>(FSoftObjectPath(TEXT("/Game/Weapons/Meshes/Gear/SM_Gear_Holster.SM_Gear_Holster")));
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon") TSoftObjectPtr<UStaticMesh> SheathMesh = TSoftObjectPtr<UStaticMesh>(FSoftObjectPath(TEXT("/Game/Weapons/Meshes/Gear/SM_Gear_Sheath.SM_Gear_Sheath")));
+    UPROPERTY(BlueprintAssignable, Category="Obolon") FObolonGearChanged OnChanged;
+
+    /** Надевает. Что было в этом месте, возвращает в Old. */
+    bool Wear(const FObolonGearItem& Item, FObolonGearItem* Old = nullptr);
+    bool TakeOff(EObolonGearSlot Slot, FObolonGearItem& Out);
+    const FObolonGearItem* GetWorn(EObolonGearSlot Slot) const { return Worn.Find(Slot); }
+    TArray<FObolonGearItem> GetItems() const { TArray<FObolonGearItem> Out; Worn.GenerateValueArray(Out); return Out; }
+    void SetItems(const TArray<FObolonGearItem>& In);
+    /** Чинит надетое на Amount единиц прочности. false — такого нет или чинить нечего. */
+    bool Repair(const FGuid& Id, float Amount);
+
+    /** Урон после брони. Удержанное изнашивает её. */
+    float Absorb(EObolonHitZone Zone, EObolonDamageKind Kind, float Damage);
+    /** Какую долю удержит броня в этой зоне сейчас. */
+    float GetProtection(EObolonHitZone Zone, EObolonDamageKind Kind) const;
+    float GetMoveScale() const { return MoveScale; }
+    float GetMass() const { return Mass; }
+    float GetVisibilityScale() const { return VisibilityScale; }
+    int32 GetExtraSlots() const { return ExtraSlots; }
+
+    /** Фигура, на которой сейчас всё висит: пешая или в седле. На прежней не остаётся ничего. */
+    void Dress(UObolonRiderFigure* Figure);
+    UObolonRiderFigure* GetFigure() const { return Figure.Get(); }
+    /** Убранное оружие по местам. InHand — то, что в руке: на теле его нет. */
+    void ShowWeapons(const TArray<FObolonSlot>& Slots, const FGuid& InHand);
+    /** Этот экземпляр сейчас лежит на верстаке: с тела он убран. Пустой ID — вернуть. */
+    void SetAside(const FGuid& Id);
+    /** Какие гранаты есть: первые две висят на поясе спереди. */
+    void ShowThrowables(const TArray<UObolonWeapon*>& Kinds);
+    /** Место оружия на теле в мире: рукоять и поворот. false — тела нет. */
+    bool FindPlace(EObolonWeaponPlace Place, const UObolonWeapon* Weapon, FTransform& Out) const;
+    bool FindPoint(FName Point, FTransform& Out) const;
+    UObolonWeaponDisplayComponent* GetShown(EObolonWeaponPlace Place) const { return Shown.FindRef(Place); }
+    /** Сколько моделей этого экземпляра на теле: 0 или 1. */
+    int32 CountShown(const FGuid& Id) const;
+    int32 CountGearMeshes() const { return Models.Num(); }
+    int32 CountRig() const { return Rig.Num(); }
+    static FName PointOf(EObolonWeaponPlace Place);
+
+protected:
+    virtual void BeginPlay() override;
+    virtual void EndPlay(const EEndPlayReason::Type Reason) override;
+
+private:
+    void Recount();
+    void Rebuild();
+    void UpdateWear();
+    /** Место точки в осях кости и сама кость. */
+    bool Attach(USceneComponent* What, FName Point, const FTransform& Extra = FTransform::Identity) const;
+    FTransform PlaceOffset(EObolonWeaponPlace Place, const UObolonWeapon* Weapon) const;
+    UPROPERTY(Transient) TMap<EObolonGearSlot, FObolonGearItem> Worn;
+    UPROPERTY(Transient) TMap<EObolonWeaponPlace, TObjectPtr<UObolonWeaponDisplayComponent>> Shown;
+    UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> Models;
+    TArray<EObolonGearSlot> ModelSlot;
+    TWeakObjectPtr<UObolonRiderFigure> Figure;
+    /** Что показывали последним: повторяется на новой фигуре. */
+    UPROPERTY(Transient) TArray<FObolonSlot> LastSlots;
+    FGuid LastInHand, Aside;
+    UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> Rig;
+    UPROPERTY(Transient) TArray<TObjectPtr<UObolonWeapon>> LastThrown;
+    FString RigKey;
+    void Strip();
+    void ShowRig();
+    UStaticMeshComponent* MakePart(UStaticMesh* Mesh) const;
+    UPROPERTY(Transient) TObjectPtr<UObolonStats> Stats;
+    float MoveScale = 1, Mass = 0, VisibilityScale = 1, Thickness = 0;
+    int32 ExtraSlots = 0;
+};
+
+namespace ObolonGearText
+{
+    OBOLON_API FText Slot(EObolonGearSlot S);
+    OBOLON_API FText Wear(EObolonWearLevel W);
+}
