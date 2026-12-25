@@ -1,5 +1,7 @@
 # Стрельба (фаза 2)
 
+> Это описание первой версии с двумя образцами, `DA_Rifle` и `DA_Shotgun`. Нынешний арсенал, экземпляры, детали и хранение — в [Docs/Weapons](Weapons/WeaponDefinitions.md), урон и броня — в [Docs/Combat](Combat/CombatArchitecture.md).
+
 Каждое оружие — файл настроек в `/Game/Weapons`. Код один на все: `UObolonArsenal` в `Source/Obolon/ObolonWeapon.cpp`.
 Он вешается на любого Pawn, так что врагам подойдёт тот же компонент.
 
