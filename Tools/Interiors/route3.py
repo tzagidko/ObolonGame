@@ -270,11 +270,11 @@ def every_mount():
     """Each scooter and horse of the city where it stands: on the ground, within reach, lets on and off."""
     R = Script()
     tied = homes()
-    for id, x, y, yaw in spots(): p = reach(*tied[id]) if id in tied else beside(x, y, yaw); R.step(id); R.start(*p, top(*p), yaw + 90); R.add('use', id); R.add('mounted', id); away(R, stand(*tied[id]), 'Horse' if 'Horse' in id else 'Scooter') if id in tied else R.add('ride', 2.5, 0, 0); R.add('leave')
+    for id, x, y, yaw in spots(): p = reach(*tied[id]) if id in tied else beside(x, y, yaw); R.step(id); R.start(*p, top(*p), yaw + 90); R.add('use', id); R.add('mounted', id); leave_stand(R, stand(*tied[id]), 'Horse' if 'Horse' in id else 'Scooter') if id in tied else R.add('ride', 2.5, 0, 0); R.add('leave')
     return R
 
 
-def away(R, s, kind):
+def leave_stand(R, s, kind):
     """From a stand one rides backwards and turns: ahead is the post."""
     import ride as RD; q = math.radians(s[2]); back = lambda d: (s[0] - math.cos(q) * d, s[1] - math.sin(q) * d); W = RD.Way(s[0] - 30, s[1] - 30, s[0] + 30, s[1] + 30); a = back(2.4); ways = []
     for t in range(0, 360, 30):          # the most level way of some eight metres

@@ -166,6 +166,8 @@ def machines(names):
         elif k == 'Gate':
             if p.get('Remote') == '1': R.add('is', id, 'Closed'); continue
             first = p.get('State', 'Closed'); use(); R.add('wait', 3.5); R.add('is', id, 'Closed' if first == 'Open' else 'Open'); R.add('wait', .3); use(); R.add('wait', 3.5); R.add('is', id, first)
+        elif k == 'Storage' and p.get('Ammo'):   # rounds go by tens
+            c, had = p['Items'].split()[0].split(':'); store(R, id, ('row', 1, c, had), ('pick', 1, c), ('row', 1, c, int(had) - 10), ('pick', 0, c), ('row', 1, c, had))
         elif k == 'Storage': R.add('give', 'Water', 3); store(R, id, ('pick', 0, 'Water'), ('row', 1, 'Water', 1), ('pick', 0, 'Water', 'all'), ('row', 0, 'Water', 0)); R.add('most', 'Water', 0); store(R, id, ('pick', 1, 'Water', 'all'), ('row', 1, 'Water', 0)); R.add('has', 'Water', 3); R.add('most', 'Water', 3)
         elif k == 'TradePoint':
             item = p['Items'].split()[0].split(':')[0]; item = item if item != 'Coupon' else p['Items'].split()[1].split(':')[0]; store(R, id, ('pick', 0, item)); R.add('most', item, 0); R.add('give', 'Coupon', 40); store(R, id, ('pick', 0, item)); R.add('has', item, 1); R.add('most', item, 1); R.add('most', 'Coupon', 39)
@@ -183,7 +185,7 @@ def street_():
     """XS: the things of the street that got an action, from the file the game reads."""
     import json; R = Script(); n = 0
     for o in json.loads((HERE.parents[1] / 'Content/Obolon/Interiors/Data/Runtime/Objects.json').read_text(encoding='utf8')):
-        if not o['ObjectId'].startswith(('MIN.', 'WHS.Gate.Barrier', 'WRK.Gate.Yard')): continue   # the others are doors and gates of houses
+        if not o['ObjectId'].startswith(('MIN.', 'WHS.Gate.Barrier', 'WRK.Gate.Yard', 'WHS.Yard.', 'CP.')): continue   # the others are doors and gates of houses
         id, p, k, t, q = o['ObjectId'], o['Params'], kind(o), o['Transform']['Translation'], o['Transform']['Rotation']; yaw = 2 * math.atan2(q['Z'], q['W']); x, y, z = (t[a] / 100 for a in 'XYZ'); g = top(x, y); low = g if abs(z - g) < 2.2 else z; best = None
         for d in (1.25, 1.5, 1., 1.75):   # in front of it, then around; under the ground its own floor
             for a in (0, .5, -.5, 1., -1., 1.6, -1.6, 2.4, -2.4, math.pi):
@@ -191,11 +193,13 @@ def street_():
                 if low != g or not any(HARD(X + u, Y + v) for u in (-.3, 0, .3) for v in (-.3, 0, .3)): best = best or (X, Y, top(X, Y) if low == g else low)
         if k == 'Gate' and p.get('Kind') == 'Double': best = by_leaf(x, y, yaw, p)
         if k == 'Device' and p.get('Use') != '1': continue   # a lamp under the ceiling: the switch works it
+        if k in ('Loose', 'Checkpoint', 'GuardZone', 'Guard', 'WeaponRack', 'Workbench'): continue   # Tools/MeasureJump.ps1 -Only Armory,Death,Stealth,Raid looks after these
+        if id == 'WHS.Yard.Box.Load': best = (x, y - 1.05, top(x, y) + .2)   # inside the open container
         if not best: lost.append('street: no free ground near ' + id); continue
         R.step('%s %s' % (k, id)); R.start(*best, round(math.degrees(math.atan2(y - best[1], x - best[0])))); n += 1; first = p.get('State', 'Closed')
         if k == 'Gate': R.add('use', id); R.add('wait', 3.5); R.add('is', id, 'Open'); R.add('use', id); R.add('wait', 3.5); R.add('is', id, 'Closed')
         elif k == 'Notice': R.add('use', id); R.add('is', id, 'Read'); R.add('close', 'any')
-        elif k in ('Switch', 'Device'): on = p.get('On') == '1'; [(R.add('use', id), R.add('wait', .3), R.add('is', id, v)) for v in (('Off', 'On') if on else ('On', 'Off'))]
+        elif k in ('Switch', 'Device'): on, up = p.get('On') == '1', 'On' if k == 'Switch' else 'Works'; [(R.add('use', id), R.add('wait', .3), R.add('is', id, v)) for v in (('Off', up) if on else (up, 'Off'))]
         elif k == 'RestPoint': R.add('health', 30); R.add('use', id); R.add('panel', 1); R.add('pick', 0, 3); R.add('wait', 3.2); R.add('panel', 0); R.add('health', '>', 40)
         elif k == 'Pickup': R.add('empty'); R.add('use', id); R.add('is', id, 'Taken')
         elif k == 'LootContainer': R.add('use', id); R.add('is', id, 'Open')

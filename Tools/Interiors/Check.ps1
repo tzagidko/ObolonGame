@@ -20,7 +20,7 @@ function Start-Walk([string]$name) {
     $slot = 'ObolonTest_' + ($name -replace '_2$', '')
     if ($name -notmatch '_2$') { Get-ChildItem $saves -Filter "$slot.sav" -ErrorAction SilentlyContinue | Remove-Item }
     $out = Join-Path $dir "$name.out"; if (Test-Path -LiteralPath $out) { Remove-Item -LiteralPath $out }
-    $list = @(if (-not $Game) { "`"$(Join-Path $root 'Obolon.uproject')`"" }) + @('/Game/Maps/Obolon_Test', '-game', "-ObolonRooms=`"$(Join-Path $dir "$name.txt")`"", "-RoomsOut=`"$out`"", "-ObolonSlot=$slot", '-nosound', '-unattended', "-abslog=`"$(Join-Path $root "Saved\Logs\Rooms_$name.log")`"")
+    $list = @(if (-not $Game) { "`"$(Join-Path $root 'Obolon.uproject')`"" }) + @('/Game/Maps/Obolon_Test', '-game', "-ObolonRooms=`"$(Join-Path $dir "$name.txt")`"", "-RoomsOut=`"$out`"", "-ObolonSlot=$slot", '-nosound', '-unattended', '-ObolonNoGuards', "-abslog=`"$(Join-Path $root "Saved\Logs\Rooms_$name.log")`"")
     if ($Render) { $list += @('-windowed', '-ResX=1920', '-ResY=1080', "-RoomsShots=`"$shots`"", '-ExecCmds="DisableAllScreenMessages, r.VSync 0"') } else { $list += @('-nullrhi', '-benchmark', '-fps=60') }
     if ($Extra) { $list += $Extra }
     Start-Process $exe -PassThru -NoNewWindow -RedirectStandardOutput (Join-Path $env:TEMP "ObolonRooms_$name.out") -ArgumentList $list

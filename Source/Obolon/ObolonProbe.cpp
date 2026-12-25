@@ -1,6 +1,7 @@
 ﻿#include "ObolonProbe.h"
 #include "Obolon.h"
 #include "ObolonCharacter.h"
+#include "ObolonCheckpoint.h"
 #include "ObolonDummy.h"
 #include "ObolonFx.h"
 #include "ObolonMount.h"
@@ -201,13 +202,14 @@ void AObolonProbe::AddChecks()
         ReleaseAll();
         Me()->ObolonHurt(30);
         Check(TEXT("Урон игроку"), Me()->Stats->GetHealth() == 70, FString::Printf(TEXT("здоровье %.0f"), Me()->Stats->GetHealth()));
+        High = Me()->Arsenal->GetAmmo(); // с этапа 5 оружие переживает смерть вместе с тем, что в магазине
         Me()->ObolonHurt(100);
     });
     Wait(2.5f, [] {});
     Wait(0.7f, [this] { Dummy->SetActorLocation(FVector(0, 5000, PadTop)); Place(-7000); Key(EKeys::W, true); });
     Wait(0.1f, [this, Speed]
     {
-        Check(TEXT("Возрождение, управление работает"), Me()->Stats->GetHealth() == 100 && Speed() > 400 && Me()->Arsenal->GetAmmo() == 30, FString::Printf(TEXT("%.0f см/с, патронов %d"), Speed(), Me()->Arsenal->GetAmmo()));
+        Check(TEXT("Возрождение, управление работает"), Me()->Stats->GetHealth() == 100 && Speed() > 400 && Me()->Arsenal->GetAmmo() == int32(High), FString::Printf(TEXT("%.0f см/с, патронов %d"), Speed(), Me()->Arsenal->GetAmmo()));
     });
 }
 
@@ -341,14 +343,14 @@ void AObolonProbe::AddWeaponChecks()
     {
         if (T < 0.8f) return false;
         const float Speed = Me()->GetVelocity().Size2D();
-        Check(TEXT("ПКМ, прицел"), Gun()->IsAiming() && FMath::IsNearlyEqual(Me()->Camera->FieldOfView, Gun()->GetWeapon()->AimFOV, 0.5f) && FMath::IsNearlyEqual(Speed, Gun()->GetWeapon()->AimSpeed, 5.f),
+        Check(TEXT("ПКМ, прицел"), Gun()->IsAiming() && FMath::IsNearlyEqual(Me()->Camera->FieldOfView, Gun()->GetRuntime().AimFOV, 0.5f) && FMath::IsNearlyEqual(Speed, Gun()->GetRuntime().AimSpeed, 5.f),
             FString::Printf(TEXT("обзор %.0f°, %.0f см/с"), Me()->Camera->FieldOfView, Speed));
         ReleaseAll();
         return true;
     });
 
     // Дробовик: подобрать с земли, выстрелить, переключиться.
-    Wait(1, [this]
+    Wait(.9f, [this] // к проверке герой в 80–90 см за оружием, ещё внутри его зоны
     {
         Place(-7000);
         const FTransform At(FVector(-6700, 0, PadTop + 75));
@@ -391,16 +393,16 @@ void AObolonProbe::AddWeaponChecks()
             if (I < 4) Key(Switch[I], true);
         });
     }
-    Then([this, Gun] { Check(TEXT("Переключение: 1, 2, колесо, Q"), Bad == 0 && Gun()->GetSlots()[1].Ammo == 5, FString::Printf(TEXT("ошибок %d, в дробовике %d"), Bad, Gun()->GetSlots()[1].Ammo)); }, [](float) { return true; });
+    Then([this, Gun] { Check(TEXT("Переключение: 1, 2, колесо, Q"), Bad == 0 && Gun()->GetSlots()[1].Item.CurrentAmmo == 5, FString::Printf(TEXT("ошибок %d, в дробовике %d"), Bad, Gun()->GetSlots()[1].Item.CurrentAmmo)); }, [](float) { return true; });
     // Второй такой же подбор даёт патроны, сверх запаса не берётся.
-    Wait(2.5f, [this] { Tries = Me()->Arsenal->GetSlots()[1].Reserve; Pickup->RespawnTime = 60; Place(-6700); });
+    Wait(2.5f, [this] { Tries = Me()->Arsenal->GetReserveOf(Me()->Arsenal->GetSlots()[1].Weapon); Pickup->RespawnTime = 60; Place(-6700); });
     Then([this, Gun]
     {
-        const FObolonSlot& S = Gun()->GetSlots()[1];
-        const int32 First = S.Reserve;
-        for (int32 I = 0; I < 20; ++I) Gun()->Give(S.Weapon, 0);
-        Check(TEXT("Повторный подбор даёт патроны"), First == Tries + 6 && Gun()->GetSlots().Num() == 2 && S.Reserve == S.Weapon->MaxReserve && !Gun()->Give(S.Weapon, 0),
-            FString::Printf(TEXT("%d -> %d, предел %d"), Tries, First, S.Reserve));
+        UObolonWeapon* S = Gun()->GetSlots()[1].Weapon;
+        const int32 First = Gun()->GetReserveOf(S);
+        for (int32 I = 0; I < 20; ++I) Gun()->Give(S, 0);
+        Check(TEXT("Повторный подбор даёт патроны"), First == Tries + 6 && Gun()->GetSlots().Num() == 2 && Gun()->GetReserveOf(S) == S->MaxReserve && !Gun()->Give(S, 0),
+            FString::Printf(TEXT("%d -> %d, предел %d"), Tries, First, Gun()->GetReserveOf(S)));
         Pickup->Destroy();
         Dummy->SetActorLocation(FVector(-600, 1500, PadTop));
     }, [](float) { return true; });
@@ -737,6 +739,7 @@ void AObolonProbe::AddCityChecks()
         Pickup = nullptr;
         for (TActorIterator<AObolonPickup> It(GetWorld()); It; ++It)
         {
+            if (!It->Weapon) continue; // вещи, а не оружие
             ++Guns;
             if (!Pickup || It->GetDistanceTo(Me()) < Pickup->GetDistanceTo(Me())) Pickup = *It;
         }
@@ -859,8 +862,10 @@ void AObolonProbe::AddCityChecks()
         Me()->ObolonHurt(1000);
         return true;
     });
-    Wait(2.5f, [] {});
-    Then([] {}, Settled);
+    // Экран смерти: R — очнуться у метро.
+    Then([] {}, [this](float T) { return (UObolonCheckpointSubsystem::Get(this)->IsWaiting() && T > 2.6f) || T > 8; });
+    Wait(0.2f, [this] { Key(EKeys::R, true); });
+    Then([this] { Key(EKeys::R, false); }, Settled);
     Wait(0.1f, [this, Where]
     {
         Check(TEXT("Возрождение у метро"), Me() && Me()->Stats->GetHealth() == 100 && FVector2D::Distance(Where(), City->GetPlaces()[0]) < 12, FString::Printf(TEXT("здоровье %.0f"), Me()->Stats->GetHealth()));

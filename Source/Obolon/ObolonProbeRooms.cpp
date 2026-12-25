@@ -47,6 +47,7 @@
 #include "Misc/Paths.h"
 #include "Obolon.h"
 #include "ObolonCharacter.h"
+#include "ObolonCheckpoint.h"
 #include "ObolonExplore.h"
 #include "ObolonInteract.h"
 #include "ObolonInteraction.h"
@@ -82,10 +83,10 @@ struct FObolonRooms : public FTickableGameObject
     FVector2D PushAt = FVector2D::ZeroVector, OffAt = FVector2D::ZeroVector;
     int32 CarHits = 0, CarBacks = 0, Backs = 0, BackSide = 1;
     float BackFor = 0;
-    bool bReady = false, bDone = false, bRun = false, bStepBad = false;
+    bool bReady = false, bDone = false, bRun = false, bStepBad = false, bRise = false;
     /** Как идти: боком (W и D вместе), вприпрыжку, пригнувшись. */
     bool bSlant = false, bHop = false, bSneak = false;
-    float Clock = 0, Stuck = 0, Held = 0, Total = 0, StepTime = 0, Walked = 0;
+    float Clock = 0, Stuck = 0, Held = 0, Total = 0, StepTime = 0, Walked = 0, Dead = 0;
     double Best = 0, MaxRise = 0, WorstMs = 0, Calm = 0;
     TArray<float> Frame, Gpu, Calls; // замер по частям сценария: только в окне (-Render)
     FVector LastL = FVector::ZeroVector;
@@ -425,6 +426,10 @@ struct FObolonRooms : public FTickableGameObject
         if (!Script.IsValidIndex(At)) { if (Me()) Finish(); return; }
         const TArray<FString>& P = Script[At];
         const FString& Do = P[0];
+        // Экран смерти: R — очнуться у метро. Отпускает, когда экран закрылся.
+        if (auto* Points = UObolonCheckpointSubsystem::Get(W); Points && Points->IsWaiting()) { Dead += Dt; if (Dead > 2 && !bRise) { bRise = true; Key(EKeys::R, true); } return; }
+        if (bRise) { bRise = false; Key(EKeys::R, false); }
+        Dead = 0;
         if (!Me()) { InCar(P, Dt); return; }
         Calm = Do == TEXT("shot") || Do == TEXT("start") || Do == TEXT("load") || City->IsHolding() ? 0 : Calm + Dt; // снимок сам держит кадр
         if (Calm > .7 && FApp::CanEverRender()) { Frame.Add(Ms); Gpu.Add(FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles(0))); Calls.Add(GNumDrawCallsRHI[0]); }
@@ -628,7 +633,6 @@ struct FObolonRooms : public FTickableGameObject
                     if (Who->Interaction->GetProgress() > 0) Bad(TEXT("полоска не сброшена"));
                     if (Who->Interaction->GetCompleted() != Before) Bad(TEXT("действие выполнилось"));
                     Key(Hand(), false);
-                    if (How == TEXT("tab")) Key(EKeys::Tab, true); // сумку закрыть
                     Phase = 3; Clock = 1.5f;
                     return;
                 }
@@ -665,7 +669,11 @@ struct FObolonRooms : public FTickableGameObject
         else if (Do == TEXT("has")) { const int32 N = Player ? Player->Inventory->Has(FName(*P[1])) : 0; if (N < int32(Num(2))) Bad(FString::Printf(TEXT("в инвентаре %d"), N)); Next(); }
         else if (Do == TEXT("give")) { if (auto* Mine = AObolonPlayer::Get(W)) { const int32 Need = P.IsValidIndex(2) ? int32(Num(2)) : 1, Got = Mine->Inventory->Has(FName(*P[1])); if (Got < Need) Mine->Inventory->Add(FName(*P[1]), Need - Got); } Next(); } // ключ для сплошной проверки замков
         else if (Do == TEXT("empty")) { if (auto* Mine = AObolonPlayer::Get(W)) Mine->Inventory->SetItems({}); Next(); }
-        else if (Do == TEXT("found")) { if (!Player || !Player->Discovery->Knows(FName(*P[1]))) Bad(TEXT("место не открыто")); Next(); }
+        else if (Do == TEXT("found")) // игра замечает место раз в 0,1 с: на пороге ждём полсекунды
+        {
+            if (Player && Player->Discovery->Knows(FName(*P[1]))) Next();
+            else if (Clock > .5) { Bad(TEXT("место не открыто")); Next(); }
+        }
         else if (Do == TEXT("room"))
         {
             const FString S = StaticEnum<EObolonInteriorState>()->GetNameStringByValue(int64(Rooms->GetState(FName(*P[1]))));

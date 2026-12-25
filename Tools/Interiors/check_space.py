@@ -37,7 +37,7 @@ def level(spaces, z, extra=(), only=None):
             fill(hard, outline(S, it).buffer(.005))
     for S in spaces:   # containers are actors, not items
         for o in S.objects:
-            if not o['ActorClass'].endswith(('LootContainer', 'Storage', 'Generator', 'Device', 'TradePoint', 'RestPoint', 'Notice')) or not o['Params'].get('Mesh'): continue
+            if not o['ActorClass'].endswith(('LootContainer', 'Storage', 'Generator', 'Device', 'TradePoint', 'RestPoint', 'Notice', 'WeaponRack', 'Workbench')) or not o['Params'].get('Mesh'): continue
             t, q = o['Transform']['Translation'], o['Transform']['Rotation']; n = o['Params']['Mesh'].split('/')[-1].split('.')[0]; h = t['Z'] / 100 - z
             if n in INFO and INFO[n].get('hulls') and -.3 < h < 1.7 and h + INFO[n]['max'][2] > .42: fill(hard, outline(S, (n, 0, (t['X'] / 100, t['Y'] / 100, 0), (0, math.degrees(2 * math.atan2(q['Z'], q['W'])), 0), (1, 1, 1), None)))
     for p in [*extra, *(q for S in spaces for q in getattr(S, 'solid', ()))]: fill(hard, p)

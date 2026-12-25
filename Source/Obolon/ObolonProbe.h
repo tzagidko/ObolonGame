@@ -64,6 +64,12 @@ private:
     void AddHitchChecks();
     void AddParkingChecks();
     void AddTerrainChecks();
+    // Этап 5 (ObolonProbeCombat.cpp): оружейная, бой, смерть и контрольные точки, охрана (ObolonProbeStealth.cpp).
+    void AddArmoryChecks();
+    void AddCombatChecks();
+    void AddDeathChecks();
+    void AddStealthChecks();
+    void AddRaidChecks();
     /** Настоящая стойка города: поставить, уйти до выгрузки ячейки, вернуться, сохранить и загрузить, уехать. */
     void AddStandTrip(EObolonMountKind Kind, FName Id);
     /** Все стойки города по очереди: стоят на земле, к целым местам можно подвести. */
