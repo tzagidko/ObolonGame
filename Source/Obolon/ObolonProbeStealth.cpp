@@ -230,7 +230,7 @@ void AObolonProbe::AddRaidChecks()
     });
     Then([this, Mem]
     {
-        Check(TEXT("Бой: стреляют и попадают, но не мгновенно"), Mem->N >= 1 && Mem->A < 100 && Mem->B < 400, FString::Printf(TEXT("в бою до %d, урон за 14 с около %.0f"), Mem->N, Mem->B + 100 - Me()->Stats->GetHealth()));
+        Check(TEXT("Бой: стреляют и попадают, но не мгновенно"), Mem->N >= 1 && Mem->A < 100 && Mem->B < 200 * Mem->N, FString::Printf(TEXT("в бою до %d, урон за 14 с около %.0f"), Mem->N, Mem->B + 100 - Me()->Stats->GetHealth()));
         Me()->Stats->Refill();
         Me()->Effects->Clear();
         City->PlaceOnFoot(Me(), FVector2D(99.4, 24.8), 0);

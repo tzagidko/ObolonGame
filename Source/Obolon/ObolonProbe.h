@@ -70,6 +70,16 @@ private:
     void AddDeathChecks();
     void AddStealthChecks();
     void AddRaidChecks();
+    // Двор склада целиком: скрытно, с боем, смешанно (ObolonProbePass.cpp).
+    void AddPassChecks();
+    struct FPass;
+    void PassKey(FPass& P, FKey K, bool bDown);
+    void PassTap(FPass& P, FKey K);
+    void PassFrame(FPass& P);
+    bool PassGo(FPass& P, const FVector2D& M, bool bRun);
+    bool PassUse(FPass& P, AActor* A);
+    bool PassCover(FVector2D& Out);
+    bool PassFight(FPass& P, bool bAuto);
     /** Настоящая стойка города: поставить, уйти до выгрузки ячейки, вернуться, сохранить и загрузить, уехать. */
     void AddStandTrip(EObolonMountKind Kind, FName Id);
     /** Все стойки города по очереди: стоят на земле, к целым местам можно подвести. */

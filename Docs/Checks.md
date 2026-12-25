@@ -45,6 +45,9 @@
 | `Tools\Env\Check.ps1 -Only Map` | слой окружения всех 243 ячеек: две генерации, дубликаты, запретные места, совпадение растений с `Geo/Vegetation.csv` | Saved\EnvMapCheck.txt |
 | `Tools\Interiors\Check.ps1` | маршруты персонажа и машины, помещения, каждый интерактивный объект, сохранения. `-Only A4` — один маршрут, `-Only B1,B2` — самокат, лошадь и машина у старта и каждый транспорт города, `-Render` — в окне, `-Game` — в собранной игре | Saved\Stage2\Routes |
 | `python Tools\stage3_validate_roads.py` | дороги всех 243 ячеек: щели, ступени, уклоны, волны, наложения, разметка, предметы | [Docs\Roads](Roads/RoadValidation.md) |
+| `Tools\MeasureJump.ps1 -City -Only Armory,Combat,Death,Stealth,Raid,Pass` | оружейная, зоны и броня, смерть и контрольные точки, скрытность, бой с охраной, двор склада тремя способами ([CombatTests.md](Tests/CombatTests.md)) | Saved\CityProbe_*.txt |
+| `Tools\PerfArms.ps1` | время кадра в стрельбе, меню, оружейной и бою | Saved\PerfArms.csv |
+| `Tools\ArmsShots.ps1` | снимки оружия в руках и на теле, меню, оружейной, охраны, эффектов | Saved\ArmsShots |
 | `Tools\Package.ps1` | собирает игру и проверяет саму сборку без редактора: маршруты перехода, уход и возврат, обход карты, снимки, дальняя поездка | Saved\PackageCheck.txt |
 
 Последний прогон: во всех отчётах **ошибок 0**. Подробности и результаты по району — в [District.md](District.md#проверки).
