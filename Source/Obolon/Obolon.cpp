@@ -701,12 +701,15 @@ void AObolonCity::Supply()
         return false;
     };
     FTransform At;
-    UObolonWeapon* Shotgun = LoadObject<UObolonWeapon>(nullptr, TEXT("/Game/Weapons/DA_Shotgun.DA_Shotgun"));
-    for (int32 I = 0; Shotgun && I < FMath::Min(Places.Num(), 9); ++I)
+    // По одному образцу у каждого из девяти мест: весь арсенал можно найти на улице.
+    static const TCHAR* Finds[] = {TEXT("Saiga"), TEXT("Makarov"), TEXT("VulkanM"), TEXT("Revolver"), TEXT("Kar98k"), TEXT("SawedOff"), TEXT("Beretta"), TEXT("Hopak"), TEXT("ArmyKnife")};
+    for (int32 I = 0; I < FMath::Min(Places.Num(), 9); ++I)
     {
+        UObolonWeapon* Find = UObolonGearLibrary::Get()->FindWeapon(Finds[I]);
+        if (!Find) continue;
         if (!Open(I, {FVector2D(-3, 4.5), FVector2D(-3, -4.5), FVector2D(6, 0), FVector2D(-10, 0)}, 75, At)) continue;
         AObolonPickup* P = GetWorld()->SpawnActorDeferred<AObolonPickup>(AObolonPickup::StaticClass(), At);
-        P->Weapon = Shotgun;
+        P->Weapon = Find;
         P->FinishSpawning(At);
     }
     for (float D : {12.f, 20.f, 32.f})
@@ -992,7 +995,7 @@ FString AObolonCity::GetStatus() const
     if (Mount) return Text + (bHorse ? TEXT("     E спешиться   W идти   Shift быстрее   S медленнее   Пробел прыжок   Ctrl стоп") : TEXT("     E сойти   W газ   S тормоз   Shift быстрее   Пробел прыжок   Ctrl экстренный тормоз"))
         + TEXT("   R маршрут заново   1-9 места");
     if (bDriving) return Text + TEXT("     E выйти   R маршрут заново   1-9 места   T Y солнце   G дождь   B тушь");
-    return Text + TEXT("     E действие   F фонарик   Tab вещи   F6 сохранить   F7 загрузить   Num 1-9 места   T Y солнце   G дождь");
+    return Text + TEXT("     E действие   Tab держать: оружие   1-5 быстрый выбор   Q прежнее   V лечение   F фонарик   F6 сохранить   F7 загрузить   G дождь");
 }
 void AObolonCity::RefreshCells(FVector Pos)
 {
@@ -1192,6 +1195,12 @@ float AObolonCity::GetLampPower() const
 {
     const float Angle = SunAngle();
     return Angle < 0.f ? 27000.f : Angle < .55f ? 8200.f : 0.f;
+}
+
+float AObolonCity::GetDaylight(FVector& ToSun) const
+{
+    ToSun = -Sun->GetForwardVector();
+    return FMath::Clamp((SunAngle() + .06f) / .4f, 0.f, 1.f) * (bRain ? .75f : 1);
 }
 
 void AObolonCity::UpdateSun()

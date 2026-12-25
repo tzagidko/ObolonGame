@@ -1,5 +1,6 @@
 ﻿#include "ObolonInteract.h"
 #include "ObolonInteractPrivate.h"
+#include "ObolonStealth.h"
 #include "Obolon.h"
 #include "ObolonCharacter.h"
 #include "ObolonExplore.h"
@@ -206,7 +207,12 @@ bool AObolonDoor::Blocks(float At) const
         const FVector S = T.GetScale3D().GetAbs(), Half = B.GetExtent() * S + FVector(-.5, -2, -4);
         TArray<FOverlapResult> Near;
         GetWorld()->OverlapMultiByObjectType(Near, T.TransformPosition(B.GetCenter()), T.GetRotation(), Kinds, FCollisionShape::MakeBox(Half.ComponentMax(FVector(1))), Q);
-        for (const FOverlapResult& N : Near) if (Cast<APawn>(N.GetActor())) return true;
+        for (const FOverlapResult& N : Near)
+            if (const APawn* P = Cast<APawn>(N.GetActor()))
+            {
+                if (Waited <= 0 && HasActorBegunPlay()) UE_LOG(LogTemp, Verbose, TEXT("ObolonDoor: %s is stopped by %s at %s"), *GetName(), *P->GetName(), *P->GetActorLocation().ToCompactString());
+                return true;
+            }
     }
     return false;
 }
@@ -251,6 +257,8 @@ void AObolonDoor::OpenFor(const AActor* User)
             if (Blocks(FMath::Min(At, 1.f))) { Side = Away; break; }
     SetState(EObolonDoorState::Opening);
     ObolonState::Play(this, SoundName, .8f);
+    // Скрип слышно и охране; ворота громче двери. Свою дверь охранник не пугается.
+    if (Cast<AObolonCharacter>(User) && Cast<APawn>(User)->IsPlayerControlled()) ObolonNoise::Make(this, GetActorLocation(), Kind == TEXT("Garage") || Kind == TEXT("Shutter") || IsA<AObolonGate>() ? 60 : 25, TEXT("Door"));
 }
 
 void AObolonDoor::Shut()

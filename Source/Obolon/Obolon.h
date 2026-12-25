@@ -127,6 +127,8 @@ public:
     void AddHours(float By) { SetHours(Hours + By); }
     /** Сила фар по времени суток, 0 днём. Для любого транспорта. */
     float GetLampPower() const;
+    /** Дневной свет 0–1 и сторона, где солнце. */
+    float GetDaylight(FVector& ToSun) const;
     const TArray<FVector2D>& GetPlaces() const { return Places; }
     const TArray<FVector2D>& GetHouses() const { return Houses; }
     const TArray<FVector2D>& GetStops() const { return Stops; }

@@ -269,6 +269,7 @@ void UObolonInteractionComponent::SetFocusedObject(AActor* Object, const FObolon
         Settle = 0;
         SetState(EObolonInteractionState::Focused);
     }
+    else if (bChanged) Highlight(Object); // у стойки под взглядом уже другое место
     Current = Data;
     if (Settle <= 0 || bNew) SetState(Data.bEnabled ? EObolonInteractionState::Available : EObolonInteractionState::Unavailable);
     if (!bChanged) return;

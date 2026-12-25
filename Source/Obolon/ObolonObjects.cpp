@@ -1,5 +1,6 @@
 ﻿#include "ObolonInteract.h"
 #include "ObolonInteractPrivate.h"
+#include "ObolonStealth.h"
 #include "Obolon.h"
 #include "ObolonCharacter.h"
 #include "ObolonFx.h"
@@ -271,6 +272,7 @@ void AObolonGenerator::OnUsed_Implementation(AActor* User)
     case EObolonGeneratorState::Off:
         SetState(EObolonGeneratorState::Starting);
         ObolonState::Play(this, TEXT("GeneratorStart"), .9f);
+        ObolonNoise::Make(this, GetActorLocation(), 70, TEXT("Generator"));
         GetWorldTimerManager().SetTimer(Timer, FTimerDelegate::CreateWeakLambda(this, [this] { SetState(EObolonGeneratorState::Running); }), 2.2f, false);
         break;
     case EObolonGeneratorState::Running: SetState(EObolonGeneratorState::Off); ObolonState::Play(this, TEXT("GeneratorStop"), .9f); break;
@@ -346,6 +348,7 @@ void AObolonDevice::Setup(const FObolonCellObject& O)
     bUse = O.Number(TEXT("Use")) != 0;
     bGlow = O.Number(TEXT("Glow")) != 0;
     bOn = O.Number(TEXT("On")) != 0;
+    Noise = O.Number(TEXT("Noise"));
     const float Bright = O.Number(TEXT("Light"));
     Light->SetIntensityUnits(ELightUnits::Candelas);
     Light->SetIntensity(Bright);
@@ -371,6 +374,10 @@ void AObolonDevice::Show()
     if (bGlow) for (UStaticMeshComponent* C : {Body.Get(), Part.Get()}) C->SetOverlayMaterial(bWork ? MaterialOf(TEXT("MI_LampWarm")) : nullptr);
     if (!SoundName.IsEmpty()) Loop(Hum, SoundName, bWork, .5f);
     if (Spin != 0) SetActorTickEnabled(true);
+    if (Noise <= 0) return;
+    FTimerManager& Timers = GetWorldTimerManager();
+    if (!bWork) Timers.ClearTimer(Howl);
+    else if (!Timers.IsTimerActive(Howl)) Timers.SetTimer(Howl, FTimerDelegate::CreateWeakLambda(this, [this] { ObolonNoise::Make(this, GetActorLocation(), Noise, TEXT("Alarm")); }), 3, true, .2f);
 }
 
 void AObolonDevice::Tick(float Dt)
@@ -518,6 +525,7 @@ void AObolonStorage::Setup(const FObolonCellObject& O)
     SoundName = O.Param(TEXT("Sound"), TEXT("Storage"));
     Slots = FMath::Max(1, FMath::RoundToInt32(O.Number(TEXT("Slots"), 40)));
     Items = ItemsOf(O.Param(TEXT("Items")));
+    bAmmo = O.Number(TEXT("Ammo"), 0) > 0;
     Lid->SetRelativeLocation(LidAt);
 }
 
@@ -543,6 +551,17 @@ void AObolonStorage::FillPage(FObolonPanelPage& Page) const
 {
     const UObolonInventory* Bag = BagOf(this);
     Page.Title = Title;
+    if (bAmmo)
+    {
+        Page.Heads[0] = T(TEXT("С собой"));
+        Page.Heads[1] = T(TEXT("В ящике"));
+        Page.Verb = T(TEXT("Переложить 10"));
+        Page.AllVerb = T(TEXT("Все"));
+        auto Line = [](const TPair<FName, int32>& P) { return FObolonPanelRow{P.Key, FText::FromString(FString::Printf(TEXT("%s ×%d"), *ObolonWeaponText::Ammo(P.Key).ToString(), P.Value)), FText()}; };
+        if (Bag) for (const auto& P : Bag->GetAllRounds()) if (P.Value > 0) Page.Rows[0].Add(Line(P));
+        for (const auto& P : Items) Page.Rows[1].Add(Line(P));
+        return;
+    }
     Page.Heads[0] = FText::FromString(FString::Printf(TEXT("Сумка %d/%d"), Bag ? Bag->GetItems().Num() : 0, Bag ? Bag->Slots : 0));
     Page.Heads[1] = FText::FromString(FString::Printf(TEXT("Хранилище %d/%d"), Items.Num(), Slots));
     Page.Verb = T(TEXT("Переложить"));
@@ -553,7 +572,7 @@ void AObolonStorage::FillPage(FObolonPanelPage& Page) const
 
 bool AObolonStorage::Pick(int32 Column, FName Row, bool bAll, AActor*)
 {
-    const int32 N = bAll ? MAX_int32 : 1;
+    const int32 N = bAll ? MAX_int32 : bAmmo ? 10 : 1;
     if ((Column ? Take(Row, N) : Put(Row, N)) > 0) ObolonState::Play(this, ObolonText::ItemSound(Row), .6f);
     else { Say(this, T(TEXT("Нет места"))); ObolonState::Play(this, TEXT("Deny"), .5f); }
     return true;
@@ -563,6 +582,12 @@ int32 AObolonStorage::Put(FName Item, int32 Count)
 {
     UObolonInventory* Bag = BagOf(this);
     if (!Bag || Item.IsNone()) return 0;
+    if (bAmmo)
+    {
+        Count = Bag->TakeRounds(Item, Count);
+        if (Count > 0) { Items.FindOrAdd(Item) += Count; bTouched = true; }
+        return Count;
+    }
     Count = FMath::Min(Count, Bag->Has(Item));
     if (Count <= 0 || (!Items.Contains(Item) && Items.Num() >= Slots) || !Bag->Remove(Item, Count)) return 0;
     Items.FindOrAdd(Item) += Count;
@@ -575,7 +600,7 @@ int32 AObolonStorage::Take(FName Item, int32 Count)
     UObolonInventory* Bag = BagOf(this);
     int32* Left = Items.Find(Item);
     if (!Bag || !Left || Count <= 0) return 0;
-    const int32 N = Bag->Add(Item, FMath::Min(Count, *Left)); // ровно столько, сколько поместилось
+    const int32 N = bAmmo ? Bag->AddRounds(Item, FMath::Min(Count, *Left), 999) : Bag->Add(Item, FMath::Min(Count, *Left)); // ровно столько, сколько поместилось
     if ((*Left -= N) <= 0) Items.Remove(Item);
     bTouched |= N > 0;
     return N;
@@ -710,3 +735,70 @@ void AObolonNotice::OnUsed_Implementation(AActor*)
 void AObolonNotice::FillPage(FObolonPanelPage& Page) const { Page.Title = Title; Page.Text = Text; }
 void AObolonNotice::LoadCellState(const FObolonCellObjectState& Saved) { bRead = Saved.Values.Contains(TEXT("Read")); }
 void AObolonNotice::SaveCellState(FObolonCellObjectState& Saved) const { if (bRead) Saved.Values.Add(TEXT("Read"), TEXT("1")); }
+
+// ---------------------------------------------------------------- Падает с грохотом
+
+AObolonLoose::AObolonLoose()
+{
+    PrimaryActorTick.bCanEverTick = true;
+    PrimaryActorTick.bStartWithTickEnabled = false;
+    RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+    Body = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Body"));
+    Body->SetupAttachment(RootComponent);
+    Solid(Body);
+}
+
+void AObolonLoose::Setup(const FObolonCellObject& O)
+{
+    LooseID = O.ObjectId;
+    SetBody(this, Body, O.Param(TEXT("Mesh")));
+    Title = FText::FromString(O.Param(TEXT("Name")));
+    Verb = FText::FromString(O.Param(TEXT("Verb"), TEXT("Столкнуть")));
+    SoundName = O.Param(TEXT("Sound"), TEXT("TinCan"));
+    Noise = O.Number(TEXT("Noise"), 60);
+    Lies = FTransform(RotatorOf(O.Param(TEXT("Turn"), TEXT("88 20 0"))), VectorOf(O.Param(TEXT("Fall"), TEXT("45 0 -80"))));
+}
+
+void AObolonLoose::Push()
+{
+    if (bDown) return;
+    bDown = true;
+    Time = 0;
+    SetActorTickEnabled(true);
+    Body->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore); // под ноги не бросается
+}
+
+void AObolonLoose::Tick(float Dt)
+{
+    Super::Tick(Dt);
+    const FVector To = Lies.GetLocation();
+    const float Full = FMath::Sqrt(2 * FMath::Max(5.f, float(-To.Z)) / 980);
+    const float A = FMath::Min(1.f, (Time += Dt) / Full);
+    Body->SetRelativeLocationAndRotation(FVector(To.X * A, To.Y * A, To.Z * A * A), FQuat::Slerp(FQuat::Identity, Lies.GetRotation(), A));
+    if (A < 1) return;
+    SetActorTickEnabled(false);
+    ObolonState::Play(this, SoundName, 1);
+    ObolonNoise::Make(this, Body->GetComponentLocation(), Noise, TEXT("Fall"));
+}
+
+void AObolonLoose::OnUsed_Implementation(AActor*) { Push(); }
+float AObolonLoose::TakeDamage(float Damage, const FDamageEvent& Event, AController* By, AActor* Causer) { Push(); return Super::TakeDamage(Damage, Event, By, Causer); }
+
+void AObolonLoose::GetInteractionData(const AActor*, FObolonInteractionData& D) const
+{
+    if (bDown) return;
+    const auto& S = UObolonInteractionSettings::Get();
+    Base(D, LooseID, Title, S.PriorityItem - 5, S.ItemDistance);
+    ObolonUse::Fill(D, TEXT("Loose.Push"), EObolonInteractionType::Use, Verb);
+}
+
+void AObolonLoose::LoadCellState(const FObolonCellObjectState& Saved)
+{
+    if (!Saved.Values.Contains(TEXT("Down"))) return;
+    bDown = true;
+    SetActorTickEnabled(false);
+    Body->SetRelativeTransform(Lies);
+    Body->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
+}
+
+void AObolonLoose::SaveCellState(FObolonCellObjectState& Saved) const { if (bDown) Saved.Values.Add(TEXT("Down"), TEXT("1")); }

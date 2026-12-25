@@ -106,6 +106,8 @@ public:
     /** Открывает, даже если дверь ведёт в помещение, которое ещё не готово: вызывает вход, когда всё загружено. */
     void OpenFor(const AActor* User);
     void Shut();
+    /** Открывается только кнопкой или рычагом. */
+    bool IsRemote() const { return bRemote; }
     FName GetId() const { return DoorID; }
     int32 GetPauses() const { return Pauses; }
     /** Насколько открыта: 0..1. */
@@ -346,8 +348,39 @@ private:
     FName DeviceID, Power;
     FString SoundName;
     FText Title;
-    float Spin = 0, Turn = 0, Rate = 0;
+    /** Воет: шум, который слышит охрана, пока устройство работает (сигнализация). */
+    FTimerHandle Howl;
+    float Spin = 0, Turn = 0, Rate = 0, Noise = 0;
     bool bOn = false, bUse = false, bTouched = false, bGlow = false;
+};
+
+/**
+ * То, что стоит непрочно: ведро на краю, труба у стены. Толкнул или попал пулей — падает с грохотом, и это слышит охрана.
+ * Params: Mesh, Name, Verb, Sound (TinCan), Noise (60), Fall «x y z» и Turn «p y r» — куда и как ложится относительно места, см и градусы.
+ */
+UCLASS(NotPlaceable)
+class OBOLON_API AObolonLoose : public AActor, public IObolonUsable, public IObolonCellActor
+{
+    GENERATED_BODY()
+public:
+    AObolonLoose();
+    virtual void Setup(const FObolonCellObject& Object) override;
+    virtual void LoadCellState(const FObolonCellObjectState& State) override;
+    virtual void SaveCellState(FObolonCellObjectState& State) const override;
+    virtual void OnUsed_Implementation(AActor* User) override;
+    virtual void GetInteractionData(const AActor* User, FObolonInteractionData& Data) const override;
+    virtual float TakeDamage(float Damage, const FDamageEvent& Event, AController* By, AActor* Causer) override;
+    virtual void Tick(float Dt) override;
+    bool HasFallen() const { return bDown; }
+private:
+    void Push();
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> Body;
+    FTransform Stands, Lies;
+    FName LooseID;
+    FText Title, Verb;
+    FString SoundName;
+    float Noise = 60, Time = 0;
+    bool bDown = false;
 };
 
 /** Торговая точка: пробное окно с ассортиментом. Настоящая торговля подключится через Shop (будущий ассет магазина). Params: Mesh, Name, ShopType, Items, Closed=1, Shop, Size. */
@@ -409,6 +442,8 @@ private:
     FRotator LidTurn = FRotator::ZeroRotator;
     TMap<FName, int32> Items;
     int32 Slots = 40;
+    /** Ящик для патронов: вместо вещей — запас патронов по типам. */
+    bool bAmmo = false;
     bool bTouched = false;
 };
 
