@@ -202,10 +202,11 @@ void AObolonProbe::AddViewChecks()
             Dummy->Stats->Refill();
             if (Off > 0) Wall(FVector(ViewStart + Off, 0, ViewPad + 86), FVector(10, 300, 172));
         });
+        // Камера переходит на новое место только в конце кадра, поэтому видимость проверяется после паузы, а не сразу за поворотом.
+        Wait(.1f, [this] { Me()->LookAt(Dummy->GetActorLocation() + FVector(0, 0, 125)); });
         Then([this]
         {
             const FVector At = Dummy->GetActorLocation() + FVector(0, 0, 125);
-            Me()->LookAt(At);
             Count = Me()->Arsenal->GetShotCount();
             bAir = CanSee(PC->PlayerCameraManager->GetCameraLocation(), At, Dummy);
             Key(EKeys::LeftMouseButton, true);

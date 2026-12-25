@@ -113,7 +113,7 @@ void AObolonProbe::AddMountCycle(EObolonMountKind Kind)
     const FString N = FString(NameOf(Kind)) + TEXT(": ");
     const bool bHorse = Kind == EObolonMountKind::Horse;
     auto Now = [](float) { return true; };
-    auto Settled = [this](float T) { return (!City->IsHolding() && T > .6f) || T > 60; };
+    auto Settled = [this](float T) { return (!City->IsHolding() && T > .6f) || Late(T); };
     auto Registry = [this] { return UObolonWorldRegistrySubsystem::Get(this); };
     auto Rides = [this] { return Me()->Mount.Get(); };
 
@@ -240,6 +240,7 @@ void AObolonProbe::AddMountCycle(EObolonMountKind Kind)
     {
         Check(N + TEXT("после схода прицел работает"), Me()->Arsenal->IsAiming() && Me()->Arsenal->GetAimAlpha() > .99f && FMath::Abs(Me()->GetLookOffset()) < 1 && Me()->CameraArm->GetAimPart() > .95f, FString::Printf(TEXT("камера у плеча на %.2f, до цели %.1f°"), Me()->CameraArm->GetAimPart(), Me()->GetLookOffset()));
         ReleaseAll();
+        PC->SetControlRotation(FRotator(0, High, 0)); // прицел довернул героя лицом к лошади: идти надо туда, куда он встал при сходе
     }, Now);
     AddWalkCheck(N + TEXT("после поездки управление работает"));
 
@@ -267,14 +268,14 @@ void AObolonProbe::AddMountCycle(EObolonMountKind Kind)
         Check(N + TEXT("сохранённое место возвращается"), bSaved && bLoaded && F && Away > 2 && Off < .2, FString::Printf(TEXT("увели на %.1f м, после загрузки до места %.2f м"), Away, Off));
         TestCell = UObolonWorldRegistrySubsystem::CellAt(FVector(Mark * 100, 0));
         City->PlaceOnFoot(Me(), City->GetPlaces()[8], 1);
-    }, [this, Registry](float T) { return (!City->IsHolding() && !Registry()->IsCellLoaded(TestCell) && T > .5f) || T > 60; });
+    }, [this, Registry](float T) { return (!City->IsHolding() && !Registry()->IsCellLoaded(TestCell) && T > .5f) || Late(T); });
     Then([this, Id, N, Registry]
     {
         FTransform At;
         const bool bKnown = Registry()->GetObjectPlace(Id, At) && FVector2D::Distance(FVector2D(At.GetLocation()) / 100, Mark) < .5;
         Check(N + TEXT("ячейка выгружена: актора нет, место для карты известно"), !Find(this, Id) && bKnown, Yes(bKnown));
         City->PlaceOnFoot(Me(), Mark + FVector2D(2, 0), 180);
-    }, [this, Registry](float T) { return (!City->IsHolding() && Registry()->IsCellLoaded(TestCell) && T > .8f) || T > 60; });
+    }, [this, Registry](float T) { return (!City->IsHolding() && Registry()->IsCellLoaded(TestCell) && T > .8f) || Late(T); });
     Then([this, Id, N]
     {
         const double Off = FVector2D::Distance(Spot(Find(this, Id)), Mark);
@@ -354,6 +355,8 @@ void AObolonProbe::AddTrackChecks()
         Then([] {}, [this, Along, bHorse](float T)
         {
             if (bHorse && Along() > 32 && Held.Contains(EKeys::W)) ReleaseAll(); // отпустил W заранее: лошадь бережётся сама
+            // Упал — клавиши отпущены. Иначе, встав лицом куда лежал, он сам убежал бы вдоль стены за край площадки.
+            if (!bHorse && !Me()->Mount->IsMounted() && Held.Contains(EKeys::W)) ReleaseAll();
             const IObolonMountable* F = Face(this, Id);
             if (F) { High = FMath::Max(High, F->GetMountSpeed()); FString Gait; F->GetMountStatus().ToString().Split(TEXT(","), &Gait, nullptr); Seen.Add(Gait); }
             Low = FMath::Max(Low, float(Along()));
@@ -372,8 +375,8 @@ void AObolonProbe::AddTrackChecks()
                 const AObolonScooterPawn* S = Cast<AObolonScooterPawn>(Find(this, Id));
                 const float Limit = S ? S->Movement->MaxSpeed : 0;
                 Check(N + TEXT("предел скорости"), High > Limit * .95f && High <= Limit + 1, FString::Printf(TEXT("%.1f км/ч из %.1f"), High * .036f, Limit * .036f));
-                Check(N + TEXT("сильный удар: игрок упал, сквозь стену не прошёл"), OnFeet() && S && S->IsToppled() && Low < 44.5f && Low > 40, FString::Printf(TEXT("самокат на %.1f м, игрок на %.1f м, стена на 45"), Low,
-                    FVector::DotProduct(Me()->GetActorLocation() - Track(0, 0), FRotator(0, -89, 0).Vector()) / 100));
+                const double Man = FVector::DotProduct(Me()->GetActorLocation() - Track(0, 0), FRotator(0, -89, 0).Vector()) / 100;
+                Check(N + TEXT("сильный удар: игрок упал, сквозь стену не прошёл"), OnFeet() && S && S->IsToppled() && Low < 44.5f && Low > 40 && Man > 40 && Man < 45, FString::Printf(TEXT("самокат на %.1f м, игрок на %.1f м, стена на 45"), Low, Man));
                 ReleaseAll();
                 PC->SetControlRotation(FRotator(0, 91, 0)); // от стены
             }, Now);
@@ -626,7 +629,7 @@ void AObolonProbe::AddSaveChecks()
     FString Slot;
     if (!FParse::Value(FCommandLine::Get(), TEXT("ObolonSlot="), Slot)) return;
     auto Now = [](float) { return true; };
-    auto Settled = [this](float T) { return (!City->IsHolding() && T > .8f) || T > 60; };
+    auto Settled = [this](float T) { return (!City->IsHolding() && T > .8f) || Late(T); };
     for (const EObolonMountKind Kind : {EObolonMountKind::Scooter, EObolonMountKind::Horse})
     {
         if (!Wanted(Kind)) continue;
@@ -647,7 +650,7 @@ void AObolonProbe::AddSaveChecks()
             Me()->Mount->Abort();
             if (const IObolonMountable* F = Face(this, Id)) F->GetSeat()->MoveTo(City->GetPlaces()[1], 0); // увели в другой конец района
             bAir = bAir && Player->LoadGame();
-        }, [this, Settled](float T) { return (Settled(T) && Me()->Mount->IsMounted()) || T > 60; });
+        }, [this, Settled](float T) { return (Settled(T) && Me()->Mount->IsMounted()) || Late(T); });
         Then([this, Id, N]
         {
             const AActor* M = Find(this, Id);
@@ -672,7 +675,7 @@ void AObolonProbe::AddMountChecks()
     if (Part(TEXT("Hitching"))) AddHitchChecks();
     if (Part(TEXT("Parking"))) AddParkingChecks();
     if (Part(TEXT("Terrain"))) AddTerrainChecks();
-    Then([this] { City->PlaceOnFoot(Me(), City->GetPlaces()[0] - FVector2D(3.5, 0), -89); }, [this](float T) { return (!City->IsHolding() && T > .5f) || T > 60; });
+    Then([this] { City->PlaceOnFoot(Me(), City->GetPlaces()[0] - FVector2D(3.5, 0), -89); }, [this](float T) { return (!City->IsHolding() && T > .5f) || Late(T); });
 }
 
 /** Транспорт из списка мест в DefaultGame.ini. */
@@ -712,7 +715,7 @@ void AObolonProbe::AddSpotChecks()
     {
         const int32 Place = 6 + I;
         const FName Id(Far[I]);
-        Then([this, Place] { City->PlaceOnFoot(Me(), City->GetPlaces()[Place], 0); }, [this](float T) { return (!City->IsHolding() && T > 3) || T > 60; });
+        Then([this, Place] { City->PlaceOnFoot(Me(), City->GetPlaces()[Place], 0); }, [this](float T) { return (!City->IsHolding() && T > 3) || Late(T); });
         Then([this, Id]
         {
             const IObolonMountable* M = Face(this, Id);

@@ -66,7 +66,7 @@ struct FObolonDistrict
     int32 TaskAt = 0, Phase = 0, RouteAt = 0, TargetAt = 0;
     bool bWalking = false;
     FKey TapKey;
-    float PlayTime = 0, PlayLimit = 0, PhaseTime = 0, ShootTime = 0, TapLeft = 0;
+    float PlayTime = 0, PlayLimit = 0, PhaseTime = 0, ShootTime = 0, TapLeft = 0, Closer = 0;
     float SampleWait = 0, Air = 0, Blind = 0, BlindMax = 0, Walked = 0;
     FVector BlindAt = FVector::ZeroVector, LastPos = FVector::ZeroVector;
     int32 Seen = 0, SeenTower = 0, SeenAny = 0, Legs = 0, Fights = 0, Roofs = 0, Kills = 0, Missed = 0;
@@ -937,13 +937,13 @@ void AObolonProbe::Fight(float Dt)
         ++D.TargetAt;
         D.Phase = 2;
         D.bWalking = false;
-        D.PhaseTime = 0;
+        D.PhaseTime = D.Closer = 0;
     };
     if (T->Stats->IsDead()) { Done(true, TEXT("")); return; }
     if (D.PhaseTime > 90) { Done(false, TEXT("не поразил за 90 с")); return; }
     if (D.Phase == 2)
     {
-        if (bSee) { ReleaseAll(); D.Phase = 3; D.ShootTime = 0; return; }
+        if (bSee && (D.Closer -= Dt) <= 0) { ReleaseAll(); D.Phase = 3; D.ShootTime = 0; return; }
         if (!D.bWalking) { Walk(T->GetActorLocation(), 80); D.bWalking = true; }
         const int32 R = Steer(Dt);
         if (R < 0) { ++D.Stuck; Done(false, TEXT("застрял по пути к мишени")); }
@@ -954,6 +954,8 @@ void AObolonProbe::Fight(float Dt)
     if (!bSee) { ReleaseAll(); D.Phase = 2; return; }
     if (!Held.Contains(EKeys::RightMouseButton)) Key(EKeys::RightMouseButton, true);
     Me()->LookAt(Aim);
+    // Ствол в правой руке и у косяка упирается в него, хотя прицел на мишени: пули бьют в косяк. Игрок в таком случае подходит ближе.
+    if (D.ShootTime > .4f && !CanSee(Me()->GetMuzzle(), Aim, T)) { ReleaseAll(); D.Phase = 2; D.Closer = .5f; return; }
     UObolonArsenal* Gun = Me()->Arsenal;
     if (Gun->GetAmmo() == 0 && !Gun->IsReloading() && D.TapLeft <= 0)
     {

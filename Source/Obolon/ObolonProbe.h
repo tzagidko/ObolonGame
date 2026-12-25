@@ -106,6 +106,9 @@ private:
     int32 Index = 0;
     bool bBegun = false, bAir = false, bJumped = false;
     float StepTime = 0, TakeoffX = 0, StartZ = 0, PeakZ = 0, AirTime = 0, Low = 0, High = 0;
+    /** Ожидание загрузки затянулось. Без отрисовки игровая минута проходит за несколько секунд, а диск быстрее не становится, поэтому предел — по настоящим часам. */
+    bool Late(float T) const { return T > 60 && FPlatformTime::Seconds() - StepReal > 60; }
+    double StepReal = 0, HeldReal = 0; // начало шага и начало загрузки города, настоящие секунды
     float WalkGap = 0, SprintGap = 0, Ledge = 0, TuckLedge = 0;
     float Spread[7] = {};
     int32 Failed = 0, Count = 0, Bad = 0, Tries = 0;

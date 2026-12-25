@@ -437,9 +437,17 @@ void AObolonProbe::Tick(float Dt)
     Super::Tick(Dt);
     if (!PC->GetPawn() && StepTime < 5) { StepTime += Dt; return; } // ждём возрождения
     if (!Steps.IsValidIndex(Index) || !PC->GetPawn()) { Finish(); return; }
-    if (!bBegun) { bBegun = true; StepTime = 0; Steps[Index].Begin(); return; }
+    if (!City || !City->IsHolding()) HeldReal = 0;
+    else if (HeldReal <= 0) HeldReal = FPlatformTime::Seconds();
+    if (!bBegun) { bBegun = true; StepTime = 0; StepReal = FPlatformTime::Seconds(); Steps[Index].Begin(); return; }
     StepTime += Dt;
-    if (Steps[Index].Until(StepTime)) { ++Index; bBegun = false; StepTime = 0; }
+    if (Steps[Index].Until(StepTime))
+    {
+        if (City && StepTime > 60) UE_LOG(LogTemp, Display, TEXT("ObolonProbe step %d: %.0f game s, %.1f real s"), Index, StepTime, FPlatformTime::Seconds() - StepReal);
+        ++Index;
+        bBegun = false;
+        StepTime = 0;
+    }
 }
 
 void AObolonProbe::Finish()
@@ -548,7 +556,7 @@ void AObolonProbe::AddRegistryChecks()
             FString::Printf(TEXT("ячейка c%02d_%02d, акторов %d"), TestCell.X, TestCell.Y, Markers()));
     }, [](float) { return true; });
     Then([this] { City->PlaceOnFoot(Me(), City->GetPlaces()[8], 1); },
-        [this, Registry](float T) { return (!City->IsHolding() && !Registry()->IsCellLoaded(TestCell) && T > 0.5f) || T > 60; });
+        [this, Registry](float T) { return (!City->IsHolding() && !Registry()->IsCellLoaded(TestCell) && T > 0.5f) || Late(T); });
     Then([this, Registry, Markers]
     {
         FObolonCellObjectState State;
@@ -558,7 +566,7 @@ void AObolonProbe::AddRegistryChecks()
             FString::Printf(TEXT("игрок у места 9, ячейка выгружена: %s, акторов %d, счётчик «%s»"), bOff ? TEXT("да") : TEXT("нет"), Markers(), *State.Values.FindRef(TEXT("Counter"))));
     }, [](float) { return true; });
     Then([this] { City->PlaceOnFoot(Me(), City->GetPlaces()[0] - FVector2D(3.5, 0), -89); },
-        [this, Registry](float T) { return (!City->IsHolding() && Registry()->IsCellLoaded(TestCell) && T > 0.5f) || T > 60; });
+        [this, Registry](float T) { return (!City->IsHolding() && Registry()->IsCellLoaded(TestCell) && T > 0.5f) || Late(T); });
     Then([this, Registry, Markers, Marker, Yes]
     {
         AObolonCellMarker* M = Marker();
@@ -618,7 +626,7 @@ void AObolonProbe::RunInto(const TCHAR* Name, uint16 Mask, int32 Total, float Se
                 Mark = P;
                 break;
             }
-        }, [this](float T) { return !City->IsHolding() || T > 60; });
+        }, [this](float T) { return !City->IsHolding() || Late(T); });
         Then([this]
         {
             Key(EKeys::W, true);
@@ -655,7 +663,7 @@ void AObolonProbe::AddCityChecks()
     auto Speed = [this] { return float(PC->GetPawn()->GetVelocity().Size2D()); };
     auto Where = [this] { return FVector2D(PC->GetPawn()->GetActorLocation()) / 100; };
     auto Feet = [this] { return float(Me()->GetActorLocation().Z - Me()->GetCapsuleComponent()->GetScaledCapsuleHalfHeight()); };
-    auto Settled = [this](float T) { return (!City->IsHolding() && T > 0.3f) || T > 60; };
+    auto Settled = [this](float T) { return (!City->IsHolding() && T > 0.3f) || Late(T); };
     auto InCar = [this] { return PC->GetPawn() == City->GetCar(); };
 
     Then([] {}, Settled);

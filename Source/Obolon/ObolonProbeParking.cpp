@@ -32,7 +32,7 @@ void AObolonProbe::AddStandTrip(EObolonMountKind Kind, FName Id)
     };
     const double Front = bHorse ? 560 : -300, Side = bHorse ? 640 : -330;
 
-    Then([Beside, Side] { Beside(Side); }, [this](float T) { return (!City->IsHolding() && T > 2) || T > 60; });
+    Then([Beside, Side] { Beside(Side); }, [this](float T) { return (!City->IsHolding() && T > 2) || Late(T); });
     Then([this, Id, Mount, Front, bHorse]
     {
         FTransform At;
@@ -61,14 +61,17 @@ void AObolonProbe::AddStandTrip(EObolonMountKind Kind, FName Id)
         for (int32 I = 0; I < FMath::Min(9, City->GetPlaces().Num()); ++I)
             if (FVector2D::Distance(City->GetPlaces()[I] * 100, FVector2D(At.GetLocation())) > FVector2D::Distance(City->GetPlaces()[Far] * 100, FVector2D(At.GetLocation()))) Far = I;
         City->PlaceOnFoot(Me(), City->GetPlaces()[Far], 1);
-    }, [this](float T) { return (!City->IsHolding() && !Reg(this)->IsCellLoaded(TestCell) && T > .5f) || T > 60; });
+    }, [this](float T) { return (!City->IsHolding() && !Reg(this)->IsCellLoaded(TestCell) && T > .5f) || Late(T); });
     Then([this, Id, Mount, N, Beside, Side]
     {
         const FName Who = UObolonMountSubsystem::Get(this)->FindAt(Id, Tries);
         Check(N + TEXT("район выгружен, место помнит, кто на нём"), !Reg(this)->GetCellObjectActor(Mount) && !Reg(this)->GetCellObjectActor(Id) && Who == Mount, Who.ToString());
         Beside(Side);
-    }, [this](float T) { return (!City->IsHolding() && Reg(this)->IsCellLoaded(TestCell) && T > 3) || T > 60; });
-    Then([this, InPlace, N] { FString Say; const bool bOk = InPlace(Say); Check(N + TEXT("вернулся: стоит как оставлен, один"), bOk, Say); }, Now);
+    }, [this](float T) { return (!City->IsHolding() && Reg(this)->IsCellLoaded(TestCell) && T > 3) || Late(T); });
+    // Ячейка уже загружена, но транспорт и верёвка появляются за следующие кадры, на занятой машине — позже. Ждём недолго: что не появилось совсем, то ошибка.
+    auto Settle = [this, InPlace] { Then([] {}, [this, InPlace](float T) { FString Say; Low = T; return InPlace(Say) || T > 15; }); };
+    Settle();
+    Then([this, InPlace, N] { FString Say; const bool bOk = InPlace(Say); Check(N + TEXT("вернулся: стоит как оставлен, один"), bOk, Say + FString::Printf(TEXT(", ждали %.1f с"), Low)); }, Now);
 
     FString Slot;
     if (FParse::Value(FCommandLine::Get(), TEXT("ObolonSlot="), Slot)) // сохранение игрока не трогаем
@@ -79,8 +82,9 @@ void AObolonProbe::AddStandTrip(EObolonMountKind Kind, FName Id)
             bAir = Player && Player->SaveGame();
             if (UObolonMountSeat* M = Seat(this, Mount)) { M->Untie(false); M->MoveTo(City->GetPlaces()[1], 0); } // увели в другой конец района
             bAir = bAir && Player->LoadGame();
-        }, [this](float T) { return (!City->IsHolding() && T > 3) || T > 60; });
-        Then([this, InPlace, N] { FString Say; const bool bOk = InPlace(Say); Check(N + TEXT("сохранение и загрузка: снова на месте, без двойника"), bAir && bOk, Say); }, Now);
+        }, [this](float T) { return (!City->IsHolding() && T > 3) || Late(T); });
+        Settle();
+        Then([this, InPlace, N] { FString Say; const bool bOk = InPlace(Say); Check(N + TEXT("сохранение и загрузка: снова на месте, без двойника"), bAir && bOk, Say + FString::Printf(TEXT(", ждали %.1f с"), Low)); }, Now);
     }
     Then([this, Mount] { bAir = Me()->Mount->Restore(Reg(this)->GetCellObjectActor(Mount)); }, After(.6f));
     Then([this, Mount]
@@ -129,7 +133,8 @@ void AObolonProbe::AddStandTour(EObolonMountKind Kind)
         const int32 I = int32(Mark.X);
         if (I >= 0)
         {
-            if (City->IsHolding() && T - Mark.Y < 40) return false;
+            // Пока город грузится, время этой стойки не идёт: иначе лошади не остаётся времени дойти.
+            if (City->IsHolding() && (HeldReal <= 0 || FPlatformTime::Seconds() - HeldReal < 60)) { Mark.Y = T; return false; }
             const float Since = T - float(Mark.Y);
             const FName Id = Tour[I];
             AObolonMountStand* S = Stand(this, Id);
@@ -180,7 +185,7 @@ void AObolonProbe::AddStandTour(EObolonMountKind Kind)
                 const UObolonMountSeat* M = Seat(this, Mount);
                 if (M && M->IsLed() && Since < 16) return false;
                 const FVector2D D = Off(S, M, M ? M->GetStandSlot() : 0);
-                if (!M || !M->IsTied() || D.X > 8) { bAir = false; Report.Add(FString::Printf(TEXT("      %s: не дошёл до места %.0f см"), *Id.ToString(), D.X)); }
+                if (!M || !M->IsTied() || D.X > 8) { bAir = false; Report.Add(FString::Printf(TEXT("      %s: не дошёл до места %.0f см, привязан: %s, ведут: %s, через %.1f с"), *Id.ToString(), D.X, YesNo(M && M->IsTied()), YesNo(M && M->IsLed()), Since)); }
                 Tries = 3;
                 return false;
             }
@@ -305,13 +310,13 @@ void AObolonProbe::AddParkingChecks()
     {
         TestCell = UObolonWorldRegistrySubsystem::CellAt(Track(Battery, 0));
         City->PlaceOnFoot(Me(), City->GetPlaces()[8], 1);
-    }, [this](float T) { return (!City->IsHolding() && !Reg(this)->IsCellLoaded(TestCell) && !Reg(this)->GetCellObjectActor(One) && T > .5f) || T > 60; });
+    }, [this](float T) { return (!City->IsHolding() && !Reg(this)->IsCellLoaded(TestCell) && !Reg(this)->GetCellObjectActor(One) && T > .5f) || Late(T); });
     Then([this]
     {
         const auto* Mounts = UObolonMountSubsystem::Get(this);
         Check(TEXT("Ячейки выгружены: места помнят свои самокаты"), Mounts->FindAt(Dock, Count) == One && Mounts->FindAt(Dock, 1 - Count) == Two && !Reg(this)->GetCellObjectActor(One), FString::Printf(TEXT("%s, %s"), *Mounts->FindAt(Dock, Count).ToString(), *Mounts->FindAt(Dock, 1 - Count).ToString()));
         City->PlaceOnFoot(Me(), City->GetPlaces()[0] - FVector2D(3.5, 0), -89);
-    }, [this](float T) { return (!City->IsHolding() && Reg(this)->IsCellLoaded(TestCell) && T > 3) || T > 60; });
+    }, [this](float T) { return (!City->IsHolding() && Reg(this)->IsCellLoaded(TestCell) && T > 3) || Late(T); });
     Then([this, Scooter]
     {
         const auto* S = Stand(this, Dock);

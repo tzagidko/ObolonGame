@@ -15,7 +15,7 @@ void AObolonProbe::AddTerrainChecks()
     FString Slot;
     if (!FParse::Value(FCommandLine::Get(), TEXT("ObolonSlot="), Slot)) return; // сохранение игрока не трогаем
     auto Now = [](float) { return true; };
-    auto Settled = [this](float T) { return (!City->IsHolding() && T > 2.5f) || T > 60; };
+    auto Settled = [this](float T) { return (!City->IsHolding() && T > 2.5f) || Late(T); };
     // Настоящие сохранения этапа 3 (Tools/Terrain/OldSaves): улица, комната на первом этаже, квартира выше, подземный переход.
     // «Крыша» собрана из комнаты: точка у выхода на крышу Obolon Residences.
     struct FCase { const TCHAR* File; const TCHAR* Name; bool bRoom; };
