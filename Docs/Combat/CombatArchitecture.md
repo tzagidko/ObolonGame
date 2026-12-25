@@ -55,3 +55,13 @@
 | Зоны попадания | `UObolonHitZones`, по умолчанию под `SK_Rider` |
 | Настройки меню | `Config/DefaultGame.ini`, раздел `/Script/Obolon.ObolonWeaponWheelComponent` |
 | Проверки | `ObolonProbeCombat.cpp`, `ObolonProbeStealth.cpp`, [Docs/Tests](../Tests/CombatTests.md) |
+
+## Почему эффекты сделаны без Niagara
+
+Искры, осколки, гильзы, дым и огонь рисует `AObolonFx` через инстансы мешей (`Mesh`, `Shells`, `Balls`), а не через Niagara:
+
+- стиль игры — контур и плоский цвет. Объёмные куски `SM_Puff` получают тот же контур, что и весь мир, а полупрозрачные спрайты его не получают;
+- один актор держит все частицы, цвет передаётся через custom data, поэтому новых материалов на каждый эффект не нужно;
+- материалы собирает скрипт [Tools/Weapons/UE_Arsenal.py](../../Tools/Weapons/UE_Arsenal.py): `M_Bits` (осколки и искры), `M_Smoke` (дым и огонь), `M_Flash` (вспышка у ствола, модель `SM_Flash`).
+
+Следы попаданий исчезают через 26–30 секунд, одновременно их не больше 120. Постоянных следов на дороге нет.
