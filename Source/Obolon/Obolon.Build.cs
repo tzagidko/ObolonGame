@@ -11,6 +11,7 @@ public class Obolon : ModuleRules
         PrivateDependencyModuleNames.Add("Json"); // Content/District/District.json: district probe and minimap
         PrivateDependencyModuleNames.Add("RenderCore"); // GWhiteTexture for the minimap triangles
         PrivateDependencyModuleNames.AddRange(new string[] {"Chaos", "PhysicsCore"}); // collision triangles of a cell in the map check (ObolonProbeStation.cpp)
+        PrivateDependencyModuleNames.Add("ImageWrapper"); // JPEG frames of Tools/WalkFilm.bat (ObolonWalkFilm.cpp)
         PrivateDependencyModuleNames.Add("RHI"); // GPU frame time for Tools/Shots.ps1 (ObolonShots.cpp)
     }
 }

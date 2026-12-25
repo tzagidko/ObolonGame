@@ -69,6 +69,10 @@ private:
     /** Все стойки города по очереди: стоят на земле, к целым местам можно подвести. */
     void AddStandTour(EObolonMountKind Kind);
     void AddWalkCheck(const FString& Name);
+    /** Падения с лошади глазами игрока: где на самом деле камера каждый кадр, от падения до первых шагов. */
+    void AddFallCamera();
+    /** Настоящая камера там же, где при обычной ходьбе на открытом месте: дистанция, высота, направление. */
+    bool FootView(FString& Note) const;
     bool OnFeet() const;
     /** Точка проверочной трассы в небе: метры вдоль, поперёк, вверх. */
     FVector Track(double X, double Y, double Z = 0) const;

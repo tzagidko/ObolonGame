@@ -25,8 +25,9 @@ struct FObolonMap;
 /**
  * Игрок. Вид от третьего лица: тело — та же модель, что в седле (SK_Rider), камера — UObolonWalkArm.
  *
- * Углы разделены. Курс тела — ControlRotation.Yaw, его, как обычно, применяет ACharacter. Камера смотрит туда же плюс Look.Offset:
- * стоя мышь меняет только его, в движении он плавно уходит к нулю, с прицелом и огнём переходит в курс тела.
+ * Углы разделены. Курс тела — ControlRotation.Yaw, его, как обычно, применяет ACharacter. Камера смотрит туда же плюс Look.Offset.
+ * Мышь меняет только Offset. Стоя он остаётся; в движении, с прицелом и огнём переходит в курс тела: герой доворачивается к взгляду,
+ * а взгляд в мире на месте. Идёт герой с первого кадра туда, куда смотрит камера, а не туда, куда повёрнуто тело.
  * Взгляд целиком — GetViewRotation(), GetControlRotation() — только тело.
  *
  * Столкновения и движение — капсула и CharacterMovement. Тело ничего не блокирует и ставится в конце кадра.
@@ -62,9 +63,12 @@ public:
     /** Меньше этого запаса бег не начать. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon|Move") float SprintMinStamina = 20;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon|Move") float LookSensitivity = 1;
-    /** Отклонение стика меньше этого — не движение: камера за спину не возвращается. */
+    /** Отклонение стика меньше этого — не движение: герой к взгляду не доворачивается. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon|Move", meta=(ClampMin=0, ClampMax=0.9)) float MoveDeadZone = .2f;
-    /** Доворот тела к взгляду с прицелом и огнём: резкость, 1/с, и предел, градусов в секунду. */
+    /** Доворот тела к взгляду в движении: резкость, 1/с, и предел, градусов в секунду. Разгоняется и тормозит плавно, кругом — около 0,7 с. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon|Move", meta=(ClampMin=1)) float MoveTurnRate = 11;
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon|Move", meta=(ClampMin=30)) float MoveTurnSpeed = 540;
+    /** То же с прицелом и огнём. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon|Move") float AimTurnRate = 14;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon|Move") float AimTurnSpeed = 900;
     /** Выстрел ждёт, пока тело не довернётся к цели ближе этого угла: сквозь себя герой не стреляет. */
@@ -105,8 +109,11 @@ public:
     FVector GetAimPoint() const;
     /** Поворачивает тело и камеру так, чтобы центр экрана пришёлся на точку. */
     void LookAt(const FVector& Point);
-    /** Камера за спину, ноги под тело, без переходов: возрождение, телепорт, сход с транспорта, выход из машины. */
-    void ResetView();
+    /** Камера за спину, ноги под тело, без переходов: возрождение, телепорт, сход с транспорта, выход из машины. bKeepCamera — только ноги: камера уже на месте. */
+    void ResetView(bool bKeepCamera = false);
+    /** Камера смотрит на героя с этой стороны, его курс не меняется. ViewBack потом обводит её за спину: встаёт после падения. */
+    void ViewFrom(float Yaw);
+    void ViewBack(float Dt);
     /** Стоит или присел, без прицела и огня: мышь обходит героя и тело не поворачивает. */
     bool IsFreeLook() const;
     /** Камера минус тело, градусы. */
@@ -202,6 +209,8 @@ private:
     /** Огонь нажат, пока герой стоял боком: выстрелит, когда довернётся. bFireHeld — кнопку ещё держат. */
     bool bFirePending = false, bFireHeld = false;
     bool bGunShown = true, bSamePose = false;
+    /** Тело доворачивается к взгляду: идёт или целится. */
+    bool bTurning = false;
     FObolonLook Look;
     FObolonWalk Walk;
     FObolonRiderPose WalkPose;

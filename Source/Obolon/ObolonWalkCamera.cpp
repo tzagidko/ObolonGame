@@ -3,6 +3,7 @@
 #include "ObolonMountComponent.h"
 #include "ObolonWeapon.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/PrimitiveComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
 
@@ -25,7 +26,7 @@ UObolonWalkArm::UObolonWalkArm()
 FVector UObolonWalkArm::GetPivot(const FRotator& Look) const
 {
     const AActor* P = GetOwner();
-    const FVector Middle = P ? P->GetActorLocation() : GetComponentLocation();
+    const FVector Middle = P ? P->GetActorLocation() + Drift : GetComponentLocation();
     return Middle + FVector(0, 0, Up) + FRotator(0, Look.Yaw, 0).RotateVector(FVector(0, Aside, 0));
 }
 
@@ -37,23 +38,31 @@ FCollisionQueryParams UObolonWalkArm::Query() const
     return Q;
 }
 
-float UObolonWalkArm::Reach(const FVector& From, const FVector& To, ECollisionChannel Channel) const
+float UObolonWalkArm::Reach(const FVector& From, const FVector& To, ECollisionChannel Channel, FCollisionQueryParams& Q, bool bBeasts) const
 {
     const float Long = FVector::Dist(From, To);
     if (Long < 1) return Long;
-    FHitResult Hit;
-    const FCollisionQueryParams Q = Query();
-    return GetWorld()->SweepSingleByChannel(Hit, From, To, FQuat::Identity, Channel, FCollisionShape::MakeSphere(ProbeSize), Q) ? Long * Hit.Time : Long;
+    for (int32 Try = 0; Try < 8; ++Try)
+    {
+        FHitResult Hit;
+        if (!GetWorld()->SweepSingleByChannel(Hit, From, To, FQuat::Identity, Channel, FCollisionShape::MakeSphere(ProbeSize), Q)) return Long;
+        // Сквозь что герой проходит, то и камеру не держит: зоны, предметы на земле, трава. Иначе внутри такой зоны она оказалась бы в голове.
+        const UPrimitiveComponent* Thing = Hit.GetComponent();
+        if (Thing && !Cast<APawn>(Hit.GetActor()) && Thing->GetCollisionResponseToChannel(ECC_Pawn) != ECR_Block) { Q.AddIgnoredComponent(Thing); continue; }
+        if ((bBeasts && !Hit.bStartPenetrating) || !Cast<APawn>(Hit.GetActor())) return Long * Hit.Time;
+        Q.AddIgnoredActor(Hit.GetActor());
+    }
+    return Long;
 }
 
-float UObolonWalkArm::Retreat(const FVector& From, const FRotator& Look, float Want) const
+float UObolonWalkArm::Retreat(const FVector& From, const FRotator& Look, float Want, bool bBeasts) const
 {
+    FCollisionQueryParams Q = Query();
     const FVector Way = -Look.Vector(), Right = FRotator(0, Look.Yaw, 0).RotateVector(FVector(0, 1, 0));
-    const float Walls = Reach(From, From + Way * Want, ProbeChannel);
+    const float Walls = Reach(From, From + Way * Want, ProbeChannel, Q, bBeasts);
     // Двери, мебель и стволы канал камеры не видит: он настроен для машины. Пешком большие из них тоже закрывают кадр.
-    const float Things = Reach(From, From + Way * Walls, ECC_Visibility);
+    const float Things = Reach(From, From + Way * Walls, ECC_Visibility, Q, bBeasts);
     if (Things > Walls - 1) return Walls;
-    const FCollisionQueryParams Q = Query();
     const FVector Eye = From + Way * Walls;
     int32 Closed = 0;
     for (float S : {-.5f, .5f}) Closed += GetWorld()->LineTraceTestByChannel(From + Right * (S * ThinObstacle * .5f), Eye + Right * (S * ThinObstacle), ECC_Visibility, Q);
@@ -74,13 +83,35 @@ void UObolonWalkArm::TickComponent(float Dt, ELevelTick Type, FActorComponentTic
     if (!P || !GetWorld()->IsGameWorld()) { Super::TickComponent(Dt, Type, Fn); return; }
     // Кадр показывает камера транспорта. Эта замирает там, где была, поэтому переход к той начинается без скачка.
     if (!P->Mount->UsesFootCamera()) { bSnap = true; return; }
+    Update(Dt);
+    Super::TickComponent(Dt, Type, Fn);
+}
 
-    const FVector At = P->GetActorLocation();
+void UObolonWalkArm::Place()
+{
+    if (!Cast<AObolonCharacter>(GetOwner()) || !GetWorld() || !GetWorld()->IsGameWorld()) return;
+    bSnap = true;
+    Update(0);
+    UpdateDesiredArmLocation(false, false, false, 0); // камера на конце штанги — тоже сейчас
+}
+
+void UObolonWalkArm::Update(float Dt)
+{
+    const AObolonCharacter* P = CastChecked<AObolonCharacter>(GetOwner());
+    const FVector Is = P->GetActorLocation();
+    const bool bFar = !bSlide && FVector::DistSquared(Is, LastAt) > FMath::Square(FMath::Max(150., P->GetVelocity().Size() * Dt * 2 + 60));
+    if (bSnap || bFar) Drift = FVector::ZeroVector;
+    else if (bSlide) Drift += LastAt - Is;
+    else Drift *= FMath::Exp(-4.5f * Dt);
+    bSlide = false;
+    FCollisionQueryParams Q = Query();
+    if (const double Long_ = Drift.Size(); Long_ > .5) Drift *= Reach(Is, Is + Drift, ECC_Visibility, Q) / Long_; // не сквозь стену
+    const FVector At = Is + Drift;
     const UCapsuleComponent* Capsule = P->GetCapsuleComponent();
     const float Half = Capsule->GetScaledCapsuleHalfHeight(), Radius = Capsule->GetScaledCapsuleRadius(), Feet = float(At.Z) - Half;
-    const bool bNow = bSnap || FVector::DistSquared(At, LastAt) > FMath::Square(FMath::Max(150., P->GetVelocity().Size() * Dt * 2 + 60));
+    const bool bNow = bSnap || bFar;
     bSnap = false;
-    LastAt = At;
+    LastAt = Is;
 
     // Ступени и присед сдвигают капсулу за один кадр, камера догоняет плавно. От ступней, поэтому присед высоту опоры не дёргает.
     Level = bNow ? Feet : FMath::Clamp(Glide(Level, Feet, Dt, P->GetCharacterMovement()->IsFalling() ? 26 : StepSpeed), Feet - 40, Feet + 40);
@@ -96,23 +127,41 @@ void UObolonWalkArm::TickComponent(float Dt, ELevelTick Type, FActorComponentTic
     // на одной высоте, а не там, где опора сейчас, поэтому камера не прыгает вверх и вниз.
     const float Shoulder = FMath::Lerp(AimHeight, AimCrouchHeight, Low);
     float Tight = 0;
-    if (Aim > .01f && Wide > 1) { const FVector Side(At.X, At.Y, Level + Shoulder); Tight = 1 - Reach(Side, Side + Right * Wide, ECC_Visibility) / Wide; }
+    if (Aim > .01f && Wide > 1) { const FVector Side(At.X, At.Y, Level + Shoulder); Tight = 1 - Reach(Side, Side + Right * Wide, ECC_Visibility, Q) / Wide; }
     Shut = bNow ? Tight : Glide(Shut, Tight, Dt, RecoverSpeed);
     // Вверх: начало всегда внутри капсулы, там свободно.
     const float High = FMath::Lerp(FMath::Lerp(Height, CrouchHeight, Low), Shoulder, Aim * (1 - Shut)) + P->GetCameraShift().Z;
-    const float Top = Level + High, Base = FMath::Min(float(At.Z) + Half - Radius, Top);
+    // Лошадь за спиной. Стена приближает камеру, а существо — нет: иначе оно прижало бы её к затылку, и герой пропал бы из кадра.
+    // Камера поднимается над ним. Если и сверху не обойти (взгляд снизу вверх, низкий потолок), приближается, как у стены.
+    const float Long = FMath::Lerp(Distance, AimDistance, Aim);
+    const FVector Plain(At.X, At.Y, Level + High);
+    float WantOver = 0;
+    bool bHemmed = false;
+    if (Aim < .5f && Retreat(Plain, Look, Long, true) < Retreat(Plain, Look, Long, false) - 5)
+    {
+        bHemmed = true;
+        for (float Lift : {30.f, 55.f, 80.f, 105.f})
+        {
+            const FVector Raised = Plain + FVector(0, 0, Lift);
+            FCollisionQueryParams Up_ = Query();
+            if (Reach(Plain, Raised, ECC_Visibility, Up_) < Lift - 1 || Retreat(Raised, Look, Long, true) < Retreat(Raised, Look, Long, false) - 5) continue;
+            WantOver = Lift;
+            bHemmed = false;
+            break;
+        }
+    }
+    Over = bNow ? WantOver : Glide(Over, WantOver, Dt, 7);
+    const float Top = Level + High + Over, Base = FMath::Min(float(At.Z) + Half - Radius, Top);
     const FVector Start(At.X, At.Y, Base);
-    const float Rise = Ease(UpCut, Top - Base, Reach(Start, FVector(At.X, At.Y, Top), ECC_Visibility), Dt, bNow);
+    const float Rise = Ease(UpCut, Top - Base, Reach(Start, FVector(At.X, At.Y, Top), ECC_Visibility, Q), Dt, bNow);
     Up = Base + Rise - float(At.Z);
 
     const FVector Crown(At.X, At.Y, Base + Rise);
-    Aside = Ease(SideCut, Wide, Reach(Crown, Crown + Right * Wide, ECC_Visibility), Dt, bNow) * FMath::Sign(SideWant);
+    Aside = Ease(SideCut, Wide, Reach(Crown, Crown + Right * Wide, ECC_Visibility, Q), Dt, bNow) * FMath::Sign(SideWant);
 
     const FVector Pivot = GetPivot(Look);
-    const float Long = FMath::Lerp(Distance, AimDistance, Aim);
-    Back = Ease(BackCut, Long, Retreat(Pivot, Look, Long), Dt, bNow);
+    Back = Ease(BackCut, Long, Retreat(Pivot, Look, Long, bHemmed || Aim >= .5f), Dt, bNow);
 
     TargetArmLength = Back;
     SetWorldLocationAndRotation(Pivot, Look);
-    Super::TickComponent(Dt, Type, Fn);
 }

@@ -6,6 +6,7 @@
 #include "ObolonMount.h"
 #include "ObolonRider.h"
 #include "ObolonStats.h"
+#include "ObolonWalkCamera.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
 #include "Camera/PlayerCameraManager.h"
@@ -141,9 +142,9 @@ void UObolonMountComponent::SetDriving(bool bOn)
     Sub->AddMappingContext(Keys, 0);
 }
 
-void UObolonMountComponent::Look(AActor* At, float Blend)
+void UObolonMountComponent::Look(AActor* At, float Blend, bool bLock)
 {
-    if (APlayerController* PC = Player()) PC->SetViewTargetWithBlend(At, Blend, VTBlend_EaseInOut, 2);
+    if (APlayerController* PC = Player()) PC->SetViewTargetWithBlend(At, Blend, VTBlend_EaseInOut, 2, bLock);
 }
 
 // Камера поворачивает вместе с транспортом, мышь добавляет своё, а на ходу взгляд сам возвращается вперёд.
@@ -376,7 +377,7 @@ bool UObolonMountComponent::TryDismount()
     return true;
 }
 
-void UObolonMountComponent::Release()
+void UObolonMountComponent::Release(float Blend)
 {
     AObolonCharacter* P = Who();
     SetDriving(false);
@@ -384,23 +385,29 @@ void UObolonMountComponent::Release()
     P->DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
     const UObolonRiderFigure* Was = nullptr;
     if (const IObolonMountable* M = Face()) if (UObolonMountSeat* Seat = M->GetSeat()) { Was = Seat->GetFigure(); Seat->Release(P); }
-    if (bLooking) Look(P, 0);
+    const bool bWasLooking = bLooking;
     bLooking = false;
     P->SetActorRotation(FRotator(0, P->GetControlRotation().Yaw, 0));
     P->bUseControllerRotationYaw = bHadYaw;
     Hide(false, Was);
     P->SetActorEnableCollision(bHadCollision);
+    if (bWasLooking)
+    {
+        // Всю поездку пешая камера стояла там, где игрок садился: сначала на место, потом в кадр. Ride ещё здесь, транспорт ей не мешает.
+        P->CameraArm->Place();
+        Look(P, Blend, true);
+    }
     Ride = nullptr;
 }
 
-void UObolonMountComponent::StandAt(const FVector& Centre)
+void UObolonMountComponent::StandAt(const FVector& Centre, bool bKeepCamera)
 {
     AObolonCharacter* P = Who();
     P->SetActorLocation(Centre, false, nullptr, ETeleportType::TeleportPhysics);
     P->GetCharacterMovement()->StopMovementImmediately();
     P->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
     P->SetActorRotation(FRotator(0, P->GetControlRotation().Yaw, 0)); // камера — за спиной
-    P->ResetView();
+    P->ResetView(bKeepCamera);
     P->SetFootControls(true);
     SetState(EObolonMountState::OnFoot);
 }
@@ -436,24 +443,25 @@ void UObolonMountComponent::Fall(const FVector& Velocity, bool bWatch)
     const bool bLimpable = bWatch && Player() && Carrier && !Old->IsActorBeingDestroyed() && Carrier->GetSeat()->GetFigure() && Carrier->GetSeat()->GetFigure()->IsSkinned();
     const FVector Safe = Old ? Old->GetActorLocation() + FVector(0, 0, 40) : At;
     const bool bHere = bLimpable || IsFree(At, Old), bFound = bHere || FindDismountSpot(At); // пока транспорт ещё числится за нами
-    bRisen = false;
-    Release();
+    bRisen = bFaced = false;
+    const bool bWatched = bHere && bWatch && Player() && Old && !Old->IsActorBeingDestroyed();
+    Release(bWatched ? .35f : 0); // дальше кадр ведёт пешая камера: летит за телом и обходит то, что его закрыло
     if (bHere)
     {
         if (Old && !Old->IsActorBeingDestroyed()) { Dropped = Old; P->MoveIgnoreActorAdd(Old); }
         P->GetCharacterMovement()->SetMovementMode(MOVE_Falling);
         P->GetCharacterMovement()->Velocity = Velocity;
         Down = 0;
-        FallYaw = Velocity.SizeSquared2D() > 1 ? float(Velocity.Rotation().Yaw) : float(P->GetControlRotation().Yaw);
+        FallYaw = StandYaw = Velocity.SizeSquared2D() > 1 ? float(Velocity.Rotation().Yaw) : float(P->GetControlRotation().Yaw);
         SetState(EObolonMountState::Falling);
         Play(Setup.FallMontage);
-        if (!bWatch || !Dropped.IsValid() || !Player()) return;
+        if (!bWatched) return;
         Watched = Old;
         bWatching = true;
+        ScoutAt = ScoutSpeed = 0;
+        Scout = float(P->GetControlRotation().Yaw);
         Hide(true);
         if (const IObolonMountable* M = Cast<IObolonMountable>(Old)) M->GetSeat()->ShowFigure(this);
-        if (UObolonMountArm* Arm = Old->FindComponentByClass<UObolonMountArm>()) Arm->Follow(P);
-        Look(Old, 0);
         if (UObolonRiderFigure* Man = bLimpable ? Fallen() : nullptr)
         {
             // Летит кувырком через голову; дальше решают стены, земля и сама лошадь.
@@ -492,8 +500,13 @@ void UObolonMountComponent::RiseUp()
         for (int32 I = 0; I < (Ring ? 12 : 1) && !bFound; ++I)
             bFound = CheckSpot(Lies - FVector(0, 0, 10), Lies + FRotator(0, I * 30, 0).Vector() * (Ring * 22), Centre);
     if (!bFound) FindDismountSpot(Centre);
+    P->CameraArm->Slide();
     P->SetActorLocation(Centre, false, nullptr, ETeleportType::TeleportPhysics);
     P->SetActorEnableCollision(bHadCollision);
+    // Камера потом зайдёт за спину. Если там лошадь или стена, встаёт вполоборота: ближайшая сторона, откуда его видно.
+    StandYaw = FallYaw;
+    for (int32 I = 0; I <= 12; ++I)
+        if (const float Try = FallYaw + (I % 2 ? 30.f : -30.f) * ((I + 1) / 2); SeesFrom(Try, -9)) { StandYaw = Try; break; }
     Man->EndFall(.75f);
     bLimp = false;
     bRisen = true;
@@ -515,7 +528,9 @@ FObolonRiderPose UObolonMountComponent::Tumble() const
     {
         // Физика закончилась: переходит из того положения, в котором лежит, и встаёт.
         const float Rise = FMath::SmoothStep(.25f, WatchedRecoverTime - .15f, Down);
-        return ObolonRider::Tumble(Middle, Ground, FallYaw, Clock, (bProne ? 1.f : -1.f) * (1 - Rise), 1, Rise, 0);
+        // Поворачивается ещё на четвереньках, пока ступни не встали.
+        const float Yaw = FallYaw + FMath::FindDeltaAngleDegrees(FallYaw, StandYaw) * FMath::SmoothStep(0.f, .5f, Rise);
+        return ObolonRider::Tumble(Middle, Ground, Yaw, Clock, (bProne ? 1.f : -1.f) * (1 - Rise), 1, Rise, 0);
     }
     // Летит головой вперёд, падает плашмя, лежит, встаёт за последнюю секунду.
     const float Dive = FMath::SmoothStep(0.f, .4f, Clock), Drop = FMath::SmoothStep(0.f, .16f, Down), Up = FMath::SmoothStep(WatchedRecoverTime - 1.05f, WatchedRecoverTime - .1f, Down);
@@ -536,24 +551,63 @@ bool UObolonMountComponent::GetFigurePose(FObolonRiderPose& P) const
     return true;
 }
 
-void UObolonMountComponent::Watch(float Dt)
+void UObolonMountComponent::FaceUp()
 {
-    const AObolonCharacter* P = Who();
-    const IObolonMountable* M = Cast<IObolonMountable>(Watched.Get());
-    if (!M) return;
-    const FVector Middle = P->GetActorLocation();
-    // Камера поворачивается за упавшим, но не вертится, когда он рядом.
+    if (bFaced) return;
+    bFaced = true;
+    AObolonCharacter* P = Who();
     APlayerController* PC = Player();
-    const USceneComponent* Arm = Watched->FindComponentByClass<UObolonMountArm>();
-    if (!PC || !Arm) return;
-    const FVector To = Middle - Arm->GetComponentLocation();
-    FRotator Want = To.Size2D() > 130 ? To.Rotation() : PC->GetControlRotation();
-    Want.Pitch = FMath::Clamp(FRotator::NormalizeAxis(Want.Pitch), -32., -12.);
-    Want.Roll = 0;
-    PC->SetControlRotation(FMath::RInterpTo(PC->GetControlRotation(), Want, Dt, 2.5f));
+    if (!PC) return;
+    const FRotator View = P->GetViewRotation();
+    PC->SetControlRotation(FRotator(View.Pitch, StandYaw, 0));
+    P->SetActorRotation(FRotator(0, StandYaw, 0));
+    P->ViewFrom(float(View.Yaw));
 }
 
-void UObolonMountComponent::StopWatch(float Blend)
+bool UObolonMountComponent::SeesFrom(float Yaw, float Pitch) const
+{
+    const AObolonCharacter* P = Who();
+    const FRotator View(Pitch, Yaw, 0);
+    const FVector Pivot = P->CameraArm->GetPivot(View), Eye = Pivot - View.Vector() * P->CameraArm->Distance, Body_ = P->GetActorLocation() + FVector(0, 0, 5);
+    const FCollisionQueryParams Q(TEXT("ObolonFallView"), false, P);
+    return !GetWorld()->LineTraceTestByChannel(Eye, Body_, ECC_Visibility, Q) && !GetWorld()->SweepTestByChannel(Pivot, Eye, FQuat::Identity, ECC_Visibility, FCollisionShape::MakeSphere(25), Q);
+}
+
+// Лошадь или стена закрыли упавшего — камера обходит его туда, откуда видно. Встал — заходит за спину.
+void UObolonMountComponent::Watch(float Dt)
+{
+    AObolonCharacter* P = Who();
+    APlayerController* PC = Player();
+    if (!PC) return;
+    if (bFaced)
+    {
+        FRotator R = PC->GetControlRotation();
+        R.Pitch = FMath::FInterpTo(float(FRotator::NormalizeAxis(R.Pitch)), -9.f, Dt, 3.f); // как при обычной ходьбе: чуть сверху
+        PC->SetControlRotation(R);
+        if (Down > .3f) P->ViewBack(Dt);
+        return;
+    }
+    FRotator R = PC->GetControlRotation();
+    if ((ScoutAt -= Dt) <= 0)
+    {
+        ScoutAt = .1f;
+        if (!SeesFrom(Scout, -19))
+            for (int32 I = 1; I <= 12; ++I)
+            {
+                // По очереди вправо и влево от нынешнего взгляда, всё дальше.
+                const float Try = float(R.Yaw) + (I % 2 ? 30.f : -30.f) * ((I + 1) / 2);
+                if (SeesFrom(Try, -19)) { Scout = Try; break; }
+            }
+    }
+    const float Left = FMath::FindDeltaAngleDegrees(float(R.Yaw), Scout);
+    ScoutSpeed = FMath::FInterpTo(ScoutSpeed, FMath::Clamp(Left * 5, -230.f, 230.f), Dt, 9);
+    R.Yaw += ScoutSpeed * Dt;
+    R.Pitch = FMath::FInterpTo(float(FRotator::NormalizeAxis(R.Pitch)), -19.f, Dt, 3.f);
+    R.Roll = 0;
+    PC->SetControlRotation(R);
+}
+
+void UObolonMountComponent::StopWatch()
 {
     if (!bWatching) return;
     const UObolonRiderFigure* Was = Fallen();
@@ -562,23 +616,20 @@ void UObolonMountComponent::StopWatch(float Blend)
     if (Watched.IsValid())
     {
         if (const IObolonMountable* M = Cast<IObolonMountable>(Watched.Get())) M->GetSeat()->ShowFigure(nullptr);
-        if (UObolonMountArm* Arm = Watched->FindComponentByClass<UObolonMountArm>()) Arm->Follow(nullptr);
     }
     Watched = nullptr;
     Hide(false, Was);
-    if (APlayerController* PC = Player()) PC->SetControlRotation(FRotator(-4, FallYaw, 0));
-    Look(Who(), Blend);
 }
 
 void UObolonMountComponent::Land()
 {
-    StopWatch(GetWorld()->bIsTearingDown ? 0.f : .45f);
+    StopWatch();
     AObolonCharacter* P = Who();
     FVector At = P->GetActorLocation();
-    if (!GetWorld()->bIsTearingDown && !IsFree(At, nullptr)) FindDismountSpot(At); // приземлился в сам транспорт
+    if (!GetWorld()->bIsTearingDown && !IsFree(At, nullptr)) { P->CameraArm->Slide(); FindDismountSpot(At); } // приземлился в сам транспорт
     if (Dropped.IsValid()) P->MoveIgnoreActorRemove(Dropped.Get());
     Dropped = nullptr;
-    StandAt(At);
+    StandAt(At, true); // камера давно пешая: повторная установка только дёрнула бы её
 }
 
 void UObolonMountComponent::OnRideEnded(AActor* Actor, EEndPlayReason::Type Reason)
@@ -640,8 +691,9 @@ void UObolonMountComponent::TickComponent(float Dt, ELevelTick Type, FActorCompo
             if (!Fall_.IsActive() || (Fall_.GetTime() > .8f && Fall_.GetStill() > .25f) || Fall_.GetTime() > 2.6f) RiseUp();
         }
         else if (P->GetCharacterMovement()->IsMovingOnGround() || P->GetCharacterMovement()->MovementMode == MOVE_None) Down += Dt; // лежит
+        if (bWatching && !bLimp && Down > 0) FaceUp(); // тело улеглось, место под ним найдено
         if (bWatching && Watched.IsValid()) Watch(Dt);
-        else StopWatch(0); // транспорт исчез вместе с камерой
+        else StopWatch(); // транспорт исчез вместе с фигурой всадника
         if (Down > (bWatching ? WatchedRecoverTime : RecoverTime) || Clock > 6) Land();
         break;
     }

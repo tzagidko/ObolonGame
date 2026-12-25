@@ -45,6 +45,7 @@ namespace ObolonRider
         float Reload = 0, Raise = 0;          // середина перезарядки; 1 — ещё не достал
         float Kick = 0;                       // откат, см
         FVector Fore = FVector(30, 0, 1);     // за что держится левая рука, от рукояти
+        FVector Sway = FVector::ZeroVector;   // качание от шага: вперёд, вправо, вверх, см
         float Stock = 30;                     // от рукояти до затылка приклада, см
     };
     /** Кладёт в руки оружие: разворачивает грудь, ставит обе кисти. Возвращает место рукояти и поворот оружия в мире. */
@@ -65,7 +66,8 @@ public:
         ClavicleR, UpperArmR, LowerArmR, HandR, ThighR, CalfR, FootR,
         LidTop, LidBottom, LidTopR, LidBottomR,
         Fingers,                                                     // по три сустава: большой, указательный, средний, безымянный, мизинец; левая и правая
-        Count = Fingers + 30
+        Toes = Fingers + 30, ToesR,                                  // пальцы ног, если они в скелете есть
+        Count
     };
     static constexpr int32 Side = ClavicleR - Clavicle;
     static FName NameOf(int32 Bone);

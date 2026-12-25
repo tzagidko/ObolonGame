@@ -3,7 +3,9 @@
 #include "ObolonCharacter.h"
 #include "ObolonDummy.h"
 #include "ObolonFx.h"
+#include "ObolonMount.h"
 #include "ObolonStats.h"
+#include "ObolonWalkCamera.h"
 #include "ObolonWeapon.h"
 #include "ObolonRegionDataAsset.h"
 #include "ObolonWorldRegistrySubsystem.h"
@@ -59,6 +61,8 @@ void AObolonProbe::BeginPlay()
     BlockA = Block();
     BlockB = Block();
     Dummy = GetWorld()->SpawnActor<AObolonDummy>(FVector(-600, 0, PadTop), FRotator::ZeroRotator);
+    // Только камера и ноги: их сравнивают при 30, 60 и 120 кадрах в секунду (Tools/MeasureJump.ps1 -View -Fps 30).
+    if (FParse::Param(FCommandLine::Get(), TEXT("ProbeView"))) { AddViewChecks(); return; }
     AddWeaponChecks();
     AddChecks();
     AddViewChecks();
@@ -357,6 +361,9 @@ void AObolonProbe::AddWeaponChecks()
     Wait(0.7f, [this, Gun, Look]
     {
         Check(TEXT("Подбор с земли"), Gun()->GetSlots().Num() == 2 && Gun()->GetWeapon() == Pickup->Weapon && Pickup->IsHidden(), Gun()->GetWeapon()->DisplayName.ToString());
+        // Герой ещё в зоне подбора: она невидимая и камеру держать не должна.
+        Check(TEXT("Подбор: камера осталась за спиной"), FVector::Dist2D(Me()->GetActorLocation(), Pickup->GetActorLocation()) < 124 && Me()->CameraArm->GetBack() > Me()->CameraArm->Distance - 20 && Me()->GetFigure()->IsShown(),
+            FString::Printf(TEXT("камера в %.0f см, до места подбора %.0f см"), Me()->CameraArm->GetBack(), FVector::Dist2D(Me()->GetActorLocation(), Pickup->GetActorLocation())));
         Place(-7000);
         Dummy->SetActorLocation(FVector(-6850, 0, PadTop));
         Dummy->Stats->Refill();
@@ -454,7 +461,7 @@ void AObolonProbe::Finish()
 {
     SetActorTickEnabled(false);
     Check(TEXT("Все шаги пройдены"), Index == Steps.Num(), FString::Printf(TEXT("%d из %d"), Index, Steps.Num()));
-    if (!City && !District)
+    if (!City && !District && !FParse::Param(FCommandLine::Get(), TEXT("ProbeView")))
     {
     Check(TEXT("Предел пропасти с шага"), WalkGap > 0, FString::Printf(TEXT("%.0f см"), WalkGap));
     Check(TEXT("Предел пропасти с бега"), SprintGap > WalkGap, FString::Printf(TEXT("%.0f см"), SprintGap));

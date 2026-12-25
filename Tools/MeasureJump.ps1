@@ -1,7 +1,8 @@
 ﻿# Проверяет управление и измеряет прыжки без открытия окна. Результат: Saved\MovementProbe.txt
 # С ключом -City проверяет персонажа, машину, самокат, лошадь, коновязи, парковки и рельеф в городе: части идут одновременно. Результат: Saved\CityProbe.txt
 #   Tools\MeasureJump.ps1 -City -Only Horse   только одна часть: City, Scooter, Horse, Hitching, Parking или Terrain
-param([switch]$City, [string[]]$Only = @())
+#   Tools\MeasureJump.ps1 -View -Fps 30      только камера и ноги пешего героя при 30, 60 или 120 кадрах в секунду
+param([switch]$City, [string[]]$Only = @(), [switch]$View, [int]$Fps = 60)
 $parts = 'City', 'Scooter', 'Horse', 'Hitching', 'Parking', 'Terrain'
 $Only = @($Only -split ',' | Where-Object { $_ })   # -File передаёт список одной строкой
 if (-not $Only.Count) { $Only = $parts }
@@ -20,8 +21,9 @@ foreach ($part in $(if ($City) { $Only } else { '' })) {
     $out = Join-Path $root "Saved\$name.txt"
     if (Test-Path -LiteralPath $out) { Remove-Item -LiteralPath $out }
     $list = @("`"$(Join-Path $root 'Obolon.uproject')`"", $map,
-        '-game', '-ObolonProbe', '-nullrhi', '-nosound', '-unattended', '-benchmark', '-fps=60', "-ObolonSlot=Probe$part", "-LOG=$name.log")
+        '-game', '-ObolonProbe', '-nullrhi', '-nosound', '-unattended', '-benchmark', "-fps=$Fps", "-ObolonSlot=Probe$part", "-LOG=$name.log")
     if ($part) { $list += "-ProbePart=$part" }
+    if ($View) { $list += '-ProbeView' }
     $run += @{ Name = $name; Out = $out; P = Start-Process (Join-Path $engine 'Engine\Binaries\Win64\UnrealEditor-Cmd.exe') -PassThru -NoNewWindow -RedirectStandardOutput (Join-Path $env:TEMP "$name.out") -ArgumentList $list }
 }
 foreach ($r in $run) {

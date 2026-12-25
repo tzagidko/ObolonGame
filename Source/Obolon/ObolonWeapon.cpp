@@ -329,7 +329,12 @@ AObolonPickup::AObolonPickup()
     Trigger = CreateDefaultSubobject<USphereComponent>(TEXT("Trigger"));
     SetRootComponent(Trigger);
     Trigger->SetSphereRadius(90);
-    Trigger->SetCollisionProfileName(TEXT("OverlapOnlyPawn"));
+    // Только касание. У профиля OverlapOnlyPawn лучи видимости упираются в зону: внутри неё камера прижалась бы к голове, а выстрел — к пустоте.
+    Trigger->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+    Trigger->SetCollisionObjectType(ECC_WorldDynamic);
+    Trigger->SetCollisionResponseToAllChannels(ECR_Ignore);
+    Trigger->SetCollisionResponseToChannel(ECC_Pawn, ECR_Overlap);
+    Trigger->SetCollisionResponseToChannel(ECC_Vehicle, ECR_Overlap);
     Trigger->SetCanEverAffectNavigation(false);
     Model = CreateDefaultSubobject<USceneComponent>(TEXT("Model"));
     Model->SetupAttachment(Trigger);

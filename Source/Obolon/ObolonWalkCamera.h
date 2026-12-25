@@ -29,14 +29,14 @@ public:
     // ---- С прицелом
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Obolon|Camera", meta=(ClampMin=60)) float AimDistance = 170;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Obolon|Camera") float AimHeight = 162;
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Obolon|Camera") float AimCrouchHeight = 116;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Obolon|Camera") float AimCrouchHeight = 122;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Obolon|Camera") float AimSideOffset = 48;
 
     // ---- Обзор и переходы
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Obolon|Camera", meta=(ClampMin=-89, ClampMax=0)) float MinPitch = -75;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Obolon|Camera", meta=(ClampMin=0, ClampMax=89)) float MaxPitch = 68;
-    /** За сколько секунд камера возвращается за спину, если смотрела герою в лицо. Меньший угол — быстрее. */
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Obolon|Camera", meta=(ClampMin=0.05)) float ReturnTime = .45f;
+    /** Герой встаёт после падения: за сколько секунд камера обходит его за спину, если смотрела в лицо. Меньший угол — быстрее. Пешком не нужно: там доворачивается герой. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Obolon|Camera", meta=(ClampMin=0.05)) float ReturnTime = 1.f;
     /** Скорость перехода к плечу и обратно, 1/с: сглаживает AimTime оружия. */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Obolon|Camera", meta=(ClampMin=1)) float BlendSpeed = 14;
     /** Насколько плавно камера идёт по ступеням и в присед, 1/с. */
@@ -50,6 +50,10 @@ public:
 
     /** Следующий кадр ставит камеру на место без перехода: возрождение, телепорт, сход с транспорта. */
     void Snap() { bSnap = true; }
+    /** То же прямо сейчас, не дожидаясь конца кадра: до того, как этот вид покажут. */
+    void Place();
+    /** Героя сейчас переставят рядом (тело улеглось, капсула — на свободное место): камера доедет плавно, а не прыгнет. Зовите до перестановки. */
+    void Slide() { bSlide = true; }
     /** Точка у головы или плеча, через которую проходит луч центра экрана. Между ней и камерой препятствий нет. */
     FVector GetPivot(const FRotator& Look) const;
     /** Где была бы камера при таком взгляде. */
@@ -63,16 +67,20 @@ public:
     virtual void TickComponent(float Dt, ELevelTick Type, FActorComponentTickFunction* Fn) override;
 
 private:
+    void Update(float Dt);
     /** Себя и транспорт, с которого сходит, камера не замечает. */
     FCollisionQueryParams Query() const;
-    float Reach(const FVector& From, const FVector& To, ECollisionChannel Channel) const;
+    /** Сколько свободно от From к To. Существо, которое уже накрыло саму точку From, преградой не считается. bBeasts — false: лошадей и людей не замечает и дописывает их в Q. */
+    float Reach(const FVector& From, const FVector& To, ECollisionChannel Channel, FCollisionQueryParams& Q, bool bBeasts = true) const;
     /** Назад от опоры: стены останавливают всегда, прочие твёрдые предметы — если закрывают кадр. */
-    float Retreat(const FVector& From, const FRotator& Look, float Want) const;
+    float Retreat(const FVector& From, const FRotator& Look, float Want, bool bBeasts) const;
     /** Укорачивает сразу, удлиняет плавно. */
     float Ease(float& Cut, float Want, float Free, float Dt, bool bNow) const;
 
     float Level = 0, Low = 0, Aim = 0, UpCut = 0, SideCut = 0, BackCut = 0, Shut = 0;
     float Up = 105, Aside = 0, Back = 400; // от середины капсулы вверх, к плечу, назад
-    FVector LastAt = FVector::ZeroVector;
-    bool bSnap = true;
+    /** Лошадь вплотную сзади: опора поднимается, и камера смотрит поверх неё, а не упирается герою в затылок. */
+    float Over = 0;
+    FVector LastAt = FVector::ZeroVector, Drift = FVector::ZeroVector; // откуда герой переставлен: остаток пути камеры
+    bool bSnap = true, bSlide = false;
 };

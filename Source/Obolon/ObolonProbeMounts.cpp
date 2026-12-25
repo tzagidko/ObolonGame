@@ -16,6 +16,8 @@
 #include "ObolonWalkCamera.h"
 #include "ObolonWeapon.h"
 #include "ObolonWorldRegistrySubsystem.h"
+#include "Camera/PlayerCameraManager.h"
+#include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -234,6 +236,8 @@ void AObolonProbe::AddMountCycle(EObolonMountKind Kind)
     {
         const float Turn = FMath::Abs(FMath::FindDeltaAngleDegrees(High, float(Me()->GetActorRotation().Yaw)));
         Check(N + TEXT("после схода осмотр свободный"), Me()->IsFreeLook() && FMath::Abs(Me()->GetLookOffset()) >= 60 && Turn < .1f, FString::Printf(TEXT("камера ушла на %.0f°, тело на %.2f°"), Me()->GetLookOffset(), Turn));
+        FString Note;
+        Check(N + TEXT("после схода вид как при обычной ходьбе"), FootView(Note), Note);
         Key(EKeys::RightMouseButton, true);
     }, [](float T) { return T > .9f; });
     Then([this, N]
@@ -283,6 +287,146 @@ void AObolonProbe::AddMountCycle(EObolonMountKind Kind)
         Check(N + TEXT("ячейка загружена снова: на своём месте, один"), Off < .8 && C == 1, FString::Printf(TEXT("до места %.2f м, акторов %d"), Off, C));
     }, Now);
     Then([Registry, Id] { Registry()->UnregisterCellObject(Id); }, Now);
+}
+
+// ---------------------------------------------------------------- Камера после падения
+
+bool AObolonProbe::FootView(FString& Note) const
+{
+    const AObolonCharacter* P = Me();
+    if (!P || !PC->PlayerCameraManager) { Note = TEXT("нет камеры"); return false; }
+    const FRotator Look = P->GetViewRotation().GetNormalized(), Real = PC->PlayerCameraManager->GetCameraRotation().GetNormalized();
+    const double Half = P->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+    const FVector Want = FVector(0, 0, P->CameraArm->Height - Half) - Look.Vector() * P->CameraArm->Distance, Is = PC->PlayerCameraManager->GetCameraLocation() - P->GetActorLocation();
+    const double Off = FVector::Dist(Want, Is), Turn = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(Look.Vector() | Real.Vector(), -1., 1.)));
+    Note = FString::Printf(TEXT("до героя %.0f см, выше него на %.0f см, от обычного места %.1f см, взгляд отличается на %.1f°"), Is.Size2D(), Is.Z, Off, Turn);
+    return PC->GetViewTarget() == P && Off < 12 && Turn < 1;
+}
+
+void AObolonProbe::AddFallCamera()
+{
+    using namespace ObolonProbeMount;
+    static const FName Id(TEXT("Test.Track"));
+    /** Что видно на экране за одно падение. */
+    struct FSeen { double Near = 1e6, Rush = 0, Quiet = 0; FVector Was = FVector::ZeroVector; int32 Hidden = 0, Twins = 0, Frames = 0, Shut = 0, Longest = 0, Run = 0; float Up = -1, Body = 0; bool bFoot = false; FString First; };
+    const TSharedRef<FSeen> See = MakeShared<FSeen>();
+    auto After = [](float S) { return [S](float T) { return T > S; }; };
+    // Вперёд по ходу, назад к камере, вбок. Три раза вперёд подряд. Последнее — у стены.
+    static const struct { const TCHAR* Name; double Ahead, Aside; bool bWall; } Falls[] = {
+        {TEXT("вперёд, первое"), 560, 0, false}, {TEXT("вперёд, второе"), 560, 0, false}, {TEXT("вперёд, третье"), 560, 0, false},
+        {TEXT("назад, к камере"), -420, 0, false}, {TEXT("вбок"), 200, 420, false}, {TEXT("у стены"), 500, 0, true}};
+    for (const auto& F : Falls)
+    {
+        const FString N = FString(TEXT("Камера, падение ")) + F.Name + TEXT(": ");
+        Then([this, &F]
+        {
+            Tries = Walls.Num();
+            if (F.bWall) { Brick(33, 33.5, -6, 6, 3); Walls.Last()->SetActorScale3D(FVector(.5, 12, 6)); }
+            Mounted(Id, EObolonMountKind::Horse, 5, 0);
+        }, After(.6f));
+        Then([this] { bAir = Me()->Mount->Restore(Find(this, Id)); }, After(.4f));
+        Then([this] { Key(EKeys::W, true); }, After(.4f));
+        Then([this] { Key(EKeys::LeftShift, true); }, After(.2f));
+        Then([this] { Key(EKeys::LeftShift, false); }, After(.2f));
+        Then([this] { Key(EKeys::LeftShift, true); }, [this, &F](float T)
+        {
+            const AActor* M = Find(this, Id);
+            return T > 9 || !Me()->Mount->IsMounted() || (!F.bWall && M && FVector::DotProduct(M->GetActorLocation() - Track(0, 0), FRotator(0, -89, 0).Vector()) > 2400);
+        });
+        Then([this, &F, See]
+        {
+            *See = FSeen();
+            const FVector Dir = FRotator(0, -89, 0).Vector(), Side(-Dir.Y, Dir.X, 0);
+            if (Me()->Mount->IsMounted()) Me()->Mount->ThrowOff(Dir * F.Ahead + Side * F.Aside + FVector(0, 0, 200), true);
+            ReleaseAll();
+        }, [this, See](float T)
+        {
+            const AObolonCharacter* P = Me();
+            const UObolonRiderFigure* Man = P->GetFigure()->IsShown() ? P->GetFigure() : nullptr;
+            if (const IObolonMountable* M = Face(this, Id); !Man && M) Man = M->GetSeat()->GetFigure();
+            const FVector Eye = PC->PlayerCameraManager->GetCameraLocation();
+            const bool bFoot = P->Mount->IsOnFoot();
+            if (Man && T > .05f)
+            {
+                See->Near = FMath::Min(See->Near, FVector::Dist(Eye, Man->GetHead()));
+                See->Hidden += !Man->IsShown();
+                See->Twins += CountBodies() > 1;
+                ++See->Frames;
+                // На экране ли он: в поле зрения и не за лошадью или стеной.
+                const FVector To = Man->GetPose().Hips + FVector(0, 0, 8) - Eye;
+                const bool bOut = (To.GetSafeNormal() | PC->PlayerCameraManager->GetCameraRotation().Vector()) < .8 || GetWorld()->LineTraceTestByChannel(Eye, Eye + To, ECC_Visibility, FCollisionQueryParams(TEXT("ObolonProbeSee"), false, P));
+                See->Shut += bOut;
+                See->Run = bOut ? See->Run + 1 : 0;
+                See->Longest = FMath::Max(See->Longest, See->Run);
+                if (PC->GetViewTarget() == P) See->Rush = FMath::Max(See->Rush, FVector::Dist(Eye, See->Was));
+            }
+            if (bFoot && See->Up < 0) { See->Up = T; See->Body = float(P->GetActorRotation().Yaw); FootView(See->First); }
+            if (bFoot && See->Up >= 0 && T > See->Up + .02f) See->Quiet = FMath::Max(See->Quiet, FVector::Dist(Eye, See->Was)); // стоит — камера не дёргается
+            See->Was = Eye;
+            return (See->Up >= 0 && T > See->Up + 1.2f) || T > 9;
+        });
+        Then([this, &F, N, See]
+        {
+            Check(N + TEXT("тело всё время видно со стороны"), bAir && See->Frames > 60 && See->Near > (F.bWall ? 60 : 110) && See->Hidden == 0 && See->Twins == 0,
+                FString::Printf(TEXT("ближе всего камера к голове %.0f см, кадров без тела %d, с двумя телами %d из %d"), See->Near, See->Hidden, See->Twins, See->Frames));
+            Check(N + TEXT("тело на экране, лошадь его не закрывает"), See->Longest < 45 && See->Shut < See->Frames * .25f, FString::Printf(TEXT("закрыт %d кадров из %d, подряд до %d"), See->Shut, See->Frames, See->Longest));
+            Check(N + TEXT("переход без скачков"), See->Rush < 60 && See->Quiet < 12, FString::Printf(TEXT("за кадр до %.0f см, после подъёма до %.1f см; встал через %.1f с; первый пеший кадр: %s"), See->Rush, See->Quiet, See->Up, *See->First));
+            FString Note;
+            const bool bView = FootView(Note);
+            Check(N + TEXT("вид как при обычной ходьбе"), OnFeet() && CountBodies() == 1 && Me()->GetFigure()->IsShown() && FMath::Abs(Me()->GetLookOffset()) < 1 && (bView || F.bWall || Me()->CameraArm->GetBack() > Me()->CameraArm->Distance - 40), Note); // над лошадью камера поднимается, но не приближается
+            High = Me()->GetViewRotation().Yaw;
+        }, [](float) { return true; });
+        // Осмотр, прицел и ввод вернулись.
+        AddOrbit(70);
+        Then([this, N, See]
+        {
+            Check(N + TEXT("осмотр свободный"), Me()->IsFreeLook() && FMath::Abs(FMath::FindDeltaAngleDegrees(See->Body, float(Me()->GetActorRotation().Yaw))) < .1f, FString::Printf(TEXT("камера ушла на %.0f°"), Me()->GetLookOffset()));
+            Key(EKeys::RightMouseButton, true);
+        }, After(.9f));
+        Then([this, N]
+        {
+            Check(N + TEXT("прицел работает"), Me()->CameraArm->GetAimPart() > .95f, FString::Printf(TEXT("камера у плеча на %.2f"), Me()->CameraArm->GetAimPart()));
+            ReleaseAll();
+            // Лошадь убираем: дальше место открытое, и камера обязана вернуться на полную дистанцию.
+            UObolonWorldRegistrySubsystem::Get(this)->UnregisterCellObject(Id);
+            PC->SetControlRotation(FRotator(-9, 91, 0)); // обратно вдоль трассы, от стены
+        }, After(.5f));
+        Then([this] { Mark = Spot(Me()); High = Me()->GetViewRotation().Yaw; Key(EKeys::W, true); }, After(1.1f));
+        Then([this, N]
+        {
+            const FVector2D Way = Spot(Me()) - Mark;
+            const float Off = FMath::Abs(FMath::FindDeltaAngleDegrees(High, float(FMath::RadiansToDegrees(FMath::Atan2(Way.Y, Way.X)))));
+            FString Note;
+            const bool bView = FootView(Note);
+            Check(N + TEXT("первые шаги: идёт по камере, вид обычный"), Way.Size() > 2.5 && Off < 6 && Me()->GetFigure()->IsShown(), FString::Printf(TEXT("%.1f м, от взгляда %.1f°; %s"), Way.Size(), Off, *Note));
+            ReleaseAll();
+        }, After(1.2f));
+        Then([this, N]
+        {
+            FString Note;
+            Check(N + TEXT("остановился: дистанция полная"), FootView(Note), Note);
+            while (Walls.Num() > Tries) Walls.Pop()->Destroy();
+        }, After(.2f));
+    }
+    // Лошадь стоит вплотную за спиной, как после падения: камера не должна оказаться у героя в голове.
+    for (const float Off : {110.f, 160.f, 230.f}) for (const float Turn : {0.f, 90.f, 180.f})
+    {
+        Then([this] { Mounted(Id, EObolonMountKind::Horse, 12, 0); }, After(.6f));
+        Then([this, Off, Turn]
+        {
+            Me()->SetActorLocation(Track(16, 0, .93), false, nullptr, ETeleportType::TeleportPhysics);
+            PC->SetControlRotation(FRotator(-9, -89, 0));
+            Me()->ResetView();
+            if (AActor* M = Find(this, Id)) M->SetActorLocationAndRotation(Track(16 - (Off + (Turn == 90 ? 0 : 60)) / 100, 0, .87), FRotator(0, -89 + Turn, 0), false, nullptr, ETeleportType::TeleportPhysics);
+        }, After(1.2f));
+        Then([this, Off, Turn]
+        {
+            const FVector Is = PC->PlayerCameraManager->GetCameraLocation() - Me()->GetActorLocation();
+            Check(FString::Printf(TEXT("Камера, лошадь за спиной в %.0f см, повёрнута на %.0f°"), Off, Turn), Is.Size2D() > 330 && Me()->GetFigure()->IsShown(),
+                FString::Printf(TEXT("до героя %.0f см, выше него на %.0f см, герой виден: %s"), Is.Size2D(), Is.Z, Yes(Me()->GetFigure()->IsShown())));
+        }, [](float) { return true; });
+    }
+    Then([this] { UObolonWorldRegistrySubsystem::Get(this)->UnregisterCellObject(Id); }, After(.2f));
 }
 
 // ---------------------------------------------------------------- Трасса
@@ -381,6 +525,8 @@ void AObolonProbe::AddTrackChecks()
                 PC->SetControlRotation(FRotator(0, 91, 0)); // от стены
             }, Now);
             AddWalkCheck(N + TEXT("после падения управление работает"));
+            Then([] {}, After(.8f));
+            Then([this, N] { FString Note; Check(N + TEXT("после падения вид как при обычной ходьбе"), FootView(Note), Note); }, Now);
 
             // Износ: четыре удара на полном ходу подряд, самокат один и тот же.
             auto Scooter = [this] { return Cast<AObolonScooterPawn>(Find(this, Id)); };
@@ -502,6 +648,8 @@ void AObolonProbe::AddTrackChecks()
             }, After(.3f));
         }
 
+        if (bHorse) AddFallCamera();
+
         // Падение: в стену на галопе и прыжком на забор, который не перелететь.
         if (bHorse) for (const bool bJump : {false, true})
         {
@@ -525,7 +673,7 @@ void AObolonProbe::AddTrackChecks()
             {
                 const IObolonMountable* F = Face(this, Id);
                 const AActor* M = Find(this, Id);
-                bAir = F && F->IsMountDown() && Me()->Mount->IsWatchingFall() && PC->GetViewTarget() == M && !Me()->Mount->TryMount(Find(this, Id));
+                bAir = F && F->IsMountDown() && Me()->Mount->IsWatchingFall() && PC->GetViewTarget() == Me() && !Me()->Mount->TryMount(Find(this, Id));
                 Check(What + TEXT("упали оба, видно со стороны, сквозь преграду не прошли"), bAir && Low > Stop - 4 && Low < Stop - 1, FString::Printf(TEXT("лошадь на %.1f м, преграда на %.0f, состояние игрока %d"), Low, Stop, int32(Me()->Mount->GetState())));
                 ReleaseAll();
             }, [this, Along](float T)

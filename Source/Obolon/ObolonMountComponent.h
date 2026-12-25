@@ -54,10 +54,10 @@ public:
     UFUNCTION(BlueprintCallable, Category="Obolon") bool TryDismount();
     /** Сразу в седло, без подхода и проверки расстояния: восстановление сохранения, сделанного в поездке. */
     bool Restore(AActor* Target);
-    /** Сбрасывает седока с этой скоростью, см/с. bWatch — камера остаётся у транспорта и показывает падение со стороны. */
+    /** Сбрасывает седока с этой скоростью, см/с. bWatch — падает физикой тела, а камера показывает его со стороны, пока не встанет. */
     UFUNCTION(BlueprintCallable, Category="Obolon") void ThrowOff(FVector Velocity, bool bWatch = false);
     /** Кадр снимает камера персонажа, а не транспорта. */
-    bool UsesFootCamera() const { return !bLooking && !bWatching; }
+    bool UsesFootCamera() const { return !bLooking; }
     /** Падение без камеры со стороны: 1 — только упал на землю, 0 — встал. */
     float GetRecover() const;
     /** Падение видно со стороны: оружие и прицел не рисуются. */
@@ -92,11 +92,13 @@ private:
     /** Передаёт показ тела: true — его рисует седло (или никто), false — сам персонаж, позой от фигуры Was. */
     void Hide(bool bOn, const UObolonRiderFigure* Was = nullptr);
     FTransform RideGround() const;
-    void Look(AActor* At, float Blend);
+    /** bLock — уходящий вид замирает: транспорт, с которого он снят, может сдвинуться или исчезнуть. */
+    void Look(AActor* At, float Blend, bool bLock = false);
     void Sit();
     /** Возвращает персонажу всё, кроме места, режима движения и пеших клавиш. */
-    void Release();
-    void StandAt(const FVector& Centre);
+    void Release(float Blend = 0);
+    /** bKeepCamera — пешая камера уже показывает героя, заново её не ставить. */
+    void StandAt(const FVector& Centre, bool bKeepCamera = false);
     void Land();
     /** Отпускает транспорт и роняет персонажа с того места, где он сидел. */
     void Fall(const FVector& Velocity, bool bWatch = false);
@@ -104,7 +106,11 @@ private:
     void Watch(float Dt);
     /** Тело улеглось: ищет рядом место, где можно стоять, и начинает вставать. */
     void RiseUp();
-    void StopWatch(float Blend);
+    void StopWatch();
+    /** Тело улеглось: курс героя — куда он встанет лицом. Взгляд при этом с места не сходит. */
+    void FaceUp();
+    /** С этой стороны упавшего не закрывают ни лошадь, ни стена. */
+    bool SeesFrom(float Yaw, float Pitch) const;
     void Scan();
     void Follow(float Dt);
     bool CheckSpot(const FVector& Base, const FVector& P, FVector& Centre) const;
@@ -141,9 +147,15 @@ private:
     float Clock = 0, Down = 0, ScanLeft = 0, LastYaw = 0, SinceLook = 0, ExitYaw = 0;
     FRotator ExitFrom = FRotator::ZeroRotator; // взгляд в начале высадки
     bool bHadCollision = true, bHadYaw = true, bWasHidden = false, bLooking = false, bWatching = false;
-    /** Транспорт, чья камера показывает падение, и куда летит всадник. */
+    /** Курс уже выставлен (FaceUp), камера обходит героя за спину. */
+    bool bFaced = false;
+    /** Упавшего что-то закрыло: камера обходит его сюда, градусы. */
+    float Scout = 0, ScoutAt = 0, ScoutSpeed = 0;
+    /** Транспорт, с которого упал: на нём остаётся фигура всадника; и куда он летит. */
     TWeakObjectPtr<AActor> Watched;
     float FallYaw = 0;
+    /** Куда он в итоге встанет лицом. Обычно FallYaw; если там за спиной лошадь, поднимаясь, поворачивается туда, где его видно. */
+    float StandYaw = 0;
     FObolonRiderPose Beside, Thrown; // стоял рядом перед посадкой; в какой позе вылетел
     FVector ThrownAt = FVector::ZeroVector;
     /** Падением управляет физика тела; потом встаёт с груди или со спины. */

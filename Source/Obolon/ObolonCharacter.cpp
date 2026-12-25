@@ -212,8 +212,10 @@ void AObolonCharacter::Move(const FInputActionValue& Value)
     if (!Mount->IsOnFoot()) return; // раскладка снимается со следующего кадра
     MoveInput = Value.Get<FVector2D>(); // диагональ ограничивает сам CharacterMovement
     if (MoveInput.SizeSquared() < FMath::Square(MoveDeadZone)) MoveInput = FVector2D::ZeroVector;
-    AddMovementInput(GetActorForwardVector(), MoveInput.Y);
-    AddMovementInput(GetActorRightVector(), MoveInput.X);
+    // Куда смотрит камера, туда и вперёд, с первого же кадра. Смещение осмотра уже внутри GetViewRotation(), наклон не нужен.
+    const FQuat View = FRotator(0, GetViewRotation().Yaw, 0).Quaternion();
+    AddMovementInput(View.GetForwardVector(), MoveInput.Y);
+    AddMovementInput(View.GetRightVector(), MoveInput.X);
 }
 
 void AObolonCharacter::LookAround(const FInputActionValue& Value)
@@ -221,7 +223,8 @@ void AObolonCharacter::LookAround(const FInputActionValue& Value)
     const FVector2D V = Value.Get<FVector2D>() * LookSensitivity * FMath::Min(1.f, Camera->FieldOfView / BaseFOV);
     AddControllerPitchInput(-V.Y);
     APlayerController* PC = Cast<APlayerController>(GetController());
-    if (!PC || !IsFreeLook()) { AddControllerYawInput(V.X); return; }
+    // С прицелом тело поворачивается вместе со взглядом. Иначе мышь ведёт камеру, а тело на ходу догоняет её само (UpdateLook).
+    if (!PC || !Mount->IsOnFoot() || GunUp()) { AddControllerYawInput(V.X); return; }
     // Чувствительность и запрет взгляда считает движок, но поворот достаётся камере, а не телу.
     const double Was = PC->RotationInput.Yaw;
     AddControllerYawInput(V.X);
@@ -321,17 +324,17 @@ void AObolonCharacter::Tick(float Dt)
     UpdateGun(Dt);
 }
 
-// Прицел и огонь важнее движения, движение важнее осмотра.
+// Прицел и огонь важнее движения, движение важнее осмотра. Доворот переносит угол из Offset в курс тела, поэтому взгляд в мире стоит на месте.
 void AObolonCharacter::UpdateLook(float Dt)
 {
     AController* C = GetController();
+    bTurning = false;
     if (!C || !Mount->IsOnFoot()) return; // верхом камерой управляет UObolonMountComponent
     FRotator R = C->GetControlRotation();
     const double Pitch = FRotator::NormalizeAxis(R.Pitch), Fits = FMath::Clamp(Pitch, double(CameraArm->MinPitch), double(CameraArm->MaxPitch));
-    float Turn = 0;
-    if (GunUp()) Turn = Look.Align(Dt, AimTurnRate, AimTurnSpeed);
-    else if (!MoveInput.IsZero() && !C->IsMoveInputIgnored()) Look.Return(Dt, CameraArm->ReturnTime);
-    else Look.Hold();
+    const bool bAims = GunUp(), bWalks = !MoveInput.IsZero() && !C->IsMoveInputIgnored();
+    const float Turn = bAims ? Look.Align(Dt, AimTurnRate, AimTurnSpeed) : bWalks ? Look.Follow(Dt, MoveTurnRate, MoveTurnSpeed) : Look.Settle(Dt);
+    bTurning = bAims || bWalks;
     if (Turn != 0 || Pitch != Fits)
     {
         R.Pitch = Fits;
@@ -441,13 +444,22 @@ void AObolonCharacter::LookAt(const FVector& Point)
     FaceRotation(R);
 }
 
-void AObolonCharacter::ResetView()
+void AObolonCharacter::ResetView(bool bKeepCamera)
+{
+    Walk.Reset();
+    bFirePending = bTurning = false;
+    if (bKeepCamera) return;
+    Look.Reset();
+    CameraArm->Snap();
+}
+
+void AObolonCharacter::ViewFrom(float Yaw)
 {
     Look.Reset();
-    Walk.Reset();
-    CameraArm->Snap();
-    bFirePending = false;
+    Look.Orbit(FMath::FindDeltaAngleDegrees(float(GetControlRotation().Yaw), Yaw));
 }
+
+void AObolonCharacter::ViewBack(float Dt) { Look.Return(Dt, CameraArm->ReturnTime); }
 
 bool AObolonCharacter::WantsFire() const { return bFirePending || Arsenal->IsTriggerDown(); }
 // После выстрела герой ещё мгновение смотрит туда, куда стрелял.
@@ -484,6 +496,8 @@ bool AObolonCharacter::PoseBody(FObolonRiderPose& P)
         F.Feet = Feet;
         F.Velocity = GetVelocity();
         F.Yaw = GetActorRotation().Yaw;
+        F.Turn = bTurning ? Look.GetLeft() : 0;
+        F.Aim = FMath::SmoothStep(0.f, 1.f, GunReady);
         F.Pitch = float(FRotator::NormalizeAxis(GetViewRotation().Pitch)) * (1 - FMath::Min(1.f, FMath::Abs(Look.Offset) / 70)); // осмотр со стороны головой не водит
         F.Dt = float(Now - WalkedAt);
         F.bGround = !M->IsFalling();
@@ -491,6 +505,13 @@ bool AObolonCharacter::PoseBody(FObolonRiderPose& P)
         F.Low = Mount->GetRecover();
         WalkedAt = Now;
         FCollisionQueryParams Q(TEXT("ObolonFeet"), false, this);
+        if (bIsCrouched)
+        {
+            // Капсула приседа ниже головы: под низким потолком пригибается сильнее, чем на открытом месте.
+            FHitResult Top;
+            const FVector From = Feet + FRotator(0, F.Yaw, 0).RotateVector(FVector(22, 0, 72));
+            if (GetWorld()->SweepSingleByChannel(Top, From, From + FVector(0, 0, 80), FQuat::Identity, ECC_Pawn, FCollisionShape::MakeSphere(14), Q) && !Top.bStartPenetrating) F.Ceiling = float(Top.Location.Z - Feet.Z) + 14;
+        }
         WalkPose = Walk.Step(F, [&](const FVector& At, double& Z, FVector& Normal)
         {
             FHitResult Hit;
@@ -554,7 +575,8 @@ ObolonRider::FCarry AObolonCharacter::GetCarry() const
         FVector From, Dir;
         GetLookRay(From, Dir);
         const FVector To = From + Dir * FMath::Max(250., (GetAimPoint() - From) | Dir);
-        C.Aim = (To - GetChest() - FRotator(0, C.Yaw, 0).RotateVector(FVector(0, 14, 0))).Rotation();
+        // От настоящего плеча: в приседе оно выше, чем GetChest, и ствол смотрел бы мимо прицела.
+        C.Aim = (To - WalkPose.Hips - FRotator(0, C.Yaw, 0).RotateVector(FVector(0, 14, 45))).Rotation();
         C.Aim.Yaw = C.Yaw + FMath::Clamp(FMath::FindDeltaAngleDegrees(C.Yaw, float(C.Aim.Yaw)), -50.f, 50.f);
     }
     C.Ready = FMath::SmoothStep(0.f, 1.f, GunReady);
@@ -563,6 +585,7 @@ ObolonRider::FCarry AObolonCharacter::GetCarry() const
     C.Raise = Arsenal->GetEquipLeft();
     C.Kick = GunKick;
     C.Fore.X = W->Muzzle.X * .5;
+    C.Sway = Walk.GetSway();
     return C;
 }
 

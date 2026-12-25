@@ -19,7 +19,7 @@
 #include "GameFramework/PlayerInput.h"
 
 /**
- * Вид от третьего лица на тестовой площадке: обзор вокруг героя, возврат камеры за спину, плечо, доворот к цели, препятствия, шаги.
+ * Вид от третьего лица на тестовой площадке: обзор вокруг героя, движение по камере, плечо, доворот к цели, препятствия, шаги.
  * Мышь и клавиши настоящие, поэтому проверяется весь путь: ввод, контроллер, тело, штанга, камера.
  */
 namespace ObolonProbeView
@@ -42,13 +42,13 @@ void AObolonProbe::Mouse(float X)
     PC->InputKey(FInputKeyParams(EKeys::MouseX, double(X), 1.f / 60, 1));
 }
 
-/** Настоящей мышью обводит камеру вокруг стоящего героя, пока она не отойдёт на Degrees. */
+/** Настоящей мышью обводит камеру вокруг стоящего героя, пока она не отойдёт на Degrees. Меньше нуля — влево. */
 void AObolonProbe::AddOrbit(float Degrees)
 {
     Then([] {}, [this, Degrees](float T)
     {
-        if (FMath::Abs(Me()->GetLookOffset()) >= Degrees || T > 6) return true;
-        Mouse(30);
+        if (FMath::Abs(Me()->GetLookOffset()) >= FMath::Abs(Degrees) || T > 6) return true;
+        Mouse(Degrees < 0 ? -30 : 30);
         return false;
     });
 }
@@ -84,51 +84,81 @@ void AObolonProbe::AddViewChecks()
         });
     }
 
-    // Из вида в лицо: идёт туда, куда смотрел герой, камера обходит его одной стороной.
+    // Идёт туда, куда смотрела камера до нажатия: и первым шагом, и через секунду. Взгляд в мире на месте, доворачивается тело.
     static const struct { const TCHAR* Name; FKey A, B; float Way; } Ways[] = {
-        {TEXT("W"), EKeys::W, EKeys::W, 0}, {TEXT("S"), EKeys::S, EKeys::S, 180}, {TEXT("A"), EKeys::A, EKeys::A, -90}, {TEXT("D"), EKeys::D, EKeys::D, 90}, {TEXT("W и D"), EKeys::W, EKeys::D, 45}};
-    for (const auto& W : Ways)
+        {TEXT("W"), EKeys::W, EKeys::W, 0}, {TEXT("S"), EKeys::S, EKeys::S, 180}, {TEXT("A"), EKeys::A, EKeys::A, -90}, {TEXT("D"), EKeys::D, EKeys::D, 90},
+        {TEXT("W и D"), EKeys::W, EKeys::D, 45}, {TEXT("W и A"), EKeys::W, EKeys::A, -45}, {TEXT("S и D"), EKeys::S, EKeys::D, 135}};
+    struct FTrip { float View = 0, First = 0, Drift = 0, Left = 0, Aside = 0; bool bMoved = false; };
+    const TSharedRef<FTrip> Go = MakeShared<FTrip>();
+    auto Heading = [](const FVector& D) { return float(FMath::RadiansToDegrees(FMath::Atan2(D.Y, D.X))); };
+    auto Follow = [this, Go, Heading, Offset](const TCHAR* Name, FKey A, FKey B, float Way, float Side, bool bLow)
     {
-        Wait(.6f, [this] { Place(ViewStart); });
-        AddOrbit(172);
-        Then([this, &W, Offset] { High = Offset(); Low = 0; Count = Bad = 0; AirTime = 0; Key(W.A, true); if (W.B != W.A) Key(W.B, true); }, [this, &W, Offset](float T)
+        Wait(.7f, [this, bLow] { Place(ViewStart); if (bLow) Key(EKeys::C, true); });
+        if (Side != 0) AddOrbit(Side);
+        Then([this, Go, A, B, Offset] { *Go = FTrip(); Go->View = float(Me()->GetViewRotation().Yaw); Go->Left = Offset(); Bad = 0; AirTime = 0; Key(A, true); if (B != A) Key(B, true); },
+            [this, Go, Heading, Offset, Name, Way, Side, bLow](float T)
         {
-            const float Now = Offset();
-            // Каждый кадр ближе к спине и всегда с одной стороны.
-            Bad += FMath::Abs(Now) > FMath::Abs(High) + .01f || (Now != 0 && Now * High < 0);
-            High = Now != 0 ? Now : High;
-            if (Now != 0) AirTime = T;
-            Low = FMath::Max(Low, FMath::Abs(ViewTurn(Me(), 0)));
-            if (T < 1) return false;
             const FVector D = Me()->GetActorLocation() - FVector(ViewStart, 0, 0);
-            const float Off = FMath::Abs(FMath::FindDeltaAngleDegrees(W.Way, float(FMath::RadiansToDegrees(FMath::Atan2(D.Y, D.X))))), Speed = Me()->GetVelocity().Size2D(), Full = Me()->CameraArm->ReturnTime;
-            Check(FString::Printf(TEXT("Из вида спереди: %s"), W.Name), !Bad && Low < .1f && Off < 1 && Now == 0 && AirTime > Full * .6f && AirTime < Full + .15f && FMath::IsNearlyEqual(Speed, Me()->WalkSpeed, 5.f),
-                FString::Printf(TEXT("камера за спиной через %.2f с, рывков %d; курс тела ушёл на %.2f°, путь — на %.1f°, %.0f см/с"), AirTime, Bad, Low, Off, Speed));
+            const float Now = Offset(), Want = Go->View + Way;
+            if (!Go->bMoved && D.Size2D() > .5) { Go->bMoved = true; Go->First = FMath::Abs(FMath::FindDeltaAngleDegrees(Want, Heading(D))); }
+            Go->Aside = FMath::Max(Go->Aside, float(FMath::Abs(FVector::DotProduct(FVector(D.X, D.Y, 0), FRotator(0, Want + 90, 0).Vector()))));
+            Go->Drift = FMath::Max(Go->Drift, FMath::Abs(FMath::FindDeltaAngleDegrees(Go->View, float(Me()->GetViewRotation().Yaw))));
+            // Доворот каждый кадр ближе к концу и всегда в одну сторону.
+            Bad += FMath::Abs(Now) > FMath::Abs(Go->Left) + .01f || (FMath::Abs(Now) > .5f && Now * Go->Left < 0);
+            Go->Left = Now;
+            if (FMath::Abs(Now) > 2) AirTime = T;
+            if (T < 1) return false;
+            const float Off = FMath::Abs(FMath::FindDeltaAngleDegrees(Want, Heading(D))), Speed = Me()->GetVelocity().Size2D(), Full = bLow ? Me()->CrouchSpeed : Me()->WalkSpeed;
+            const float Body = FMath::Abs(FMath::FindDeltaAngleDegrees(Go->View, float(Me()->GetActorRotation().Yaw)));
+            Check(FString::Printf(TEXT("По камере, %s из %.0f°%s"), Name, Side, bLow ? TEXT(", в приседе") : TEXT("")),
+                Go->bMoved && Go->First < 2 && Off < 1 && Go->Aside < 3 && Go->Drift < .2f && !Bad && Body < 2 && AirTime < .9f && FMath::IsNearlyEqual(Speed, Full, 5.f) && Me()->GetFigure()->GetMiss() < 1.5f,
+                FString::Printf(TEXT("первый шаг мимо на %.1f°, путь за секунду на %.1f° (в сторону до %.1f см), взгляд ушёл на %.2f°; тело довернулось за %.2f с, осталось %.1f°, рывков %d; %.0f см/с"), Go->First, Off, Go->Aside, Go->Drift, AirTime, Body, Bad, Speed));
             ReleaseAll();
             return true;
         });
-    }
+    };
+    for (float Side : {0.f, 90.f, -90.f, 172.f}) Follow(Ways[0].Name, Ways[0].A, Ways[0].B, Ways[0].Way, Side, false);
+    for (int32 I = 1; I < 7; ++I) for (float Side : {90.f, 172.f}) Follow(Ways[I].Name, Ways[I].A, Ways[I].B, Ways[I].Way, Side, false);
+    for (float Side : {90.f, 172.f}) Follow(Ways[0].Name, Ways[0].A, Ways[0].B, Ways[0].Way, Side, true);
+    Follow(Ways[1].Name, Ways[1].A, Ways[1].B, Ways[1].Way, -90, true);
 
-    // Остановился раньше, чем камера дошла: ракурс остаётся, осмотр снова свободный.
+    // Короткое нажатие: шаг по камере, потом ракурс на месте и осмотр снова свободный.
     Wait(.6f, [this] { Place(ViewStart); });
     AddOrbit(172);
-    Wait(.15f, [this] { Key(EKeys::W, true); });
-    Then([this] { ReleaseAll(); bAir = false; }, [this, Offset](float T) { if (T > .1f && !bAir) { bAir = true; High = Offset(); } return T > 1; });
-    Then([this, Offset]
+    Then([this] { High = float(Me()->GetViewRotation().Yaw); Key(EKeys::W, true); }, [](float T) { return T > .12f; });
+    Wait(.6f, [this] { ReleaseAll(); });
+    Then([this] { Low = float(Me()->GetActorRotation().Yaw); Mark = FVector2D(Me()->GetActorLocation()); }, [](float T) { return T > .5f; });
+    Then([this, Heading, Offset]
     {
-        Check(TEXT("Возврат прерван остановкой"), FMath::Abs(High) > 20 && FMath::Abs(High) < 172 && FMath::Abs(Offset() - High) < .1f && Me()->IsFreeLook(), FString::Printf(TEXT("камера осталась в %.0f°"), Offset()));
-        Key(EKeys::W, true);
-        Low = 0;
-    }, [this, Offset](float T)
+        const FVector D = Me()->GetActorLocation() - FVector(ViewStart, 0, 0);
+        const float Off = FMath::Abs(FMath::FindDeltaAngleDegrees(High, Heading(D))), View = FMath::Abs(FMath::FindDeltaAngleDegrees(High, float(Me()->GetViewRotation().Yaw)));
+        Check(TEXT("Короткое нажатие W из вида спереди"), D.Size2D() > 5 && Off < 2 && View < .2f && FMath::Abs(Offset()) > 20 && Me()->IsFreeLook() && FMath::Abs(ViewTurn(Me(), Low)) < .1f && FVector2D::Distance(Mark, FVector2D(Me()->GetActorLocation())) < .5,
+            FString::Printf(TEXT("%.0f см, мимо взгляда на %.1f°, взгляд ушёл на %.2f°, до спины %.0f°"), D.Size2D(), Off, View, Offset()));
+    }, [](float) { return true; });
+
+    // Мышь посреди разворота и через границу 180°: путь идёт за взглядом, тело поворачивается в одну сторону.
+    for (float Push : {12.f, -12.f})
     {
-        // Мышь во время возврата: поворот идёт в курс героя.
-        if (T < .2f) Mouse(10);
-        if (T < .9f) return false;
-        const float Now = ViewTurn(Me(), 0);
-        Check(TEXT("Мышь во время возврата ведёт героя"), Now > 2 && Offset() == 0, FString::Printf(TEXT("тело повернулось на %.0f°, смещение камеры %.1f°"), Now, Offset()));
-        ReleaseAll();
-        return true;
-    });
+        Wait(.6f, [this] { Place(ViewStart); });
+        AddOrbit(174);
+        Then([this, Go] { *Go = FTrip(); Go->View = float(Me()->GetViewRotation().Yaw); Go->Left = float(Me()->GetActorRotation().Yaw); Bad = 0; High = Low = 0; Key(EKeys::W, true); }, [this, Go, Push](float T)
+        {
+            if (T < .25f) Mouse(Push);
+            const float Yaw = float(Me()->GetActorRotation().Yaw), Turn = FMath::FindDeltaAngleDegrees(Go->Left, Yaw);
+            Go->Left = Yaw;
+            High += Turn;
+            Low = FMath::Max(Low, FMath::Abs(Turn));
+            Bad += Turn * High < -.02f;
+            return T > 1.4f;
+        });
+        Then([this, Go, Heading, Offset, Push]
+        {
+            const float View = float(Me()->GetViewRotation().Yaw), Way = FMath::Abs(FMath::FindDeltaAngleDegrees(View, Heading(Me()->GetVelocity())));
+            Check(FString::Printf(TEXT("Мышь %s посреди разворота"), Push > 0 ? TEXT("вправо") : TEXT("влево")), FMath::Abs(FMath::FindDeltaAngleDegrees(Go->View, View)) > 8 && Way < 1 && FMath::Abs(Offset()) < 1 && !Bad && Low < Me()->MoveTurnSpeed / 60 * 2.2f + .5f,
+                FString::Printf(TEXT("взгляд сдвинут на %.0f°, путь от взгляда на %.1f°, тело повернулось на %.0f°, за кадр до %.1f°, назад %d раз"), FMath::FindDeltaAngleDegrees(Go->View, View), Way, High, Low, Bad));
+            ReleaseAll();
+        }, [](float) { return true; });
+    }
 
     // Прицел сбоку: взгляд на месте, тело доворачивается, камера выходит к плечу и возвращается в центр.
     for (float Side : {90.f, 172.f})
@@ -266,21 +296,79 @@ void AObolonProbe::AddViewChecks()
     static const struct { const TCHAR* Name; FKey Extra; } Gaits[] = {{TEXT("ходьба"), EKeys::W}, {TEXT("бег"), EKeys::LeftShift}, {TEXT("присед"), EKeys::C}};
     for (const auto& G : Gaits)
     {
-        Then([this, &G] { Place(ViewStart); Key(G.Extra, true); Key(EKeys::W, true); Low = High = 0; bAir = false; }, [this, &G](float T)
+        const TSharedRef<TPair<FVector, bool>> Sole = MakeShared<TPair<FVector, bool>>(FVector::ZeroVector, false);
+        Then([this, &G, Sole] { Place(ViewStart); Key(G.Extra, true); Key(EKeys::W, true); Low = High = 0; bAir = false; Sole->Value = false; }, [this, &G, Sole](float T)
         {
+            // Левая стопа, пока стоит, с места не сходит.
+            const FObolonWalk& Legs = Me()->GetWalk();
+            if (Legs.IsFootDown(0) && Sole->Value) High = FMath::Max(High, float(FVector::Dist2D(Legs.GetFoot(0), Sole->Key)));
+            Sole->Key = Legs.GetFoot(0);
+            Sole->Value = Legs.IsFootDown(0);
             const float Speed = Me()->GetVelocity().Size2D();
             if (T < 1) return false;
             if (!bAir) { bAir = true; Count = Me()->GetSteps(); StartZ = Me()->GetActorLocation().X; }
             Low = FMath::Max(Low, Me()->GetFigure()->GetMiss());
             if (T < 4) return false;
-            const float Way = Me()->GetActorLocation().X - StartZ, Want = Way / (FObolonWalk::GetStride(Speed) / 2);
+            const float Way = Me()->GetActorLocation().X - StartZ, Want = Way / (FObolonWalk::GetStride(Speed, Me()->bIsCrouched) / 2);
             const int32 N = Me()->GetSteps() - Count;
-            Check(FString::Printf(TEXT("Шаги: %s"), G.Name), FMath::Abs(N - Want) <= 1.5f && Low < 1.5f, FString::Printf(TEXT("%d за %.1f м, по длине шага %.1f; %.1f в секунду; промах рук и ног до %.2f см"), N, Way / 100, Want, N / 3.f, Low));
+            Check(FString::Printf(TEXT("Шаги: %s"), G.Name), FMath::Abs(N - Want) <= 1.5f && Low < 1.5f && High < .1f, FString::Printf(TEXT("%d за %.1f м, по длине шага %.1f; %.1f в секунду; промах рук и ног до %.2f см, опорная стопа сдвинулась на %.2f см"), N, Way / 100, Want, N / 3.f, Low, High));
             ReleaseAll();
             return true;
         });
         Wait(.8f, [] {});
     }
+    // Быстро A и D по очереди: приставной шаг. Ноги не скрещиваются и не разъезжаются, опорная стопа на месте, таз не вертится за каждым нажатием.
+    for (bool bAim : {false, true})
+    {
+        struct FSwap { FVector Sole[2]; bool bDown[2] = {false, false}; float Near = 1000, Far = -1000, Slide = 0, Twist = 0; int32 Turn = -1; };
+        const TSharedRef<FSwap> Go_ = MakeShared<FSwap>();
+        Then([this, Go_, bAim] { Place(ViewStart); *Go_ = FSwap(); if (bAim) Key(EKeys::RightMouseButton, true); }, [this, Go_, bAim](float T)
+        {
+            if (const int32 Turn = FMath::FloorToInt(T / .3f); Turn != Go_->Turn)
+            {
+                Go_->Turn = Turn;
+                Key(Turn % 2 ? EKeys::A : EKeys::D, false);
+                Key(Turn % 2 ? EKeys::D : EKeys::A, true);
+            }
+            const FObolonWalk& Legs = Me()->GetWalk();
+            for (int32 S = 0; S < 2; ++S)
+            {
+                if (Legs.IsFootDown(S) && Go_->bDown[S]) Go_->Slide = FMath::Max(Go_->Slide, float(FVector::Dist2D(Legs.GetFoot(S), Go_->Sole[S])));
+                Go_->Sole[S] = Legs.GetFoot(S);
+                Go_->bDown[S] = Legs.IsFootDown(S);
+            }
+            if (T < 1) return false;
+            const float Apart = float((Legs.GetFoot(1) - Legs.GetFoot(0)) | Me()->GetActorRightVector());
+            Go_->Near = FMath::Min(Go_->Near, Apart);
+            Go_->Far = FMath::Max(Go_->Far, Apart);
+            Go_->Twist = FMath::Max(Go_->Twist, FMath::Abs(Me()->GetFigure()->GetPose().Twist + (bAim ? 21 : 7))); // стойка с оружием сама повёрнута
+            if (T < 3.6f) return false;
+            Check(bAim ? TEXT("Быстро A и D с прицелом") : TEXT("Быстро A и D"), Go_->Near > -25 && Go_->Far < 95 && Go_->Slide < .1f && Go_->Twist < 22,
+                FString::Printf(TEXT("правая стопа от левой на %.0f…%.0f см вправо, опорная сдвинулась на %.2f см, таз от груди до %.0f°"), Go_->Near, Go_->Far, Go_->Slide, Go_->Twist));
+            ReleaseAll();
+            return true;
+        });
+        Wait(.8f, [] {});
+    }
+
+    // Присел и целится, стоя на месте и на ходу: спина прямая, локоть под плечом, кисти на оружии.
+    Then([this] { Place(ViewStart); Key(EKeys::C, true); Key(EKeys::RightMouseButton, true); Low = -100; High = 0; StartZ = 0; }, [this](float T)
+    {
+        if (T > 1.4f && T < 2.4f) { if (!Held.Contains(EKeys::W)) Key(EKeys::W, true); }
+        else if (T >= 2.4f && T < 3.4f) { if (Held.Contains(EKeys::W)) { Key(EKeys::W, false); Key(EKeys::D, true); } }
+        if (T < 1) return false;
+        const UObolonRiderFigure* F = Me()->GetFigure();
+        Low = FMath::Max3(Low, F->GetElbowRise(0), F->GetElbowRise(1));
+        High = FMath::Max(High, F->GetMiss());
+        StartZ = FMath::Max(StartZ, float(FMath::Abs(F->GetPose().Body.Pitch)));
+        if (T < 3.4f) return false;
+        Check(TEXT("Присел и целится"), Me()->bIsCrouched && Me()->Arsenal->IsAiming() && Low < 0 && High < 1.5f && StartZ < 22,
+            FString::Printf(TEXT("локоть выше плеча на %.0f см, наклон спины до %.0f°, промах рук и ног %.2f см"), Low, StartZ, High));
+        ReleaseAll();
+        return true;
+    });
+    Wait(.8f, [] {});
+
     Then([this] { Place(ViewStart); Bad = 0; bAir = false; Key(EKeys::W, true); }, [this](float T)
     {
         const bool bUp = Me()->GetCharacterMovement()->IsFalling();
@@ -293,4 +381,16 @@ void AObolonProbe::AddViewChecks()
         ReleaseAll();
         return true;
     });
+
+    // Низкий потолок: капсула приседа проходит, голова под ним не торчит, кнопку отпустил — сидит.
+    Wait(.8f, [this] { Place(ViewStart); Key(EKeys::C, true); });
+    Wait(.8f, [Wall] { Wall(FVector(ViewStart, 0, ViewPad + 114 + 10), FVector(400, 400, 20)); });
+    Wait(.6f, [this] { ReleaseAll(); });
+    Then([this, Clear]
+    {
+        const float Head = float(Me()->GetFigure()->GetHead().Z - ViewPad);
+        Check(TEXT("Под потолком 114 см сидит и пригибается"), Me()->bIsCrouched && Head < 96, FString::Printf(TEXT("присел: %d, шея на %.0f см"), Me()->bIsCrouched, Head));
+        Clear();
+    }, [](float T) { return T > .8f; });
+    Then([this] { Check(TEXT("Потолка нет: встал"), !Me()->bIsCrouched && Me()->GetFigure()->GetHead().Z - ViewPad > 145, FString::Printf(TEXT("шея на %.0f см"), Me()->GetFigure()->GetHead().Z - ViewPad)); }, [](float) { return true; });
 }

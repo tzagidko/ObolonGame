@@ -156,21 +156,24 @@ FQuat ObolonRider::GripTurn() { return FRotator(-12, 0, 0).Quaternion(); }
 FTransform ObolonRider::Carry(FObolonRiderPose& P, const FCarry& C)
 {
     const float Ready = C.Ready * (1 - C.Low), Up = float(FRotator::NormalizeAxis(C.Aim.Pitch));
+    const double Trunk = P.Body.Yaw; // грудь на ходу поворачивается за ногами, опущенное оружие идёт вместе с ней
     // Стрелок стоит вполоборота, левое плечо впереди; корпус помогает поднять и опустить ствол.
     const float Blade = 30 * Ready + 10 * (1 - C.Ready) * (1 - C.Low);
-    P.Body.Yaw += Blade;
-    P.Twist -= Blade * .7f;
     P.Body.Pitch += Up * .34f * Ready - 3 * Ready;
+    // Вокруг собственной оси корпуса, а не вокруг отвеса: иначе наклон вперёд ушёл бы вбок, и в приседе спину скосило бы вправо.
+    P.Body = (P.Body.Quaternion() * FRotator(0, Blade, 0).Quaternion()).Rotator();
+    P.Twist -= Blade * .7f;
     P.Head = FQuat::Slerp(P.Head.Quaternion(), FRotator(Up * .9f - 5, C.Aim.Yaw, 9).Quaternion(), Ready).Rotator();
 
     // Место рукояти: у плеча, на поясе, поперёк груди. Плечо берём от позы корпуса, поэтому от него оружие не отрывается.
-    const FQuat Chest = P.Body.Quaternion(), Way = FRotator(0, C.Yaw, 0).Quaternion();
+    const FQuat Chest = P.Body.Quaternion(), Way = FRotator(0, C.Yaw + FMath::FindDeltaAngleDegrees(double(C.Yaw), Trunk) * (1 - C.Ready), 0).Quaternion();
     const FVector Shoulder = P.Hips + Chest.RotateVector(FVector(-P.Curl * .35, 16, 45));
     const FQuat Shot = C.Aim.Quaternion();
     const FVector AtShoulder = Shoulder + Shot.RotateVector(FVector(C.Stock + 5 - C.Kick, -3, 3.5));
     const FVector AtBelt = Shoulder + Way.RotateVector(FVector(24 - C.Kick, 1, -26));
     const FVector AtChest = Shoulder + Way.RotateVector(FVector(24, -5, -22));
     FVector Grip = FMath::Lerp(FMath::Lerp(AtBelt, AtChest, double(C.Low)), AtShoulder, double(Ready));
+    Grip += Way.RotateVector(C.Sway * (1 - .7 * Ready));
     Grip += Way.RotateVector(FVector(-1, -1, -7) * C.Reload + FVector(-3, 3, -11 + 5 * P.Curl / 19) * C.Raise);
     const FQuat Down = (Way * FRotator(-27, -24, 0).Quaternion()), Across = (Way * FRotator(33, -52, -12).Quaternion());
     FQuat Turn = FQuat::Slerp(FQuat::Slerp(Down, Across, C.Low), Shot * FRotator(C.Kick * .9f, 0, 0).Quaternion(), Ready);
@@ -190,6 +193,7 @@ FTransform ObolonRider::Carry(FObolonRiderPose& P, const FCarry& C)
     P.HandTurnLeft = (Turn * Frame(FVector(.5, .78, .28), FVector(.84, -.5, -.1))).Rotator();
     P.Grip = .82f;
     P.Elbows = FMath::Lerp(.45f, .7f, Ready);
+    P.Plumb = Ready;
     return Gun;
 }
 
@@ -212,9 +216,13 @@ FObolonRiderPose ObolonRider::Mix(const FObolonRiderPose& A, const FObolonRiderP
     }
     P.Curl = FMath::Lerp(A.Curl, B.Curl, Part);
     P.Twist = FMath::Lerp(A.Twist, B.Twist, Part);
+    P.Tilt = FMath::Lerp(A.Tilt, B.Tilt, Part);
+    P.ToeLeft = FMath::Lerp(A.ToeLeft, B.ToeLeft, Part);
+    P.ToeRight = FMath::Lerp(A.ToeRight, B.ToeRight, Part);
     P.Grip = FMath::Lerp(A.Grip, B.Grip, Part);
     P.Knees = FMath::Lerp(A.Knees, B.Knees, Part);
     P.Elbows = FMath::Lerp(A.Elbows, B.Elbows, Part);
+    P.Plumb = FMath::Lerp(A.Plumb, B.Plumb, Part);
     return P;
 }
 
@@ -287,6 +295,7 @@ FName FObolonRiderRig::NameOf(int32 Bone)
         TEXT("lid_top_l"), TEXT("lid_bottom_l"), TEXT("lid_top_r"), TEXT("lid_bottom_r")};
     static const TCHAR* Digits[] = {TEXT("thumb"), TEXT("index"), TEXT("middle"), TEXT("ring"), TEXT("pinky")};
     if (Bone < Fingers) return FName(Names[Bone]);
+    if (Bone >= Toes) return FName(Bone == Toes ? TEXT("ball_l") : TEXT("ball_r"));
     const int32 I = Bone - Fingers;
     return FName(*FString::Printf(TEXT("%s_0%d_%s"), Digits[I % 15 / 3], I % 3 + 1, I < 15 ? TEXT("l") : TEXT("r")));
 }
@@ -334,7 +343,7 @@ static FVector Joint(const FVector& A, FVector& B, double U, double L, const FVe
 void FObolonRiderRig::Solve(const FObolonRiderPose& P, const FVector& Origin)
 {
     const FQuat Body = P.Body.Quaternion(), Back = RestBody.Inverse();
-    auto Bent = [&](float Share, float Hip = 0) { return Body * FRotator(P.Curl * Share, P.Twist * Hip, 0).Quaternion() * Back; };
+    auto Bent = [&](float Share, float Hip = 0) { return Body * FRotator(P.Curl * Share, P.Twist * Hip, P.Tilt * Hip).Quaternion() * Back; };
     Turn[Pelvis] = Bent(.55f, 1);
     Turn[Spine1] = Bent(.25f, .66f);
     Turn[Spine2] = Bent(-.12f, .3f);
@@ -392,7 +401,8 @@ void FObolonRiderRig::Arm(const FObolonRiderPose& P, int32 S, const FVector& Ori
     Child(U, C);
 
     FVector Bend;
-    const FVector Pole = Chest.RotateVector(FVector(-.45, Out * P.Elbows, -.8));
+    // Локоть висит. У согнутой руки кисть рядом с плечом, и «вниз» от наклонённой груди — уже почти назад: локоть вывернуло бы вверх, к уху.
+    const FVector Pole = FMath::Lerp(Chest.RotateVector(FVector(-.45, Out * P.Elbows, -.8)), FRotator(0, P.Body.Yaw, 0).RotateVector(FVector(-.1, Out * P.Elbows, -1)), double(P.Plumb));
     const FVector Elbow = Joint(At[U], Wrist, Upper, Lower, Pole, Bend);
     const FVector Line = (Rest[H] - Rest[U]).GetSafeNormal(), Mid = Rest[L] - Rest[U];
     const FVector RestBend = (Mid - Line * (Mid | Line)).GetSafeNormal();
@@ -418,6 +428,7 @@ void FObolonRiderRig::Leg(const FObolonRiderPose& P, int32 S, const FVector& Ori
     const int32 K = S * Side, T = Thigh + K, C = Calf + K, F = Foot + K;
     const float Out = S ? 1 : -1;
     Turn[F] = P.FootTurn(S).Quaternion() * RestFoot[S].Inverse();
+    Turn[Toes + S] = P.FootTurn(S).Quaternion() * FRotator(P.Toe(S), 0, 0).Quaternion() * RestFoot[S].Inverse();
     // Опора — подошва под подушечкой ступни, 9 см впереди щиколотки.
     FVector Ankle = P.Foot(S) - Origin + P.FootTurn(S).Quaternion().RotateVector(FVector(-9, 0, Rest[F].Z));
     Child(T, Pelvis);

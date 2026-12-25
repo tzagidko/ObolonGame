@@ -312,6 +312,7 @@ void FObolonRiderBody::Apply(FObolonRiderRig& Rig, const FVector& Origin) const
         Rig.Child(R::Calf + B, R::Thigh + B);
         Rig.Child(R::Foot + B, R::Calf + B);
         Rig.Turn[R::Foot + B] = TurnTo(Rig.RestToe[S] - Rig.Rest[R::Foot + B], Rig.Rest[R::Calf + B] - Rig.Rest[R::Foot + B], Place(ToeL + K) - Place(AnkleL + K), -Shin1);
+        Rig.Turn[R::Toes + S] = Rig.Turn[R::Foot + B];
         Rig.Turn[R::LidTop + 2 * S] = Rig.Turn[R::LidBottom + 2 * S] = Rig.Turn[R::Head];
     }
 }

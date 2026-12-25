@@ -105,6 +105,8 @@ public:
     bool IsSkinned() const { return Body != nullptr; }
     /** Наибольший промах ладоней и подошв мимо целей в этом кадре, см. */
     float GetMiss() const { return Miss; }
+    /** Насколько локоть S выше своего плеча, см. Приклад у плеча, взгляд ровно — оба локтя ниже плеч. */
+    float GetElbowRise(int32 S) const { return float(Rig.At[FObolonRiderRig::LowerArm + S * FObolonRiderRig::Side].Z - Rig.At[FObolonRiderRig::UpperArm + S * FObolonRiderRig::Side].Z); }
     FVector GetHead() const;
     /** Дальше телом управляет физика: вылетает со скоростью Velocity, вращаясь на Spin радиан в секунду. Safe — точка, где стены точно нет. */
     bool StartFall(const FVector& Velocity, const FVector& Spin, const FVector& Safe, const AActor* Rider);

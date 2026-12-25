@@ -94,11 +94,18 @@ struct OBOLON_API FObolonRiderPose
     UPROPERTY(BlueprintReadOnly, Category="Obolon") float Curl = 0;
     /** На сколько градусов таз развёрнут относительно груди (Body): шаг вбок, поворот на месте. */
     UPROPERTY(BlueprintReadOnly, Category="Obolon") float Twist = 0;
+    /** Перекос таза, градусов: плюс — правое бедро ниже. Грудь остаётся ровной. */
+    UPROPERTY(BlueprintReadOnly, Category="Obolon") float Tilt = 0;
+    /** Насколько пальцы ног отогнуты вверх от ступни, градусов: пятка поднята, пальцы ещё на земле. */
+    UPROPERTY(BlueprintReadOnly, Category="Obolon") float ToeLeft = 0;
+    UPROPERTY(BlueprintReadOnly, Category="Obolon") float ToeRight = 0;
     /** Пальцы: 0 — раскрыты, 1 — кулак. */
     UPROPERTY(BlueprintReadOnly, Category="Obolon") float Grip = 0;
     /** Насколько колени и локти смотрят в стороны. */
     UPROPERTY(BlueprintReadOnly, Category="Obolon") float Knees = .15f;
     UPROPERTY(BlueprintReadOnly, Category="Obolon") float Elbows = .5f;
+    /** Локоть висит: 0 — от груди, 1 — по отвесу. */
+    UPROPERTY(BlueprintReadOnly, Category="Obolon") float Plumb = 0;
     UPROPERTY(BlueprintReadOnly, Category="Obolon") float Blink = 0;
 
     // 0 — левая сторона, 1 — правая.
@@ -106,6 +113,8 @@ struct OBOLON_API FObolonRiderPose
     FVector& Foot(int32 S) { return S ? FootRight : FootLeft; }
     FRotator& HandTurn(int32 S) { return S ? HandTurnRight : HandTurnLeft; }
     FRotator& FootTurn(int32 S) { return S ? FootTurnRight : FootTurnLeft; }
+    float& Toe(int32 S) { return S ? ToeRight : ToeLeft; }
+    float Toe(int32 S) const { return S ? ToeRight : ToeLeft; }
     const FVector& Hand(int32 S) const { return S ? HandRight : HandLeft; }
     const FVector& Foot(int32 S) const { return S ? FootRight : FootLeft; }
     const FRotator& HandTurn(int32 S) const { return S ? HandTurnRight : HandTurnLeft; }
