@@ -1,4 +1,5 @@
 ﻿#include "ObolonDummy.h"
+#include "ObolonCombat.h"
 #include "ObolonStats.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/TextRenderComponent.h"
@@ -34,6 +35,8 @@ AObolonDummy::AObolonDummy()
     Label->SetWorldSize(36);
     Label->SetText(FText::FromString(TEXT("100")));
     Stats = CreateDefaultSubobject<UObolonStats>(TEXT("Stats"));
+    Combat = CreateDefaultSubobject<UObolonCombatComponent>(TEXT("Combat"));
+    Combat->bEffects = false; // деревянная: ни крови, ни оглушения
 }
 
 void AObolonDummy::BeginPlay()

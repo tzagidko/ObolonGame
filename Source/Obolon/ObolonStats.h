@@ -9,7 +9,25 @@ class UDamageType;
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FObolonStatChanged, float, Value, float, Max);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FObolonDied);
 
-/** Здоровье и выносливость. Вешается на любого актора: игрок, мишень, враг. Урон принимает через обычный ApplyDamage. */
+/** Насколько всё плохо: по этому меняются интерфейс, звук и походка. */
+UENUM(BlueprintType)
+enum class EObolonHealthState : uint8 { Fine, Low, Critical, Dead };
+
+/** Состояние для сохранения. */
+USTRUCT(BlueprintType)
+struct FObolonStatsState
+{
+    GENERATED_BODY()
+    UPROPERTY(SaveGame) float Health = 100;
+    UPROPERTY(SaveGame) float MaxHealth = 100;
+    UPROPERTY(SaveGame) float Stamina = 100;
+    UPROPERTY(SaveGame) float MaxStamina = 100;
+};
+
+/**
+ * Здоровье и выносливость. Вешается на любого актора: игрок, мишень, враг.
+ * Урон считает UObolonCombatComponent и присылает сюда итог. Если его на акторе нет, принимает обычный ApplyDamage сам.
+ */
 UCLASS(ClassGroup=(Obolon), meta=(BlueprintSpawnableComponent))
 class OBOLON_API UObolonStats : public UActorComponent
 {
@@ -22,7 +40,11 @@ public:
     /** Восстановление, единиц в секунду. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Stamina") float StaminaRegen = 25;
     /** Пауза после последней траты, секунд. */
-    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Stamina") float StaminaRegenDelay = 1;
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Stamina") float StaminaRegenDelay = 2;
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Health") float LowHealth = 30;
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Health") float CriticalHealth = 15;
+    /** Само здоровье не возвращается: 0. Больше нуля — единиц в секунду. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Health") float HealthRegen = 0;
 
     UPROPERTY(BlueprintAssignable, Category="Obolon") FObolonStatChanged OnHealthChanged;
     UPROPERTY(BlueprintAssignable, Category="Obolon") FObolonStatChanged OnStaminaChanged;
@@ -41,6 +63,23 @@ public:
     /** Полностью восстанавливает обе величины, в том числе после смерти. */
     UFUNCTION(BlueprintCallable, Category="Obolon") void Refill();
 
+    /** Новый предел здоровья. bKeepShare — здоровье меняется в той же доле, иначе только обрезается сверху. */
+    UFUNCTION(BlueprintCallable, Category="Obolon") void SetMaxHealth(float Max, bool bKeepShare = false);
+    /** Доля предела выносливости, доступная сейчас: 1 — весь. Временное ослабление, MaxStamina не меняет. */
+    UFUNCTION(BlueprintCallable, Category="Obolon") void SetStaminaLimit(float Share);
+    /** Нынешний предел с учётом ослабления. */
+    UFUNCTION(BlueprintPure, Category="Obolon") float GetStaminaLimit() const { return MaxStamina * StaminaShare; }
+    /** Множитель расхода выносливости от одного источника (броня, эффекты). 1 убирает его. Источники перемножаются. */
+    UFUNCTION(BlueprintCallable, Category="Obolon") void SetCostScale(FName Source, float Scale);
+    UFUNCTION(BlueprintPure, Category="Obolon") float GetCostScale() const { return CostScale; }
+    /** Ни выносливость, ни здоровье столько секунд сами не растут. */
+    UFUNCTION(BlueprintCallable, Category="Obolon") void BlockRegen(float Seconds);
+    UFUNCTION(BlueprintPure, Category="Obolon") bool IsRegenBlocked() const { return RegenBlock > 0; }
+    UFUNCTION(BlueprintPure, Category="Obolon") EObolonHealthState GetHealthState() const { return IsDead() ? EObolonHealthState::Dead : Health <= CriticalHealth ? EObolonHealthState::Critical : Health <= LowHealth ? EObolonHealthState::Low : EObolonHealthState::Fine; }
+    FObolonStatsState GetState() const { return {Health, MaxHealth, Stamina, MaxStamina}; }
+    /** Из сохранения. Мёртвым не делает. */
+    void SetState(const FObolonStatsState& S);
+
     virtual void TickComponent(float Dt, ELevelTick Type, FActorComponentTickFunction* Fn) override;
 
 protected:
@@ -54,5 +93,6 @@ private:
 
     UPROPERTY(VisibleInstanceOnly, Category="Obolon") float Health = 100;
     UPROPERTY(VisibleInstanceOnly, Category="Obolon") float Stamina = 100;
-    float SinceSpent = 0;
+    float SinceSpent = 0, RegenBlock = 0, StaminaShare = 1, CostScale = 1;
+    TMap<FName, float> Costs;
 };

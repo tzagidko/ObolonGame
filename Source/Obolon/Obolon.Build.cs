@@ -4,7 +4,7 @@ public class Obolon : ModuleRules
     public Obolon(ReadOnlyTargetRules Target) : base(Target)
     {
         PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
-        PublicDependencyModuleNames.AddRange(new string[] {"Core","CoreUObject","Engine","InputCore","EnhancedInput","ProceduralMeshComponent","NavigationSystem","Landscape","PCG","UMG","Slate","SlateCore"});
+        PublicDependencyModuleNames.AddRange(new string[] {"Core","CoreUObject","Engine","InputCore","EnhancedInput","ProceduralMeshComponent","NavigationSystem","Landscape","PCG","UMG","Slate","SlateCore","AIModule","GameplayTasks"});
         PrivateDependencyModuleNames.Add("JsonUtilities"); // Buildings.json, Interiors.json, Objects.json (ObolonInterior.cpp)
         // Landscape editing in the editor (Tools/UE_District.py): LandscapeEdit.h pulls in the foliage module.
         if (Target.bBuildEditor) PrivateDependencyModuleNames.Add("Foliage");

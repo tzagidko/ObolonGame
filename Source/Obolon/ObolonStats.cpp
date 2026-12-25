@@ -1,4 +1,5 @@
 ﻿#include "ObolonStats.h"
+#include "ObolonCombat.h"
 #include "GameFramework/Actor.h"
 
 UObolonStats::UObolonStats()
@@ -17,7 +18,8 @@ void UObolonStats::InitializeComponent()
 void UObolonStats::BeginPlay()
 {
     Super::BeginPlay();
-    GetOwner()->OnTakeAnyDamage.AddDynamic(this, &UObolonStats::HandleDamage);
+    // Путь урона один: с боевым компонентом принимает он.
+    if (!UObolonCombatComponent::Of(GetOwner())) GetOwner()->OnTakeAnyDamage.AddDynamic(this, &UObolonStats::HandleDamage);
 }
 
 void UObolonStats::HandleDamage(AActor*, float Amount, const UDamageType*, AController*, AActor*)
@@ -35,7 +37,7 @@ void UObolonStats::SetHealth(float Value)
 
 void UObolonStats::SetStamina(float Value)
 {
-    Value = FMath::Clamp(Value, 0.f, MaxStamina);
+    Value = FMath::Clamp(Value, 0.f, GetStaminaLimit());
     if (Value == Stamina) return;
     Stamina = Value;
     OnStaminaChanged.Broadcast(Stamina, MaxStamina);
@@ -61,7 +63,7 @@ void UObolonStats::Recover(float Amount)
 bool UObolonStats::SpendStamina(float Amount)
 {
     SinceSpent = 0;
-    SetStamina(Stamina - Amount);
+    SetStamina(Stamina - Amount * CostScale);
     return Stamina > 0;
 }
 
@@ -75,5 +77,47 @@ void UObolonStats::TickComponent(float Dt, ELevelTick Type, FActorComponentTickF
 {
     Super::TickComponent(Dt, Type, Fn);
     SinceSpent += Dt;
-    if (SinceSpent >= StaminaRegenDelay && !IsDead()) SetStamina(Stamina + StaminaRegen * Dt);
+    RegenBlock = FMath::Max(0.f, RegenBlock - Dt);
+    if (IsDead() || RegenBlock > 0) return;
+    if (SinceSpent >= StaminaRegenDelay) SetStamina(Stamina + StaminaRegen * Dt);
+    if (HealthRegen > 0) SetHealth(Health + HealthRegen * Dt);
+}
+
+void UObolonStats::SetMaxHealth(float Max, bool bKeepShare)
+{
+    Max = FMath::Max(1.f, Max);
+    if (Max == MaxHealth) return;
+    const float Now = bKeepShare ? Health / MaxHealth * Max : FMath::Min(Health, Max);
+    MaxHealth = Max;
+    Health = Now;
+    OnHealthChanged.Broadcast(Health, MaxHealth);
+}
+
+void UObolonStats::SetStaminaLimit(float Share)
+{
+    Share = FMath::Clamp(Share, .1f, 1.f);
+    if (Share == StaminaShare) return;
+    StaminaShare = Share;
+    if (Stamina > GetStaminaLimit()) SetStamina(GetStaminaLimit());
+    else OnStaminaChanged.Broadcast(Stamina, MaxStamina);
+}
+
+void UObolonStats::SetCostScale(FName Source, float Scale)
+{
+    if (Scale == 1) Costs.Remove(Source);
+    else Costs.Add(Source, FMath::Max(0.f, Scale));
+    CostScale = 1;
+    for (const auto& P : Costs) CostScale *= P.Value;
+}
+
+void UObolonStats::BlockRegen(float Seconds) { RegenBlock = FMath::Max(RegenBlock, Seconds); }
+
+void UObolonStats::SetState(const FObolonStatsState& S)
+{
+    MaxHealth = FMath::Max(1.f, S.MaxHealth);
+    MaxStamina = FMath::Max(1.f, S.MaxStamina);
+    Health = FMath::Clamp(S.Health, 1.f, MaxHealth);
+    Stamina = FMath::Clamp(S.Stamina, 0.f, GetStaminaLimit());
+    OnHealthChanged.Broadcast(Health, MaxHealth);
+    OnStaminaChanged.Broadcast(Stamina, MaxStamina);
 }

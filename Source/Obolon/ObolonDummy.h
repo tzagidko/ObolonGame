@@ -4,6 +4,7 @@
 #include "ObolonInteraction.h"
 #include "ObolonDummy.generated.h"
 
+class UObolonCombatComponent;
 class UObolonStats;
 class UStaticMeshComponent;
 class UTextRenderComponent;
@@ -19,6 +20,7 @@ public:
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Obolon") TObjectPtr<UStaticMeshComponent> Head;
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Obolon") TObjectPtr<UTextRenderComponent> Label;
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Obolon") TObjectPtr<UObolonStats> Stats;
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Obolon") TObjectPtr<UObolonCombatComponent> Combat;
     virtual void OnUsed_Implementation(AActor* User) override;
     virtual void GetInteractionData(const AActor* User, FObolonInteractionData& Data) const override;
 
