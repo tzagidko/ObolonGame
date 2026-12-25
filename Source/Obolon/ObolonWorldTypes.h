@@ -117,6 +117,8 @@ public:
     virtual void Setup(const FObolonCellObject& Object) {}
     /** Сразу после создания, до BeginPlay; ещё раз — при загрузке сохранения. */
     virtual void LoadCellState(const FObolonCellObjectState& State) {}
+    /** Загрузка игры: из нынешнего состояния в записанное не вернуться (мёртвый записан живым) — поставить объект заново. */
+    virtual bool NeedsRespawn(const FObolonCellObjectState& State) const { return false; }
     /** Перед выгрузкой ячейки и при сохранении. */
     virtual void SaveCellState(FObolonCellObjectState& State) const {}
 };

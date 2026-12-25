@@ -1,10 +1,13 @@
 ﻿#include "ObolonWeapon.h"
 #include "ObolonExplore.h"
+#include "ObolonStatusEffects.h"
+#include "ObolonWeaponDisplay.h"
 #include "ObolonCharacter.h"
 #include "ObolonFx.h"
 #include "ObolonInteract.h"
 #include "ObolonMountable.h"
 #include "ObolonStats.h"
+#include "ObolonStealth.h"
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -44,12 +47,21 @@ void FObolonPart::Build(USceneComponent* Parent, const TArray<FObolonPart>& Part
     }
 }
 
+FName UObolonWeapon::GetWeaponID() const
+{
+    if (!WeaponID.IsNone()) return WeaponID;
+    FString Name = GetName();
+    Name.RemoveFromStart(TEXT("DA_"));
+    return FName(*Name);
+}
+
 // ---------------------------------------------------------------- Арсенал
 
 UObolonArsenal::UObolonArsenal()
 {
     PrimaryComponentTick.bCanEverTick = true;
-    StartWeapons.Add(TSoftObjectPtr<UObolonWeapon>(FSoftObjectPath(TEXT("/Game/Weapons/DA_Rifle.DA_Rifle"))));
+    StartWeapons.Add(TSoftObjectPtr<UObolonWeapon>(FSoftObjectPath(TEXT("/Game/Weapons/DA_AK47.DA_AK47"))));
+    Fists = TSoftObjectPtr<UObolonWeapon>(FSoftObjectPath(TEXT("/Game/Weapons/DA_Fists.DA_Fists")));
 }
 
 void UObolonArsenal::BeginPlay()
@@ -57,12 +69,109 @@ void UObolonArsenal::BeginPlay()
     Super::BeginPlay();
     HitSound = LoadObject<USoundBase>(nullptr, TEXT("/Game/Weapons/Sounds/S_Hit.S_Hit"));
     HeadSound = LoadObject<USoundBase>(nullptr, TEXT("/Game/Weapons/Sounds/S_Head.S_Head"));
+    Effects = GetOwner()->FindComponentByClass<UObolonStatusEffectComponent>();
+    Fists.LoadSynchronous();
+    Own = NewObject<UObolonInventory>(GetOwner(), NAME_None, RF_Transient);
+    Own->RegisterComponent();
+    const APawn* Pawn = GetOwner<APawn>();
+    AObolonPlayer* Player = Pawn ? Cast<AObolonPlayer>(Pawn->GetController()) : nullptr;
+    UseBag(Player ? Player->Inventory.Get() : Own.Get());
+}
+
+void UObolonArsenal::UseBag(UObolonInventory* To)
+{
+    if (!Own || !To || To == Bag) return; // до BeginPlay рано: сумку выберет он сам
+    if (Bag) Bag->OnArms.Remove(BagHandle);
+    Bag = To;
+    Arm();
+    BagHandle = Bag->OnArms.AddUObject(this, &UObolonArsenal::BagChanged);
+    Current = INDEX_NONE;
+    InHand = Before = FGuid();
+    Special = HandWeapon = nullptr;
+    Hand = FObolonWeaponInstance();
+    const FObolonSlot* First = Bag->FindAt(EObolonWeaponPlace::Primary);
+    Swap(First ? Bag->IndexOf(First->Item.InstanceID) : Bag->GetWeapons().Num() ? 0 : INDEX_NONE, nullptr);
+}
+
+void UObolonArsenal::Arm(bool bAgain)
+{
+    if (!Bag || (Bag->bArmed && !bAgain)) return;
+    Bag->bArmed = true;
     for (const TSoftObjectPtr<UObolonWeapon>& Soft : StartWeapons)
     {
-        if (UObolonWeapon* W = Soft.LoadSynchronous()) Slots.Add({W, W->MagazineSize, W->StartReserve});
-        else UE_LOG(LogTemp, Error, TEXT("Weapon settings %s are missing. Run Tools/UE_Weapons.py."), *Soft.ToString());
+        const UObolonWeapon* W = Soft.LoadSynchronous();
+        if (!W) { UE_LOG(LogTemp, Error, TEXT("Weapon settings %s are missing. Run Tools/Weapons/Import.ps1."), *Soft.ToString()); continue; }
+        Bag->AddWeapon(FObolonWeaponInstance::Make(W));
+        Bag->AddRounds(W->GetAmmoType(), W->StartReserve, W->MaxReserve);
     }
-    Equip(0);
+}
+
+// Список изменился: номер ячейки мог сдвинуться, а оружие в руках — исчезнуть.
+void UObolonArsenal::BagChanged()
+{
+    if (bInBag) return;
+    const int32 Now = InHand.IsValid() ? Bag->IndexOf(InHand) : INDEX_NONE;
+    if (InHand.IsValid() && Now == INDEX_NONE)
+    {
+        // Отдано или выброшено: убирать на место уже нечего.
+        InHand = FGuid();
+        Current = INDEX_NONE;
+        Hand = FObolonWeaponInstance();
+        HandWeapon = nullptr;
+        Swap(INDEX_NONE, nullptr);
+    }
+    else Current = Now;
+    Refresh();
+}
+
+void UObolonArsenal::Refresh()
+{
+    if (const FObolonWeaponInstance* I = GetItem())
+    {
+        Runtime = FObolonWeaponRuntimeStats::Compute(GetWeapon(), *I);
+        if (Hand.InstanceID == I->InstanceID)
+        {
+            const bool bLook = Hand.GetLookKey() != I->GetLookKey();
+            Hand = *I;
+            if (const FObolonSlot* S = Bag->FindWeapon(I->InstanceID)) HandPlace = S->Place;
+            if (bLook) OnEquipped.Broadcast();
+        }
+    }
+    OnChanged.Broadcast();
+}
+
+UObolonWeapon* UObolonArsenal::GetWeapon() const
+{
+    const TArray<FObolonSlot>& S = GetSlots();
+    return S.IsValidIndex(Current) ? S[Current].Weapon.Get() : Special ? Special.Get() : Fists.Get();
+}
+
+const TArray<FObolonSlot>& UObolonArsenal::GetSlots() const
+{
+    static const TArray<FObolonSlot> None;
+    return Bag ? Bag->GetWeapons() : None;
+}
+
+const FObolonWeaponInstance* UObolonArsenal::GetItem() const
+{
+    const TArray<FObolonSlot>& S = GetSlots();
+    return S.IsValidIndex(Current) ? &S[Current].Item : nullptr;
+}
+
+FObolonWeaponInstance* UObolonArsenal::Item()
+{
+    FObolonSlot* S = Bag && InHand.IsValid() ? Bag->FindWeapon(InHand) : nullptr;
+    return S ? &S->Item : nullptr;
+}
+
+int32 UObolonArsenal::GetReserveOf(const UObolonWeapon* W) const { return Bag && W && W->IsGun() ? Bag->GetRounds(W->GetAmmoType()) : 0; }
+
+void UObolonArsenal::SetBlocked(FName Why, bool bOn)
+{
+    if (!bOn) { Blocks.Remove(Why); return; }
+    Blocks.Add(Why);
+    SetTrigger(false);
+    bAim = false;
 }
 
 void UObolonArsenal::Play(USoundBase* Sound, float Volume) const
@@ -81,7 +190,7 @@ void UObolonArsenal::SetTrigger(bool bDown)
 void UObolonArsenal::StartFire()
 {
     const UObolonWeapon* W = GetWeapon();
-    if (!W) return;
+    if (!W || !W->IsGun() || IsBlocked()) return; // удар и бросок ведут UObolonMeleeComponent и UObolonThrowComponent
     FTimerManager& Timers = GetWorld()->GetTimerManager();
     // Частые щелчки не дают стрелять быстрее настройки.
     const float Wait = NextShot - GetWorld()->GetTimeSeconds();
@@ -115,9 +224,8 @@ static void LookOf(const APawn* Pawn, FVector& From, FVector& Dir)
 bool UObolonArsenal::TraceShot(const FVector& Dir, FHitResult& Hit, FVector& End, bool& bFromMuzzle) const
 {
     const APawn* Pawn = GetOwner<APawn>();
-    const float Range = GetWeapon()->Range;
-    const FCollisionQueryParams Q(TEXT("ObolonShot"), true, Pawn);
-    auto Trace = [&](const FVector& A, const FVector& B) { return GetWorld()->LineTraceSingleByChannel(Hit, A, B, ECC_Visibility, Q); };
+    const float Range = Runtime.Range;
+    auto Trace = [&](const FVector& A, const FVector& B) { return ObolonCombat::Trace(GetWorld(), Hit, A, B, Pawn); };
     FVector Eye, Centre;
     LookOf(Pawn, Eye, Centre);
     // 1. Точка цели: куда смотрит игрок.
@@ -139,12 +247,12 @@ bool UObolonArsenal::TraceShot(const FVector& Dir, FHitResult& Hit, FVector& End
 bool UObolonArsenal::IsFireBarred() const
 {
     const APawn* Pawn = GetOwner<APawn>();
-    if (!GetWeapon() || !Pawn) return false;
+    if (!IsGun() || !Pawn) return false;
     FVector From, Dir, End;
     LookOf(Pawn, From, Dir);
     FHitResult Hit;
     // Лошадь под прицелом или на пути пули.
-    if (GetWorld()->LineTraceSingleByChannel(Hit, From, From + Dir * GetWeapon()->Range, ECC_Visibility, FCollisionQueryParams(TEXT("ObolonFireBar"), true, Pawn)) && IsHorse(Hit.GetActor())) return true;
+    if (GetWorld()->LineTraceSingleByChannel(Hit, From, From + Dir * Runtime.Range, ECC_Visibility, FCollisionQueryParams(TEXT("ObolonFireBar"), true, Pawn)) && IsHorse(Hit.GetActor())) return true;
     bool bFromMuzzle;
     return TraceShot(Dir, Hit, End, bFromMuzzle) && IsHorse(Hit.GetActor());
 }
@@ -152,11 +260,11 @@ bool UObolonArsenal::IsFireBarred() const
 void UObolonArsenal::Fire()
 {
     const UObolonWeapon* W = GetWeapon();
-    if (!W || EquipLeft > 0 || ReloadLeft > 0) return;
+    if (!W || !W->IsGun() || EquipLeft > 0 || ReloadLeft > 0 || IsBlocked() || (Effects && Effects->IsStunned())) return;
     if (IsFireBarred()) return; // очередь продолжится, когда прицел уйдёт с лошади
     if (GetAmmo() > 0) { Shoot(); return; }
     if (Reload()) return;
-    Play(W->EmptySound);
+    Play(W->SoundSet && W->SoundSet->Empty ? W->SoundSet->Empty.Get() : W->EmptySound.Get());
     GetWorld()->GetTimerManager().ClearTimer(FireTimer);
 }
 
@@ -164,9 +272,10 @@ void UObolonArsenal::Shoot()
 {
     const UObolonWeapon* W = GetWeapon();
     APawn* Pawn = GetOwner<APawn>();
-    if (!Pawn) return;
+    FObolonWeaponInstance* Mine = Item();
+    if (!Pawn || !Mine) return;
     const double Now = GetWorld()->GetTimeSeconds();
-    --Slots[Current].Ammo;
+    --Mine->CurrentAmmo;
     ++ShotCount;
     NextShot = Now + W->GetInterval();
     LastShot = Now;
@@ -178,6 +287,12 @@ void UObolonArsenal::Shoot()
     const float Cone = FMath::DegreesToRadians(GetSpread());
     AObolonFx* Fx = AObolonFx::Get(this);
     bool bHit = false, bHead = false, bKill = false, bImpact = false;
+    FObolonStrike Strike;
+    Strike.Damage = Runtime.Damage * DamageScale; // базовый: зону, голову и броню считает цель
+    Strike.Kind = W->Pellets > 1 ? EObolonDamageKind::Pellet : EObolonDamageKind::Bullet;
+    Strike.HeadMultiplier = Runtime.HeadMultiplier;
+    Strike.SourceID = W->GetWeaponID();
+    Strike.Push = W->Pellets > 1 ? .35f : 1;
     for (int32 I = 0; I < W->Pellets; ++I)
     {
         // Разброс — один раз, вокруг взгляда. Дальше пуля летит точно.
@@ -191,71 +306,263 @@ void UObolonArsenal::Shoot()
 
         const UObolonStats* Target = Hit.GetActor()->FindComponentByClass<UObolonStats>();
         const bool bAlive = Target && !Target->IsDead();
-        // Мишень помечает голову тегом, у будущих врагов со скелетом сработает имя кости.
-        const bool bThisHead = Hit.GetComponent()->ComponentHasTag(TEXT("Head")) || Hit.BoneName == TEXT("head");
-        Fx->Impact(Hit, Target != nullptr, !bImpact);
+        if (!Target) Fx->Impact(Hit, false, !bImpact);
+        if (!bImpact && !Target && AObolonFx::SurfaceOf(Hit) == EObolonSurface::Glass) ObolonNoise::Make(Pawn, Hit.ImpactPoint, 80, TEXT("Glass")); // даже тихий выстрел: стекло слышно
+        Strike.Hit = Hit;
+        Strike.Direction = (Hit.TraceEnd - Hit.TraceStart).GetSafeNormal();
+        ObolonCombat::Deliver(Hit.GetActor(), Strike, Pawn);
+        const UObolonCombatComponent* Body = UObolonCombatComponent::Of(Hit.GetActor());
+        if (Target) Fx->Impact(Hit, true, !bImpact, bAlive && Body && Body->GetLast().Absorbed > 0); // сначала урон: только он знает, приняла ли удар броня
         bImpact = true;
-        UGameplayStatics::ApplyPointDamage(Hit.GetActor(), W->Damage * (bThisHead ? W->HeadMultiplier : 1.f), (Hit.TraceEnd - Hit.TraceStart).GetSafeNormal(), Hit, Pawn->GetController(), Pawn, nullptr);
         if (!bAlive) continue;
         bHit = true;
-        bHead |= bThisHead;
+        bHead |= Body ? Body->GetLast().Zone == EObolonHitZone::Head : Hit.GetComponent() && Hit.GetComponent()->ComponentHasTag(TEXT("Head"));
         bKill |= Target->IsDead();
     }
-    if (bHit)
+    if (bHit) MarkHit(bHead, bKill);
+    if (const UObolonWeaponSounds* Set = W->SoundSet)
     {
-        HitMark = {Now, bHead, bKill};
-        if (Pawn->IsPlayerControlled()) UGameplayStatics::PlaySound2D(this, bHead ? HeadSound : HitSound, 0.7f);
+        USoundBase* Shot = Runtime.bSuppressed && Set->Quiet ? Set->Quiet.Get() : Set->Shot.Get();
+        if (Shot) Fx->Play(Shot, Muzzle, 1);
+        if (!Runtime.bSuppressed) if (USoundBase* Tail = Fx->IsInside(Muzzle) ? Set->TailInside.Get() : Set->TailOutside.Get()) Fx->Play(Tail, Muzzle, .8f);
     }
-    if (W->FireSound) Fx->Play(W->FireSound, Muzzle, 1);
+    else if (W->FireSound) Fx->Play(W->FireSound, Muzzle, 1);
 
     ShotSpread = FMath::Min(ShotSpread + W->SpreadPerShot, W->MaxShotSpread);
     const float Kick = FMath::Lerp(1.f, W->AimRecoilMultiplier, AimAlpha);
-    KickUp += W->RecoilUp * Kick;
-    KickSide += FMath::FRandRange(-1.f, 1.f) * W->RecoilSide * Kick;
+    KickUp += Runtime.RecoilUp * Kick;
+    KickSide += FMath::FRandRange(-1.f, 1.f) * Runtime.RecoilSide * Kick;
+    SpendDurability(W->DurabilityCost);
     OnShot.Broadcast();
+}
+
+void UObolonArsenal::MarkHit(bool bHead, bool bKill)
+{
+    HitMark = {GetWorld()->GetTimeSeconds(), bHead, bKill};
+    const APawn* Pawn = GetOwner<APawn>();
+    if (Pawn && Pawn->IsPlayerControlled()) UGameplayStatics::PlaySound2D(this, bHead ? HeadSound : HitSound, 0.7f);
+}
+
+void UObolonArsenal::SpendDurability(float Points)
+{
+    FObolonWeaponInstance* I = Item();
+    if (!I || Points <= 0) return;
+    I->Durability = FMath::Max(0.f, I->Durability - Points);
+    Hand.Durability = I->Durability;
+    Hand.CurrentAmmo = I->CurrentAmmo;
+    Runtime = FObolonWeaponRuntimeStats::Compute(GetWeapon(), *I);
 }
 
 bool UObolonArsenal::Reload()
 {
     if (ReloadLeft > 0) return true;
     const UObolonWeapon* W = GetWeapon();
-    if (!W || EquipLeft > 0 || GetAmmo() >= W->MagazineSize || GetReserve() <= 0) return false;
-    ReloadLeft = W->ReloadTime;
-    Play(W->ReloadSound);
+    if (!W || !W->IsGun() || EquipLeft > 0 || IsBlocked() || GetAmmo() >= Runtime.MagazineSize || GetReserve() <= 0) return false;
+    ReloadLeft = ReloadFull = Runtime.ReloadTime;
+    if (!W->SoundSet) Play(W->ReloadSound);
+    else Play(W->SoundSet->ReloadStart);
     return true;
 }
 
-void UObolonArsenal::Equip(int32 Index)
+void UObolonArsenal::CancelReload() { ReloadLeft = 0; } // незаконченная перезарядка пропадает, патроны остаются в запасе
+
+// Звук каждой детали — в тот же момент, когда её касается рука (ObolonRider::Carry).
+void UObolonArsenal::UpdateReload(float Before_)
 {
-    if (!Slots.IsValidIndex(Index) || Index == Current) return;
-    Current = Index;
-    ReloadLeft = ShotSpread = AimAlpha = 0; // незаконченная перезарядка пропадает
-    EquipLeft = GetWeapon()->EquipTime;
-    NextShot = 0;
-    Play(GetWeapon()->EquipSound);
-    // Зажатый спуск продолжит стрелять только из автоматического.
-    if (bTrigger) { GetWorld()->GetTimerManager().ClearTimer(FireTimer); if (GetWeapon()->bAutomatic) StartFire(); }
-    OnEquipped.Broadcast();
+    const UObolonWeapon* W = GetWeapon();
+    const UObolonWeaponSounds* S = W ? W->SoundSet.Get() : nullptr;
+    if (!S) return;
+    const float Now = ReloadLeft > 0 ? GetReloadProgress() : 1;
+    auto At = [&](float T, USoundBase* Sound) { if (Before_ < T && Now >= T) Play(Sound); };
+    At(.22f, S->MagazineOut);
+    At(.62f, S->MagazineIn);
+    At(.86f, S->ReloadEnd);
 }
 
+void UObolonArsenal::Swap(int32 Index, UObolonWeapon* NewSpecial)
+{
+    if (!Bag) return;
+    const TArray<FObolonSlot>& S = Bag->GetWeapons();
+    const FGuid Id = S.IsValidIndex(Index) ? S[Index].Item.InstanceID : FGuid();
+    if (HandWeapon && Id == InHand && (Id.IsValid() || NewSpecial == Special)) return;
+    if (InHand.IsValid() && InHand != Id) Before = InHand;
+    if (Stows.Num() && (Id.IsValid() || NewSpecial)) { Stowed = Id; StowedSpecial = NewSpecial; return; } // руки заняты: достанет, когда освободятся
+    ReloadLeft = ShotSpread = AimAlpha = 0;
+    if (Id.IsValid())
+    {
+        TGuardValue<bool> Guard(bInBag, true);
+        Bag->PlaceWeapon(Id);
+    }
+    // Прежнее ещё в руке: сначала рука несёт его на место, потом тянется за новым.
+    const bool bStow = HandWeapon && HandWeapon->WeaponCategory != EObolonWeaponCategory::Fists && !IsStowing();
+    const float Stowing = IsStowing() ? EquipLeft - DrawFull : 0;
+    InHand = Id;
+    Current = Id.IsValid() ? Bag->IndexOf(Id) : INDEX_NONE;
+    Special = Id.IsValid() ? nullptr : NewSpecial;
+    const UObolonWeapon* W = GetWeapon();
+    if (!W) { HandWeapon = nullptr; Hand = FObolonWeaponInstance(); OnEquipped.Broadcast(); OnChanged.Broadcast(); return; }
+    const FObolonWeaponInstance* I = GetItem();
+    Runtime = FObolonWeaponRuntimeStats::Compute(W, I ? *I : FObolonWeaponInstance());
+    DrawFull = Runtime.EquipTime;
+    const float Away = bStow ? HandWeapon->GetAnim().HolsterTime : Stowing;
+    EquipFull = EquipLeft = DrawFull + Away;
+    NextShot = 0;
+    if (Away <= 0) ShowHand();
+    else if (bStow && HandWeapon->SoundSet) Play(HandWeapon->SoundSet->Holster);
+    // Зажатый спуск продолжит стрелять только из автоматического.
+    if (bTrigger) { GetWorld()->GetTimerManager().ClearTimer(FireTimer); if (W->IsGun() && W->bAutomatic) StartFire(); }
+    OnChanged.Broadcast();
+}
+
+// Рука дошла до места: теперь в ней новое оружие, а прежнее висит на теле.
+void UObolonArsenal::ShowHand()
+{
+    HandWeapon = GetWeapon();
+    if (const FObolonWeaponInstance* I = GetItem())
+    {
+        Hand = *I;
+        const FObolonSlot* S = Bag->FindWeapon(I->InstanceID);
+        HandPlace = S ? S->Place : EObolonWeaponPlace::Pack;
+    }
+    else
+    {
+        Hand = FObolonWeaponInstance();
+        HandPlace = EObolonWeaponPlace::Pack;
+        if (HandWeapon && HandWeapon->WeaponCategory != EObolonWeaponCategory::Fists)
+        {
+            Hand.WeaponID = HandWeapon->GetWeaponID();
+            Hand.InstanceID = FGuid(0x0B010, 1, 1, GetTypeHash(Hand.WeaponID.ToString())); // не экземпляр: в списках и сохранении его нет
+        }
+    }
+    if (HandWeapon) Play(HandWeapon->SoundSet ? HandWeapon->SoundSet->Draw.Get() : HandWeapon->EquipSound.Get());
+    OnEquipped.Broadcast();
+    OnChanged.Broadcast();
+}
+
+void UObolonArsenal::Stow(FName Why, bool bNow)
+{
+    SetBlocked(Why, true);
+    if (Stows.IsEmpty())
+    {
+        Stowed = InHand;
+        StowedSpecial = Special;
+        Swap(INDEX_NONE, nullptr);
+    }
+    Stows.Add(Why);
+    if (bNow && EquipLeft > 0) { EquipLeft = 0; ShowHand(); }
+}
+
+void UObolonArsenal::Unstow(FName Why)
+{
+    SetBlocked(Why, false);
+    if (!Stows.Remove(Why) || Stows.Num()) return;
+    if (Stowed.IsValid()) EquipInstance(FGuid(Stowed));
+    else if (StowedSpecial) EquipSpecial(StowedSpecial);
+    Stowed = FGuid();
+    StowedSpecial = nullptr;
+}
+
+void UObolonArsenal::Equip(int32 Index) { if (Index == INDEX_NONE || GetSlots().IsValidIndex(Index)) Swap(Index, nullptr); }
+void UObolonArsenal::EquipSpecial(UObolonWeapon* W) { Swap(INDEX_NONE, W && W != Fists.Get() ? W : nullptr); }
+
+bool UObolonArsenal::EquipInstance(const FGuid& Id)
+{
+    const int32 I = Bag ? Bag->IndexOf(Id) : INDEX_NONE;
+    if (I == INDEX_NONE) return false;
+    Swap(I, nullptr);
+    return true;
+}
+
+bool UObolonArsenal::EquipPlace(EObolonWeaponPlace Place)
+{
+    const FObolonSlot* S = Bag ? Bag->FindAt(Place) : nullptr;
+    return S && EquipInstance(S->Item.InstanceID);
+}
+
+// Колесо мыши перебирает только то, что на теле: до рюкзака так не дотянуться.
 void UObolonArsenal::Cycle(int32 Step)
 {
-    if (Slots.Num() > 1) Equip((Current + Step + Slots.Num()) % Slots.Num());
+    TArray<int32> Ready;
+    for (int32 I = 0; I < GetSlots().Num(); ++I) if (GetSlots()[I].Place != EObolonWeaponPlace::Pack || I == Current) Ready.Add(I);
+    if (Ready.IsEmpty()) return;
+    const int32 At = Ready.Find(Current);
+    if (At == INDEX_NONE) Equip(Step > 0 ? Ready[0] : Ready.Last());
+    else if (Ready.Num() > 1) Equip(Ready[(At + Step + Ready.Num()) % Ready.Num()]);
 }
+
+void UObolonArsenal::SwapLast()
+{
+    if (Before.IsValid() && Bag && Bag->IndexOf(Before) != INDEX_NONE) { EquipInstance(FGuid(Before)); return; }
+    Cycle(1);
+}
+
+bool UObolonArsenal::AddInstance(const FObolonWeaponInstance& In, bool bTake)
+{
+    if (!Bag || Bag->AddWeapon(In) == INDEX_NONE) return false;
+    if (bTake) EquipInstance(In.InstanceID);
+    return true;
+}
+
+bool UObolonArsenal::TakeInstance(const FGuid& Id, FObolonWeaponInstance& Out) { return Bag && Bag->RemoveWeapon(Id, Out); }
 
 bool UObolonArsenal::Give(UObolonWeapon* Weapon, int32 Rounds)
 {
-    if (!Weapon) return false;
-    for (FObolonSlot& S : Slots)
-    {
-        if (S.Weapon != Weapon) continue;
-        if (S.Reserve >= Weapon->MaxReserve) return false;
-        S.Reserve = FMath::Min(S.Reserve + (Rounds > 0 ? Rounds : Weapon->MagazineSize), Weapon->MaxReserve);
-        return true;
-    }
-    Slots.Add({Weapon, Weapon->MagazineSize, Weapon->StartReserve});
-    Equip(Slots.Num() - 1);
+    if (!Weapon || !Bag) return false;
+    const FName Type = Weapon->GetAmmoType();
+    if (Bag->GetWeapons().ContainsByPredicate([=](const FObolonSlot& S) { return S.Weapon == Weapon; })) return Bag->AddRounds(Type, Rounds > 0 ? Rounds : Weapon->MagazineSize, Weapon->MaxReserve) > 0;
+    if (!AddInstance(FObolonWeaponInstance::Make(Weapon), true)) return false;
+    if (Weapon->IsGun()) Bag->AddRounds(Type, Weapon->StartReserve, Weapon->MaxReserve);
     return true;
+}
+
+bool UObolonArsenal::FitAttachment(const FGuid& Id, EObolonAttachmentType Type, FName New, FName* Old)
+{
+    FObolonSlot* S = Bag ? Bag->FindWeapon(Id) : nullptr;
+    if (!S) return false;
+    const UObolonWeaponAttachment* A = New.IsNone() ? nullptr : UObolonGearLibrary::Get()->FindAttachment(New);
+    if (!New.IsNone() && (!A || A->Type != Type || !A->Fits(S->Weapon))) return false;
+    if (const UObolonWeaponAttachment* Was = S->Item.GetAttachment(Type))
+    {
+        if (Old) *Old = Was->AttachmentID;
+        S->Item.InstalledAttachments.Remove(Was->AttachmentID);
+    }
+    if (A) S->Item.InstalledAttachments.Add(New);
+    // Магазин стал меньше: лишние патроны возвращаются в запас.
+    const int32 Fits = FObolonWeaponRuntimeStats::Compute(S->Weapon, S->Item).MagazineSize, Extra = S->Item.CurrentAmmo - Fits;
+    if (Id == InHand) CancelReload();
+    if (Extra > 0)
+    {
+        S->Item.CurrentAmmo = Fits;
+        Bag->AddRounds(S->Weapon->GetAmmoType(), Extra, MAX_int32);
+    }
+    Bag->OnArms.Broadcast();
+    return true;
+}
+
+bool UObolonArsenal::Repair(const FGuid& Id, float Points)
+{
+    FObolonSlot* S = Bag ? Bag->FindWeapon(Id) : nullptr;
+    if (!S || S->Item.Durability >= S->Weapon->DurabilityMax) return false;
+    S->Item.Durability = FMath::Min(S->Weapon->DurabilityMax, S->Item.Durability + Points);
+    Bag->OnArms.Broadcast();
+    return true;
+}
+
+float UObolonArsenal::GetCycle() const
+{
+    const UObolonWeapon* W = GetWeapon();
+    if (!W || !W->IsGun()) return 0;
+    if (W->GetAnim().bHandCycle) { const float T = GetHandCycle(); return T > .3f && T < .8f ? FMath::Sin((T - .3f) * 2 * PI) : 0; }
+    const float T = GetTimeSinceShot() / FMath::Max(.02f, W->GetAnim().CycleTime);
+    return T < 1 ? FMath::Sin(T * PI) : 0;
+}
+
+float UObolonArsenal::GetHandCycle() const
+{
+    const UObolonWeapon* W = GetWeapon();
+    if (!W || !W->IsGun() || !W->GetAnim().bHandCycle || GetAmmo() <= 0) return 0;
+    const float T = (GetTimeSinceShot() - .18f) / FMath::Max(.1f, W->GetInterval() - .3f);
+    return T > 0 && T < 1 ? T : 0;
 }
 
 float UObolonArsenal::GetSpread() const
@@ -263,7 +570,7 @@ float UObolonArsenal::GetSpread() const
     const UObolonWeapon* W = GetWeapon();
     if (!W) return 0;
     const ACharacter* C = GetOwner<ACharacter>();
-    return (W->BaseSpread + ShotSpread + BodySpread) * (C && C->bIsCrouched ? W->CrouchMultiplier : 1.f) * FMath::Lerp(1.f, W->AimMultiplier, AimAlpha);
+    return (W->BaseSpread + ShotSpread + BodySpread) * (C && C->bIsCrouched ? W->CrouchMultiplier : 1.f) * FMath::Lerp(1.f, Runtime.AimMultiplier, AimAlpha) * Runtime.SpreadScale * (Effects ? Effects->GetSpreadScale() : 1.f);
 }
 
 float UObolonArsenal::GetTimeSinceShot() const { return GetWorld()->GetTimeSeconds() - LastShot; }
@@ -273,16 +580,24 @@ void UObolonArsenal::TickComponent(float Dt, ELevelTick Type, FActorComponentTic
     Super::TickComponent(Dt, Type, Fn);
     const UObolonWeapon* W = GetWeapon();
     if (!W) return;
-    EquipLeft = FMath::Max(0.f, EquipLeft - Dt);
-    if (ReloadLeft > 0 && (ReloadLeft -= Dt) <= 0)
+    if (EquipLeft > 0)
     {
-        FObolonSlot& S = Slots[Current];
-        const int32 N = FMath::Min(W->MagazineSize - S.Ammo, S.Reserve);
-        S.Ammo += N;
-        S.Reserve -= N;
-        ReloadLeft = 0;
+        const bool bWas = IsStowing();
+        EquipLeft = FMath::Max(0.f, EquipLeft - Dt);
+        if (bWas && !IsStowing()) ShowHand();
     }
-    AimAlpha = FMath::FInterpConstantTo(AimAlpha, IsAiming() ? 1.f : 0.f, Dt, 1 / W->AimTime);
+    if (ReloadLeft > 0)
+    {
+        const float Was = GetReloadProgress();
+        ReloadLeft = FMath::Max(0.f, ReloadLeft - Dt);
+        UpdateReload(Was);
+        if (ReloadLeft <= 0) if (FObolonWeaponInstance* I = Item())
+        {
+            I->CurrentAmmo += Bag->TakeRounds(W->GetAmmoType(), Runtime.MagazineSize - I->CurrentAmmo);
+            Hand.CurrentAmmo = I->CurrentAmmo;
+        }
+    }
+    AimAlpha = FMath::FInterpConstantTo(AimAlpha, IsAiming() ? 1.f : 0.f, Dt, 1 / FMath::Max(.02f, Runtime.AimTime));
 
     // Во время очереди разброс только растёт, потом быстро уходит.
     if (GetTimeSinceShot() > W->GetInterval() * 1.25f) ShotSpread = FMath::Max(0.f, ShotSpread - W->SpreadRecovery * Dt);
@@ -336,7 +651,7 @@ AObolonPickup::AObolonPickup()
     Trigger->SetCollisionResponseToChannel(ECC_Pawn, ECR_Overlap);
     Trigger->SetCollisionResponseToChannel(ECC_Vehicle, ECR_Overlap);
     Trigger->SetCanEverAffectNavigation(false);
-    Model = CreateDefaultSubobject<USceneComponent>(TEXT("Model"));
+    Model = CreateDefaultSubobject<UObolonWeaponDisplayComponent>(TEXT("Model"));
     Model->SetupAttachment(Trigger);
     Thing = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Thing"));
     Thing->SetupAttachment(Trigger);
@@ -348,6 +663,18 @@ AObolonPickup::AObolonPickup()
 
 void AObolonPickup::Setup(const FObolonCellObject& O)
 {
+    // Чей-то экземпляр: имя объекта мира даёт один и тот же ID при каждой загрузке ячейки.
+    if (const FString Arm = O.Param(TEXT("Weapon")); !Arm.IsEmpty())
+    {
+        Item = FObolonWeaponInstance::Make(UObolonGearLibrary::Get()->FindWeapon(FName(*Arm)), O.Number(TEXT("Durability"), 80));
+        Item.InstanceID = FGuid::NewDeterministicGuid(O.ObjectId.ToString());
+        TArray<FString> Mods;
+        O.Param(TEXT("Mods")).ParseIntoArray(Mods, TEXT(","));
+        for (const FString& M : Mods) Item.InstalledAttachments.Add(FName(*M));
+    }
+    GearID = FName(*O.Param(TEXT("Gear")));
+    GearShare = O.Number(TEXT("Share"), 1);
+    if (Item.IsValid() || !GearID.IsNone()) { RespawnTime = 0; Lay(); return; }
     ItemId = FName(*O.Param(TEXT("Item")));
     First = Count = FMath::Max(1, FMath::RoundToInt32(O.Number(TEXT("Count"), 1)));
     const UObolonItemSet* Set = UObolonItemSet::Get();
@@ -362,28 +689,131 @@ void AObolonPickup::Setup(const FObolonCellObject& O)
     RespawnTime = 0;
 }
 
+// Лежит на боку и ждёт кнопки: ни покачивания, ни касания.
+void AObolonPickup::Lay()
+{
+    SetActorTickEnabled(false);
+    Trigger->SetSphereRadius(24);
+    Trigger->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+    Trigger->SetCollisionResponseToAllChannels(ECR_Ignore);
+    ObolonUse::Mark(Trigger, false);
+    Thing->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    if (Item.IsValid())
+    {
+        Model->Show(Item);
+        const FBox Box = Model->GetBox();
+        // На левый бок: ствол вдоль X, середина оружия — над точкой, где оно лежит.
+        const FQuat Side = FRotator(0, 0, -86).Quaternion();
+        const FBox Lies = Box.TransformBy(FTransform(Side));
+        Model->SetRelativeLocationAndRotation(FVector(-Lies.GetCenter().X, -Lies.GetCenter().Y, -Lies.Min.Z), Side);
+    }
+    else if (const UObolonArmor* A = UObolonGearLibrary::Get()->FindArmor(GearID))
+    {
+        UStaticMesh* Mesh = A->ShelfMesh.LoadSynchronous();
+        if (!Mesh && A->Parts.Num()) Mesh = A->Parts[0].Mesh.LoadSynchronous();
+        Thing->SetStaticMesh(Mesh);
+        if (Mesh) Thing->SetRelativeLocation(FVector(-Mesh->GetBoundingBox().GetCenter().X, -Mesh->GetBoundingBox().GetCenter().Y, -Mesh->GetBoundingBox().Min.Z));
+    }
+}
+
+AObolonPickup* AObolonPickup::Lay(UWorld* World, const FTransform& At, const FObolonWeaponInstance& What, FName Gear, float Share)
+{
+    if (!World || (!What.IsValid() && Gear.IsNone())) return nullptr;
+    AObolonPickup* P = World->SpawnActorDeferred<AObolonPickup>(StaticClass(), At, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+    P->Item = What;
+    P->GearID = Gear;
+    P->GearShare = Share;
+    P->RespawnTime = 0;
+    P->bDropped = true;
+    P->FinishSpawning(At, true);
+    return P;
+}
+
+// Перед ногами, но не за стеной и не на весу.
+static FTransform Before(const AActor* Who)
+{
+    const UWorld* World = Who->GetWorld();
+    const FVector From = Who->GetActorLocation(), Way = Who->GetActorForwardVector();
+    FCollisionQueryParams Q(TEXT("ObolonDrop"), false, Who);
+    FHitResult Hit;
+    FVector At = From + Way * 80;
+    if (World->LineTraceSingleByChannel(Hit, From, At, ECC_Visibility, Q)) At = Hit.ImpactPoint - Way * 25;
+    if (World->LineTraceSingleByChannel(Hit, At + FVector(0, 0, 20), At - FVector(0, 0, 400), ECC_Pawn, Q)) At = Hit.ImpactPoint;
+    return FTransform(FRotator(0, Who->GetActorRotation().Yaw + 70, 0), At);
+}
+
+AObolonPickup* AObolonPickup::Drop(const AActor* Who, const FObolonWeaponInstance& What) { return Who ? Lay(Who->GetWorld(), Before(Who), What, NAME_None, 1) : nullptr; }
+AObolonPickup* AObolonPickup::DropGear(const AActor* Who, FName Gear, float Share) { return Who ? Lay(Who->GetWorld(), Before(Who), FObolonWeaponInstance(), Gear, Share) : nullptr; }
+
 void AObolonPickup::GetInteractionData(const AActor*, FObolonInteractionData& D) const
 {
-    if (ItemId.IsNone()) return; // оружие берётся само, на ходу
+    if (!IsHandTaken()) return; // новое оружие берётся само, на ходу
     const auto& S = UObolonInteractionSettings::Get();
-    const UObolonItemSet* Set = UObolonItemSet::Get();
-    const FObolonItemDefinition* Def = Set ? Set->Find(ItemId) : nullptr;
     const AObolonPlayer* P = AObolonPlayer::Get(this);
-    D.DisplayName = ObolonText::Item(ItemId, Count);
     D.MaxDistance = S.ItemDistance;
     D.Priority = S.PriorityItem;
     ObolonUse::Fill(D, TEXT("Item.Take"), EObolonInteractionType::Pickup, FText::FromString(TEXT("Подобрать")));
+    if (Item.IsValid())
+    {
+        const UObolonWeapon* W = Item.GetWeapon();
+        D.DisplayName = W ? W->DisplayName : FText::FromName(Item.WeaponID);
+        FString Info = FString::Printf(TEXT("%s, %.0f %%"), *ObolonWeaponText::Wear(Item.GetWear()).ToString(), Item.Durability);
+        if (W && W->IsGun()) Info += FString::Printf(TEXT(" · патроны %d"), Item.CurrentAmmo);
+        if (Item.InstalledAttachments.Num()) Info += FString::Printf(TEXT(" · модификаций %d"), Item.InstalledAttachments.Num());
+        D.Details = FText::FromString(Info);
+        if (P && !P->Inventory->HasWeaponRoom()) ObolonUse::Deny(D, FText::FromString(TEXT("Нет места")));
+        return;
+    }
+    if (!GearID.IsNone())
+    {
+        if (const UObolonArmor* A = UObolonGearLibrary::Get()->FindArmor(GearID))
+        {
+            D.DisplayName = A->DisplayName;
+            D.Details = FText::FromString(A->MaxDurability > 0 ? FString::Printf(TEXT("Защита %.0f %%, прочность %.0f"), A->Protection * 100, A->MaxDurability * GearShare) : TEXT("Без защиты"));
+        }
+        return;
+    }
+    const UObolonItemSet* Set = UObolonItemSet::Get();
+    const FObolonItemDefinition* Def = Set ? Set->Find(ItemId) : nullptr;
+    D.DisplayName = ObolonText::Item(ItemId, Count);
     if (Def) { D.Icon = Def->Icon; D.Details = Def->Description; }
     if (P && !P->Inventory->Room(ItemId)) ObolonUse::Deny(D, FText::FromString(TEXT("Нет места")));
 }
 
-void AObolonPickup::GetHighlightParts(TArray<UMeshComponent*>& Parts) const { Parts.Add(Thing); }
-FVector AObolonPickup::GetInteractionPoint(const FVector& Hit) const { return Thing->GetStaticMesh() ? Thing->Bounds.Origin : Hit; }
+void AObolonPickup::GetHighlightParts(TArray<UMeshComponent*>& Parts) const
+{
+    if (Item.IsValid()) Parts.Append(Model->GetParts());
+    else Parts.Add(Thing);
+}
 
-void AObolonPickup::OnUsed_Implementation(AActor*)
+FVector AObolonPickup::GetInteractionPoint(const FVector& Hit) const { return Item.IsValid() ? GetActorLocation() + FVector(0, 0, 5) : Thing->GetStaticMesh() ? Thing->Bounds.Origin : Hit; }
+
+void AObolonPickup::OnUsed_Implementation(AActor* Who)
 {
     AObolonPlayer* P = AObolonPlayer::Get(this);
-    if (ItemId.IsNone() || !P || IsActorBeingDestroyed()) return;
+    if (!IsHandTaken() || !P || IsActorBeingDestroyed()) return;
+    if (Item.IsValid())
+    {
+        UObolonArsenal* Arsenal = Who ? Who->FindComponentByClass<UObolonArsenal>() : nullptr;
+        if (!Arsenal || !Arsenal->AddInstance(Item, !Arsenal->GetItem())) { P->Say(FText::FromString(TEXT("Нет места"))); return; }
+        AObolonFx::Get(this)->Play(LoadObject<USoundBase>(nullptr, TEXT("/Game/Weapons/Sounds/S_Pickup.S_Pickup")), GetActorLocation(), .8f);
+        Item = FObolonWeaponInstance();
+        Destroy();
+        return;
+    }
+    if (!GearID.IsNone())
+    {
+        const UObolonArmor* A = UObolonGearLibrary::Get()->FindArmor(GearID);
+        FObolonGearItem G = FObolonGearItem::Make(A);
+        G.Durability *= GearShare;
+        auto* Gear = Who ? Who->FindComponentByClass<UObolonEquipmentComponent>() : nullptr;
+        // Пустое место на теле — сразу надеть, занятое — в сумку.
+        const bool bPut = A && Gear && !Gear->GetWorn(A->Slot) ? Gear->Wear(G) : P->Inventory->AddGear(G);
+        if (!bPut) { P->Say(FText::FromString(TEXT("Нет места"))); return; }
+        ObolonState::Play(this, TEXT("Take"), .7f);
+        Destroy();
+        return;
+    }
     const int32 N = P->Inventory->Add(ItemId, Count); // сначала в сумку, потом с полки
     if (N <= 0) { P->Say(FText::FromString(TEXT("Нет места"))); return; }
     ObolonState::Play(this, ObolonText::ItemSound(ItemId), .7f);
@@ -404,14 +834,16 @@ void AObolonPickup::OnConstruction(const FTransform& Transform)
 {
     Super::OnConstruction(Transform);
     if (!ItemId.IsNone()) { SetActorTickEnabled(false); return; }
-    FObolonPart::Build(Model, Weapon ? Weapon->Parts : TArray<FObolonPart>());
+    if (IsHandTaken()) { Lay(); return; }
+    if (Weapon) Model->Show(FObolonWeaponInstance::Make(Weapon));
 }
 
 void AObolonPickup::BeginPlay()
 {
     Super::BeginPlay();
     if (!ItemId.IsNone()) { SetActorTickEnabled(false); return; }
-    FObolonPart::Build(Model, Weapon ? Weapon->Parts : TArray<FObolonPart>());
+    if (IsHandTaken()) { Lay(); return; }
+    if (Weapon) Model->Show(FObolonWeaponInstance::Make(Weapon));
 }
 
 void AObolonPickup::Tick(float Dt)
@@ -425,7 +857,7 @@ void AObolonPickup::NotifyActorBeginOverlap(AActor* Other)
 {
     Super::NotifyActorBeginOverlap(Other);
     const APawn* Pawn = Cast<APawn>(Other);
-    if (IsHidden() || !ItemId.IsNone() || !Pawn || !Pawn->IsPlayerControlled()) return;
+    if (IsHidden() || IsHandTaken() || !Pawn || !Pawn->IsPlayerControlled()) return;
     UObolonArsenal* Arsenal = Pawn->FindComponentByClass<UObolonArsenal>();
     if (!Arsenal || !Arsenal->Give(Weapon, Rounds)) return;
     AObolonFx::Get(this)->Play(LoadObject<USoundBase>(nullptr, TEXT("/Game/Weapons/Sounds/S_Pickup.S_Pickup")), GetActorLocation(), 0.8f);

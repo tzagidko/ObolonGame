@@ -1,0 +1,66 @@
+#pragma once
+#include "CoreMinimal.h"
+#include "Components/SceneComponent.h"
+#include "ObolonWeaponInstance.h"
+#include "ObolonWeaponDisplay.generated.h"
+
+class UStaticMeshComponent;
+
+/**
+ * Модель одного экземпляра: корпус, магазин, подвижная часть, модификации и износ. Одна и та же в руках, на спине, в кобуре, на земле,
+ * в шкафу, на стойке и на картинке кругового меню. Стрелять не умеет, не тикает, физики и столкновений не имеет.
+ * Ноль компонента — середина правой ладони на рукояти, X — вдоль ствола.
+ */
+UCLASS(ClassGroup=(Obolon), meta=(BlueprintSpawnableComponent))
+class OBOLON_API UObolonWeaponDisplayComponent : public USceneComponent
+{
+    GENERATED_BODY()
+public:
+    UObolonWeaponDisplayComponent();
+    /** Показывает экземпляр. Тот же самый вид второй раз не собирается. */
+    void Show(const FObolonWeaponInstance& Item);
+    void Clear();
+    const FObolonWeaponInstance& GetItem() const { return Item; }
+    UObolonWeapon* GetWeapon() const { return Weapon; }
+    bool IsEmpty() const { return !Weapon; }
+
+    /** Точка модели относительно этого компонента: Grip_Left, Magazine, Muzzle, Sight, Stock, ShellEject… Модификации сдвигают Muzzle. */
+    FTransform GetPoint(FName Name, const FVector& Fallback = FVector::ZeroVector) const;
+    bool HasPoint(FName Name) const;
+    /** Магазин во время перезарядки: 0 — на месте, иначе едет к точке At (в осях компонента). */
+    void MoveMagazine(float Out, const FTransform& At);
+    /** bLoading — идёт перезарядка: обойма и держатель револьвера видны только в это время. */
+    void ShowMagazine(bool bOn, bool bLoading = false);
+    /** Затвор, барабан, стволы обреза: 0 — на месте, 1 — открыто. */
+    void MoveAction(float Part);
+    /** Фонарик и лазер на оружии. */
+    void SetDevice(bool bOn);
+    bool HasDevice() const;
+    bool IsDeviceOn() const { return bDevice; }
+    /** Износ и краска — параметры примитива: новых материалов на выстрел не создаётся. */
+    void SetWear(float Durability);
+    /** Дальность, с которой мелкие части не рисуются, см. 0 — рисуются всегда. */
+    float DetailDistance = 0;
+    const TArray<UStaticMeshComponent*> GetParts() const;
+    /** Габариты в осях компонента. */
+    FBox GetBox() const;
+
+protected:
+    virtual void OnComponentDestroyed(bool bDestroyingHierarchy) override;
+
+private:
+    UStaticMeshComponent* Add(UStaticMesh* Mesh, const FTransform& At, bool bSmall);
+    UPROPERTY(Transient) TObjectPtr<UObolonWeapon> Weapon;
+    UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> Parts;
+    UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Base;
+    UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Magazine;
+    UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Action;
+    UPROPERTY(Transient) TObjectPtr<class USpotLightComponent> Lamp;
+    UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Ray;
+    FObolonWeaponInstance Item;
+    FTransform MagazineAt, ActionAt;
+    float MuzzleShift = 0;
+    /** Магазин — отдельная обойма: на готовом оружии её нет. */
+    bool bLoose = false;
+    bool bDevice = false;
+};

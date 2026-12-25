@@ -396,6 +396,7 @@ void UObolonWorldRegistrySubsystem::SetAllStates(const TArray<FObolonCellObjectS
     for (const auto& Pair : Live) Collect(Pair.Key);
     TSet<FName> Fresh;
     for (const auto& Pair : Loaded) if (Pair.Value.Values.IsEmpty() && !Pair.Value.bRemoved) if (const FObolonCellObjectState* Was = States.Find(Pair.Key); Was && Was->Values.Num()) Fresh.Add(Pair.Key);
+    for (const auto& Pair : Live) if (const auto* Owner = Cast<IObolonCellActor>(GetCellObjectActor(Pair.Key))) if (const FObolonCellObjectState* To = Loaded.Find(Pair.Key); To && Owner->NeedsRespawn(*To)) Fresh.Add(Pair.Key);
     States = MoveTemp(Loaded);
 
     for (const auto& Pair : Objects)
