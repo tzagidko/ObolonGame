@@ -109,7 +109,7 @@ def room_for(f, model, off):
 
 
 def storage(f, id, name='Скриня для речей', sides='', items=''):
-    return actor(f, id, 'Storage', 'SM_Store_Trunk', f.wall('SM_Store_Trunk', sides, off=.31), Name=name, Lid=G_('SM_Store_Trunk_Lid'), LidAt='-31 0 50', LidMove='0 0 0', LidTurn='105 0 0', **(dict(Items=items) if items else {}))
+    return actor(f, id, 'Storage', 'SM_Store_Trunk', next(filter(None, (f.wall('SM_Store_Trunk', sides, off=.31) for _ in range(9))), None), Name=name, Lid=G_('SM_Store_Trunk_Lid'), LidAt='-31 0 50', LidMove='0 0 0', LidTurn='105 0 0', **(dict(Items=items) if items else {}))
 
 
 def street(id, cls, x, y, z, yaw, category='Interactable', **p):

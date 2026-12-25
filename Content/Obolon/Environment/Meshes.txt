@@ -803,6 +803,7 @@
 /Game/Obolon/Landmarks/SM_Land_Watchpost
 /Game/Obolon/Landmarks/SM_Land_WaterTower
 /Game/Obolon/Landmarks/SM_Land_WorksGate
+/Game/Obolon/Props/Barricades/SM_Barr_Block_A
 /Game/Obolon/Props/Barricades/SM_Barr_Block_B
 /Game/Obolon/Props/Barricades/SM_Barr_Booth
 /Game/Obolon/Props/Barricades/SM_Barr_Hedgehog

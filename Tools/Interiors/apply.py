@@ -43,9 +43,23 @@ def replaced():
     return stat
 
 
+def bare(raster):
+    """No plants on the floor of what was put on a lawn: the masks of the generators (Tools/Env/UE_Graphs.py) lose the ground there."""
+    if not raster: return
+    for z in getattr(C, 'bare', []):
+        z = z.buffer(.35); x0, y0, x1, y1 = z.bounds
+        for c in {cell_of(x, y) for x in (x0, x1) for y in (y0, y1)} & set(raster):
+            a = raster[c].copy(); k = a.shape[0]; st = TILE / k; ox, oy = X0 + c[0] * TILE, Y0 + c[1] * TILE
+            for j in range(max(0, int((y0 - oy) / st)), min(k, int((y1 - oy) / st) + 1)):
+                for i in range(max(0, int((x0 - ox) / st)), min(k, int((x1 - ox) / st) + 1)):
+                    if z.contains(Point(ox + (i + .5) * st, oy + (j + .5) * st)): a[j, i, 0] &= 240
+            raster[c] = a
+
+
 def apply(L, raster=None):
     """The whole of stage 2 into the layer L; Runtime files are written too."""
     stat = Counter(); [ENV.INFO.setdefault(k, v) for k, v in INFO.items()]   # a name both libraries have stays the street's
+    bare(raster)
     # things that stood where a porch, a door or a canopy is now
     zones = [z.buffer(.05) for z in C.clear] + [Polygon(p).buffer(.02) if not hasattr(p, 'area') else p.buffer(.02) for _, p in C.gone]
     if zones:

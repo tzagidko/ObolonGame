@@ -7749,6 +7749,481 @@
   }
  },
  {
+  "ObjectId": "MKT.Armory.Cabinet1",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonWeaponRack",
+  "InteriorId": "MKT.Store",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Furniture/Armoury/SM_Arms_Cabinet",
+   "Name": "Металева шафа",
+   "Slots": "21 -36 13 90 0 0|Stand|ASR;21 -18 13 90 0 0|Stand|ASR;21 -0 13 90 0 0|Stand|ASR;21 18 13 90 0 0|Stand|ASR;21 36 13 90 0 0|Stand|ASR",
+   "Mark": "90 5 16",
+   "Items": "1=AK47:38:12:PaintSand;3=Hopak:69:10"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.0,
+    "W": 1.0
+   },
+   "Translation": {
+    "X": -5530.5,
+    "Y": 4220.0,
+    "Z": 647.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "MKT.Armory.Panel1",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonWeaponRack",
+  "InteriorId": "MKT.Store",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Furniture/Armoury/SM_Arms_Panel",
+   "Name": "Збройна панель",
+   "Slots": "12 -33 76 0 -90 0|Hang|ASR;12 -33 113 0 -90 0|Hang|ASR;12 -33 150 0 -90 0|Hang|ASR;12 -33 187 0 -90 0|Hang|ASR;11 62 76 0 -90 0|Hang|P;11 62 113 0 -90 0|Hang|P;11 62 150 0 -90 0|Hang|P;11 62 187 0 -90 0|Hang|P",
+   "Mark": "60 2 14",
+   "Items": "1=AK47:72:30;2=Kar98k:64:5:Optic;5=Makarov:81:8;6=Revolver:58:6"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.0,
+    "W": 1.0
+   },
+   "Translation": {
+    "X": -5530.5,
+    "Y": 4392.0,
+    "Z": 647.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "MKT.Armory.Bench",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonWorkbench",
+  "InteriorId": "MKT.Store",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Furniture/Industrial/SM_Ind_Workbench",
+   "Name": "Верстак зброяра",
+   "At": "36 14 88",
+   "Turn": "-90",
+   "Repair": "25"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.0,
+    "W": 1.0
+   },
+   "Translation": {
+    "X": -5530.5,
+    "Y": 4588.0,
+    "Z": 647.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "MKT.Armory.Panel2",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonWeaponRack",
+  "InteriorId": "MKT.Store",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Furniture/Armoury/SM_Arms_Panel",
+   "Name": "Збройна панель",
+   "Slots": "12 -33 76 0 -90 0|Hang|ASR;12 -33 113 0 -90 0|Hang|ASR;12 -33 150 0 -90 0|Hang|ASR;12 -33 187 0 -90 0|Hang|ASR;11 62 76 0 -90 0|Hang|P;11 62 113 0 -90 0|Hang|P;11 62 150 0 -90 0|Hang|P;11 62 187 0 -90 0|Hang|P",
+   "Mark": "60 2 14",
+   "Items": "1=VulkanM:90:30:Collimator+GripVertical;3=Saiga:47:8;7=Beretta:77:15:SilencerPistol"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.0,
+    "W": 1.0
+   },
+   "Translation": {
+    "X": -5530.5,
+    "Y": 4784.0,
+    "Z": 647.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "MKT.Armory.HomeStand",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonWeaponRack",
+  "InteriorId": "MKT.Store",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Furniture/Armoury/SM_Arms_HomeStand",
+   "Name": "Саморобна стійка",
+   "Slots": "30 -36 13 80 0 0|Stand|ASR;30 -12 13 80 0 0|Stand|ASR;30 12 13 80 0 0|Stand|ASR;30 36 13 80 0 0|Stand|ASR",
+   "Mark": "90 5 16",
+   "Items": "1=Kar98k:41:3;4=SawedOff:52:2"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.707107,
+    "W": -0.707107
+   },
+   "Translation": {
+    "X": -5440.0,
+    "Y": 4900.5,
+    "Z": 647.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "MKT.Armory.LongRack",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonWeaponRack",
+  "InteriorId": "MKT.Store",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Furniture/Armoury/SM_Arms_WallRack",
+   "Name": "Настінна стійка",
+   "Slots": "12.5 0 62 0 -90 0|Hang|ASR;12.5 0 95 0 -90 0|Hang|ASR;12.5 0 128 0 -90 0|Hang|ASR;12.5 0 161 0 -90 0|Hang|ASR;12.5 0 194 0 -90 0|Hang|ASR",
+   "Mark": "96 2 14",
+   "Items": "3=VulkanM:33:18;5=AK47:93:30:StockLight+Brake"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.707107,
+    "W": -0.707107
+   },
+   "Translation": {
+    "X": -5312.0,
+    "Y": 4900.5,
+    "Z": 647.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "MKT.Armory.Pistols",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonWeaponRack",
+  "InteriorId": "MKT.Store",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Furniture/Armoury/SM_Arms_PistolBoard",
+   "Name": "Пістолетна панель",
+   "Slots": "9.5 -23 172 0 -90 0|Hang|P;9.5 23 172 0 -90 0|Hang|P;9.5 -23 142 0 -90 0|Hang|P;9.5 23 142 0 -90 0|Hang|P;9.5 -23 112 0 -90 0|Hang|P;9.5 23 112 0 -90 0|Hang|P",
+   "Mark": "24 2 14",
+   "Items": "2=Beretta:45:9:Flashlight"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.707107,
+    "W": -0.707107
+   },
+   "Translation": {
+    "X": -5195.0,
+    "Y": 4900.5,
+    "Z": 647.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "MKT.Armory.Cabinet2",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonWeaponRack",
+  "InteriorId": "MKT.Store",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Furniture/Armoury/SM_Arms_Cabinet",
+   "Name": "Металева шафа",
+   "Slots": "21 -36 13 90 0 0|Stand|ASR;21 -18 13 90 0 0|Stand|ASR;21 -0 13 90 0 0|Stand|ASR;21 18 13 90 0 0|Stand|ASR;21 36 13 90 0 0|Stand|ASR",
+   "Mark": "90 5 16",
+   "Items": "2=Saiga:83:8:Collimator"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.707107,
+    "W": -0.707107
+   },
+   "Translation": {
+    "X": -5055.0,
+    "Y": 4900.5,
+    "Z": 647.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "MKT.Armory.Armor",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonWeaponRack",
+  "InteriorId": "MKT.Store",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Furniture/Armoury/SM_Arms_Mannequin",
+   "Name": "Манекен",
+   "Slots": "0 0 0 0 0 0|Body|g:Torso;0 0 0 0 0 0|Body|g:Head;0 0 0 0 0 0|Body|g:Face;0 0 0 0 0 0|Body|g:Back;0 0 0 0 0 0|Body|g:Hands;0 0 0 0 0 0|Body|g:Legs",
+   "Items": "1=VestLight:70;2=Helmet:55;4=Backpack:100"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.707107,
+    "W": 0.707107
+   },
+   "Translation": {
+    "X": -5345.0,
+    "Y": 4177.0,
+    "Z": 647.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "MKT.Armory.Knives",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonWeaponRack",
+  "InteriorId": "MKT.Store",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Furniture/Armoury/SM_Arms_KnifeBoard",
+   "Name": "Дошка для ножів",
+   "Slots": "6.2 -27 150 -90 -90 0|Hang|M;6.2 -9 150 -90 -90 0|Hang|M;6.2 9 150 -90 -90 0|Hang|M;6.2 27 150 -90 -90 0|Hang|M",
+   "Mark": "28 1 6",
+   "Items": "1=ArmyKnife:86;2=KitchenKnife:70"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.707107,
+    "W": 0.707107
+   },
+   "Translation": {
+    "X": -5230.0,
+    "Y": 4142.5,
+    "Z": 647.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "MKT.Armory.Ammo",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonStorage",
+  "InteriorId": "MKT.Store",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Furniture/Armoury/SM_Arms_AmmoCrate",
+   "Name": "Ящик із набоями",
+   "Ammo": "1",
+   "Lid": "/Game/Obolon/Interiors/Furniture/Armoury/SM_Arms_AmmoCrate_Lid",
+   "LidAt": "-21 0 40",
+   "LidMove": "0 0 0",
+   "LidTurn": "105 0 0",
+   "Sound": "Container",
+   "Items": "AmmoPistol:60 AmmoMagnum:24 AmmoRifle:120 AmmoLight:50 AmmoShell:32 AmmoHeavy:25"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.707107,
+    "W": 0.707107
+   },
+   "Translation": {
+    "X": -5230.0,
+    "Y": 4164.5,
+    "Z": 647.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "MKT.Armory.Showcase",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonWeaponRack",
+  "InteriorId": "MKT.Store",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Furniture/Armoury/SM_Arms_Showcase",
+   "Name": "Вітрина",
+   "Slots": "24 -40 87.2 0 -90 -90|Lay|PM;24 -0 87.2 0 -90 -90|Lay|PM;24 40 87.2 0 -90 -90|Lay|PM",
+   "Mark": "26 2 12",
+   "Items": "2=Revolver:97:6"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.707107,
+    "W": 0.707107
+   },
+   "Translation": {
+    "X": -5110.0,
+    "Y": 4142.5,
+    "Z": 647.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "MKT.Armory.Medicine",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonStorage",
+  "InteriorId": "MKT.Store",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Furniture/Armoury/SM_Arms_MedCabinet",
+   "Name": "Шафка з ліками",
+   "Lid": "/Game/Obolon/Interiors/Furniture/Armoury/SM_Arms_MedCabinet_Lid",
+   "LidAt": "20 25 0",
+   "LidMove": "0 0 0",
+   "LidTurn": "0 100 0",
+   "Sound": "Container",
+   "Items": "Bandage:4 Medkit:1 FirstAid:1 Painkiller:1"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.707107,
+    "W": 0.707107
+   },
+   "Translation": {
+    "X": -5110.0,
+    "Y": 4142.5,
+    "Z": 819.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "MKT.Armory.Table",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonWeaponRack",
+  "InteriorId": "MKT.Store",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Furniture/Armoury/SM_Arms_Table",
+   "Name": "Стіл для зброї",
+   "Slots": "-17 -24 90.5 0 -90 -90|Lay|ASR;20 -24 90.5 0 -90 -90|Lay|ASR;0 62 90.5 0 -90 -90|Lay|PM",
+   "Mark": "90 2 16",
+   "Items": "1=AK47:24:0:LookTape"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.0,
+    "W": 1.0
+   },
+   "Translation": {
+    "X": -5220.0,
+    "Y": 4530.0,
+    "Z": 647.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "MKT.Armory.Lamp",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonDevice",
+  "InteriorId": "MKT.Store",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Furniture/Armoury/SM_Arms_DeskLamp",
+   "Name": "Настільна лампа",
+   "Use": "1",
+   "On": "1",
+   "Glow": "1",
+   "LightAt": "14 0 40",
+   "Light": "2.4",
+   "Radius": "430",
+   "Color": "ffd9a0"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.984808,
+    "W": -0.173648
+   },
+   "Translation": {
+    "X": -5478.5,
+    "Y": 4660.0,
+    "Z": 734.6
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
   "ObjectId": "MKT.Store.Box.Safe",
   "Category": "Loot",
   "ActorClass": "/Script/Obolon.ObolonLootContainer",
@@ -7769,12 +8244,12 @@
    "Rotation": {
     "X": 0,
     "Y": 0,
-    "Z": 0.0,
-    "W": 1.0
+    "Z": 1.0,
+    "W": 0.0
    },
    "Translation": {
-    "X": -5530.5,
-    "Y": 4485.6,
+    "X": -4917.5,
+    "Y": 4178.0,
     "Z": 647.0
    },
    "Scale3D": {
@@ -7794,8 +8269,8 @@
    "Lid": "/Game/Obolon/Interiors/Decorations/SM_Deco_Box_Lid",
    "LidAt": "-20 0 32",
    "LidTurn": "122 0 0",
-   "Table": "Clothes",
-   "Name": "Коробка",
+   "Table": "Workshop",
+   "Name": "Коробка на полиці",
    "Sound": "Take"
   },
   "Transform": {
@@ -7803,12 +8278,46 @@
     "X": 0,
     "Y": 0,
     "Z": 0.707107,
-    "W": -0.707107
+    "W": 0.707107
    },
    "Translation": {
-    "X": -5223.5,
-    "Y": 4880.0,
+    "X": -5003.4,
+    "Y": 4163.0,
     "Z": 647.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "MKT.Armory.Parts",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonStorage",
+  "InteriorId": "MKT.Store",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Furniture/Industrial/SM_Ind_Toolbox",
+   "Name": "Скринька з модифікаціями",
+   "Lid": "/Game/Obolon/Interiors/Furniture/Industrial/SM_Ind_Toolbox_Lid",
+   "LidAt": "-12 0 21",
+   "LidMove": "0 0 0",
+   "LidTurn": "105 0 0",
+   "Sound": "Container",
+   "Items": "Metal:3 Collimator:1 SilencerRifle:1 GripVertical:1 MagExtended:1 Laser:1 StockLight:1 PaintTeal:1"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.999048,
+    "W": 0.043619
+   },
+   "Translation": {
+    "X": -4945.5,
+    "Y": 4785.0,
+    "Z": 744.0
    },
    "Scale3D": {
     "X": 1,
@@ -7831,13 +8340,13 @@
    "Rotation": {
     "X": 0,
     "Y": 0,
-    "Z": 0.918286,
-    "W": -0.395919
+    "Z": 0.96815,
+    "W": -0.25037
    },
    "Translation": {
-    "X": -5470.5,
-    "Y": 4362.6,
-    "Z": 751.5
+    "X": -4940.5,
+    "Y": 4835.0,
+    "Z": 744.5
    },
    "Scale3D": {
     "X": 1,
@@ -7866,12 +8375,12 @@
    "Rotation": {
     "X": 0,
     "Y": 0,
-    "Z": 0.707107,
-    "W": 0.707107
+    "Z": 1.0,
+    "W": 0.0
    },
    "Translation": {
-    "X": -4976.0,
-    "Y": 4152.5,
+    "X": -4915.5,
+    "Y": 4800.0,
     "Z": 647.0
    },
    "Scale3D": {
@@ -7926,12 +8435,12 @@
    "Rotation": {
     "X": 0,
     "Y": 0,
-    "Z": 0.979831,
-    "W": 0.199829
+    "Z": 0.143452,
+    "W": 0.989657
    },
    "Translation": {
-    "X": -6201.0,
-    "Y": 4776.6,
+    "X": -6477.2,
+    "Y": 4542.7,
     "Z": 647.5
    },
    "Scale3D": {
@@ -7955,12 +8464,12 @@
    "Rotation": {
     "X": 0,
     "Y": 0,
-    "Z": 0.989981,
-    "W": -0.141202
+    "Z": 0.045366,
+    "W": 0.99897
    },
    "Translation": {
-    "X": -6523.5,
-    "Y": 4826.7,
+    "X": -6058.6,
+    "Y": 4867.5,
     "Z": 647.5
    },
    "Scale3D": {
@@ -7991,7 +8500,7 @@
     "W": -0.707107
    },
    "Translation": {
-    "X": -6451.2,
+    "X": -6476.6,
     "Y": 4869.5,
     "Z": 647.0
    },
@@ -14187,6 +14696,852 @@
     "X": 1460.0,
     "Y": -4745.0,
     "Z": 323.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "WHS.Yard.Switch",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonSwitch",
+  "InteriorId": "None",
+  "Params": {
+   "On": "1",
+   "Mesh": "/Game/Obolon/Interiors/Electrical/SM_Elec_PanelBox",
+   "Handle": "/Game/Obolon/Interiors/Electrical/SM_Elec_PanelLever",
+   "HandleAt": "11 36 0",
+   "HandleTurn": "180 0 0",
+   "Type": "Panel",
+   "Lamp": "21 -20 37",
+   "Verb": "Включить свет во дворе|Выключить свет во дворе",
+   "Name": "Щиток двору"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 1.0,
+    "W": 0.0
+   },
+   "Translation": {
+    "X": 12557.0,
+    "Y": 2665.0,
+    "Z": 755.4
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "WHS.Yard.Lamp1",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonDevice",
+  "InteriorId": "None",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Lighting/SM_Light_Work",
+   "Name": "Прожектор",
+   "Power": "WHS.Yard.Switch",
+   "Use": "1",
+   "On": "1",
+   "Glow": "1",
+   "Light": "5",
+   "Radius": "950",
+   "Color": "ffe2b0",
+   "LightAt": "18 0 150"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.5,
+    "W": 0.866025
+   },
+   "Translation": {
+    "X": 11360.0,
+    "Y": 2860.0,
+    "Z": 637.1
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "WHS.Yard.Lamp2",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonDevice",
+  "InteriorId": "None",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Lighting/SM_Light_Work",
+   "Name": "Прожектор",
+   "Power": "WHS.Yard.Switch",
+   "Use": "1",
+   "On": "1",
+   "Glow": "1",
+   "Light": "5",
+   "Radius": "950",
+   "Color": "ffe2b0",
+   "LightAt": "18 0 150"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.984808,
+    "W": -0.173648
+   },
+   "Translation": {
+    "X": 12020.0,
+    "Y": 4160.0,
+    "Z": 656.1
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "WHS.Yard.Lamp3",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonDevice",
+  "InteriorId": "None",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Lighting/SM_Light_Work",
+   "Name": "Прожектор",
+   "Power": "WHS.Yard.Switch",
+   "Use": "1",
+   "On": "1",
+   "Glow": "1",
+   "Light": "5",
+   "Radius": "950",
+   "Color": "ffe2b0",
+   "LightAt": "18 0 150"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.5,
+    "W": -0.866025
+   },
+   "Translation": {
+    "X": 10890.0,
+    "Y": 5440.0,
+    "Z": 658.4
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "WHS.Yard.Alarm",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonDevice",
+  "InteriorId": "None",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Electrical/SM_Elec_ButtonBox",
+   "Name": "Тривожна сирена",
+   "Use": "1",
+   "On": "0",
+   "Sound": "Alarm",
+   "Noise": "120",
+   "Light": "3",
+   "Radius": "500",
+   "Color": "ff4a30",
+   "LightAt": "12 0 40"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 1.0,
+    "W": 0.0
+   },
+   "Translation": {
+    "X": 12557.0,
+    "Y": 2750.0,
+    "Z": 785.4
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "WHS.Yard.Notice",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonNotice",
+  "InteriorId": "None",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Decorations/SM_Deco_NoticeBoard",
+   "Name": "Табличка",
+   "Type": "Read",
+   "Text": "Територія складу. Стороннім вхід заборонено.|Охорона попереджає один раз."
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.0,
+    "W": 1.0
+   },
+   "Translation": {
+    "X": 12849.0,
+    "Y": 2810.0,
+    "Z": 781.6
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "WHS.Yard.Loose.Barrel",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonLoose",
+  "InteriorId": "None",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Furniture/Industrial/SM_Ind_Barrel",
+   "Name": "Порожня бочка",
+   "Verb": "Столкнуть",
+   "Noise": "70",
+   "Fall": "95 10 -58",
+   "Turn": "0 25 90"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.0,
+    "W": 1.0
+   },
+   "Translation": {
+    "X": 12410.0,
+    "Y": 3750.0,
+    "Z": 731.8
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "WHS.Yard.Loose.Bucket1",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonLoose",
+  "InteriorId": "None",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Locations/MinskaMarket/SM_Mkt_Bucket",
+   "Name": "Відро на краю",
+   "Verb": "Столкнуть",
+   "Noise": "70",
+   "Fall": "10 -75 -108",
+   "Turn": "0 40 90"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.0,
+    "W": 1.0
+   },
+   "Translation": {
+    "X": 11260.0,
+    "Y": 4475.0,
+    "Z": 770.6
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "WHS.Yard.Loose.Bucket2",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonLoose",
+  "InteriorId": "None",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Locations/MinskaMarket/SM_Mkt_Bucket",
+   "Name": "Відро на контейнері",
+   "Verb": "Столкнуть",
+   "Noise": "70",
+   "Fall": "0 -75 -245",
+   "Turn": "0 10 90"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.0,
+    "W": 1.0
+   },
+   "Translation": {
+    "X": 10800.0,
+    "Y": 2240.0,
+    "Z": 894.3
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "WHS.Yard.Box.Load",
+  "Category": "Loot",
+  "ActorClass": "/Script/Obolon.ObolonLootContainer",
+  "InteriorId": "None",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Furniture/Industrial/SM_Ind_Crate",
+   "Lid": "/Game/Obolon/Interiors/Furniture/Industrial/SM_Ind_Crate_Lid",
+   "LidAt": "-32 0 50",
+   "LidMove": "0 0 0",
+   "LidTurn": "108 0 0",
+   "Sound": "Container",
+   "Name": "Ящик з вантажем",
+   "Items": "Board:3 GrenadeSmoke:1 Painkiller:1"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.707107,
+    "W": -0.707107
+   },
+   "Translation": {
+    "X": 12410.0,
+    "Y": 5230.0,
+    "Z": 675.3
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "WHS.Yard.Item.1",
+  "Category": "Loot",
+  "ActorClass": "/Script/Obolon.ObolonPickup",
+  "InteriorId": "None",
+  "Params": {
+   "Item": "TinCan",
+   "Count": "2",
+   "Mesh": "/Game/Weapons/Meshes/Throw/SM_TinCan"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.0,
+    "W": 1.0
+   },
+   "Translation": {
+    "X": 10120.0,
+    "Y": 2560.0,
+    "Z": 643.9
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "WHS.Yard.Item.2",
+  "Category": "Loot",
+  "ActorClass": "/Script/Obolon.ObolonPickup",
+  "InteriorId": "None",
+  "Params": {
+   "Item": "TinCan",
+   "Count": "2",
+   "Mesh": "/Game/Weapons/Meshes/Throw/SM_TinCan"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.34202,
+    "W": 0.939693
+   },
+   "Translation": {
+    "X": 10220.0,
+    "Y": 4960.0,
+    "Z": 667.2
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "WHS.Yard.Item.3",
+  "Category": "Loot",
+  "ActorClass": "/Script/Obolon.ObolonPickup",
+  "InteriorId": "None",
+  "Params": {
+   "Item": "TinCan",
+   "Count": "1",
+   "Mesh": "/Game/Weapons/Meshes/Throw/SM_TinCan"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.642788,
+    "W": 0.766044
+   },
+   "Translation": {
+    "X": 11450.0,
+    "Y": 3500.0,
+    "Z": 644.1
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "WHS.Yard.Item.4",
+  "Category": "Loot",
+  "ActorClass": "/Script/Obolon.ObolonPickup",
+  "InteriorId": "None",
+  "Params": {
+   "Item": "Bandage",
+   "Count": "1",
+   "Mesh": "/Game/Obolon/Interiors/Decorations/SM_Item_Bandage"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.866025,
+    "W": 0.5
+   },
+   "Translation": {
+    "X": 11560.0,
+    "Y": 3760.0,
+    "Z": 651.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "WHS.Yard.Item.5",
+  "Category": "Loot",
+  "ActorClass": "/Script/Obolon.ObolonPickup",
+  "InteriorId": "None",
+  "Params": {
+   "Item": "TinCan",
+   "Count": "2",
+   "Mesh": "/Game/Weapons/Meshes/Throw/SM_TinCan"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.984808,
+    "W": 0.173648
+   },
+   "Translation": {
+    "X": 12460.0,
+    "Y": 5900.0,
+    "Z": 671.4
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "WHS.Yard.Zone",
+  "Category": "Guard",
+  "ActorClass": "/Script/Obolon.ObolonGuardZone",
+  "InteriorId": "None",
+  "Params": {
+   "Name": "Територія складу",
+   "Area": "97.6 14.5 143.6 60.4",
+   "Keep": "103.8 20 128 56.9;134.9 28.8 142.5 45",
+   "Low": "5.4",
+   "High": "10.2",
+   "Interior": "WHS.Hall"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.0,
+    "W": 1.0
+   },
+   "Translation": {
+    "X": 11600.0,
+    "Y": 3800.0,
+    "Z": 650.1
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "WHS.Yard.Guard.Gate",
+  "Category": "Guard",
+  "ActorClass": "/Script/Obolon.ObolonGuard",
+  "InteriorId": "None",
+  "Params": {
+   "Zone": "WHS.Yard.Zone",
+   "Route": "126.90 31.20 6.36 9;131.60 30.20 6.41 4;131.80 36.80 6.45 5;126.60 34.00 6.42 6",
+   "Weapon": "Makarov",
+   "Gear": "VestHomemade"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 1.0,
+    "W": 0.0
+   },
+   "Translation": {
+    "X": 12700.0,
+    "Y": 3100.0,
+    "Z": 641.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "WHS.Yard.Guard.Yard",
+  "Category": "Guard",
+  "ActorClass": "/Script/Obolon.ObolonGuard",
+  "InteriorId": "None",
+  "Params": {
+   "Zone": "WHS.Yard.Zone",
+   "Route": "115.20 26.60 6.26 3;125.00 24.60 6.37 4;121.00 30.60 6.41 2;110.20 29.40 6.42 4;105.60 31.40 6.46 5;106.20 26.60 6.42 2",
+   "Weapon": "AK47",
+   "Gear": "VestLight"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.0,
+    "W": 1.0
+   },
+   "Translation": {
+    "X": 11600.0,
+    "Y": 2640.0,
+    "Z": 642.2
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "WHS.Yard.Guard.Hall",
+  "Category": "Guard",
+  "ActorClass": "/Script/Obolon.ObolonGuard",
+  "InteriorId": "None",
+  "Params": {
+   "Zone": "WHS.Yard.Zone",
+   "Route": "137.40 31.40 6.54 6;140.00 31.60 6.54 5;139.40 35.70 6.54 7;133.60 31.40 6.42 5",
+   "Weapon": "Beretta",
+   "Gear": "Jacket"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.0,
+    "W": 1.0
+   },
+   "Translation": {
+    "X": 13800.0,
+    "Y": 3150.0,
+    "Z": 659.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "WHS.Yard.Guard.South",
+  "Category": "Guard",
+  "ActorClass": "/Script/Obolon.ObolonGuard",
+  "InteriorId": "None",
+  "Params": {
+   "Zone": "WHS.Yard.Zone",
+   "Route": "117.60 49.20 6.65 4;125.80 48.60 6.58 3;125.40 55.60 6.57 6;112.80 55.40 6.57 3;109.40 50.60 6.67 5",
+   "Weapon": "SawedOff",
+   "Gear": "VestHomemade"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.707107,
+    "W": 0.707107
+   },
+   "Translation": {
+    "X": 11800.0,
+    "Y": 4900.0,
+    "Z": 672.2
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "WHS.Yard.Guard.Lookout",
+  "Category": "Guard",
+  "ActorClass": "/Script/Obolon.ObolonGuard",
+  "InteriorId": "None",
+  "Params": {
+   "Zone": "WHS.Yard.Zone",
+   "Route": "112.60 45.30 7.72 16;109.00 42.60 6.60 3;117.40 40.00 6.50 5;110.40 41.60 6.57 2",
+   "Weapon": "Beretta",
+   "Gear": "Jacket"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.707107,
+    "W": 0.707107
+   },
+   "Translation": {
+    "X": 11000.0,
+    "Y": 4240.0,
+    "Z": 663.5
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "CP.Yard",
+  "Category": "Checkpoint",
+  "ActorClass": "/Script/Obolon.ObolonCheckpoint",
+  "InteriorId": "None",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Decorations/SM_Deco_Barrel_Fire",
+   "Name": "Біля складського двору",
+   "Radius": "260",
+   "LightAt": "0 0 95"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.0,
+    "W": 1.0
+   },
+   "Translation": {
+    "X": 10060.0,
+    "Y": 2400.0,
+    "Z": 638.1
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "CP.Market",
+  "Category": "Checkpoint",
+  "ActorClass": "/Script/Obolon.ObolonCheckpoint",
+  "InteriorId": "None",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Decorations/SM_Deco_Barrel_Fire",
+   "Name": "Біля ринку",
+   "Radius": "260",
+   "LightAt": "0 0 95"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.0,
+    "W": 1.0
+   },
+   "Translation": {
+    "X": -2820.0,
+    "Y": 3500.0,
+    "Z": 616.1
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "CP.Metro",
+  "Category": "Checkpoint",
+  "ActorClass": "/Script/Obolon.ObolonCheckpoint",
+  "InteriorId": "None",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Decorations/SM_Deco_Barrel_Fire",
+   "Name": "Біля метро",
+   "Radius": "260",
+   "LightAt": "0 0 95"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.0,
+    "W": 1.0
+   },
+   "Translation": {
+    "X": 2700.0,
+    "Y": -5960.0,
+    "Z": 612.6
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "CP.Residences",
+  "Category": "Checkpoint",
+  "ActorClass": "/Script/Obolon.ObolonCheckpoint",
+  "InteriorId": "None",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Decorations/SM_Deco_Barrel_Fire",
+   "Name": "Біля Оболонь Резиденс",
+   "Radius": "260",
+   "LightAt": "0 0 95"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.0,
+    "W": 1.0
+   },
+   "Translation": {
+    "X": 6300.0,
+    "Y": 4260.0,
+    "Z": 684.3
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "CP.Arena",
+  "Category": "Checkpoint",
+  "ActorClass": "/Script/Obolon.ObolonCheckpoint",
+  "InteriorId": "None",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Decorations/SM_Deco_Barrel_Fire",
+   "Name": "Дорога на Арену",
+   "Radius": "260",
+   "LightAt": "0 0 95"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.0,
+    "W": 1.0
+   },
+   "Translation": {
+    "X": 3460.0,
+    "Y": 3780.0,
+    "Z": 641.7
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "MKT.Store.Notice.Section",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonNotice",
+  "InteriorId": "None",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Decorations/SM_Deco_NoticeBoard",
+   "Name": "Записка на стіні",
+   "Type": "Read",
+   "Text": "Зброярня. Без ключа не смикати.|Ключ забрав вартовий Smart Plaza, він у службовому блоці."
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.0,
+    "W": 1.0
+   },
+   "Translation": {
+    "X": -4893.0,
+    "Y": 4550.0,
+    "Z": 792.0
    },
    "Scale3D": {
     "X": 1,

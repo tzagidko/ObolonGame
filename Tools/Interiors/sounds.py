@@ -107,6 +107,12 @@ def stage3():
     Snd(.36).slide(0, .2, .7, 300, 2600, 9).hit(.14, .4, 120, 700, .03).save('TakeSoft', .4)
     n = int(6.5 * R); t = np.arange(n) / R; s = Snd(6.5); s.a = band(n, 500, 3600) * (.55 + .3 * np.sin(2 * np.pi * .7 * t) * np.sin(2 * np.pi * .23 * t + 1)) + .16 * np.sin(2 * np.pi * (900 + 420 * np.sin(2 * np.pi * .31 * t)) * t / 1.) * (np.sin(2 * np.pi * .41 * t) > .55); s.save('RadioNoise', .26, True)
     n = int(4.5 * R); t = np.arange(n) / R; s = Snd(4.5); s.a = band(n, 90, 900) * (.75 + .25 * np.sin(2 * np.pi * 11 * t)) + .25 * np.sin(2 * np.pi * 98 * t); s.save('FanRun', .4, True)
+    # stage 5: racks, the gunsmith's bench, the alarm and a tin that gives the player away. New sounds go last: the ones above stay as they were
+    Snd(.55).slide(0, .1, .25, 500, 2600, 14).hit(.09, .9, 180, 1500, .03).ring(.09, .22, 690, .07).hit(.17, .4, 700, 3600, .012).hit(.19, .3, 90, 260, .05).save('RackPut', .55)
+    Snd(.5).hit(0, .5, 700, 3800, .012).ring(.005, .25, 880, .08).slide(.04, .2, .35, 400, 2400, 11).hit(.24, .35, 160, 900, .03).save('RackTake', .5)
+    s = Snd(1.25); [s.creak(.06 + k * .3, .2, .4, 70, 110, .4, 1500).hit(.04 + k * .3, .35, 1200, 5200, .008) for k in range(3)]; s.ring(.98, .4, 1240, .09).hit(.98, .7, 500, 3000, .02).save('BenchWork', .5)
+    n = int(2.4 * R); t = np.arange(n) / R; f = np.where(t % 1.2 < .6, 740., 560.); s = Snd(2.4); s.a = np.tanh(2.2 * np.sin(2 * np.pi * np.cumsum(f) / R)) * .8 + .08 * band(n, 500, 4000); s.save('Alarm', .6, True)
+    s = Snd(1.1); [s.ring(at, k, f, .1, ((1, 1), (2.4, .6), (4.1, .35))).hit(at, k * .7, 900, 6000, .01) for at, k, f in ((0, .9, 1150), (.16, .6, 1290), (.29, .5, 1080), (.4, .35, 1330), (.5, .25, 1190), (.57, .2, 1240))]; s.save('TinCan', .6)
 
 
 main()
