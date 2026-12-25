@@ -298,14 +298,14 @@ float AObolonGuardZone::Off(const FVector& P) const
 
 bool AObolonGuardZone::Keeps(const FVector& P) const { return Off(P) <= 0; }
 
-// Что изменило бы сетку: двери, помещение.
+// Что изменило бы сетку: двери, помещение. Двери — сами акторы, а не имена: после загрузки сохранения они новые, и старых охрана уже не откроет.
 uint32 AObolonGuardZone::Sign() const
 {
     uint32 H = 17;
     if (const auto* Rooms = UObolonInteriorSubsystem::Get(this)) H = HashCombine(H, uint32(Interior.IsNone() || Rooms->IsReady(Interior)));
     int32 N = 0;
     for (TActorIterator<AObolonDoor> It(GetWorld()); It; ++It)
-        if (Area.ExpandBy(200).IsInsideXY(It->GetActorLocation())) { ++N; H = HashCombine(H, HashCombine(GetTypeHash(It->GetId()), uint32(FObolonWalkGrid::CanPass(**It)))); }
+        if (Area.ExpandBy(200).IsInsideXY(It->GetActorLocation())) { ++N; H = HashCombine(H, HashCombine(It->GetUniqueID(), uint32(FObolonWalkGrid::CanPass(**It)))); }
     return HashCombine(H, N);
 }
 
@@ -622,7 +622,7 @@ void AObolonGuardBrain::Reset()
     Super::Reset();
     StopMovement();
     if (Me) Me->Arsenal->SetTrigger(false);
-    Awareness = Wary = Lost = Told = 0;
+    Awareness = Wary = Lost = Told = Bored = 0;
     bHostile = bSees = bReason = false;
     Known.Reset();
     Heard = 0;
@@ -760,6 +760,7 @@ float AObolonGuardBrain::Suspect(const AObolonCharacter& P, float& Cap) const
     if (Off <= 0) return Arms >= EObolonArmsState::InHands ? 1.25f : 1;
     // Снаружи: крадётся у забора или идёт с оружием в руках — присматривает, но не поднимает тревогу.
     Cap = 45;
+    if (Bored > 0) return 0;
     if (Off < 700 && P.bIsCrouched) return .5f;
     if (Off < 1500 && Arms >= EObolonArmsState::InHands) return .4f;
     return 0;
@@ -819,23 +820,49 @@ void AObolonGuardBrain::FindBodies()
     }
 }
 
-// На пути закрытая, но не запертая дверь: открывает её, а пройдя — закрывает за собой.
+// Присмотрелся и возвращается к делу. Человек на месте, но за забором и ничего не делает: стоять над ним всю смену незачем.
+void AObolonGuardBrain::Dismiss()
+{
+    if (bSees) Bored = 40;
+    Say(bSees ? TEXT("Иди своей дорогой.") : TEXT("Показалось."));
+    Wary = 25;
+    Awareness = FMath::Min(Awareness, 15.f);
+    SetMode(EObolonGuardMode::Patrol);
+}
+
+// На пути закрытая, но не запертая дверь: открывает её, ждёт, пока створка отойдёт, а пройдя — закрывает за собой.
 void AObolonGuardBrain::OpenDoors()
 {
+    Back = FVector::ZeroVector;
+    if (!Me->GetZone()) return;
     const FVector P = Me->GetActorLocation();
+    UPathFollowingComponent* Feet = GetPathFollowingComponent();
+    const bool bPaused = Feet->GetStatus() == EPathFollowingStatus::Paused, bGoes = bPaused || Feet->GetStatus() == EPathFollowingStatus::Moving;
     if (AObolonDoor* D = Opened.Get(); D && GetWorld()->GetTimeSeconds() - OpenedAt > 3 && FVector::Dist2D(D->GetActorLocation(), P) > 260) { if (Mode == EObolonGuardMode::Patrol) D->Shut(); Opened = nullptr; }
-    if (!Me->GetZone() || Me->GetVelocity().Size2D() < 5 && GetMoveStatus() != EPathFollowingStatus::Moving) return;
-    const FVector Way = GetPathFollowingComponent()->GetCurrentDirection();
+    const FVector Way = bGoes ? Feet->GetCurrentDirection().GetSafeNormal2D() : FVector::ZeroVector, Ahead = Way * 230;
+    bool bWait = false;
     for (const auto& W : Me->GetZone()->GetGrid().GetDoors())
     {
         AObolonDoor* D = W.Get();
-        if (!D || D->GetState() != EObolonDoorState::Closed || !FObolonWalkGrid::CanPass(*D)) continue;
-        const FVector To = D->GetActorLocation() - P;
-        if (To.Size2D() > 190 || FMath::Abs(To.Z) > 160 || (To.GetSafeNormal2D() | Way) < .5) continue;
-        D->OpenFor(Me);
-        Opened = D;
-        OpenedAt = GetWorld()->GetTimeSeconds();
+        if (!D || D->GetState() == EObolonDoorState::Open || !FObolonWalkGrid::CanPass(*D) || FMath::Abs(D->GetActorLocation().Z - P.Z) > 160) continue;
+        // Мерить надо до створки: у широких ворот петля в двух с половиной метрах от другого края.
+        const FBox Leaf = D->GetLeafBounds();
+        const FVector2D On = FBox2D(FVector2D(Leaf.Min), FVector2D(Leaf.Max)).GetClosestPointTo(FVector2D(P));
+        const double Off = FVector2D::Distance(On, FVector2D(P));
+        if (Off > 230) continue;
+        const bool bAhead = bGoes && FMath::LineBoxIntersection(Leaf.ExpandBy(25), P, P + Ahead, Ahead);
+        if (bAhead && D->GetState() == EObolonDoorState::Closed)
+        {
+            D->OpenFor(Me);
+            Opened = D;
+            OpenedAt = GetWorld()->GetTimeSeconds();
+        }
+        bWait |= bAhead;
+        // Стоит вплотную к створке: отступить, иначе она упрётся в него и пойдёт обратно — и так без конца.
+        if (Off < 105 && D->GetState() != EObolonDoorState::Closed) Back = Off > 5 ? FVector(FVector2D(P) - On, 0).GetSafeNormal() : -Way;
     }
+    if (bWait && !bPaused) PauseMove(GetCurrentMoveRequestID());
+    else if (!bWait && bPaused) ResumeMove(GetCurrentMoveRequestID());
 }
 
 void AObolonGuardBrain::Think(float Dt)
@@ -844,6 +871,7 @@ void AObolonGuardBrain::Think(float Dt)
     AObolonCharacter* Player = PC ? Cast<AObolonCharacter>(PC->GetPawn()) : nullptr;
     ModeTime += Dt;
     Wary = FMath::Max(0.f, Wary - Dt);
+    Bored = FMath::Max(0.f, Bored - Dt);
     Look(Dt, Player);
     if ((BodyLag -= Dt) < 0) { BodyLag = .7f; FindBodies(); }
     OpenDoors();
@@ -867,6 +895,7 @@ void AObolonGuardBrain::Think(float Dt)
         if (Awareness >= 100 && bSees) { Told = 0; Say(TEXT("Стой! Здесь закрытая территория. Уходи.")); SetMode(bHostile ? EObolonGuardMode::Fight : EObolonGuardMode::Warn); Shout(); }
         else if (Awareness >= 65 && !bSees) { Places = 0; SetMode(EObolonGuardMode::Search); }
         else if (Awareness >= 38 && bSees && Mode == EObolonGuardMode::Patrol) { Say(TEXT("Кто там?")); SetMode(EObolonGuardMode::Curious); }
+        else if (Mode == EObolonGuardMode::Curious && ModeTime > 24) Dismiss(); // не дойти, а смотреть уже не на что
         break;
     case EObolonGuardMode::Search:
         if (bSees && Awareness >= 95 && Player) { Told = 0; if (!bHostile) Say(TEXT("Вот ты где. Уходи отсюда!")); SetMode(bHostile ? EObolonGuardMode::Fight : EObolonGuardMode::Warn); Shout(); }
@@ -923,6 +952,7 @@ void AObolonGuardBrain::Tick(float Dt)
         if (Me->IsAwake() && AObolonGuardZone::IsEnabled()) { Think(Step); if (All) All->Report(Me, Awareness, GetAlert()); }
         else if (All) All->Forget(Me);
     }
+    if (!Back.IsZero() && Me->IsAwake()) Me->AddMovementInput(Back, .8f);
     if (Mode == EObolonGuardMode::Fight && Me->IsAwake()) Shoot(Dt);
 }
 
@@ -934,7 +964,7 @@ void AObolonGuardBrain::UpdateControlRotation(float Dt, bool bUpdatePawn)
     FRotator To(0, LookYaw, 0);
     const bool bTarget = (Mode == EObolonGuardMode::Fight || Mode == EObolonGuardMode::Warn) && (bSees || Lost < 1.5f);
     if (bTarget) To = (Interest + FVector(0, 0, 30) - Eye).Rotation();
-    else if (V.SizeSquared2D() > 900) { To.Yaw = V.Rotation().Yaw; LookYaw = To.Yaw; }
+    else if (V.SizeSquared2D() > 900 && Back.IsZero()) { To.Yaw = V.Rotation().Yaw; LookYaw = To.Yaw; }
     const float Rate = bTarget ? 320 : V.SizeSquared2D() > 900 ? 260 : 130;
     Facing.Yaw = FMath::FixedTurn(FRotator::ClampAxis(Facing.Yaw), FRotator::ClampAxis(To.Yaw), Rate * Dt);
     Facing.Pitch = FMath::FInterpTo(FRotator::NormalizeAxis(Facing.Pitch), FMath::Clamp(FRotator::NormalizeAxis(To.Pitch), -60., 60.), Dt, 6);
@@ -1001,7 +1031,13 @@ void AObolonGuardBrain::Begin(EAct Act)
     case EAct::NextStop: SetGoal(Me->GetRoute()[Stop].At); break;
     case EAct::Pause: ++Stops; Stop = (Stop + 1) % Me->GetRoute().Num(); break;
     case EAct::Turn: StopMovement(); LookYaw = (Interest - Me->GetActorLocation()).Rotation().Yaw; break;
-    case EAct::GoSee: SetGoal(Interest); break;
+    case EAct::GoSee:
+    {
+        // К человеку не вплотную: на его место не встать, и охранник топтался бы рядом без конца.
+        const FVector To = (Interest - Me->GetActorLocation()) * FVector(1, 1, 0);
+        SetGoal(bSees ? Interest - To.GetSafeNormal() * FMath::Min(To.Size(), 240.) : Interest);
+        break;
+    }
     case EAct::LookAround: LookYaw = Me->GetActorRotation().Yaw; break;
     case EAct::NextPlace:
     {
@@ -1042,17 +1078,11 @@ bool AObolonGuardBrain::Run(EAct Act, float Dt, float T)
     case EAct::LookAround:
         LookYaw += FMath::Cos(T * 1.3f) * 85 * Dt;
         if (T < (Mode == EObolonGuardMode::Search ? 2.4f : 4.2f)) return false;
-        if (Mode == EObolonGuardMode::Curious)
-        {
-            Say(TEXT("Показалось."));
-            Wary = 25;
-            Awareness = FMath::Min(Awareness, 15.f);
-            SetMode(EObolonGuardMode::Patrol);
-        }
+        if (Mode == EObolonGuardMode::Curious) Dismiss();
         return true;
     case EAct::Warn:
         // Держится в нескольких шагах и не выпускает из виду.
-        if (const double Off = FVector::Dist2D(Interest, Me->GetActorLocation()); Off > 650 && GetMoveStatus() != EPathFollowingStatus::Moving) MoveToLocation(Interest, 450, false, false, false, false);
+        if (const double Off = FVector::Dist2D(Interest, Me->GetActorLocation()); Off > 650 && GetMoveStatus() == EPathFollowingStatus::Idle) MoveToLocation(Interest, 450, false, false, false, false);
         else if (Off < 420) StopMovement();
         return false;
     case EAct::Fight:
@@ -1061,7 +1091,7 @@ bool AObolonGuardBrain::Run(EAct Act, float Dt, float T)
         const double Off = FVector::Dist2D(Interest, Me->GetActorLocation());
         const bool bClose = Me->Arsenal->GetWeapon() && Me->Arsenal->GetWeapon()->IsMelee();
         const double Want = bClose ? 110 : 1500;
-        if (Off > Want * 1.2 && GetMoveStatus() != EPathFollowingStatus::Moving) MoveToLocation(Interest, float(Want * .8), false, false, false, false);
+        if (Off > Want * 1.2 && GetMoveStatus() == EPathFollowingStatus::Idle) MoveToLocation(Interest, float(Want * .8), false, false, false, false);
         else if (Off < Want) StopMovement();
         return false;
     }

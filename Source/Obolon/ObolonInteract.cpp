@@ -191,6 +191,13 @@ FTransform AObolonDoor::LeafAt(int32 I, float At) const
 
 void AObolonDoor::Pose() { for (int32 I = 0; I < Leaves.Num(); ++I) Leaves[I]->SetRelativeTransform(LeafAt(I, Alpha)); }
 
+FBox AObolonDoor::GetLeafBounds() const
+{
+    FBox B(ForceInit);
+    for (const auto& C : Leaves) if (C && C->GetStaticMesh()) B += C->Bounds.GetBox();
+    return B.IsValid ? B : FBox(GetActorLocation(), GetActorLocation());
+}
+
 bool AObolonDoor::Blocks(float At) const
 {
     // Там, где створка окажется, стоит персонаж или машина?

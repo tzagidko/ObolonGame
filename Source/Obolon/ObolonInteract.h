@@ -101,6 +101,8 @@ public:
     virtual void BeginPlay() override;
 
     UFUNCTION(BlueprintPure, Category="Obolon") EObolonDoorState GetState() const { return State; }
+    /** Где сейчас створки. */
+    FBox GetLeafBounds() const;
     /** Закрыта, но питания нет: не открыть, пока его не дадут. */
     UFUNCTION(BlueprintPure, Category="Obolon") bool LacksPower() const;
     /** Открывает, даже если дверь ведёт в помещение, которое ещё не готово: вызывает вход, когда всё загружено. */
@@ -125,7 +127,6 @@ protected:
     UFUNCTION() void Depart(UPrimitiveComponent* Mine, AActor* Other, UPrimitiveComponent* Theirs, int32 Body);
     void AutoShut();
     void SetState(EObolonDoorState To);
-    FBox LeafBox(int32 I) const;
     UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Leaves;
     FName DoorID, Key, Power, Entrance;
     FString Kind, SoundName;

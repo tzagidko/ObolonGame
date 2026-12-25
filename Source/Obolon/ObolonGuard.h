@@ -222,6 +222,7 @@ private:
     void Look(float Dt, AObolonCharacter* Player);
     void FindBodies();
     void OpenDoors();
+    void Dismiss();
     void SetMode(EObolonGuardMode To);
     void SetGoal(const FVector& At);
     void Say(const TCHAR* Text);
@@ -236,8 +237,12 @@ private:
     TSet<TWeakObjectPtr<const AActor>> Known;
     EObolonGuardMode Mode = EObolonGuardMode::Patrol;
     FVector Interest = FVector::ZeroVector, Goal = FVector::ZeroVector, Error = FVector::ZeroVector;
+    /** Куда отступить от идущей створки; ноль — некуда и незачем. */
+    FVector Back = FVector::ZeroVector;
     FRotator Facing = FRotator::ZeroRotator;
     float Awareness = 0, Wary = 0, Since = 0, Lost = 0, Lag = 0, Burst = 0, Gap = 1, BodyLag = 0, ModeTime = 0, Told = 0, LookYaw = 0;
+    /** Рассмотрел стоящего за забором и потерял к нему интерес, секунд. */
+    float Bored = 0;
     double SaidAt = -100, OpenedAt = 0, HeardAt = -100;
     int32 Stop = 0, Stops = 0, Places = 0, Shots = 0, Noises = 0, Heard = 0;
     bool bSees = false, bHostile = false, bFacing = false, bReason = false;
