@@ -36,6 +36,8 @@ struct FObolonHitBody
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon") FVector Shift = FVector::ZeroVector;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon") FVector Tip = FVector::ZeroVector;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon") float Radius = 8;
+    /** Насколько круглый конец выступает за Next, см. Меньше радиуса — конец срезан плоскостью: иначе грудь закрывала бы шею до подбородка. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon") float Cap = 1000;
 };
 
 /**

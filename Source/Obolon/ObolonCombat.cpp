@@ -40,9 +40,13 @@ UObolonHitZones::UObolonHitZones()
     };
     Capsule(TEXT("head"), TEXT(""), 10.5f, FVector(2, 0, 5), FVector(2, 0, 13));
     Capsule(TEXT("neck_01"), TEXT("head"), 6);
-    Capsule(TEXT("spine_03"), TEXT("neck_01"), 16, FVector(0, -6, 0));
-    Capsule(TEXT("spine_03"), TEXT("neck_01"), 16, FVector(0, 6, 0));
+    for (const float Side : {-6.f, 6.f})
+    {
+        Capsule(TEXT("spine_03"), TEXT("neck_01"), 16, FVector(0, Side, 0));
+        Bodies.Last().Cap = 1;
+    }
     Capsule(TEXT("spine_01"), TEXT("spine_03"), 15);
+    Bodies.Last().Cap = 6;
     Capsule(TEXT("pelvis"), TEXT(""), 15, FVector(0, -5, -2), FVector(0, 5, -2));
     for (const TCHAR* S : {TEXT("_l"), TEXT("_r")})
     {
@@ -101,7 +105,18 @@ bool UObolonHitZones::Trace(const UObolonRiderFigure& Figure, const FVector& A, 
         FMath::SegmentDistToSegmentSafe(A, B, P, Q, OnLine, OnBone);
         const double Reach = Part.Radius + Radius, Off = FVector::Dist(OnLine, OnBone);
         if (Off > Reach) continue;
-        const double At = FMath::Max(0., ((OnLine - A) | Dir) - FMath::Sqrt(FMath::Max(0., Reach * Reach - Off * Off)));
+        double At = FMath::Max(0., ((OnLine - A) | Dir) - FMath::Sqrt(FMath::Max(0., Reach * Reach - Off * Off)));
+        const FVector Axis = (Q - P).GetSafeNormal();
+        const double Over = ((A + Dir * At - P) | Axis) - FVector::Dist(P, Q) - Part.Cap - Radius;
+        const bool bFlat = Over > 0;
+        if (bFlat)
+        {
+            // Вошла в срезанную часть: либо проходит над ней, либо сверху вниз через плоскость среза.
+            const double Down = -(Dir | Axis);
+            if (Down < 1e-4) continue;
+            At += Over / Down;
+            if (FMath::PointDistToSegment(A + Dir * At, P, Q) > Reach) continue;
+        }
         if (At >= Best) continue;
         Best = At;
         Hit = FHitResult(A, B);
@@ -110,8 +125,8 @@ bool UObolonHitZones::Trace(const UObolonRiderFigure& Figure, const FVector& A, 
         Hit.Time = float(At / Long);
         Hit.BoneName = Part.Bone;
         Hit.Location = A + Dir * At;
-        Hit.Normal = Hit.ImpactNormal = (Hit.Location - OnBone).GetSafeNormal(UE_SMALL_NUMBER, -Dir);
-        Hit.ImpactPoint = Hit.Location - Hit.ImpactNormal * FMath::Min(double(Radius), FVector::Dist(Hit.Location, OnBone));
+        Hit.Normal = Hit.ImpactNormal = bFlat ? Axis : (Hit.Location - OnBone).GetSafeNormal(UE_SMALL_NUMBER, -Dir);
+        Hit.ImpactPoint = Hit.Location - Hit.ImpactNormal * (bFlat ? double(Radius) : FMath::Min(double(Radius), FVector::Dist(Hit.Location, OnBone)));
     }
     return Best <= Long;
 }

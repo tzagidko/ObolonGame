@@ -314,19 +314,39 @@ void AObolonProbe::AddCombatChecks()
         }
         Check(TEXT("Зоны: урон один раз и с множителем зоны"), bOk && Hits == 9, FString::Join(Out, TEXT(", ")));
     }, [](float) { return true; });
-    // Настоящая пуля в голову и в ногу.
+    // Соседние капсулы не закрывают друг друга: голова, шея и грудь видны спереди, сбоку и сзади.
+    Then([this]
+    {
+        const AObolonCharacter* M = TheMan(GetWorld());
+        if (!M) return;
+        const FVector Head = BoneAt(M, TEXT("head")), To = (M->GetActorLocation() - Me()->GetActorLocation()).GetSafeNormal2D();
+        const UObolonHitZones* Zones = M->Combat->GetZones();
+        FString Wrong;
+        for (const float Yaw : {0.f, 90.f, 180.f})
+            for (const TPair<float, EObolonHitZone>& Row : {TPair<float, EObolonHitZone>(10, EObolonHitZone::Head), TPair<float, EObolonHitZone>(-6, EObolonHitZone::Neck), TPair<float, EObolonHitZone>(-14, EObolonHitZone::Chest)})
+            {
+                if (Yaw == 90 && Row.Value == EObolonHitZone::Chest) continue; // сбоку грудь за рукой
+                const FVector Way = To.RotateAngleAxis(Yaw, FVector::UpVector), P = Head + FVector(0, 0, Row.Key);
+                FHitResult Hit;
+                const EObolonHitZone Z = Zones->Trace(*M->GetFigure(), P - Way * 300, P + Way * 100, 0, Hit) ? Zones->Find(Hit) : EObolonHitZone::Unknown;
+                if (Z != Row.Value) Wrong += FString::Printf(TEXT("%.0f град., %+.0f см: %s  "), Yaw, Row.Key, *ObolonCombat::ZoneName(Z).ToString());
+            }
+        Check(TEXT("Зоны: голова, шея и грудь не закрывают друг друга"), Wrong.IsEmpty(), Wrong);
+    }, [](float) { return true; });
+    // Настоящая пуля в голову и в ногу. Кость головы — у подбородка, на границе с шеей: целиться надо выше.
+    auto AimAt = [this](const TCHAR* Bone) { return BoneAt(TheMan(GetWorld()), Bone) + FVector(0, 0, FString(Bone) == TEXT("head") ? 9 : 0); };
     for (const TCHAR* Bone : {TEXT("head"), TEXT("calf_l")})
     {
-        Then([this, Bone, Mem]
+        Then([this, Bone, Mem, AimAt]
         {
             AObolonCharacter* M = TheMan(GetWorld());
             if (!M) return;
             M->Stats->Refill();
             Mem->N = M->Combat->GetHits();
-            Me()->LookAt(BoneAt(M, Bone));
+            Me()->LookAt(AimAt(Bone));
             Key(EKeys::RightMouseButton, true);
         }, [](float T) { return T > .9f; });
-        Then([this, Bone] { Me()->LookAt(BoneAt(TheMan(GetWorld()), Bone)); Key(EKeys::LeftMouseButton, true); }, [](float T) { return T > .05f; });
+        Then([this, Bone, AimAt] { Me()->LookAt(AimAt(Bone)); Key(EKeys::LeftMouseButton, true); }, [](float T) { return T > .05f; });
         Then([this, Bone, Mem]
         {
             ReleaseAll();
