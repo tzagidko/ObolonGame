@@ -34,8 +34,6 @@ namespace
         return A->MaxDurability > 0 ? FString::Printf(TEXT("защита %s · прочность %d/%d"), *Percent(A->Protection * 100), FMath::RoundToInt(I.Durability), FMath::RoundToInt(A->MaxDurability)) : ObolonGearText::Slot(A->Slot).ToString();
     }
 
-    FName RowOf(const FGuid& Id) { return FName(*Id.ToString(EGuidFormats::Digits)); }
-    FGuid GuidOf(FName Row) { FGuid Id; FGuid::Parse(Row.ToString(), Id); return Id; }
 
     TArray<EObolonWeaponCategory> CategoriesOf(const FString& Letters)
     {
@@ -385,21 +383,21 @@ void AObolonWeaponRack::FillPage(FObolonPanelPage& Page) const
     {
         const AObolonPlayer* P = AObolonPlayer::Get(this);
         const AObolonCharacter* Who = P ? Cast<AObolonCharacter>(P->GetPawn()) : nullptr;
-        if (const FObolonGearItem* Worn = Who ? Who->Equipment->GetWorn(S.GearSlot) : nullptr) Page.Rows[0].Add({RowOf(Worn->InstanceID), FText::FromString(Worn->GetArmor()->DisplayName.ToString() + TEXT(" (надето)")), FText::FromString(DescribeGear(*Worn))});
-        for (const FObolonGearItem& G : Bag->GetGear()) if (const UObolonArmor* A = G.GetArmor()) Page.Rows[0].Add({RowOf(G.InstanceID), A->DisplayName, FText::FromString(DescribeGear(G)), A->Slot == S.GearSlot});
+        if (const FObolonGearItem* Worn = Who ? Who->Equipment->GetWorn(S.GearSlot) : nullptr) Page.Rows[0].Add({ObolonRow::Of(Worn->InstanceID), FText::FromString(Worn->GetArmor()->DisplayName.ToString() + TEXT(" (надето)")), FText::FromString(DescribeGear(*Worn))});
+        for (const FObolonGearItem& G : Bag->GetGear()) if (const UObolonArmor* A = G.GetArmor()) Page.Rows[0].Add({ObolonRow::Of(G.InstanceID), A->DisplayName, FText::FromString(DescribeGear(G)), A->Slot == S.GearSlot});
         return;
     }
     for (const FObolonSlot& W : Bag->GetWeapons())
     {
         FText Why;
         const bool bFits = Fits(Active, W.Item, &Why);
-        Page.Rows[0].Add({RowOf(W.Item.InstanceID), W.Weapon->DisplayName, bFits ? FText::FromString(Describe(W.Item)) : Why, bFits});
+        Page.Rows[0].Add({ObolonRow::Of(W.Item.InstanceID), W.Weapon->DisplayName, bFits ? FText::FromString(Describe(W.Item)) : Why, bFits});
     }
 }
 
 bool AObolonWeaponRack::Pick(int32, FName Row, bool, AActor* User)
 {
-    if (!Put(Active, GuidOf(Row), User)) { ObolonState::Play(this, TEXT("Deny"), .5f); return true; }
+    if (!Put(Active, ObolonRow::Id(Row), User)) { ObolonState::Play(this, TEXT("Deny"), .5f); return true; }
     return false;
 }
 
@@ -544,13 +542,13 @@ void AObolonWorkbench::FillPage(FObolonPanelPage& Page) const
     Page.Title = Title;
     Page.Verb = T(TEXT("Выбрать"));
     Page.Heads[0] = T(TEXT("Оружие"));
-    for (const FObolonSlot& S : Bag->GetWeapons()) Page.Rows[0].Add({RowOf(S.Item.InstanceID), FText::FromString((S.Item.InstanceID == Chosen ? TEXT("▸ ") : TEXT("")) + S.Weapon->DisplayName.ToString()), FText::FromString(Describe(S.Item))});
+    for (const FObolonSlot& S : Bag->GetWeapons()) Page.Rows[0].Add({ObolonRow::Of(S.Item.InstanceID), FText::FromString((S.Item.InstanceID == Chosen ? TEXT("▸ ") : TEXT("")) + S.Weapon->DisplayName.ToString()), FText::FromString(Describe(S.Item))});
     const FObolonSlot* S = Bag->FindWeapon(Chosen);
     // Надетую защиту чинят здесь же.
     const AObolonPlayer* Player = AObolonPlayer::Get(this);
     const auto* Who = Player ? Cast<AObolonCharacter>(Player->GetPawn()) : nullptr;
     if (Who) for (const FObolonGearItem& G : Who->Equipment->GetItems())
-        if (const UObolonArmor* A = G.GetArmor(); A && A->MaxDurability > 0) Page.Rows[0].Add({RowOf(G.InstanceID), FText::FromString((G.InstanceID == Chosen ? TEXT("▸ ") : TEXT("")) + A->DisplayName.ToString()), FText::FromString(DescribeGear(G))});
+        if (const UObolonArmor* A = G.GetArmor(); A && A->MaxDurability > 0) Page.Rows[0].Add({ObolonRow::Of(G.InstanceID), FText::FromString((G.InstanceID == Chosen ? TEXT("▸ ") : TEXT("")) + A->DisplayName.ToString()), FText::FromString(DescribeGear(G))});
     Page.Heads[1] = T(TEXT("Что сделать"));
     if (!S)
     {
@@ -581,7 +579,7 @@ bool AObolonWorkbench::Pick(int32 Column, FName Row, bool, AActor* User)
     AObolonCharacter* Who = HeroOf(User);
     UObolonInventory* Bag = BagOf(this);
     if (!Who || !Bag) return false;
-    if (Column == 0) { Choose(GuidOf(Row)); ObolonState::Play(this, TEXT("RackPut"), .6f); return true; }
+    if (Column == 0) { Choose(ObolonRow::Id(Row)); ObolonState::Play(this, TEXT("RackPut"), .6f); return true; }
     FString Text = Row.ToString();
     bool bDone = false;
     if (Row == TEXT("Repair")) bDone = Bag->Has(TEXT("Metal")) > 0 && (Who->Arsenal->Repair(Chosen, RepairPoints) || Who->Equipment->Repair(Chosen, RepairPoints)) && Bag->Remove(TEXT("Metal"), 1);

@@ -11,8 +11,6 @@
 namespace
 {
     FText Txt(const FString& S) { return FText::FromString(S); }
-    FName RowOf(const FGuid& Id) { return FName(*Id.ToString(EGuidFormats::Digits)); }
-    FGuid GuidOf(FName Row) { FGuid Id; FGuid::Parse(Row.ToString(), Id); return Id; }
 
     FString About(const FObolonGearItem& G, const UObolonArmor& A)
     {
@@ -41,11 +39,11 @@ void AObolonPlayer::FillPage(FObolonPanelPage& Page) const
     Page.Heads[0] = Txt(TEXT("На себе: защита и прочность, оружие"));
     Page.Heads[1] = Txt(TEXT("В сумке"));
     for (int32 I = 0; I <= int32(EObolonGearSlot::Legs); ++I)
-        if (const FObolonGearItem* G = Who->Equipment->GetWorn(EObolonGearSlot(I))) if (const UObolonArmor* A = G->GetArmor()) Page.Rows[0].Add({RowOf(G->InstanceID), A->DisplayName, Txt(About(*G, *A))});
+        if (const FObolonGearItem* G = Who->Equipment->GetWorn(EObolonGearSlot(I))) if (const UObolonArmor* A = G->GetArmor()) Page.Rows[0].Add({ObolonRow::Of(G->InstanceID), A->DisplayName, Txt(About(*G, *A))});
     const FGuid Held = Who->Arsenal->GetItemId();
     for (const FObolonSlot& S : Inventory->GetWeapons())
-        if (S.Weapon) Page.Rows[0].Add({RowOf(S.Item.InstanceID), Txt((S.Item.InstanceID == Held ? TEXT("▸ ") : TEXT("")) + S.Weapon->DisplayName.ToString()), Txt(About(S))});
-    for (const FObolonGearItem& G : Inventory->GetGear()) if (const UObolonArmor* A = G.GetArmor()) Page.Rows[1].Add({RowOf(G.InstanceID), A->DisplayName, Txt(About(G, *A))});
+        if (S.Weapon) Page.Rows[0].Add({ObolonRow::Of(S.Item.InstanceID), Txt((S.Item.InstanceID == Held ? TEXT("▸ ") : TEXT("")) + S.Weapon->DisplayName.ToString()), Txt(About(S))});
+    for (const FObolonGearItem& G : Inventory->GetGear()) if (const UObolonArmor* A = G.GetArmor()) Page.Rows[1].Add({ObolonRow::Of(G.InstanceID), A->DisplayName, Txt(About(G, *A))});
     // Лекарства выше остального: за ними сюда и приходят.
     for (const bool bCure : {true, false})
         for (const auto& I : Inventory->GetItems())
@@ -61,7 +59,7 @@ bool AObolonPlayer::Pick(int32 Column, FName Row, bool bAll, AActor*)
 {
     auto* Who = Cast<AObolonCharacter>(GetPawn());
     if (!Who) return false;
-    const FGuid Id = GuidOf(Row);
+    const FGuid Id = ObolonRow::Id(Row);
     FObolonGearItem G;
     bool bDone = false;
     if (Column == 0 && Inventory->FindWeapon(Id))

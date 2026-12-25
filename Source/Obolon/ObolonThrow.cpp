@@ -14,7 +14,7 @@
 #include "Engine/World.h"
 #include "Materials/MaterialInterface.h"
 
-namespace { constexpr float Ball = 4, Slice = 1.f / 60; }
+namespace { constexpr float BallRadius = 4, Slice = 1.f / 60; }
 
 AObolonThrown::AObolonThrown()
 {
@@ -53,7 +53,7 @@ bool AObolonThrown::Step(const UWorld* World, FVector& At, FVector& Velocity, fl
     Q.bReturnPhysicalMaterial = Out != nullptr;
     FHitResult Hit;
     const FVector To = At + Velocity * Dt;
-    if (!World->SweepSingleByChannel(Hit, At, To, FQuat::Identity, ECC_Visibility, FCollisionShape::MakeSphere(Ball), Q)) { At = To; return false; }
+    if (!World->SweepSingleByChannel(Hit, At, To, FQuat::Identity, ECC_Visibility, FCollisionShape::MakeSphere(BallRadius), Q)) { At = To; return false; }
     if (Out) *Out = Hit;
     if (Hit.bStartPenetrating) { At += Hit.Normal * (Hit.PenetrationDepth + .5f); Velocity *= .3; return Velocity.Size() < 30; }
     At = Hit.Location + Hit.ImpactNormal * .3f;
@@ -244,7 +244,7 @@ bool UObolonThrowComponent::Aim(FVector& From, FVector& Velocity) const
     From = Chest + Flat.RotateVector(FVector(44, 16, 42));
     FHitResult Hit;
     FCollisionQueryParams Q(TEXT("ObolonThrowRoom"), false, Pawn);
-    const bool bFree = !Pawn->GetWorld()->SweepSingleByChannel(Hit, Chest, From, FQuat::Identity, ECC_Visibility, FCollisionShape::MakeSphere(Ball + 2), Q);
+    const bool bFree = !Pawn->GetWorld()->SweepSingleByChannel(Hit, Chest, From, FQuat::Identity, ECC_Visibility, FCollisionShape::MakeSphere(BallRadius + 2), Q);
     if (!bFree) From = Hit.bStartPenetrating ? Chest : Hit.Location;
     View.Pitch = FMath::Clamp(FRotator::NormalizeAxis(View.Pitch) + 13, -70, 80);
     // Приземлиться должна там, куда смотрит середина экрана, если добросить туда можно.

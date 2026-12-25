@@ -16,6 +16,13 @@ class UTexture2D;
  * Описание: Docs/Weapons/WeaponInstances.md, Docs/Weapons/WeaponAttachments.md.
  */
 
+/** Строка окна для предмета с номером и обратно. */
+namespace ObolonRow
+{
+    inline FName Of(const FGuid& Id) { return FName(*Id.ToString(EGuidFormats::Digits)); }
+    inline FGuid Id(FName Row) { FGuid Out; FGuid::Parse(Row.ToString(), Out); return Out; }
+}
+
 /** Порядок совпадает с секторами кругового меню, по часовой стрелке от верха. */
 UENUM(BlueprintType)
 enum class EObolonWeaponCategory : uint8 { Pistol, Automatic, Shotgun, Rifle, Throwable, Device, Melee, Fists };
