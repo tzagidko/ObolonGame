@@ -282,6 +282,7 @@ struct FObolonArmsShots : public FTickableGameObject
         }
         if (Part(TEXT("Fx")))
         {
+            Add(FString(), Side, Body, 1.f, [this] { City->PlaceOnFoot(Me(), City->GetPlaces()[0], 180); }); // спиной к лошади: в неё герой стрелять не станет
             for (const TCHAR* Id : {TEXT("AK47"), TEXT("SawedOff"), TEXT("Beretta")})
             {
                 Add(FString(), Side, Body, 1.8f, [this, Id] { Hold(Id); Key(EKeys::RightMouseButton, true); });
@@ -289,6 +290,7 @@ struct FObolonArmsShots : public FTickableGameObject
                 Add(FString(TEXT("Fx_2after_")) + Id, FVector(60, 300, 150), FVector(90, 0, 135), .1f, [this] { Key(EKeys::LeftMouseButton, false); });
             }
             Add(FString(), Side, Body, .3f, [this] { Key(EKeys::RightMouseButton, false); });
+            Add(FString(), Front, Body, .5f, [] { for (const TCHAR* K : {TEXT("Concrete"), TEXT("Metal"), TEXT("Wood"), TEXT("Glass"), TEXT("Carpet")}) LoadObject<UPhysicalMaterial>(nullptr, *FString::Printf(TEXT("/Game/Obolon/Interiors/Audio/PM_%s.PM_%s"), K, K))->AddToRoot(); }); // чтение с диска не должно съесть кадр
             // Попадания в разные покрытия: ряд щитов перед камерой.
             Add(TEXT("Fx_3hits"), FVector(120, 0, 150), FVector(330, 0, 130), .07f, [this]
             {

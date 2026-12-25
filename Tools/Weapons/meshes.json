@@ -1005,6 +1005,29 @@
 ],
 "sockets": {}
 },
+"SM_Flash": {
+"cat": "Throw",
+"size": [
+37.09,
+23.9,
+22.22
+],
+"min": [
+-3.09,
+-11.08,
+-11.96
+],
+"max": [
+34.0,
+12.82,
+10.26
+],
+"tris": 84,
+"mats": [
+"Weapon"
+],
+"sockets": {}
+},
 "SM_Gear_Backpack": {
 "cat": "Gear",
 "size": [

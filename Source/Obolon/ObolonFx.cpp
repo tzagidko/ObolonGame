@@ -276,7 +276,7 @@ void AObolonFx::Blast(FVector At, float Radius)
     Light(At + FVector(0, 0, 60), FLinearColor(1, .58f, .24f), 60000, Radius * 3, .35f);
     Sparks(At + FVector(0, 0, 10), FVector(0, 0, 1300 * K), 46);
     // Огненное ядро гаснет сразу, дым уходит вверх.
-    for (int32 I = 0; I < 12; ++I) Puffs.Add({At + FMath::VRand() * 90 * K + FVector(0, 0, 60), FMath::FRandRange(130.f, 260.f) * K, 0, FMath::FRandRange(.16f, .34f), FMath::FRand(), FLinearColor(FMath::FRandRange(6.f, 14.f), FMath::FRandRange(2.4f, 5.f), .5f), 60});
+    for (int32 I = 0; I < 12; ++I) Puffs.Add({At + FMath::VRand() * 90 * K + FVector(0, 0, 60), FMath::FRandRange(130.f, 260.f) * K, 0, FMath::FRandRange(.16f, .34f), FMath::FRand(), FLinearColor(10, FMath::FRandRange(1.8f, 4.6f), .4f), 60});
     for (int32 I = 0; I < 20; ++I)
     {
         const float G = FMath::FRandRange(.02f, .1f);

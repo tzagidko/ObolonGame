@@ -86,7 +86,8 @@ AObolonCharacter::AObolonCharacter()
     FlashLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("FlashLight"));
     FlashLight->SetupAttachment(Muzzle);
     FlashLight->SetLightColor(FLinearColor(1, 0.66f, 0.3f));
-    FlashLight->SetIntensity(9000);
+    FlashLight->SetIntensity(2600);
+    FlashLight->SetRelativeLocation(FVector(35, 0, 0)); // впереди ствола: лицо стрелка не засвечивает
     FlashLight->SetAttenuationRadius(700);
     FlashLight->SetCastShadows(false);
     FlashLight->SetVisibility(false);
@@ -116,17 +117,15 @@ AObolonCharacter::AObolonCharacter()
 
 void AObolonCharacter::BeginPlay()
 {
-    // Вспышка: звезда из трёх лучей и ядра. Свой цвет у M_Fx задан по умолчанию.
-    UMaterialInterface* Glow = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Weapons/M_Fx.M_Fx"));
-    for (const FVector& Size : {FVector(20, 3, 3), FVector(4, 15, 2.5f), FVector(4, 2.5f, 15), FVector(8, 7, 7)})
+    // Вспышка: нарисованная звезда с длинным лучом вдоль ствола.
+    if (UStaticMesh* Star = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Weapons/Meshes/Throw/SM_Flash.SM_Flash")))
     {
         UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this);
         C->SetupAttachment(Flash);
-        C->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, Size.X == 8 ? TEXT("/Engine/BasicShapes/Sphere.Sphere") : TEXT("/Engine/BasicShapes/Cube.Cube")));
-        C->SetMaterial(0, Glow);
+        C->SetStaticMesh(Star);
+        C->SetMaterial(0, LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Weapons/Materials/M_Flash.M_Flash")));
         C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         C->SetCastShadow(false);
-        C->SetRelativeScale3D(Size / 100);
         C->RegisterComponent();
     }
     // Крошечная невидимая глазу вспышка заранее собирает шейдер, иначе первый выстрел был бы серым.
@@ -856,7 +855,7 @@ void AObolonCharacter::ShowShot()
     const float Bright = Arsenal->GetRuntime().FlashSize;
     Flash->SetRelativeScale3D(FVector(Bright * FMath::FRandRange(0.8f, 1.2f)));
     Flash->SetVisibility(bGunShown && Bright > .15f, true);
-    FlashLight->SetIntensity(9000 * FMath::Min(1.f, Bright));
+    FlashLight->SetIntensity(2600 * FMath::Min(1.5f, Bright));
     FlashLight->SetVisibility(bGunShown && Bright > .15f);
     Gun->SetWear(Arsenal->GetItem() ? Arsenal->GetItem()->Durability : 100);
     AObolonFx* Fx = AObolonFx::Get(this);

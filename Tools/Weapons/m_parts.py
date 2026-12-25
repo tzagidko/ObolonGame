@@ -72,6 +72,17 @@ def can(m):
     m.cyl((3.72, 0, 8.25), (3.92, 0, 8.2), 3.1, 3.1, 18, 'metal', BRIGHT); m.cyl((3.66, 0, 8.26), (3.98, 0, 8.19), 2.2, 2.2, 16, 'metal', STEEL); m.box((3.55, 0, 5.2), (.3, 1.6, .9), 'metal', BRIGHT, b=.08); m.socket('Muzzle', 0)
 
 
+@model('Throw', 'SM_Flash')
+def flash(m):
+    """The flash of a shot as it is drawn in a comic: a star with one long ray along the barrel, yellow inside and orange at the tips."""
+    def ray(d, long, r, turn):          # a pyramid of four sides in two pieces
+        d = np.array(d, float); d /= np.linalg.norm(d); a = np.cross(d, (0, 0, 1.) if abs(d[2]) < .8 else (0, 1., 0)); a /= np.linalg.norm(a); b = np.cross(d, a); ring = lambda s, w: [d * s + (a * math.cos(t) + b * math.sin(t)) * w for t in (turn + k * math.pi / 2 for k in range(4))]
+        A, B = ring(0, r), ring(long * .52, r * .72); tip = d * long; uv = [(0, 0), (1, 0), (1, 1), (0, 1)]
+        for k in range(4): j = (k + 1) % 4; m.face([A[k], A[j], B[j], B[k]], uv, 'paint', 'ffd23c'); m.face([B[k], B[j], tip], uv[:3], 'paint', 'ff7a14')
+    ray((1, 0, 0), 34, 4.6, .4)
+    for k, (long, lean) in enumerate(((15, .5), (10, .9), (16, .35), (11, .8), (14, .55), (9.5, 1.))): q = k * math.pi / 3 + .3; ray((lean, math.cos(q), math.sin(q)), long, 3.3, k * .7)
+
+
 @model('Throw', 'SM_Puff')
 def puff(m):
     """One puff of smoke or fire, 100 cm across: balls grown together, with the normals of the joint surface. ObolonFx draws every cloud with it."""
