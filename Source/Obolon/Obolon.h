@@ -116,7 +116,7 @@ public:
     /** Высота, при которой из двух уровней выбирается верхний. */
     static constexpr double TopLevel = 1e9;
     /** Ставит персонажа в точку с высотой (ступни, см): этаж, крыша. Ждёт ячейку и помещение; если места нет — последний безопасный выход, потом улица. */
-    void PlaceAt(AObolonCharacter* Who, FVector Feet, FRotator View);
+    void PlaceAt(AObolonCharacter* Who, FVector Feet, FRotator View, bool bOrStart = false);
     void ResetRun();
     bool IsHolding() const { return bHolding; }
 
@@ -197,6 +197,7 @@ private:
     FVector2D HoldAt = FVector2D::ZeroVector, LastInside = FVector2D::ZeroVector;
     TArray<FVector> HoldFeet; // куда поставить на высоте: сама точка и запасные
     double HoldUntil = 0;
+    bool bHoldOrStart = false; // места нет — штатный старт, а не последний выход
     float Hours = 18.5f, StreamTimer = 0;
     int32 NextStop = 1, House = -1;
     bool bLoaded = false, bHolding = false, bRain = false, bClock = false;
@@ -265,3 +266,12 @@ public:
 private:
     UPROPERTY() TObjectPtr<AObolonCity> City;
 };
+
+/** Проверочный стенд у старта: всё оружие, сундук со всем каталогом, койка, мишень в броне. В готовой игре (Shipping) его нет. */
+namespace ObolonStand
+{
+    /** Замерам, проверкам и съёмке стенд мешал бы: с их ключами он ставится, только если добавить -ObolonStand. Убрать в игре: -ObolonNoStand. */
+    bool IsWanted();
+    /** Ряды начинаются в Start метрах и сдвинуты вбок на Shift. Open ставит точку (вперёд, вправо, метры) на землю, лицом к игроку. */
+    void Build(UWorld* World, double Start, double Shift, TFunctionRef<bool(FVector2D, FTransform&)> Open);
+}

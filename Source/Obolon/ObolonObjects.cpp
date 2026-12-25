@@ -3,6 +3,7 @@
 #include "Obolon.h"
 #include "ObolonCharacter.h"
 #include "ObolonFx.h"
+#include "ObolonGear.h"
 #include "ObolonInterior.h"
 #include "ObolonStats.h"
 #include "ObolonWorldRegistrySubsystem.h"
@@ -422,6 +423,7 @@ void AObolonTradePoint::Setup(const FObolonCellObject& O)
     ShopType = FName(*O.Param(TEXT("ShopType"), TEXT("General")));
     Shop = TSoftObjectPtr<UDataAsset>(FSoftObjectPath(O.Param(TEXT("Shop"))));
     Stock = ItemsOf(O.Param(TEXT("Items")));
+    UObolonGear::Supply(PointID, Stock);
     bAvailable = O.Number(TEXT("Closed")) == 0;
 }
 
@@ -455,7 +457,7 @@ void AObolonTradePoint::FillPage(FObolonPanelPage& Page) const
     {
         const FObolonItemDefinition* D = Set ? Set->Find(P.Key) : nullptr;
         const int32 Price = D ? D->Price : 0;
-        Page.Rows[0].Add({P.Key, ObolonText::Item(P.Key, P.Value), FText::AsNumber(Price), Price > 0 && Have >= Price && P.Value > 0});
+        Page.Rows[0].Add({P.Key, ObolonText::Item(P.Key, P.Value), FText::AsNumber(Price), Price > 0 && Have >= Price && P.Value > 0, ObolonText::Picture(P.Key)});
     }
 }
 
@@ -518,6 +520,7 @@ void AObolonStorage::Setup(const FObolonCellObject& O)
     SoundName = O.Param(TEXT("Sound"), TEXT("Storage"));
     Slots = FMath::Max(1, FMath::RoundToInt32(O.Number(TEXT("Slots"), 40)));
     Items = ItemsOf(O.Param(TEXT("Items")));
+    UObolonGear::Supply(StorageID, Items); // оружие и снаряжение: DA_Gear, Supplies
     Lid->SetRelativeLocation(LidAt);
 }
 
@@ -547,8 +550,8 @@ void AObolonStorage::FillPage(FObolonPanelPage& Page) const
     Page.Heads[1] = FText::FromString(FString::Printf(TEXT("Хранилище %d/%d"), Items.Num(), Slots));
     Page.Verb = T(TEXT("Переложить"));
     Page.AllVerb = T(TEXT("Всю стопку"));
-    if (Bag) for (const auto& P : Bag->GetItems()) Page.Rows[0].Add({P.Key, ObolonText::Item(P.Key, P.Value), FText()});
-    for (const auto& P : Items) Page.Rows[1].Add({P.Key, ObolonText::Item(P.Key, P.Value), FText()});
+    if (Bag) for (const auto& P : Bag->GetItems()) Page.Rows[0].Add({P.Key, ObolonText::Item(P.Key, P.Value), FText(), true, ObolonText::Picture(P.Key)});
+    for (const auto& P : Items) Page.Rows[1].Add({P.Key, ObolonText::Item(P.Key, P.Value), FText(), true, ObolonText::Picture(P.Key)});
 }
 
 bool AObolonStorage::Pick(int32 Column, FName Row, bool bAll, AActor*)
@@ -664,6 +667,7 @@ void AObolonRestPoint::Wake()
     Who->Stats->Heal(Heal * Asleep);
     Who->Stats->Recover(Who->Stats->MaxStamina);
     if (AObolonCity* City = AObolonCity::Get(this)) City->AddHours(Asleep);
+    if (AObolonPlayer* P = Cast<AObolonPlayer>(Who->GetController())) P->SetCheckpoint(*Who); // отсюда же он встанет после смерти
     Say(this, FText::FromString(FString::Printf(TEXT("Отдых: %.0f ч. Здоровье +%.0f, силы восстановлены"), Asleep, Who->Stats->GetHealth() - Before)));
     OnRested.Broadcast(Who, Asleep);
 }

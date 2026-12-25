@@ -1,7 +1,10 @@
 ﻿#include "Obolon.h"
 #include "ObolonCharacter.h"
+#include "ObolonCombat.h"
 #include "ObolonEnvironment.h"
 #include "ObolonExplore.h"
+#include "ObolonGear.h"
+#include "ObolonInteract.h"
 #include "ObolonInterior.h"
 #include "ObolonLandmarks.h"
 #include "ObolonMount.h"
@@ -20,6 +23,10 @@
 #include "Components/SkyLightComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "Components/PostProcessComponent.h"
+#include "Components/WidgetComponent.h"
+#include "Styling/CoreStyle.h"
+#include "Widgets/Layout/SBorder.h"
+#include "Widgets/Text/STextBlock.h"
 #include "Camera/CameraComponent.h"
 #include "Components/BoxComponent.h"
 #include "Data/PCGPointData.h"
@@ -566,7 +573,12 @@ void AObolonMode::RestartPlayer(AController* NewPlayer)
 {
     if (!City || !City->IsLoaded()) { Super::RestartPlayer(NewPlayer); return; }
     RestartPlayerAtTransform(NewPlayer, FTransform(FRotator(0, -89, 0), FVector(483.5, 55175.5, 810)));
-    City->ResetRun();
+    // После отдыха игрок встаёт там, где спал: мир, машина и маршрут остаются как были.
+    const AObolonPlayer* P = Cast<AObolonPlayer>(NewPlayer);
+    const FObolonCheckpoint* Point = P ? P->GetCheckpoint() : nullptr;
+    AObolonCharacter* Who = Cast<AObolonCharacter>(NewPlayer->GetPawn());
+    if (Point && Who) City->PlaceAt(Who, Point->Feet, Point->View, true);
+    else City->ResetRun();
 }
 
 // ---------------------------------------------------------------- Город
@@ -713,6 +725,82 @@ void AObolonCity::Supply()
     {
         if (Places.Num() > 0 && Open(0, {FVector2D(D, 4), FVector2D(D, 8), FVector2D(D, -8)}, 0, At)) GetWorld()->SpawnActor<AObolonDummy>(AObolonDummy::StaticClass(), At);
     }
+    // Ряды оружия — на дороге перед машиной.
+    if (Places.Num() > 0 && ObolonStand::IsWanted()) ObolonStand::Build(GetWorld(), 5, 0, [&](FVector2D Offset, FTransform& Out) { return Open(0, {Offset}, 0, Out); });
+}
+
+bool ObolonStand::IsWanted()
+{
+#if UE_BUILD_SHIPPING
+    return false;
+#else
+    const TCHAR* Line = FCommandLine::Get();
+    if (FParse::Param(Line, TEXT("ObolonStand"))) return true;
+    for (const TCHAR* Key : {TEXT("ObolonNoStand"), TEXT("ObolonProbe"), TEXT("ObolonWalkFilm"), TEXT("ObolonShots"), TEXT("ObolonRiderShots"), TEXT("ObolonPerf"), TEXT("ObolonPass")}) if (FParse::Param(Line, Key)) return false;
+    return true;
+#endif
+}
+
+void ObolonStand::Build(UWorld* World, double Start, double Shift, TFunctionRef<bool(FVector2D, FTransform&)> Open)
+{
+    const UObolonGear* Gear = UObolonGear::Get();
+    if (!Gear) return;
+    FTransform At;
+    int32 Shown = 0;
+    // Табличка: у шрифта TextRender нет кириллицы, поэтому надпись рисует Slate.
+    auto Sign = [World](const FTransform& Where, float Up, const FString& Text)
+    {
+        AActor* A = World->SpawnActor<AActor>();
+        UWidgetComponent* Board = NewObject<UWidgetComponent>(A);
+        A->SetRootComponent(Board);
+        Board->SetWorldTransform(FTransform(Where.GetRotation(), Where.GetLocation() + FVector(0, 0, Up), FVector(.35)));
+        Board->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Board->SetCastShadow(false);
+        Board->SetDrawAtDesiredSize(true);
+        Board->SetSlateWidget(SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("GenericWhiteBox")).BorderBackgroundColor(FLinearColor(.02f, .02f, .02f)).Padding(FMargin(16, 6))
+            [SNew(STextBlock).Text(FText::FromString(Text)).Font(FCoreStyle::GetDefaultFontStyle("Bold", 40)).ColorAndOpacity(FLinearColor::White)]);
+        Board->RegisterComponent();
+    };
+    // Всё оружие двумя рядами: берётся на ходу, появляется снова через пять секунд, повторно даёт полный запас патронов.
+    for (UObolonWeapon* W : Gear->Weapons)
+    {
+        if (!W) continue;
+        const int32 I = Shown++;
+        if (!Open(FVector2D(Start + I / 2 * 2.2, Shift + (I % 2 ? 1.8 : -1.8)), At)) continue;
+        At.AddToTranslation(FVector(0, 0, 75));
+        AObolonPickup* P = World->SpawnActorDeferred<AObolonPickup>(AObolonPickup::StaticClass(), At);
+        P->Weapon = W;
+        P->Rounds = W->MaxReserve;
+        P->RespawnTime = 5;
+        P->FinishSpawning(At);
+        Sign(At, 45, W->DisplayName.ToString());
+    }
+    // Мишень в тяжёлом жилете и шлеме: разница с обычной видна по числу над головой.
+    if (Open(FVector2D(16, 4), At) || Open(FVector2D(16, 8), At))
+    {
+        AObolonDummy* D = World->SpawnActor<AObolonDummy>(AObolonDummy::StaticClass(), At);
+        UObolonEquipmentComponent* Wear = NewObject<UObolonEquipmentComponent>(D);
+        Wear->RegisterComponent();
+        for (const TCHAR* Id : {TEXT("Vest_Heavy"), TEXT("Helmet")}) if (const FObolonArmor* A = Gear->FindArmor(Id)) Wear->Wear(*A);
+        Sign(At, 250, TEXT("Жилет и шлем"));
+    }
+    // Сундук со всем каталогом (DA_Gear, Supplies, Test.Armory) и койка: после отдыха на ней герой возрождается здесь.
+    auto Object = [&](UClass* Class, const TCHAR* Id, FVector2D Offset, float Turn, const TCHAR* Text, const TMap<FName, FString>& Params)
+    {
+        if (!Open(Offset, At)) return;
+        Sign(At, 125, Text);
+        At.SetRotation(FRotator(0, At.Rotator().Yaw + Turn, 0).Quaternion());
+        FObolonCellObject O;
+        O.ObjectId = Id;
+        O.Params = Params;
+        AActor* A = World->SpawnActorDeferred<AActor>(Class, At, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+        CastChecked<IObolonCellActor>(A)->Setup(O);
+        A->FinishSpawning(At);
+    };
+    Object(AObolonStorage::StaticClass(), TEXT("Test.Armory"), FVector2D(-3.2, 3.2), 0, TEXT("Всё снаряжение"), {{TEXT("Mesh"), TEXT("/Game/Obolon/Interiors/Furniture/Industrial/SM_Store_Trunk")}, {TEXT("Lid"), TEXT("/Game/Obolon/Interiors/Furniture/Industrial/SM_Store_Trunk_Lid")},
+        {TEXT("LidAt"), TEXT("-31 0 50")}, {TEXT("LidTurn"), TEXT("105 0 0")}, {TEXT("Name"), TEXT("Арсенал для проверки")}, {TEXT("Slots"), TEXT("80")}});
+    Object(AObolonRestPoint::StaticClass(), TEXT("Test.Rest"), FVector2D(-4.6, -2.2), 90, TEXT("Точка возрождения"), {{TEXT("Mesh"), TEXT("/Game/Obolon/Interiors/Furniture/Residential/SM_Furn_Cot")}, {TEXT("Name"), TEXT("Койка для проверки")}});
+    UE_LOG(LogTemp, Display, TEXT("ObolonStand: %d weapons of %d"), Shown, Gear->Weapons.Num());
 }
 
 void AObolonCity::GetGrid(FVector2D& Corner, double& Pitch, int32& Side)
@@ -823,11 +911,12 @@ void AObolonCity::PlaceOnFoot(AObolonCharacter* Who, FVector2D P, float Yaw, dou
     Hold();
 }
 
-void AObolonCity::PlaceAt(AObolonCharacter* Who, FVector Feet, FRotator View)
+void AObolonCity::PlaceAt(AObolonCharacter* Who, FVector Feet, FRotator View, bool bOrStart)
 {
     PlaceOnFoot(Who, FVector2D(Feet) / 100, View.Yaw, Feet.Z);
     HoldFeet = {Feet};
-    if (const auto* Rooms = UObolonInteriorSubsystem::Get(this); Rooms && !Rooms->GetLastExit().GetLocation().IsNearlyZero()) HoldFeet.Add(Rooms->GetLastExit().GetLocation());
+    bHoldOrStart = bOrStart;
+    if (const auto* Rooms = UObolonInteriorSubsystem::Get(this); !bOrStart && Rooms && !Rooms->GetLastExit().GetLocation().IsNearlyZero()) HoldFeet.Add(Rooms->GetLastExit().GetLocation());
     HoldUntil = FPlatformTime::Seconds() + 25;
     bHolding = true;
     if (AController* C = Who->GetController()) C->SetControlRotation(FRotator(View.Pitch, View.Yaw, 0));
@@ -861,6 +950,7 @@ bool AObolonCity::HoldInside()
         HoldFeet.RemoveAt(0);
         HoldUntil = FPlatformTime::Seconds() + 25;
         if (HoldFeet.Num()) { HoldAt = FVector2D(HoldFeet[0]) / 100; Rush(HoldAt); }
+        else if (bHoldOrStart) ResetRun(); // место отдыха занято: штатный старт
     }
     return false;
 }

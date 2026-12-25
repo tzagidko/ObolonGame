@@ -1,5 +1,6 @@
 ﻿#include "ObolonInteractionUI.h"
 #include "ObolonExplore.h"
+#include "Engine/Texture2D.h"
 #include "Fonts/FontMeasure.h"
 #include "Framework/Application/SlateApplication.h"
 #include "GameFramework/PlayerController.h"
@@ -261,6 +262,12 @@ void UObolonPanelWidget::Open(const FObolonPanelPage& InPage) { bShow = true; Co
 void UObolonPanelWidget::SetPage(const FObolonPanelPage& InPage)
 {
     Page = InPage;
+    for (const auto& Side : Page.Rows) for (const FObolonPanelRow& R : Side) if (R.Icon && !Brushes.Contains(R.Icon))
+    {
+        FSlateBrush& Brush = Brushes.Add(R.Icon);
+        Brush.SetResourceObject(R.Icon);
+        Brush.ImageSize = FVector2D(30, 30);
+    }
     if (Page.Rows[Column].IsEmpty() && Page.Rows[1 - Column].Num()) Column = 1 - Column;
     Row = FMath::Clamp(Row, 0, FMath::Max(0, Page.Rows[Column].Num() - 1));
 }
@@ -327,7 +334,13 @@ int32 UObolonPanelWidget::NativePaint(const FPaintArgs& Args, const FGeometry& G
             else P.Box(Q, FPoint(Wide, 32), C->Quiet, R % 2 ? .10f : .18f);
             const FColor Paint = bSel ? C->Ink : Rows[R].bEnabled ? C->Text : C->Quiet;
             ++P.Layer;
-            P.Text(Rows[R].Name.ToString(), Q + FPoint(14, 5), Line, Paint);
+            float Left = 14;
+            if (const FSlateBrush* Brush = Rows[R].Icon ? Brushes.Find(Rows[R].Icon) : nullptr)
+            {
+                FSlateDrawElement::MakeBox(Out, P.Layer, G.ToPaintGeometry(FPoint(30, 30), FSlateLayoutTransform(Q + FPoint(8, 1))), Brush, ESlateDrawEffect::None, FLinearColor(1, 1, 1, Fade));
+                Left = 44;
+            }
+            P.Text(Rows[R].Name.ToString(), Q + FPoint(Left, 5), Line, Paint);
             const FString Side = Rows[R].Note.ToString();
             if (!Side.IsEmpty()) P.Text(Side, Q + FPoint(Wide - 14 - FPen::Measure(Side, Line).X, 5), Line, Paint);
             --P.Layer;

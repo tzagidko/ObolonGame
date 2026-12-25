@@ -63,6 +63,8 @@ void AObolonProbe::BeginPlay()
     Dummy = GetWorld()->SpawnActor<AObolonDummy>(FVector(-600, 0, PadTop), FRotator::ZeroRotator);
     // Только камера и ноги: их сравнивают при 30, 60 и 120 кадрах в секунду (Tools/MeasureJump.ps1 -View -Fps 30).
     if (FParse::Param(FCommandLine::Get(), TEXT("ProbeView"))) { AddViewChecks(); return; }
+    if (FParse::Param(FCommandLine::Get(), TEXT("ProbeCombat"))) { AddCombatChecks(); return; }
+    if (FParse::Param(FCommandLine::Get(), TEXT("ProbeHands"))) { AddHandChecks(); return; }
     AddWeaponChecks();
     AddChecks();
     AddViewChecks();
@@ -461,7 +463,7 @@ void AObolonProbe::Finish()
 {
     SetActorTickEnabled(false);
     Check(TEXT("Все шаги пройдены"), Index == Steps.Num(), FString::Printf(TEXT("%d из %d"), Index, Steps.Num()));
-    if (!City && !District && !FParse::Param(FCommandLine::Get(), TEXT("ProbeView")))
+    if (!City && !District && !FParse::Param(FCommandLine::Get(), TEXT("ProbeView")) && !FParse::Param(FCommandLine::Get(), TEXT("ProbeHands")) && !FParse::Param(FCommandLine::Get(), TEXT("ProbeCombat")))
     {
     Check(TEXT("Предел пропасти с шага"), WalkGap > 0, FString::Printf(TEXT("%.0f см"), WalkGap));
     Check(TEXT("Предел пропасти с бега"), SprintGap > WalkGap, FString::Printf(TEXT("%.0f см"), SprintGap));

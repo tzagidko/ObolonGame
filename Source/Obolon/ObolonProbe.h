@@ -46,6 +46,18 @@ private:
     void Check(const FString& Name, bool bOk, const FString& Value);
     void AddChecks();
     void AddWeaponChecks();
+    // Бой: урон, броня, кровь, экземпляры, моды, сохранение, каталог, реакции (ObolonProbeCombat.cpp). Tools\MeasureJump.ps1 -Combat
+    void AddCombatChecks();
+    void AddDamageChecks();
+    void AddBleedChecks();
+    void AddRespawnChecks();
+    void AddInstanceChecks();
+    void AddCatalogueChecks();
+    void AddFlinchChecks();
+    // Руки и оружие: суставы, скорость кистей, хват (ObolonProbeHands.cpp). Tools\MeasureJump.ps1 -Hands
+    void AddHandChecks();
+    UFUNCTION() void CountDeath() { ++Deaths; }
+    int32 Deaths = 0;
     // Камера и тело от третьего лица (ObolonProbeView.cpp).
     void AddViewChecks();
     void AddOrbit(float Degrees);

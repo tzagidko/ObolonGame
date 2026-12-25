@@ -1,4 +1,5 @@
 ﻿#include "ObolonStats.h"
+#include "ObolonCombat.h"
 #include "GameFramework/Actor.h"
 
 UObolonStats::UObolonStats()
@@ -22,7 +23,8 @@ void UObolonStats::BeginPlay()
 
 void UObolonStats::HandleDamage(AActor*, float Amount, const UDamageType*, AController*, AActor*)
 {
-    Damage(Amount);
+    // С Combat урон приходит уже посчитанным, второй раз его не отнимаем.
+    if (!GetOwner()->FindComponentByClass<UObolonCombatComponent>()) Damage(Amount);
 }
 
 void UObolonStats::SetHealth(float Value)
@@ -41,12 +43,17 @@ void UObolonStats::SetStamina(float Value)
     OnStaminaChanged.Broadcast(Stamina, MaxStamina);
 }
 
-void UObolonStats::Damage(float Amount)
+float UObolonStats::Damage(float Amount)
 {
-    if (Amount <= 0 || IsDead()) return;
+    if (Amount <= 0 || IsDead()) return 0;
+    const float Before = Health;
     SetHealth(Health - Amount);
+    const float Lost = Before - Health;
     if (IsDead()) OnDied.Broadcast();
+    return Lost;
 }
+
+void UObolonStats::Restore(float Value) { SetHealth(FMath::Max(1.f, Value)); }
 
 void UObolonStats::Heal(float Amount)
 {

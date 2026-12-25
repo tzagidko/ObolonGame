@@ -26,6 +26,7 @@
 #include "ObolonMountComponent.h"
 #include "ObolonMountSubsystem.h"
 #include "ObolonStats.h"
+#include "ObolonWeapon.h"
 #include "ObolonWorldRegistrySubsystem.h"
 #include "ShaderCompiler.h"
 #include "Tickable.h"
@@ -37,7 +38,7 @@ struct FObolonWalkFilm : public FTickableGameObject
 {
     struct FPress { float At; FKey Key; bool bDown; };
     /** Eye — откуда смотрит камера от героя, в осях начала сцены, см; ноль — камера самой игры. */
-    struct FScene { FString Name; float Seconds; FVector Eye; TArray<FPress> Keys; TFunction<void()> Begin; TFunction<void(float)> Tick; };
+    struct FScene { FString Name; float Seconds; FVector Eye; TArray<FPress> Keys; TFunction<void()> Begin; TFunction<void(float)> Tick; TArray<FString> Guns; };
     TArray<FScene> Scenes;
     TWeakObjectPtr<APlayerController> PC;
     TWeakObjectPtr<AObolonCity> City;
@@ -81,7 +82,7 @@ struct FObolonWalkFilm : public FTickableGameObject
         const TArray<FPress> Paces = {{.8f, W, true}, {2.4f, Run, true}, {4.f, Jump, true}, {4.1f, Jump, false}, {5.4f, Run, false}, {6.3f, W, false}};
         const TArray<FPress> Crouch = {{.5f, W, true}, {1.4f, W, false}, {1.8f, Low, true}, {2.8f, W, true}, {4.6f, W, false}, {5.2f, Low, false}};
         const TArray<FPress> Around = {{.5f, A, true}, {1.7f, A, false}, {1.7f, D, true}, {3.3f, D, false}, {3.3f, S, true}, {4.6f, S, false}, {4.6f, W, true}, {4.6f, D, true}, {5.8f, D, false}, {5.8f, A, true}, {7.f, A, false}, {7.f, W, false}};
-        Scenes.Add({TEXT("idle_front"), 5, Front, {}, nullptr, nullptr});
+        Scenes.Add({TEXT("idle_front"), 5, Front, {}, nullptr, nullptr, {}});
         Scenes.Add({TEXT("paces_side"), 7.4f, Side, Paces, nullptr, nullptr});
         Scenes.Add({TEXT("paces_front"), 7.4f, Front, Paces, nullptr, nullptr});
         Scenes.Add({TEXT("paces_game"), 7.4f, Game, Paces, nullptr, nullptr});
@@ -111,8 +112,57 @@ struct FObolonWalkFilm : public FTickableGameObject
                 if (T > .8f && T < 1.f && Me()->Mount->IsOnFoot() && Horse()) Me()->Mount->Restore(Horse());
                 if (T > 4.1f && Me()->Mount->IsMounted()) Me()->Mount->ThrowOff(FRotator(0, Yaw, 0).RotateVector(FVector(bBack ? -420 : 560, 0, 200)), true);
             }});
-        // -FilmOnly=fall: только сцены, в имени которых есть это слово.
-        if (FString Only; FParse::Value(FCommandLine::Get(), TEXT("FilmOnly="), Only)) Scenes.RemoveAll([&Only](const FScene& Scene) { return !Scene.Name.Contains(Only); });
+        // Оружие: идёт, останавливается, поднимает, целится, стреляет, перезаряжает, опускает. С трёх сторон и глазами игрока.
+        const FKey Fire = EKeys::LeftMouseButton, Load = EKeys::R;
+        auto Click = [](TArray<FPress>& To, float T, const FKey& K) { To.Add({T, K, true}); To.Add({T + .07f, K, false}); };
+        const FVector Right(60, 290, 75), Left(120, -280, 75), Face(330, 70, 75), Over(-150, 75, 75);
+        static const TPair<const TCHAR*, float> Arms[] = {{TEXT("PM"), 2.1f}, {TEXT("Colt"), 3.2f}, {TEXT("C96"), 2.7f}, {TEXT("Beretta"), 1.9f}, {TEXT("Obrez"), 2.2f}, {TEXT("Rifle"), 1.8f}, {TEXT("AK47"), 2.1f}, {TEXT("Saiga"), 2.5f}, {TEXT("Shotgun"), 2.4f}, {TEXT("Kar98k"), 2.9f}, {TEXT("Vulkan"), 2.4f}, {TEXT("Gopak"), 2.4f}};
+        for (const auto& G : Arms)
+        {
+            TArray<FPress> Show = {{.2f, W, true}, {1.1f, W, false}, {1.6f, Aim, true}};
+            for (float T : {2.3f, 2.8f, 3.4f}) Click(Show, T, Fire);
+            Click(Show, 4.1f, Load);
+            const float End = 4.1f + G.Value + .3f;
+            Click(Show, End, Fire);
+            Show.Add({End + .7f, Aim, false});
+            for (const auto& V : TArray<TPair<const TCHAR*, FVector>>{{TEXT("right"), Right}, {TEXT("left"), Left}, {TEXT("front"), Face}, {TEXT("game"), Game}, {TEXT("hands"), FVector(118, -92, 62)}, {TEXT("handsR"), FVector(70, 135, 62)}})
+                Scenes.Add({FString::Printf(TEXT("gun%s_%s"), G.Key, V.Key), End + 1.7f, V.Value, Show, nullptr, nullptr, {G.Key}});
+        }
+        // Удары и броски: по три подряд. Трудные случаи: смена посреди перезарядки, рывок бегом, присед, взгляд вверх и вниз, выстрел с опущенного.
+        for (const TCHAR* G : {TEXT("ArmyKnife"), TEXT("KitchenKnife"), TEXT("CardKnife"), TEXT("Fists"), TEXT("Grenade"), TEXT("Charge")})
+        {
+            TArray<FPress> Show = {{.2f, W, true}, {.9f, W, false}, {1.2f, Aim, true}};
+            for (int32 I = 0; I < 4; ++I) Click(Show, 1.8f + .75f * I * (FCString::Strcmp(G, TEXT("Grenade")) == 0 || FCString::Strcmp(G, TEXT("Charge")) == 0 ? 2.6f : 1), Fire);
+            Show.Add({5.2f, Aim, false});
+            for (const auto& V : TArray<TPair<const TCHAR*, FVector>>{{TEXT("right"), Right}, {TEXT("front"), Face}, {TEXT("game"), Game}}) Scenes.Add({FString::Printf(TEXT("melee%s_%s"), G, V.Key), 6, V.Value, Show, nullptr, nullptr, {G}});
+        }
+        TArray<FPress> Hard = {{.3f, W, true}, {.6f, Run, true}, {1.6f, Run, false}, {2.f, W, false}, {3.f, Aim, true}, {3.12f, Aim, false}, {4.4f, Low, true}, {4.7f, Aim, true}, {5.6f, D, true}, {6.4f, D, false}, {6.4f, Low, false}, {7.f, Aim, false}};
+        Click(Hard, 2.3f, Fire);  // с опущенного
+        Click(Hard, 3.6f, Load);
+        Click(Hard, 4.1f, EKeys::Two); // посреди перезарядки
+        Click(Hard, 5.2f, EKeys::One);
+        for (const auto& V : TArray<TPair<const TCHAR*, FVector>>{{TEXT("right"), Right}, {TEXT("front"), Face}, {TEXT("game"), Game}}) Scenes.Add({FString::Printf(TEXT("hard_%s"), V.Key), 7.6f, V.Value, Hard, nullptr, nullptr, {TEXT("PM"), TEXT("Colt")}});
+        // Взгляд медленно идёт мимо столбов: под прицелом то столб рядом, то даль, рука не должна дёргаться.
+        for (const TCHAR* G : {TEXT("PM"), TEXT("Colt"), TEXT("Rifle")})
+            Scenes.Add({FString::Printf(TEXT("sweep%s_game"), G), 6, Game, {}, [this] { for (int32 I = -2; I <= 2; ++I) Box(FRotator(0, I * 9, 0).RotateVector(FVector(I % 2 ? 600 : 300, 0, 150)), FVector(20, 22, 400)); },
+                [this](float T) { Me()->Arsenal->SetAim(T > .3f); PC->SetControlRotation(FRotator(0, Yaw + 22 * FMath::Sin(FMath::Max(0.f, T - 1.2f) * 1.4f), 0)); }, {G}});
+        // Редкие движения с пистолетом.
+        for (const TCHAR* G : {TEXT("PM"), TEXT("Colt"), TEXT("C96")})
+            for (int32 K = 1; K <= 3; ++K)
+                for (const auto& V : TArray<TPair<const TCHAR*, FVector>>{{TEXT("right"), Right}, {TEXT("front"), Face}, {TEXT("game"), Game}})
+                {
+                    const TSharedRef<bool> Done = MakeShared<bool>(false);
+                    Scenes.Add({FString::Printf(TEXT("trick%s%d_%s"), G, K, V.Key), 3.4f, V.Value, {}, nullptr, [this, K, Done](float T) { if (T > .4f && !*Done) { *Done = true; Me()->ObolonTrick(K); } }, {G}});
+                }
+        TArray<FPress> Tall = {{.3f, Aim, true}};
+        for (float T : {1.4f, 2.4f, 3.6f, 4.6f}) Click(Tall, T, Fire);
+        for (const auto& V : TArray<TPair<const TCHAR*, FVector>>{{TEXT("right"), Right}, {TEXT("game"), Game}}) Scenes.Add({FString::Printf(TEXT("pitch_%s"), V.Key), 5.5f, V.Value, Tall, nullptr, [this](float T) { FRotator R = PC->GetControlRotation(); R.Pitch = 62 * FMath::Sin(T * 1.3f); PC->SetControlRotation(R); }, {TEXT("PM")}});
+        // -FilmOnly=fall или -FilmOnly=gunPM_right+trickPM1: только сцены, в имени которых есть одно из этих слов.
+        if (FString Only; FParse::Value(FCommandLine::Get(), TEXT("FilmOnly="), Only)) {
+            TArray<FString> Words;
+            Only.ParseIntoArray(Words, TEXT("+"));
+            Scenes.RemoveAll([&Words](const FScene& Scene) { return !Words.ContainsByPredicate([&](const FString& Word) { return Scene.Name.Contains(Word); }); });
+        }
     }
 
     void Start()
@@ -124,8 +174,14 @@ struct FObolonWalkFilm : public FTickableGameObject
         const FVector2D Side = FVector2D(FRotator(0, Yaw + 90, 0).Vector()) * (bRides ? -1.9 : 0);
         City->PlaceOnFoot(Me(), City->GetPlaces()[0] + Side, Yaw);
         Me()->Stats->Refill();
+        PC->SetControlRotation(FRotator(0, Yaw, 0));
+        TArray<FObolonSlot> Slots;
+        for (const FString& G : Scenes[At].Guns)
+            if (UObolonWeapon* W = LoadObject<UObolonWeapon>(nullptr, *FString::Printf(TEXT("/Game/Weapons/DA_%s.DA_%s"), *G, *G))) { Slots.Add(FObolonSlot::Make(W, 60)); Slots.Last().Ammo = FMath::Min(Slots.Last().Ammo, 4); if (W->Attack != EObolonAttack::Shot) Slots.Last().Ammo = 1; }
+        if (Slots.Num()) Me()->Arsenal->SetSlots(Slots, 0, false);
         Clock = 0;
         Next = 0;
+        Scenes[At].Keys.StableSort([](const FPress& A, const FPress& B) { return A.At < B.At; });
         bRuns = false;
     }
 
@@ -170,7 +226,9 @@ struct FObolonWalkFilm : public FTickableGameObject
         if (!Now.Eye.IsZero())
         {
             const FVector Mid = Me()->GetActorLocation() + Me()->GetVelocity() * Dt, Eye = Mid + FRotator(0, Yaw, 0).RotateVector(Now.Eye);
-            Cam->SetActorLocationAndRotation(Eye, (Mid + FVector(0, 0, -5) - Eye).Rotation());
+            // Крупный план: камера смотрит на кисти.
+            const FVector Aimed = Now.Name.Contains(TEXT("hands")) ? Mid + FRotator(0, Yaw, 0).RotateVector(FVector(30, 0, 46)) : Mid + FVector(0, 0, Now.Name.StartsWith(TEXT("trick")) || Now.Name.StartsWith(TEXT("gun")) ? 18 : -5);
+            Cam->SetActorLocationAndRotation(Eye, (Aimed - Eye).Rotation());
             if (PC->GetViewTarget() != Cam.Get()) PC->SetViewTarget(Cam.Get());
         }
         else if (PC->GetViewTarget() == Cam.Get()) PC->SetViewTarget(Me());

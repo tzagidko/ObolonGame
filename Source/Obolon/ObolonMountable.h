@@ -101,6 +101,13 @@ struct OBOLON_API FObolonRiderPose
     UPROPERTY(BlueprintReadOnly, Category="Obolon") float ToeRight = 0;
     /** Пальцы: 0 — раскрыты, 1 — кулак. */
     UPROPERTY(BlueprintReadOnly, Category="Obolon") float Grip = 0;
+    /** Кулак одной руки, если он не такой, как у другой. Меньше нуля — как Grip. */
+    UPROPERTY(BlueprintReadOnly, Category="Obolon") float GripLeft = -1;
+    UPROPERTY(BlueprintReadOnly, Category="Obolon") float GripRight = -1;
+    /** 1 — запястье гнётся не дальше живого: лишний наклон предмета кисть добирает хватом. */
+    UPROPERTY(BlueprintReadOnly, Category="Obolon") float Wrist = 0;
+    /** Указательный палец правой: 0 — как остальные, 1 — вытянут вдоль рамы. */
+    UPROPERTY(BlueprintReadOnly, Category="Obolon") float Index = 0;
     /** Насколько колени и локти смотрят в стороны. */
     UPROPERTY(BlueprintReadOnly, Category="Obolon") float Knees = .15f;
     UPROPERTY(BlueprintReadOnly, Category="Obolon") float Elbows = .5f;

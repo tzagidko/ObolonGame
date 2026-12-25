@@ -2,7 +2,7 @@
 
 1. Creates /Game/CityMaterials with Tools/UE_Materials.py if any material is missing.
    Adds the five materials of Content/Obolon/Sites with Tools/Landmarks/UE_SiteMaterials.py the same way.
-2. Creates sounds, effects and weapon settings in /Game/Weapons with Tools/UE_Weapons.py.
+2. Creates sounds, effects, models and weapon settings in /Game/Weapons with Tools/UE_Weapons.py. Existing settings stay.
    Creates the empty test level /Game/Maps/Obolon_Test once.
 3. Imports the horse into /Game/Obolon/Mounts/Horse with Tools/Mounts/UE_Horse.py when it is missing or its source files have changed.
 4. When the editor starts on the stub map /Engine/Maps/Entry, opens Obolon_Test.
@@ -56,8 +56,13 @@ def _church_materials():
     runpy.run_path(os.path.join(PROJECT, 'Tools', 'Landmarks', 'UE_ChurchMaterials.py'), run_name='__main__')
 
 
+WEAPONS = ('Rifle', 'Shotgun', 'PM', 'Colt', 'C96', 'Beretta', 'AK47', 'Vulkan', 'Obrez', 'Saiga', 'Gopak', 'Kar98k', 'ArmyKnife', 'KitchenKnife', 'CardKnife', 'Fists', 'Grenade', 'Charge', 'Gear')
+
+
 def _weapons():
-    if u.EditorAssetLibrary.does_asset_exist('/Game/Weapons/DA_Shotgun'):
+    # A project made before stage 5 has only the first two: they stay as they are, the rest is added.
+    lib = u.EditorAssetLibrary
+    if all(lib.does_asset_exist('/Game/Weapons/DA_' + n) for n in WEAPONS) and lib.load_asset('/Game/Weapons/DA_Rifle').get_editor_property('data_version') > 0:
         return
     u.log('Obolon setup: creating weapons in /Game/Weapons')
     runpy.run_path(os.path.join(PROJECT, 'Tools', 'UE_Weapons.py'), run_name='__main__')

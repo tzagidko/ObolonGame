@@ -6,7 +6,12 @@
 #include "Blueprint/WidgetLayoutLibrary.h"
 #include "Obolon.h"
 #include "ObolonCharacter.h"
+#include "ObolonCombat.h"
 #include "ObolonFx.h"
+#include "ObolonGear.h"
+#include "Engine/Texture2D.h"
+#include "EngineUtils.h"
+#include "Misc/PackageName.h"
 #include "ObolonInterior.h"
 #include "ObolonMount.h"
 #include "ObolonMountComponent.h"
@@ -137,6 +142,13 @@ FString ObolonText::ItemSound(FName Id)
     return D && !D->Sound.IsNone() ? D->Sound.ToString() : FString(TEXT("Take"));
 }
 
+UTexture2D* ObolonText::Picture(FName Id)
+{
+    const UObolonItemSet* Set = UObolonItemSet::Get();
+    const FObolonItemDefinition* D = Set ? Set->Find(Id) : nullptr;
+    return D ? D->Icon.LoadSynchronous() : nullptr;
+}
+
 // ---------------------------------------------------------------- Игрок
 
 AObolonPlayer::AObolonPlayer()
@@ -178,6 +190,9 @@ void AObolonPlayer::PlayerTick(float Dt)
         bInventory = !bInventory;
         // Руки заняты сумкой: начатое удержание прерывается.
         if (auto* Hands = bInventory ? UObolonInteractionComponent::Get(this) : nullptr; Hands && Hands->IsInteracting()) Hands->CancelInteraction(EObolonInteractionCancel::Menu);
+        // Пешком сумка — окно с действиями. Верхом и в машине остаётся список: руки заняты.
+        AObolonCharacter* Who = Cast<AObolonCharacter>(GetPawn());
+        if (bInventory && Who && Who->Mount->IsOnFoot()) OpenPanel(Who);
     }
     if (WasInputKeyJustPressed(EKeys::F6)) Say(FText::FromString(SaveGame() ? TEXT("Игра сохранена") : TEXT("Сейчас сохранить нельзя")));
     if (WasInputKeyJustPressed(EKeys::F7) && !LoadGame()) Say(FText::FromString(TEXT("Сохранения нет")));
@@ -330,6 +345,13 @@ int32 FObolonRelief::Migrate(UObolonSave& Save)
     auto Move = [&](FVector& P) { if (!P.IsNearlyZero()) { P.Z += Shift(Save.Relief, P); ++N; } };
     Move(Save.Feet);
     Move(Save.ExitFeet);
+    if (Save.Checkpoint.bSet) Move(Save.Checkpoint.Feet);
+    for (FObolonGunSave& G : Save.Dropped)
+    {
+        FVector P = G.At.GetLocation();
+        Move(P);
+        G.At.SetLocation(P);
+    }
     if (Save.CarLevel < 1e8) { Save.CarLevel += Shift(Save.Relief, FVector(Save.CarAt * 100, 0)); ++N; }
     for (FObolonCellObjectState& S : Save.Objects) if (S.bMoved)
     {
@@ -340,6 +362,111 @@ int32 FObolonRelief::Migrate(UObolonSave& Save)
     UE_LOG(LogObolonExplore, Display, TEXT("Save of relief %d brought to relief %d: %d heights"), Save.Relief, Now, N);
     Save.Relief = Now;
     return N;
+}
+
+FObolonGunSave FObolonGunSave::From(const FObolonSlot& S)
+{
+    FObolonGunSave G;
+    G.Weapon = FSoftObjectPath(S.Weapon.Get());
+    G.Id = S.Id;
+    G.Ammo = S.Ammo;
+    G.Reserve = S.Reserve;
+    G.Condition = S.Condition;
+    G.Mods = S.Mods;
+    G.Tweak = S.Tweak;
+    return G;
+}
+
+bool FObolonGunSave::To(FObolonSlot& Out) const
+{
+    UObolonWeapon* W = FPackageName::DoesPackageExist(Weapon.GetLongPackageName()) ? Cast<UObolonWeapon>(Weapon.TryLoad()) : nullptr;
+    if (!W || !Id.IsValid()) { UE_LOG(LogObolonExplore, Warning, TEXT("Save: weapon %s is not in the game any more, skipped"), *Weapon.ToString()); return false; }
+    Out.Weapon = W;
+    Out.Id = Id;
+    Out.Condition = FMath::Clamp(Condition, 0.f, 1.f);
+    Out.Tweak = Tweak;
+    Out.Mods.Reset();
+    const UObolonGear* Gear = UObolonGear::Get();
+    for (const auto& M : Mods)
+        if (Gear && Gear->FindMod(M.Value)) Out.Mods.Add(M.Key, M.Value);
+        else UE_LOG(LogObolonExplore, Warning, TEXT("Save: modification %s is not in the game any more, skipped"), *M.Value.ToString());
+    // Магазин мог стать меньше с тех пор: лишнее уходит в запас.
+    const int32 Most = W->UsesAmmo() ? FObolonGunStats::Of(Out).MagazineSize : 0;
+    Out.Ammo = FMath::Clamp(Ammo, 0, Most);
+    Out.Reserve = FMath::Clamp(Reserve + FMath::Max(0, Ammo - Most), 0, W->MaxReserve);
+    return true;
+}
+
+void AObolonPlayer::SetCheckpoint(const AObolonCharacter& Who)
+{
+    Checkpoint.bSet = true;
+    Checkpoint.Map = FName(*UWorld::RemovePIEPrefix(GetWorld()->GetOutermost()->GetName()));
+    Checkpoint.Feet = Who.GetActorLocation() - FVector(0, 0, Who.GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+    Checkpoint.View = FRotator(0, Who.GetActorRotation().Yaw, 0);
+}
+
+const FObolonCheckpoint* AObolonPlayer::GetCheckpoint() const
+{
+    return Checkpoint.bSet && Checkpoint.Map == FName(*UWorld::RemovePIEPrefix(GetWorld()->GetOutermost()->GetName())) ? &Checkpoint : nullptr;
+}
+
+void AObolonPlayer::StoreGear(UObolonSave& Save) const
+{
+    Save.Version = UObolonSave::Latest;
+    Save.Items = Inventory->GetItems();
+    Save.Checkpoint = Checkpoint;
+    for (TActorIterator<AObolonPickup> It(GetWorld()); It; ++It)
+        if (const FObolonSlot* S = It->IsDropped() ? It->GetInstance() : nullptr) { Save.Dropped.Add(FObolonGunSave::From(*S)); Save.Dropped.Last().At = It->GetActorTransform(); }
+    const AObolonCharacter* Who = Cast<AObolonCharacter>(GetPawn());
+    if (!Who) return;
+    Save.Health = Who->Stats->GetHealth();
+    for (const FObolonSlot& S : Who->Arsenal->GetSlots()) Save.Guns.Add(FObolonGunSave::From(S));
+    if (Who->Arsenal->GetSlots().IsValidIndex(Who->Arsenal->GetCurrent())) Save.Held = Who->Arsenal->GetSlots()[Who->Arsenal->GetCurrent()].Id;
+    Save.bBare = Who->Arsenal->IsBare();
+    Save.Worn = Who->Equipment->GetItems();
+    Save.Bleed = Who->Status->GetBleed();
+    Save.BleedTicks = Who->Status->GetTicksLeft();
+}
+
+void AObolonPlayer::RestoreGear(const UObolonSave& Save)
+{
+    AObolonCharacter* Who = Cast<AObolonCharacter>(GetPawn());
+    if (!Who) return;
+    Who->Arsenal->Halt();
+    Who->Status->Stop(); // таймер старой раны сохранённое здоровье не тронет
+    Inventory->SetItems(Save.Items);
+    TArray<AObolonPickup*> Lying;
+    for (TActorIterator<AObolonPickup> It(GetWorld()); It; ++It) if (It->IsDropped()) Lying.Add(*It);
+    for (AObolonPickup* P : Lying) P->Destroy();
+    TArray<FObolonSlot> Guns;
+    int32 Held = 0;
+    if (Save.Version < 2)
+    {
+        // Старый файл об оружии не знает: штатный стартовый набор.
+        for (const TSoftObjectPtr<UObolonWeapon>& W : Who->Arsenal->StartWeapons) if (UObolonWeapon* Loaded = W.LoadSynchronous()) Guns.Add(FObolonSlot::Make(Loaded, Loaded->StartReserve));
+    }
+    for (const FObolonGunSave& G : Save.Guns)
+    {
+        FObolonSlot S;
+        if (!G.To(S)) continue;
+        if (S.Id == Save.Held) Held = Guns.Num();
+        Guns.Add(S);
+    }
+    Who->Arsenal->SetSlots(Guns, Held, Save.bBare);
+    for (const FObolonGunSave& G : Save.Dropped)
+    {
+        FObolonSlot S;
+        if (G.To(S) && Who->Arsenal->FindInstance(S.Id) == INDEX_NONE) AObolonPickup::Put(GetWorld(), S, G.At);
+    }
+    Who->Equipment->Clear();
+    const UObolonGear* Gear = UObolonGear::Get();
+    for (const FName Id : Save.Worn)
+        if (const FObolonArmor* A = Gear ? Gear->FindArmor(Id) : nullptr) Who->Equipment->Wear(*A);
+        else UE_LOG(LogObolonExplore, Warning, TEXT("Save: armour %s is not in the game any more, skipped"), *Id.ToString());
+    Checkpoint = Save.Checkpoint;
+    Who->Stats->Refill();
+    Who->Stats->Restore(Save.Health);
+    if (Save.BleedTicks > 0) Who->Status->Resume(Save.Bleed, Save.BleedTicks);
 }
 
 bool AObolonPlayer::SaveGame()
@@ -361,14 +488,13 @@ bool AObolonPlayer::SaveGame()
     Save->Objects.RemoveAll([](const FObolonCellObjectState& S) { return !S.bRemoved && !S.bMoved && S.Values.IsEmpty(); });
     for (const auto& P : Rooms->GetVisits()) { auto& S = Save->Interiors.AddDefaulted_GetRef(); S.InteriorID = P.Key; S.Visits = P.Value; }
     Discovery->Save(Save->Discoveries);
-    Save->Items = Inventory->GetItems();
+    StoreGear(*Save);
     if (Ride) Save->RidingMount = Ride->GetSeat()->GetObjectId();
     Save->Relief = FObolonRelief::Now;
     Save->Feet = Stand - FVector(0, 0, Half);
     Save->View = GetControlRotation();
     Save->ExitFeet = Rooms->GetLastExit().GetLocation();
     Save->ExitYaw = Rooms->GetLastExit().Rotator().Yaw;
-    Save->Health = Who->Stats->GetHealth();
     if (const AObolonPawn* Car = City->GetCar()) { Save->CarAt = Car->GetXY(); Save->CarYaw = Car->GetYaw(); Save->CarLevel = Car->GetLevel(); }
     Save->Hours = City->GetHours();
     const bool bOk = UGameplayStatics::SaveGameToSlot(Save, SlotName(), 0);
@@ -384,7 +510,7 @@ bool AObolonPlayer::LoadGame()
     AObolonCharacter* Who = Cast<AObolonCharacter>(GetPawn());
     if (!City || !Registry || !Rooms || !Who || Who->Stats->IsDead() || !UGameplayStatics::DoesSaveGameExist(SlotName(), 0)) return false;
     UObolonSave* Save = Cast<UObolonSave>(UGameplayStatics::LoadGameFromSlot(SlotName(), 0));
-    if (!Save || Save->Version != 1) return false;
+    if (!Save || Save->Version < 1 || Save->Version > UObolonSave::Latest) return false; // файл из более новой игры не трогаем
     FObolonRelief::Migrate(*Save);
     ClosePanel();
     Who->Interaction->CancelInteraction(EObolonInteractionCancel::PlayerState);
@@ -398,9 +524,7 @@ bool AObolonPlayer::LoadGame()
     Rooms->SetLastExit(FTransform(FRotator(0, Save->ExitYaw, 0), Save->ExitFeet));
     Rooms->RefreshPower();
     Discovery->Load(Save->Discoveries);
-    Inventory->SetItems(Save->Items);
-    Who->Stats->Refill();
-    if (Save->Health < Who->Stats->MaxHealth) Who->Stats->Damage(Who->Stats->MaxHealth - Save->Health);
+    RestoreGear(*Save);
     if (AObolonPawn* Car = City->GetCar(); Car && !Save->CarAt.IsZero()) Car->SetAt(Save->CarAt, Save->CarYaw, Save->CarLevel);
     if (Save->Hours >= 0) City->SetHours(Save->Hours);
     City->PlaceAt(Who, Save->Feet, Save->View);

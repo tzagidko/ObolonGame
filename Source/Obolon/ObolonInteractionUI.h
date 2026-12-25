@@ -84,6 +84,8 @@ protected:
 private:
     struct FSpot { FBox2D Box; int32 Column, Row; };
     mutable TArray<FSpot> Spots;
+    /** Картинки строк. Держит текстуры в памяти, пока окно их показывает. */
+    UPROPERTY(Transient) TMap<TObjectPtr<UTexture2D>, FSlateBrush> Brushes;
     FObolonPanelPage Page;
     int32 Column = 0, Row = 0;
     float Fade = 0;

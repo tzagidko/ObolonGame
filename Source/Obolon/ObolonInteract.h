@@ -55,7 +55,7 @@ public:
 };
 
 /** Строка окна: предмет, товар, срок отдыха. */
-struct FObolonPanelRow { FName Id; FText Name, Note; bool bEnabled = true; };
+struct FObolonPanelRow { FName Id; FText Name, Note; bool bEnabled = true; UTexture2D* Icon = nullptr; };
 /** Что показать в окне (ObolonInteractionUI.h). Окно о хранилищах и торговле ничего не знает. */
 struct FObolonPanelPage { FText Title, Text, Foot, Verb, AllVerb; FText Heads[2]; TArray<FObolonPanelRow> Rows[2]; };
 

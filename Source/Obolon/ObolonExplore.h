@@ -4,10 +4,12 @@
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/SaveGame.h"
 #include "ObolonInteriorTypes.h"
+#include "ObolonWeapon.h"
 #include "ObolonWorldTypes.h"
 #include "ObolonExplore.generated.h"
 
 class AObolonCharacter;
+class UTexture2D;
 class UObolonPanelWidget;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FObolonDiscovered, FName, DiscoveryID, EObolonDiscoveryType, Type, FText, Title);
@@ -52,13 +54,54 @@ private:
     TMap<FName, int32> Items;
 };
 
+/** Экземпляр оружия в файле: путь к настройкам вместо указателя. */
+USTRUCT()
+struct FObolonGunSave
+{
+    GENERATED_BODY()
+    UPROPERTY(SaveGame) FSoftObjectPath Weapon;
+    UPROPERTY(SaveGame) FGuid Id;
+    UPROPERTY(SaveGame) int32 Ammo = 0;
+    UPROPERTY(SaveGame) int32 Reserve = 0;
+    UPROPERTY(SaveGame) float Condition = 1;
+    UPROPERTY(SaveGame) TMap<EObolonModSlot, FName> Mods;
+    UPROPERTY(SaveGame) FObolonTweak Tweak;
+    /** Только у брошенного на землю. */
+    UPROPERTY(SaveGame) FTransform At;
+
+    static FObolonGunSave From(const FObolonSlot& S);
+    /** false — такого оружия в игре больше нет. */
+    bool To(FObolonSlot& Out) const;
+};
+
+/** Где игрок проснулся после отдыха: здесь он встанет после смерти. */
+USTRUCT()
+struct FObolonCheckpoint
+{
+    GENERATED_BODY()
+    UPROPERTY(SaveGame) bool bSet = false;
+    UPROPERTY(SaveGame) FName Map;
+    UPROPERTY(SaveGame) FVector Feet = FVector::ZeroVector;
+    UPROPERTY(SaveGame) FRotator View = FRotator::ZeroRotator;
+};
+
 /** Сохранение игры. Только постоянные ID: ни одной ссылки на актор. Версия растёт при смене состава. */
 UCLASS()
 class OBOLON_API UObolonSave : public USaveGame
 {
     GENERATED_BODY()
 public:
+    /** 1 — до этапа 5: без оружия, брони, чекпоинта и ран. Такие файлы читаются, недостающее берётся стандартным. */
+    static constexpr int32 Latest = 2;
     UPROPERTY(SaveGame) int32 Version = 1;
+    UPROPERTY(SaveGame) TArray<FObolonGunSave> Guns;
+    UPROPERTY(SaveGame) TArray<FObolonGunSave> Dropped;
+    UPROPERTY(SaveGame) FGuid Held;
+    UPROPERTY(SaveGame) bool bBare = false;
+    UPROPERTY(SaveGame) TArray<FName> Worn;
+    UPROPERTY(SaveGame) FObolonCheckpoint Checkpoint;
+    UPROPERTY(SaveGame) FObolonBleed Bleed;
+    UPROPERTY(SaveGame) int32 BleedTicks = 0;
     /** Двери, контейнеры, предметы, выключатели: FObolonDoorSaveState и другие лежат внутри Values (см. ObolonInteract.h). */
     UPROPERTY(SaveGame) TArray<FObolonCellObjectState> Objects;
     UPROPERTY(SaveGame) TArray<FObolonInteriorSaveState> Interiors;
@@ -112,6 +155,15 @@ public:
     UFUNCTION(BlueprintCallable, Category="Obolon") void Say(const FText& Text);
     /** F6. Во время смерти и переноса не сохраняет. */
     UFUNCTION(BlueprintCallable, Category="Obolon") bool SaveGame();
+    /** Место отдыха стало точкой возрождения. */
+    void SetCheckpoint(const AObolonCharacter& Who);
+    void ClearCheckpoint() { Checkpoint = FObolonCheckpoint(); }
+    /** nullptr — точки нет или она на другой карте. */
+    const FObolonCheckpoint* GetCheckpoint() const;
+    /** Оружие, броня, чекпоинт и рана: в файл и обратно. Город для этого не нужен. */
+    void StoreGear(UObolonSave& Save) const;
+    void RestoreGear(const UObolonSave& Save);
+    void HideInventory() { bInventory = false; }
     /** F7. Восстанавливает мир, ждёт помещение и ставит игрока на место. */
     UFUNCTION(BlueprintCallable, Category="Obolon") bool LoadGame();
 
@@ -141,6 +193,7 @@ private:
     TWeakObjectPtr<APawn> PanelPawn;
     uint64 PanelFrame = 0;
     FToast Line;
+    UPROPERTY(Transient) FObolonCheckpoint Checkpoint;
     bool bInventory = false, bPanel = false, bGamepad = false;
     /** После загрузки: вернуть игрока в седло, когда построятся ячейка и транспорт. */
     void ReturnToSaddle();
@@ -155,4 +208,5 @@ namespace ObolonText
     OBOLON_API FText Item(FName Id, int32 Count = 1);
     /** Звук подбора этого предмета. */
     OBOLON_API FString ItemSound(FName Id);
+    OBOLON_API UTexture2D* Picture(FName Id);
 }

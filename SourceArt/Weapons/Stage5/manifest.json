@@ -1,0 +1,142 @@
+{
+  "audio": "mono PCM16 48000 Hz. Time offsets refer to decoded audio in seconds.",
+  "kits": [
+    {
+      "folder": "PM",
+      "kit": "PM_Courtyard_Kit(1).zip",
+      "recording": "Звук выстрела пистолета Макарова. The sound of a Makarov pistol shot..mp4",
+      "clips": [
+        {
+          "file": "Audio/S_PM_Fire_01.wav",
+          "source_start": 6.687,
+          "source_end": 8.67,
+          "duration": 1.983,
+          "gain_db": -3.21
+        },
+        {
+          "file": "Audio/S_PM_Fire_02.wav",
+          "source_start": 9.429,
+          "source_end": 11.41,
+          "duration": 1.981,
+          "gain_db": -3.02
+        },
+        {
+          "file": "Audio/S_PM_Action.wav",
+          "source_start": 5.387,
+          "source_end": 6.18,
+          "duration": 0.793,
+          "gain_db": -9.89
+        }
+      ]
+    },
+    {
+      "folder": "Colt",
+      "kit": "Colt_New_Service_Kit (1).zip",
+      "recording": "Revolver sound (sound effect) - Reloading, shots, getting.mp4",
+      "clips": [
+        {
+          "file": "Audio/S_Colt_Fire_01.wav",
+          "source_start": 4.854,
+          "source_end": 7.62,
+          "duration": 2.766,
+          "gain_db": -9.39
+        },
+        {
+          "file": "Audio/S_Colt_Fire_02.wav",
+          "source_start": 7.823,
+          "source_end": 10.77,
+          "duration": 2.947,
+          "gain_db": -10.03
+        },
+        {
+          "file": "Audio/S_Colt_Draw.wav",
+          "source_start": 0.087,
+          "source_end": 1.08,
+          "duration": 0.993,
+          "gain_db": -6.37
+        },
+        {
+          "file": "Audio/S_Colt_Reload.wav",
+          "source_start": 1.359,
+          "source_end": 4.55,
+          "duration": 3.191,
+          "gain_db": -8.85
+        },
+        {
+          "file": "Audio/S_Colt_Action.wav",
+          "source_start": 51.242,
+          "source_end": 51.89,
+          "duration": 0.648,
+          "gain_db": -11.33
+        }
+      ]
+    },
+    {
+      "folder": "C96",
+      "kit": "Mauser_C96_Kit(1).zip",
+      "recording": "Sonido de Disparos y Recarga de pistola Mauser C96 - efecto de sonido.mp4",
+      "clips": [
+        {
+          "file": "Audio/S_C96_Fire_01.wav",
+          "source_start": 1.377,
+          "source_end": 2.065,
+          "duration": 0.688,
+          "gain_db": -14.43
+        },
+        {
+          "file": "Audio/S_C96_Fire_02.wav",
+          "source_start": 6.349,
+          "source_end": 7.32,
+          "duration": 0.971,
+          "gain_db": -14.97
+        },
+        {
+          "file": "Audio/S_C96_Action_01.wav",
+          "source_start": 7.482,
+          "source_end": 8.066,
+          "duration": 0.584,
+          "gain_db": -3.64
+        },
+        {
+          "file": "Audio/S_C96_Action_02.wav",
+          "source_start": 9.569,
+          "source_end": 10.49,
+          "duration": 0.921,
+          "gain_db": -2.97
+        }
+      ]
+    }
+  ],
+  "sha256": {
+    "C96/Audio/S_C96_Action_01.wav": "ae01b4287d58d187fa425e86dfc830e12ae827252230328d17071229e9dfd017",
+    "C96/Audio/S_C96_Action_02.wav": "116ea795524a02f39e2b3ae69923d4263ebf52fc024c761a461bdc859a92dfbf",
+    "C96/Audio/S_C96_Fire_01.wav": "b29d1bdc807b72769773ae593b64cc7a7d349b8b8da8d225db923fbbac215007",
+    "C96/Audio/S_C96_Fire_02.wav": "4de83878a16dabee47316e6ce9f4540a5bec4a6234989edf33a2ba4570d48291",
+    "C96/C96_Color.png": "0a0312f6fd328abe750017a356049a6cd035d3a5aee4559f9e342e2d99494562",
+    "C96/C96_Icon.png": "d17cda936c52dfd168b693a10c7e519dd5a414ea629576f1eda75d31570c46b5",
+    "C96/C96_Normal.png": "661ddcce74f29f814ab46fa0227c22a1ca8b05599f073f1eba55fc67c350006a",
+    "C96/C96_ORM.png": "f9b79feb37b446bd71fd0a161c078272b4d37a91dd43823fc28e5f8d04e4fb4a",
+    "C96/Guide_RU.txt": "d833e0563f7574e1d1b862357f99636cc6cacdac4119345fcc5d3bc2a77571e0",
+    "C96/Mauser_C96.fbx": "a85b03420ee04a81936a5d2bf98689b4fbcb6dc4daceb58a45b25eb865d1105a",
+    "Colt/Audio/S_Colt_Action.wav": "9508d76b2a73e5fd913d90278c5f8bad90d1b627bcb5e2e1bb674906e0a13432",
+    "Colt/Audio/S_Colt_Draw.wav": "c4e1b62ebe236173a1eb860dea4dc70704275af8c04a5e9b47b4c97266f2e896",
+    "Colt/Audio/S_Colt_Fire_01.wav": "62f6b4c6a6e6a47ed7e8388867a7842746084a2b8109588ad24a4fa7c651749c",
+    "Colt/Audio/S_Colt_Fire_02.wav": "eef7ad3d131dd1bcc0d01b27a7deed5b3880a7c5faa449cd9e61b3f18bdf7443",
+    "Colt/Audio/S_Colt_Reload.wav": "5c292cb34c97938f9d9e0137e1f6b23187727a5a8efd6c7bc884b96f03a25508",
+    "Colt/Colt_Color.png": "86919b40bd4a68e2c44a3fef2a314d529e6e15bc5d02cc321fd8353742b3926d",
+    "Colt/Colt_Icon.png": "cffb5e5c8c716f5d0dae9d8b799a87a3a9e0046f0faf19a9fa598f841bb922d4",
+    "Colt/Colt_New_Service.fbx": "a6eeb6b1583bcab1b87a7a9314b91b1c91225a8f0ea731e944421dcff217b2f5",
+    "Colt/Colt_Normal.png": "68819d0c214128aba9942b1e17991f12c2cdad262a70287197287b9ee8285f2a",
+    "Colt/Colt_ORM.png": "8e0144750f8481a1cb5f8cc199cb4bfb640d6b1cde3151007da64893a55c99fb",
+    "Colt/Guide_RU.txt": "2dac00ebaffb87191ee314cf06a855897418d842aa64eac5cd2b4395c560d66e",
+    "PM/Audio/S_PM_Action.wav": "3229eb5df194a03359fb084eb28684406c854a04ec5ba2c166f67e2cb0227f3d",
+    "PM/Audio/S_PM_Fire_01.wav": "41cc36d453c575944e71c23dbd565b6af0ee138573d8bc5b5025e9661c2ad22f",
+    "PM/Audio/S_PM_Fire_02.wav": "82b4bc531052ed19467935e8b9339d54d7fe5cedccbd76146ae26509f3e05664",
+    "PM/Guide_RU.txt": "9a9768ffad17e2bedbcf1d9dcf429ad41640c60a3d754f849faf85b8830c8be6",
+    "PM/PM_Color.png": "6a51ac82e95c06a4907683deb548b03d2226d998ecbf04863d3801fbc3818e22",
+    "PM/PM_Courtyard.fbx": "8993ccd82198e0c3707f8dc39b57cda7b59aeaa7dfbbb5221cab08b046255b3d",
+    "PM/PM_Icon.png": "97deebaac82d52094e6d20a9e167739e1868474c5f93ae9dfcbf4c7f302087df",
+    "PM/PM_Normal.png": "7f70911f481316cb23c79cc3e776a4ca103ec6eae7a044a987f5497fe53dd387",
+    "PM/PM_ORM.png": "bfbeeff0ecad45fca5e9868287ebb3f8f120f1015d3ff519805fe501f44a7d96"
+  }
+}

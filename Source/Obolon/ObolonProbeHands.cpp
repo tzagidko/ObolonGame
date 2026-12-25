@@ -1,0 +1,417 @@
+﻿#include "ObolonProbe.h"
+#include "ObolonCharacter.h"
+#include "ObolonCharge.h"
+#include "ObolonDummy.h"
+#include "ObolonExplore.h"
+#include "ObolonFx.h"
+#include "ObolonGear.h"
+#include "ObolonHorse.h"
+#include "ObolonInteract.h"
+#include "ObolonMount.h"
+#include "ObolonMountComponent.h"
+#include "ObolonStats.h"
+#include "ObolonWeapon.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshActor.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "GameFramework/PlayerController.h"
+
+/**
+ * Руки и оружие: Tools\MeasureJump.ps1 -Hands -Fps 60, отчёт в Saved/HandsProbe_60.txt. Меряется настоящий скелет в каждом кадре:
+ * числа конечны, кости не тянутся, запястье и предплечье гнутся как у человека, кисти на оружии, ни одного скачка.
+ */
+namespace ObolonProbeHands
+{
+    /** Худшее за сцену и когда это было. */
+    struct FWorst
+    {
+        float V = 0, At = 0;
+        const TCHAR* What = TEXT("");
+        void Up(float New, float Time, const TCHAR* Doing) { if (New > V) { V = New; At = Time; What = Doing; } }
+        FString Say(const TCHAR* Format) const { return FString::Printf(TEXT("%s (%.2f с, %s)"), *FString::Printf(TEXT("%.1f%s"), V, Format), At, What); }
+    };
+    struct FHands
+    {
+        FWorst Miss, Bone, Bend[2], Twist[2], Speed[2], Spin[2], Shake[2], Off, Flex[2];
+        float Body = 1000, BodyAt = 0;
+        FVector Was[2], Before[2];
+        FQuat Turned[2];
+        FVector Lengths[2];
+        int32 Frames = 0, Broken = 0;
+        void Read(const AObolonCharacter* C, float T, float Dt);
+        /** Удар, рывок оружия к цели и смена посреди перезарядки быстрее обычных движений, поэтому порог скорости разный. */
+        bool Ok(bool bBlow) const
+        {
+            bool bOk = Frames > 20 && !Broken && Miss.V < 1.5f && Bone.V < .5f && Off.V < 3.5f && Body > 17;
+            for (int32 S = 0; S < 2; ++S) bOk &= Bend[S].V < 75 && Twist[S].V < (bBlow ? 135 : 120) && Speed[S].V < (bBlow ? 1200 : 750) && Spin[S].V < (bBlow ? 2200 : 1100);
+            return bOk;
+        }
+        FString Say() const
+        {
+            FString Out = FString::Printf(TEXT("кадров %d, промах %s, кости %.2f см, кисть на оружии мимо на %s, до оси тела %.0f см (%.2f с)"), Frames, *Miss.Say(TEXT(" см")), Bone.V, *Off.Say(TEXT(" см")), Body, BodyAt);
+            for (int32 S = 0; S < 2; ++S)
+                Out += FString::Printf(TEXT("\n        %s: запястье %s, предплечье %s, %s, %s, локоть в прицеле согнут на %.0f°"), S ? TEXT("правая") : TEXT("левая"), *Bend[S].Say(TEXT("°")), *Twist[S].Say(TEXT("°")), *Speed[S].Say(TEXT(" см/с")), *Spin[S].Say(TEXT(" °/с")), Flex[S].V);
+            return Out;
+        }
+    };
+
+    void FHands::Read(const AObolonCharacter* C, float T, float Dt)
+    {
+        using R = FObolonRiderRig;
+        const UObolonRiderFigure* F = C->GetFigure();
+        const UObolonArsenal* A = C->Arsenal;
+        const TCHAR* Doing = A->IsReloading() ? TEXT("перезарядка") : A->GetSwing() >= 0 ? TEXT("удар") : A->GetEquipLeft() > 0 ? TEXT("смена") : A->IsAiming() ? TEXT("прицел") : TEXT("опущено");
+        const FObolonRiderPose& P = F->GetPose();
+        const FQuat Way = FRotator(0, C->GetActorRotation().Yaw, 0).Quaternion();
+        ++Frames;
+        Miss.Up(F->GetMiss(), T, Doing);
+        for (int32 S = 0; S < 2; ++S)
+        {
+            const int32 K = S * R::Side;
+            const FVector Shoulder = F->GetJoint(R::UpperArm + K), Elbow = F->GetJoint(R::LowerArm + K), Wrist = F->GetJoint(R::Hand + K);
+            const FTransform Palm = F->GetPalm(S);
+            if (Shoulder.ContainsNaN() || Elbow.ContainsNaN() || Wrist.ContainsNaN() || Palm.ContainsNaN() || !Palm.IsRotationNormalized()) { ++Broken; continue; }
+            const FVector Upper = Elbow - Shoulder, Lower = Wrist - Elbow, Len(Upper.Size(), Lower.Size(), 0);
+            if (Frames == 1) Lengths[S] = Len;
+            Bone.Up(float((Len - Lengths[S]).GetAbsMax()), T, Doing);
+            const FVector Dir = Lower.GetSafeNormal(), X = Palm.GetRotation().GetForwardVector(), Z = Palm.GetRotation().GetUpVector();
+            Bend[S].Up(float(FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(Dir | X, -1., 1.)))), T, Doing);
+            // Большой палец относительно плоскости локтя: 0 — к плечу, как у висящей согнутой руки. У почти прямой руки плоскости нет.
+            const FVector Ref = -(Upper - Dir * (Upper | Dir)), Thumb = Z - Dir * (Z | Dir);
+            if (Ref.Size() > 9 && Thumb.Size() > .45) Twist[S].Up(float(FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(Ref.GetSafeNormal() | Thumb.GetSafeNormal(), -1., 1.)))), T, Doing);
+            // Прицелился и стоит спокойно: на сколько согнут локоть.
+            if (C->IsOnTarget() && C->IsSettled() && !A->IsReloading() && A->GetEquipLeft() <= 0 && A->GetTimeSinceShot() > .75f && A->IsAiming() && T > .7f) Flex[S].Up(float(FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(Upper.GetSafeNormal() | Dir, -1., 1.)))), T, Doing);
+            const FVector At = Way.UnrotateVector(Palm.GetLocation() - P.Hips);
+            const FQuat Turn = Way.Inverse() * Palm.GetRotation();
+            if (Frames > 1 && Dt > 0)
+            {
+                Speed[S].Up(float((At - Was[S]).Size()) / Dt, T, Doing);
+                Spin[S].Up(float(FMath::RadiansToDegrees(Turn.AngularDistance(Turned[S]))) / Dt, T, Doing);
+            }
+            Was[S] = At;
+            Turned[S] = Turn;
+            // Кулак не заходит в грудь: расстояние до оси от таза к шее.
+            const FVector Top = P.Hips + P.Body.Quaternion().GetUpVector() * 50;
+            const float To = float(FMath::PointDistToSegment(Palm.GetLocation(), P.Hips, Top));
+            if (To < Body) { Body = To; BodyAt = T; }
+        }
+        // Прицелился и не занят: левая ладонь там, где держат это оружие.
+        const UObolonWeapon* W = C->GetShownWeapon();
+        if (W && C->IsOnTarget() && C->IsSettled() && !A->IsReloading() && A->GetEquipLeft() <= 0 && A->GetCycle() < 0)
+        {
+            const FTransform Gun(F->GetHeldTurn(1) * ObolonRider::GripTurn().Inverse(), F->GetPalm(1).GetLocation());
+            const FVector L = Gun.InverseTransformPositionNoScale(F->GetPalm(0).GetLocation());
+            // Свободная рука от оружия далеко; по цевью ладонь может съехать ближе, но не вбок.
+            if (W->bOneHanded) Off.Up(FMath::Max(0.f, 30 - float(L.Size())), T, Doing);
+            else if (W->Hold == EObolonHold::Shoulder || (W->Hold == EObolonHold::Pistol && !W->ForePoint.IsZero())) Off.Up(float(FVector::Dist(L, FVector(FMath::Clamp(L.X, FMath::Min(8., W->ForePoint.X), W->ForePoint.X), W->ForePoint.Y, W->ForePoint.Z))), T, Doing);
+            else if (W->Hold == EObolonHold::Pistol) Off.Up(float(FVector::Dist(L, ObolonRider::PistolCup())), T, Doing);
+        }
+    }
+    UObolonWeapon* Arm(const TCHAR* Name) { return LoadObject<UObolonWeapon>(nullptr, *FString::Printf(TEXT("/Game/Weapons/DA_%s.DA_%s"), Name, Name)); }
+}
+
+void AObolonProbe::AddHandChecks()
+{
+    using namespace ObolonProbeHands;
+    int32 Fps = 60;
+    FParse::Value(FCommandLine::Get(), TEXT("fps="), Fps);
+    ReportName = FString::Printf(TEXT("HandsProbe_%d.txt"), Fps);
+    Wait(.6f, [this] { Layout(0, 0); Dummy->SetActorLocation(FVector(-600, 1500, 5000)); Place(-3000); });
+
+    auto Give = [this](std::initializer_list<const TCHAR*> Names)
+    {
+        ReleaseAll();
+        for (TActorIterator<AObolonCharge> It(GetWorld()); It; ++It) It->Destroy(); // брошенное в прошлой сцене этой не мешает
+        Place(-3000);
+        PC->SetControlRotation(FRotator::ZeroRotator);
+        Me()->Stats->Refill();
+        TArray<FObolonSlot> Slots;
+        for (const TCHAR* N : Names) if (UObolonWeapon* W = Arm(N)) { Slots.Add(FObolonSlot::Make(W, 90)); if (W->Attack == EObolonAttack::Shot) Slots.Last().Ammo = 3; }
+        Me()->Arsenal->SetSlots(Slots, 0, false);
+    };
+    struct FPlan { float At; FKey K; bool bDown; };
+    // Сцена: нажатия по часам, скелет в каждом кадре. Look ведёт взгляд.
+    auto Scene = [this, Give](const FString& Name, std::initializer_list<const TCHAR*> Names, TArray<FPlan> Plan, float Seconds, bool bBlow, TFunction<void(float)> Look, TFunction<void()> Stage = nullptr)
+    {
+        TArray<const TCHAR*> Kit(Names);
+        TSharedRef<FHands> H = MakeShared<FHands>();
+        TSharedRef<int32> Next = MakeShared<int32>(0);
+        Plan.StableSort([](const FPlan& A, const FPlan& B) { return A.At < B.At; });
+        Wait(.9f, [this, Give, Kit, Stage]
+        {
+            if (Kit.Num() > 1) Give({Kit[0], Kit[1]}); else Give({Kit[0]});
+            for (AStaticMeshActor* W : Walls) if (W) W->Destroy();
+            Walls.Reset();
+            if (Stage) Stage();
+        });
+        Then([] {}, [=, this](float T)
+        {
+            H->Read(Me(), T, GetWorld()->GetDeltaSeconds());
+            while (Plan.IsValidIndex(*Next) && Plan[*Next].At <= T) { Key(Plan[*Next].K, Plan[*Next].bDown); ++*Next; }
+            if (Look) Look(T);
+            if (T < Seconds) return false;
+            Check(Name, H->Ok(bBlow), H->Say());
+            ReleaseAll();
+            PC->SetControlRotation(FRotator::ZeroRotator);
+            return true;
+        });
+    };
+    auto Click = [](TArray<FPlan>& To, float T, const FKey& K, float Hold = .08f) { To.Add({T, K, true}); To.Add({T + Hold, K, false}); };
+    const FKey Aim = EKeys::RightMouseButton, Fire = EKeys::LeftMouseButton, Load = EKeys::R;
+
+    // Всё оружие: подъём, выстрелы, полная перезарядка, выстрел, опускание.
+    static const TPair<const TCHAR*, float> Guns[] = {{TEXT("PM"), 2.1f}, {TEXT("Colt"), 3.2f}, {TEXT("C96"), 2.7f}, {TEXT("Beretta"), 1.9f}, {TEXT("Obrez"), 2.4f}, {TEXT("Rifle"), 1.8f}, {TEXT("AK47"), 2.4f}, {TEXT("Saiga"), 2.8f}, {TEXT("Shotgun"), 2.6f}, {TEXT("Kar98k"), 2.9f}, {TEXT("Vulkan"), 2.6f}, {TEXT("Gopak"), 2.6f}};
+    for (const auto& G : Guns)
+    {
+        TArray<FPlan> Plan = {{.1f, Aim, true}};
+        Click(Plan, .8f, Fire);
+        Click(Plan, 1.7f, Load);
+        Click(Plan, 2.f + G.Value, Fire);
+        Plan.Add({3.f + G.Value, Aim, false});
+        Scene(FString::Printf(TEXT("%s: подъём, выстрел, перезарядка, опускание"), G.Key), {G.Key}, Plan, 4.f + G.Value, false, nullptr);
+    }
+    for (const TCHAR* G : {TEXT("ArmyKnife"), TEXT("KitchenKnife"), TEXT("CardKnife"), TEXT("Fists"), TEXT("Grenade"), TEXT("Charge")})
+    {
+        TArray<FPlan> Plan = {{.1f, Aim, true}};
+        for (float T : {.8f, 1.7f, 2.6f, 3.5f}) Click(Plan, T, Fire);
+        Plan.Add({4.4f, Aim, false});
+        Scene(FString::Printf(TEXT("%s: удары подряд"), G), {G}, Plan, 5.2f, true, nullptr);
+    }
+    // Трудные случаи.
+    for (const TCHAR* G : {TEXT("PM"), TEXT("Colt"), TEXT("C96"), TEXT("Kar98k")})
+    {
+        for (float Part : {.25f, .5f, .8f})
+        {
+            const float Full = FCString::Strcmp(G, TEXT("PM")) == 0 ? 2.1f : FCString::Strcmp(G, TEXT("Colt")) == 0 ? 3.2f : FCString::Strcmp(G, TEXT("C96")) == 0 ? 2.7f : 2.9f;
+            TArray<FPlan> Plan = {{.1f, Aim, true}, {1.6f + Full * Part, Aim, false}};
+            Click(Plan, .9f, Load);
+            Click(Plan, .9f + Full * Part, EKeys::Two);
+            Click(Plan, 1.9f + Full * Part, EKeys::One);
+            Scene(FString::Printf(TEXT("%s: смена на %.0f%% перезарядки и обратно"), G, Part * 100), {G, TEXT("Rifle")}, Plan, 3.f + Full * Part, true, nullptr);
+        }
+    }
+    {
+        TArray<FPlan> Plan;
+        for (float T : {.2f, .8f, 1.5f}) Click(Plan, T, Aim, .1f + T * .05f); // отпустил на середине подъёма
+        Click(Plan, 2.2f, Fire);                                              // с опущенного
+        Scene(TEXT("ПМ: ПКМ отпущена посреди подъёма, выстрел с опущенного"), {TEXT("PM")}, Plan, 3.4f, true, nullptr);
+        for (const TCHAR* G : {TEXT("Rifle"), TEXT("Shotgun"), TEXT("Colt")}) Scene(FString::Printf(TEXT("%s: ПКМ отпущена посреди подъёма, выстрел с опущенного"), G), {G}, Plan, 3.4f, true, nullptr);
+    }
+    {
+        TArray<FPlan> Plan = {{.1f, Aim, true}};
+        for (float T : {1.f, 1.6f, 2.2f, 2.8f, 3.4f}) Click(Plan, T, Fire);
+        for (const TCHAR* G : {TEXT("PM"), TEXT("Rifle")})
+            Scene(FString::Printf(TEXT("%s: быстрый взгляд вверх и вниз"), G), {G}, Plan, 4.5f, true, [this](float T) { PC->SetControlRotation(FRotator(70 * FMath::Sin(FMath::Max(0.f, T - .6f) * 3), 0, 0)); });
+        TArray<FPlan> Turn = {{.1f, Aim, true}};
+        for (const TCHAR* G : {TEXT("PM"), TEXT("Rifle")})
+            for (float Way : {1.f, -1.f})
+                Scene(FString::Printf(TEXT("%s: разворот на 180° %s"), G, Way > 0 ? TEXT("вправо") : TEXT("влево")), {G}, Turn, 2.6f, false, [this, Way](float T) { PC->SetControlRotation(FRotator(0, Way * 180 * FMath::SmoothStep(.8f, 1.15f, T), 0)); });
+    }
+    {
+        // Бег, присед, стрейф и перезарядка на ходу.
+        TArray<FPlan> Plan = {{.1f, EKeys::W, true}, {.5f, EKeys::LeftShift, true}, {1.5f, EKeys::LeftShift, false}, {1.6f, Aim, true}, {2.4f, EKeys::W, false}, {2.4f, EKeys::D, true}, {3.2f, EKeys::D, false}, {3.2f, EKeys::A, true}, {4.f, EKeys::A, false}, {4.1f, EKeys::C, true}, {5.f, EKeys::C, false}, {5.2f, Aim, false}};
+        Click(Plan, 2.1f, Fire);
+        Click(Plan, 2.7f, Load);
+        for (const TCHAR* G : {TEXT("PM"), TEXT("Colt"), TEXT("C96"), TEXT("Rifle")}) Scene(FString::Printf(TEXT("%s: бег, стрейф, присед, перезарядка на ходу"), G), {G}, Plan, 6, false, nullptr);
+    }
+    // Отдача, как на видео: ствол уходит вверх за десятую секунды, оседает почти полсекунды, камера при этом не при чём.
+    struct FFlip { float Up = 0, At = 0, Left = 0, Elbow = 0; };
+    static const TTuple<const TCHAR*, float, float> Flips[] = {{TEXT("PM"), 24.f, 48.f}, {TEXT("Colt"), 45.f, 75.f}, {TEXT("C96"), 35.f, 65.f}, {TEXT("Beretta"), 24.f, 48.f}};
+    for (const auto& G : Flips)
+    {
+        const TCHAR* Name = G.Get<0>();
+        const float Least = G.Get<1>(), Most = G.Get<2>();
+        const TSharedRef<FFlip> R = MakeShared<FFlip>();
+        const TSharedRef<float> Rest = MakeShared<float>(0);
+        auto Pitch = [this] { return float(Me()->GetGrip().Rotator().Pitch); };
+        Wait(.9f, [this, Give, Name] { Give({Name}); });
+        const TSharedRef<FHands> H = MakeShared<FHands>();
+        Then([this] { Key(EKeys::RightMouseButton, true); }, [this, H](float T) { H->Read(Me(), T, GetWorld()->GetDeltaSeconds()); return T > 1.2f; });
+        Then([this, Rest, Pitch] { *Rest = Pitch(); Key(EKeys::LeftMouseButton, true); }, [this, R, Rest, Pitch](float T)
+        {
+            const float Now = Pitch() - *Rest;
+            if (Now > R->Up) { R->Up = Now; R->At = T; }
+            if (T > .1f) Key(EKeys::LeftMouseButton, false);
+            if (T > .62f && R->Left == 0) R->Left = FMath::Max(.001f, FMath::Abs(Now));
+            return T > .7f;
+        });
+        Then([=, this]
+        {
+            Check(FString::Printf(TEXT("%s: отдача поднимает ствол и плавно оседает"), Name), R->Up > Least && R->Up < Most && R->At > .04f && R->At < .16f && R->Left < R->Up * .12f,
+                FString::Printf(TEXT("вверх на %.0f° (надо %.0f–%.0f) за %.2f с, через 0.62 с осталось %.1f°"), R->Up, Least, Most, R->At, R->Left));
+            // С одной руки она почти прямая, с двух — согнута чуть больше.
+            const bool bOne = Me()->GetShownWeapon()->bOneHanded;
+            Check(FString::Printf(TEXT("%s: в прицеле руки вытянуты"), Name), H->Flex[1].V > 0 && H->Flex[1].V < (bOne ? 16 : 32) && (bOne || H->Flex[0].V < 34), FString::Printf(TEXT("локоть согнут: правый на %.0f°, левый на %.0f°"), H->Flex[1].V, H->Flex[0].V));
+            ReleaseAll();
+        }, [](float) { return true; });
+    }
+    // Стоит без дела — движение начинается само, шаг его прерывает.
+    Wait(.9f, [this, Give] { Give({TEXT("PM")}); });
+    Then([] {}, [this](float T)
+    {
+        if (!Me()->GetTrick() && T < 40) return false;
+        Check(TEXT("Стоит без дела с пистолетом: редкое движение началось само"), Me()->GetTrick() > 0 && T > 14, FString::Printf(TEXT("движение %d через %.0f с"), Me()->GetTrick(), T));
+        Key(EKeys::W, true);
+        return true;
+    });
+    Then([] {}, [this](float T)
+    {
+        if (Me()->GetTrick() && T < 1) return false;
+        Check(TEXT("Шаг сразу прерывает редкое движение"), T < .1f, FString::Printf(TEXT("через %.2f с"), T));
+        ReleaseAll();
+        return true;
+    });
+    // Редкие движения: оружие не прыгает, возвращается в кулак, любое действие их прерывает.
+    static const TCHAR* Tricks[] = {TEXT(""), TEXT("подброс"), TEXT("осмотр"), TEXT("кручение на пальце")};
+    for (const TCHAR* G : {TEXT("PM"), TEXT("Colt"), TEXT("C96")})
+        for (int32 K = 1; K <= 3; ++K)
+            for (float Stop : {0.f, .7f})
+            {
+                const TSharedRef<FHands> H = MakeShared<FHands>();
+                struct FFly { FVector Was = FVector::ZeroVector, Pace = FVector::ZeroVector; float Fast = 0, Jump = 0, JumpAt = 0, High = 0; int32 N = 0, Started = 0; };
+                const TSharedRef<FFly> F = MakeShared<FFly>();
+                Wait(.9f, [this, Give, G] { Give({G}); });
+                Then([this, K, F] { Me()->ObolonTrick(K); F->Started = Me()->GetTrick(); }, [=, this](float T)
+                {
+                    const float Dt = GetWorld()->GetDeltaSeconds();
+                    H->Read(Me(), T, Dt);
+                    // Середина оружия, а не рукоять: вокруг неё оно и летит.
+                    const FVector At = Me()->GetGrip().TransformPositionNoScale(FVector(5, 0, 1)), Pace = (At - F->Was) / FMath::Max(.001f, Dt);
+                    if (++F->N > 1) F->Fast = FMath::Max(F->Fast, float(Pace.Size()));
+                    if (F->N > 2) if (const float J = float((Pace - F->Pace).Size()) * Dt; J > F->Jump) { F->Jump = J; F->JumpAt = T; }
+                    F->Was = At;
+                    F->Pace = Pace;
+                    F->High = FMath::Max(F->High, float(At.Z - Me()->GetActorLocation().Z + 90));
+                    if (Stop > 0 && T >= Stop && Me()->GetTrick()) Key(EKeys::RightMouseButton, true);
+                    if (T < (Stop > 0 ? 2.f : ObolonRider::TrickSeconds(K) + .4f)) return false;
+                    const bool bEnd = !Me()->GetTrick() && !Me()->IsGunFree() && FVector::Dist(Me()->GetGrip().GetLocation(), Me()->GetFigure()->GetPalm(1).GetLocation()) < .5;
+                    Check(FString::Printf(TEXT("%s: %s%s"), G, Tricks[K], Stop > 0 ? TEXT(", прерван прицелом") : TEXT("")), H->Ok(Stop > 0) && F->Started == K && bEnd && F->Fast < (Stop > 0 ? 1200 : 700) && (K != 1 || Stop > 0 || F->High > 170),
+                        FString::Printf(TEXT("оружие в кулаке %d, быстрее всего %.0f см/с, рывок %.1f см (%.2f с), выше всего %.0f см, %s"), bEnd, F->Fast, F->Jump, F->JumpAt, F->High, *H->Say()));
+                    ReleaseAll();
+                    return true;
+                });
+            }
+    // Стена вплотную и склон 20°: руки те же, меняется только опора.
+    auto Box = [this](const FVector& At, const FRotator& Turn, const FVector& Size)
+    {
+        FActorSpawnParameters How;
+        How.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+        AStaticMeshActor* A = GetWorld()->SpawnActor<AStaticMeshActor>(At, Turn, How);
+        A->SetMobility(EComponentMobility::Movable);
+        A->GetStaticMeshComponent()->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
+        A->SetActorScale3D(Size / 100);
+        Walls.Add(A);
+    };
+    // Взгляд медленно идёт мимо столбов: под прицелом то столб в трёх метрах, то даль. Рука переводит ствол плавно, а не за кадр.
+    // Меряется поворот оружия относительно взгляда, поэтому сам поворот камеры не в счёт.
+    struct FSweep { FQuat Was = FQuat::Identity; float Pace = 0, Fast = 0, FastAt = 0, Jolt = 0, JoltAt = 0, Miss = 0; int32 N = 0, Edges = 0; bool bNear = false; };
+    for (const TCHAR* G : {TEXT("PM"), TEXT("Colt"), TEXT("C96"), TEXT("Beretta"), TEXT("Rifle"), TEXT("Kar98k")})
+    {
+        const TSharedRef<FSweep> R = MakeShared<FSweep>();
+        Wait(.9f, [this, Give, Box, G]
+        {
+            Give({G});
+            for (AStaticMeshActor* W : Walls) if (W) W->Destroy();
+            Walls.Reset();
+            const FVector At = Me()->GetActorLocation();
+            for (int32 I = -2; I <= 2; ++I) Box(At + FRotator(0, I * 9, 0).RotateVector(FVector(I % 2 ? 600 : 300, 0, 60)), FRotator(0, I * 9, 0), FVector(20, 22, 400));
+            Key(EKeys::RightMouseButton, true);
+        });
+        Then([] {}, [=, this](float T)
+        {
+            const float Dt = GetWorld()->GetDeltaSeconds();
+            // Последнюю секунду взгляд стоит: ствол обязан дойти до точки под прицелом.
+            PC->SetControlRotation(FRotator(0, 22 * FMath::Sin(FMath::Clamp(T - .4f, 0.f, 6.f) * 1.4f), 0));
+            const FQuat Now = PC->GetControlRotation().Quaternion().Inverse() * Me()->GetGrip().GetRotation();
+            FVector From, Dir;
+            Me()->GetLookRay(From, Dir);
+            const bool bNear = FVector::Dist(Me()->GetAimPoint(), From) < 900;
+            if (T > .4f)
+            {
+                R->Edges += R->N > 0 && bNear != R->bNear;
+                const float Pace = float(FMath::RadiansToDegrees(Now.AngularDistance(R->Was))) / FMath::Max(.001f, Dt);
+                if (++R->N > 1 && Pace > R->Fast) { R->Fast = Pace; R->FastAt = T; }
+                if (R->N > 2 && FMath::Abs(Pace - R->Pace) * Dt > R->Jolt) { R->Jolt = FMath::Abs(Pace - R->Pace) * Dt; R->JoltAt = T; }
+                R->Pace = Pace;
+            }
+            R->Was = Now;
+            R->bNear = bNear;
+            if (T < 7.2f) return false;
+            // Дуло смотрит туда, куда попадёт пуля.
+            const FVector Muzzle = Me()->GetMuzzle(), To = Me()->GetAimPoint();
+            R->Miss = float(FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(Me()->GetGrip().GetRotation().GetForwardVector() | (To - Muzzle).GetSafeNormal(), -1., 1.))));
+            Check(FString::Printf(TEXT("%s: взгляд мимо столбов, рука не дёргается"), G), R->Edges >= 10 && R->Fast < 60 && R->Miss < 4,
+                FString::Printf(TEXT("краёв под прицелом %d, оружие относительно взгляда до %.0f°/с (%.2f с), рывок %.2f° (%.2f с), в покое мимо прицела на %.1f°"), R->Edges, R->Fast, R->FastAt, R->Jolt, R->JoltAt, R->Miss));
+            ReleaseAll();
+            PC->SetControlRotation(FRotator::ZeroRotator);
+            return true;
+        });
+    }
+    {
+        TArray<FPlan> Plan = {{.1f, Aim, true}, {2.2f, Aim, false}, {2.6f, Aim, true}};
+        for (float T : {.9f, 1.2f, 3.3f}) Click(Plan, T, Fire);
+        for (const TCHAR* G : {TEXT("PM"), TEXT("Colt"), TEXT("Rifle")})
+            Scene(FString::Printf(TEXT("%s: прицел и выстрелы у стены"), G), {G}, Plan, 4, true, nullptr, [this, Box] { const FVector At = Me()->GetActorLocation(); Box(At + FVector(60, 0, 60), FRotator::ZeroRotator, FVector(20, 400, 400)); });
+        TArray<FPlan> Squat = {{.1f, EKeys::C, true}, {.5f, Aim, true}, {2.6f, EKeys::W, true}, {3.4f, EKeys::W, false}, {3.8f, EKeys::C, false}, {4.2f, Aim, false}};
+        Click(Squat, 1.2f, Fire);
+        Click(Squat, 1.5f, Load);
+        for (const TCHAR* G : {TEXT("PM"), TEXT("C96"), TEXT("Rifle")})
+            for (float Tilt : {20.f, -20.f})
+                Scene(FString::Printf(TEXT("%s: присед на склоне %.0f°"), G, Tilt), {G}, Squat, 5, false, nullptr, [this, Box, Tilt]
+                {
+                    const FVector At = Me()->GetActorLocation();
+                    const FRotator Turn(Tilt, 0, 0);
+                    Box(At - Turn.Quaternion().GetUpVector() * 100 + FVector(0, 0, 60), Turn, FVector(1600, 600, 100));
+                    Me()->SetActorLocation(At + FVector(0, 0, 90), false, nullptr, ETeleportType::TeleportPhysics);
+                });
+    }
+    // Посадка и смерть посреди перезарядки: ни одного нечисла, оружие и магазин убраны, эффекты догорают, на ногах всё как было.
+    auto Finite = [this]
+    {
+        using R = FObolonRiderRig;
+        const UObolonRiderFigure* F = Me() ? Me()->GetFigure() : nullptr;
+        if (!F) return true;
+        for (int32 S = 0; S < 2; ++S) if (F->GetPalm(S).ContainsNaN() || F->GetJoint(R::UpperArm + S * R::Side).ContainsNaN() || F->GetJoint(R::LowerArm + S * R::Side).ContainsNaN()) return false;
+        return true;
+    };
+    auto Busy = [this, Give]
+    {
+        Wait(.9f, [this, Give] { Give({TEXT("PM")}); Key(EKeys::RightMouseButton, true); });
+        Then([this] { Key(EKeys::LeftMouseButton, true); }, [](float T) { return T > .1f; });
+        Then([this] { Key(EKeys::LeftMouseButton, false); Key(EKeys::R, true); }, [](float T) { return T > .5f; });
+    };
+    const TSharedRef<TWeakObjectPtr<AObolonHorseCharacter>> Horse = MakeShared<TWeakObjectPtr<AObolonHorseCharacter>>();
+    Busy();
+    Then([this, Horse]
+    {
+        Key(EKeys::R, false);
+        FActorSpawnParameters How;
+        How.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+        *Horse = GetWorld()->SpawnActor<AObolonHorseCharacter>(Me()->GetActorLocation() + FVector(0, 130, 10), FRotator::ZeroRotator, How);
+        Bad = !Me()->Arsenal->IsReloading();
+        bAir = Me()->Mount->TryMount(Horse->Get());
+    }, [this, Finite](float T) { Bad += !Finite(); return T > 2; });
+    Then([this]
+    {
+        Check(TEXT("Посадка на лошадь посреди перезарядки"), bAir && !Bad && Me()->Mount->IsMounted() && !Me()->IsGunShown() && !Me()->Arsenal->IsReloading(),
+            FString::Printf(TEXT("сел %d, ошибок поз %d, оружие видно %d, перезарядка %d"), Me()->Mount->IsMounted(), Bad, Me()->IsGunShown(), Me()->Arsenal->IsReloading()));
+        ReleaseAll();
+        Me()->Mount->TryDismount();
+    }, [this, Finite](float T) { Bad += !Finite(); return T > 2; });
+    Then([this, Horse]
+    {
+        Check(TEXT("После лошади оружие снова в руке"), !Bad && !Me()->Mount->IsRiding() && Me()->IsGunShown(), FString::Printf(TEXT("ошибок поз %d, оружие видно %d"), Bad, Me()->IsGunShown()));
+        if (Horse->IsValid()) (*Horse)->Destroy();
+    }, [](float) { return true; });
+    Busy();
+    const TSharedRef<TWeakObjectPtr<AObolonCharacter>> Old = MakeShared<TWeakObjectPtr<AObolonCharacter>>();
+    Then([this, Old] { Key(EKeys::R, false); *Old = Me(); Bad = !Me()->Arsenal->IsReloading(); Me()->Stats->Damage(1000); }, [this, Finite](float T) { Bad += !Finite(); return T > 1.5f; });
+    Then([this]
+    {
+        Check(TEXT("Смерть посреди перезарядки: тело падает, оружия в воздухе нет"), !Bad && !Me()->IsGunShown() && Me()->GetFigure()->IsFalling(), FString::Printf(TEXT("ошибок поз %d, оружие видно %d, частиц %d"), Bad, Me()->IsGunShown(), AObolonFx::Get(Me())->NumBits()));
+        ReleaseAll();
+    }, [this, Old](float T) { return (Me() && Me() != Old->Get() && T > 2) || T > 6; });
+    Then([this, Old] { Check(TEXT("После смерти герой с оружием, эффекты догорели"), Me() && Me() != Old->Get() && Me()->IsGunShown() && AObolonFx::Get(Me())->NumBits() == 0, FString::Printf(TEXT("частиц %d"), AObolonFx::Get(Me())->NumBits())); }, [](float) { return true; });
+}

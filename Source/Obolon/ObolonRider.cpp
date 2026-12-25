@@ -153,50 +153,6 @@ FObolonRiderPose ObolonRider::Tumble(const FVector& Middle, const FVector& Groun
 // Рукоять почти вертикальна: кулак охватывает её, костяшки вперёд, большой палец вверх.
 FQuat ObolonRider::GripTurn() { return FRotator(-12, 0, 0).Quaternion(); }
 
-FTransform ObolonRider::Carry(FObolonRiderPose& P, const FCarry& C)
-{
-    const float Ready = C.Ready * (1 - C.Low), Up = float(FRotator::NormalizeAxis(C.Aim.Pitch));
-    const double Trunk = P.Body.Yaw; // грудь на ходу поворачивается за ногами, опущенное оружие идёт вместе с ней
-    // Стрелок стоит вполоборота, левое плечо впереди; корпус помогает поднять и опустить ствол.
-    const float Blade = 30 * Ready + 10 * (1 - C.Ready) * (1 - C.Low);
-    P.Body.Pitch += Up * .34f * Ready - 3 * Ready;
-    // Вокруг собственной оси корпуса, а не вокруг отвеса: иначе наклон вперёд ушёл бы вбок, и в приседе спину скосило бы вправо.
-    P.Body = (P.Body.Quaternion() * FRotator(0, Blade, 0).Quaternion()).Rotator();
-    P.Twist -= Blade * .7f;
-    P.Head = FQuat::Slerp(P.Head.Quaternion(), FRotator(Up * .9f - 5, C.Aim.Yaw, 9).Quaternion(), Ready).Rotator();
-
-    // Место рукояти: у плеча, на поясе, поперёк груди. Плечо берём от позы корпуса, поэтому от него оружие не отрывается.
-    const FQuat Chest = P.Body.Quaternion(), Way = FRotator(0, C.Yaw + FMath::FindDeltaAngleDegrees(double(C.Yaw), Trunk) * (1 - C.Ready), 0).Quaternion();
-    const FVector Shoulder = P.Hips + Chest.RotateVector(FVector(-P.Curl * .35, 16, 45));
-    const FQuat Shot = C.Aim.Quaternion();
-    const FVector AtShoulder = Shoulder + Shot.RotateVector(FVector(C.Stock + 5 - C.Kick, -3, 3.5));
-    const FVector AtBelt = Shoulder + Way.RotateVector(FVector(24 - C.Kick, 1, -26));
-    const FVector AtChest = Shoulder + Way.RotateVector(FVector(24, -5, -22));
-    FVector Grip = FMath::Lerp(FMath::Lerp(AtBelt, AtChest, double(C.Low)), AtShoulder, double(Ready));
-    Grip += Way.RotateVector(C.Sway * (1 - .7 * Ready));
-    Grip += Way.RotateVector(FVector(-1, -1, -7) * C.Reload + FVector(-3, 3, -11 + 5 * P.Curl / 19) * C.Raise);
-    const FQuat Down = (Way * FRotator(-27, -24, 0).Quaternion()), Across = (Way * FRotator(33, -52, -12).Quaternion());
-    FQuat Turn = FQuat::Slerp(FQuat::Slerp(Down, Across, C.Low), Shot * FRotator(C.Kick * .9f, 0, 0).Quaternion(), Ready);
-    Turn = Turn * FRotator(16 * C.Reload - 38 * C.Raise, 0, -24 * C.Reload).Quaternion();
-
-    const FTransform Gun(Turn, Grip);
-    P.HandRight = Grip;
-    P.HandTurnRight = (Turn * GripTurn()).Rotator();
-    // Левая: снизу под цевьём, большой палец вдоль ствола. На перезарядке идёт к магазину и обратно.
-    // Далеко внизу или вверху цевьё не достать — ладонь съезжает по нему ближе к рукояти.
-    FVector Fore = FMath::Lerp(C.Fore, FVector(12, -2, -13), double(C.Reload));
-    const FVector Left = P.Hips + Chest.RotateVector(FVector(-P.Curl * .35, -17, 44));
-    for (int32 I = 0; I < 6; ++I) Fore.X = FMath::Max(8., Fore.X - 1.3 * FMath::Max(0., FVector::Dist(Gun.TransformPositionNoScale(Fore), Left) - 58));
-    P.HandLeft = FMath::Lerp(Gun.TransformPositionNoScale(Fore), Left + Way.RotateVector(FVector(16, 4, -36)), double(Smooth(.25f, .8f, C.Raise))); // новое оружие ещё за спиной
-    // До магазина у пояса рука дотягивается не из всякого наклона: ладонь останавливается, где может.
-    if (const FVector Out = P.HandLeft - Left; Out.SizeSquared() > 54 * 54) P.HandLeft = FMath::Lerp(P.HandLeft, Left + Out.GetSafeNormal() * 54, double(C.Reload));
-    P.HandTurnLeft = (Turn * Frame(FVector(.5, .78, .28), FVector(.84, -.5, -.1))).Rotator();
-    P.Grip = .82f;
-    P.Elbows = FMath::Lerp(.45f, .7f, Ready);
-    P.Plumb = Ready;
-    return Gun;
-}
-
 FObolonRiderPose ObolonRider::Mix(const FObolonRiderPose& A, const FObolonRiderPose& B, float Part)
 {
     if (Part <= 0) return A;
@@ -220,6 +176,10 @@ FObolonRiderPose ObolonRider::Mix(const FObolonRiderPose& A, const FObolonRiderP
     P.ToeLeft = FMath::Lerp(A.ToeLeft, B.ToeLeft, Part);
     P.ToeRight = FMath::Lerp(A.ToeRight, B.ToeRight, Part);
     P.Grip = FMath::Lerp(A.Grip, B.Grip, Part);
+    P.GripLeft = FMath::Lerp(A.GripLeft < 0 ? A.Grip : A.GripLeft, B.GripLeft < 0 ? B.Grip : B.GripLeft, Part);
+    P.GripRight = FMath::Lerp(A.GripRight < 0 ? A.Grip : A.GripRight, B.GripRight < 0 ? B.Grip : B.GripRight, Part);
+    P.Index = FMath::Lerp(A.Index, B.Index, Part);
+    P.Wrist = FMath::Lerp(A.Wrist, B.Wrist, Part);
     P.Knees = FMath::Lerp(A.Knees, B.Knees, Part);
     P.Elbows = FMath::Lerp(A.Elbows, B.Elbows, Part);
     P.Plumb = FMath::Lerp(A.Plumb, B.Plumb, Part);
@@ -356,7 +316,8 @@ void FObolonRiderRig::Solve(const FObolonRiderPose& P, const FVector& Origin)
     {
         Arm(P, S, Origin);
         Leg(P, S, Origin);
-        Grasp(S, P.Grip);
+        const float Own = S ? P.GripRight : P.GripLeft;
+        Grasp(S, Own < 0 ? P.Grip : Own, S ? P.Index : 0);
         // Моргает: веки сходятся вокруг оси глаз.
         const FVector Axis = Turn[Head].RotateVector(RestBody.GetRightVector());
         Turn[LidTop + 2 * S] = FQuat(Axis, FMath::DegreesToRadians(19 * P.Blink)) * Turn[Head];
@@ -385,25 +346,47 @@ void FObolonRiderRig::Arm(const FObolonRiderPose& P, int32 S, const FVector& Ori
 {
     const int32 K = S * Side, C = Clavicle + K, U = UpperArm + K, L = LowerArm + K, H = Hand + K;
     const float Out = S ? 1 : -1;
-    const FQuat Chest = Turn[Spine3] * RestBody, Fist = P.HandTurn(S).Quaternion() * RestHand[S].Inverse();
-    // Предмет лежит в ладони, а не в запястье.
-    Hold[S] = Fist.RotateVector(Along[S] * 8.2 + Palm[S] * 2.6);
-    FVector Wrist = P.Hand(S) - Origin - Hold[S];
-
-    // Ключица тянется за рукой.
+    const FQuat Chest = Turn[Spine3] * RestBody, Asked = P.HandTurn(S).Quaternion();
+    const double Upper = (Rest[L] - Rest[U]).Size(), Lower = (Rest[H] - Rest[L]).Size();
+    // У почти прямой опущенной руки отвес совпал бы с самой рукой: куда смотрит локоть, тогда решает грудь.
     Turn[C] = Turn[Spine3];
     Child(C, Spine3);
-    const double Upper = (Rest[L] - Rest[U]).Size(), Lower = (Rest[H] - Rest[L]).Size();
-    const FVector Shoulder = At[C] + Turn[C].RotateVector(Rest[U] - Rest[C]), Reach = Chest.UnrotateVector(Wrist - Shoulder);
-    const double Far = FMath::Clamp(Reach.Size() / (Upper + Lower), 0., 1.2);
-    const float Swing = float(FMath::Clamp(Reach.X / 60, -.4, 1.) * 13 * Far), Shrug = float(FMath::Clamp(Reach.Z / 60 + .15, 0., 1.) * 22);
-    Turn[C] = Chest * FRotator(0, -Out * Swing, -Out * Shrug).Quaternion() * RestBody.Inverse();
-    Child(U, C);
-
-    FVector Bend;
+    const FVector Hangs = P.Hand(S) - Origin - (At[C] + Turn[C].RotateVector(Rest[U] - Rest[C]));
+    const float Bent = 1 - FMath::SmoothStep(.75f, .93f, float(-Hangs.Z / FMath::Max(1., Hangs.Size())));
     // Локоть висит. У согнутой руки кисть рядом с плечом, и «вниз» от наклонённой груди — уже почти назад: локоть вывернуло бы вверх, к уху.
-    const FVector Pole = FMath::Lerp(Chest.RotateVector(FVector(-.45, Out * P.Elbows, -.8)), FRotator(0, P.Body.Yaw, 0).RotateVector(FVector(-.1, Out * P.Elbows, -1)), double(P.Plumb));
-    const FVector Elbow = Joint(At[U], Wrist, Upper, Lower, Pole, Bend);
+    const FVector Pole = FMath::Lerp(Chest.RotateVector(FVector(-.45, Out * P.Elbows, -.8)), FRotator(0, P.Body.Yaw, 0).RotateVector(FVector(-.1, Out * P.Elbows, -1)), double(P.Plumb * Bent));
+    FQuat Given = Asked, Fist;
+    FVector Wrist, Elbow, Bend, Last = FVector::ZeroVector;
+    for (int32 I = 0; ; ++I)
+    {
+        // Предмет лежит в ладони, а не в запястье.
+        Fist = Given * RestHand[S].Inverse();
+        Hold[S] = Fist.RotateVector(Along[S] * 8.2 + Palm[S] * 2.6);
+        Wrist = P.Hand(S) - Origin - Hold[S];
+
+        // Ключица тянется за рукой.
+        Turn[C] = Turn[Spine3];
+        Child(C, Spine3);
+        const FVector Shoulder = At[C] + Turn[C].RotateVector(Rest[U] - Rest[C]), Reach = Chest.UnrotateVector(Wrist - Shoulder);
+        const double Far = FMath::Clamp(Reach.Size() / (Upper + Lower), 0., 1.2);
+        const float Swing = float(FMath::Clamp(Reach.X / 60, -.4, 1.) * 13 * Far), Shrug = float(FMath::Clamp(Reach.Z / 60 + .15, 0., 1.) * 22);
+        Turn[C] = Chest * FRotator(0, -Out * Swing, -Out * Shrug).Quaternion() * RestBody.Inverse();
+        Child(U, C);
+        Elbow = Joint(At[U], Wrist, Upper, Lower, Pole, Bend);
+        if (P.Wrist <= 0 || I == 7) break;
+        // Запястье гнётся до 50° свободно, дальше всё туже и не дальше 72°: ладонь на месте, а кисть доворачивается к предплечью.
+        const FVector Fore = (Wrist - Elbow).GetSafeNormal(), Knuckles = Asked.GetForwardVector();
+        double Angle = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(Fore | Knuckles, -1., 1.)));
+        FVector Axis = (Knuckles ^ Fore).GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
+        // Предмет прошёл за спину предплечью: кисть продолжает гнуться в ту же сторону, а не перекидывается в другую.
+        if (Angle > 125 && (Axis | Lean[S]) < 0) { Axis = -Axis; Angle = 360 - Angle; }
+        if (I == 6) Last = Axis;
+        const double Extra = Angle <= 50 ? 0 : Angle - 50 - 22 * (1 - FMath::Exp((50 - Angle) / 22));
+        // По полшага: у руки, сложенной к бедру, локоть ходит вслед за кистью.
+        Given = FQuat::Slerp(Given, FQuat(Axis, FMath::DegreesToRadians(Extra * P.Wrist)) * Asked, .6f);
+    }
+    Lean[S] = Last;
+    Slack[S] = Given.Inverse() * Asked;
     const FVector Line = (Rest[H] - Rest[U]).GetSafeNormal(), Mid = Rest[L] - Rest[U];
     const FVector RestBend = (Mid - Line * (Mid | Line)).GetSafeNormal();
     Turn[U] = Align(Rest[L] - Rest[U], RestBend, Elbow - At[U], Bend);
@@ -442,7 +425,7 @@ void FObolonRiderRig::Leg(const FObolonRiderPose& P, int32 S, const FVector& Ori
     At[F] = Ankle;
 }
 
-void FObolonRiderRig::Grasp(int32 S, float Grip)
+void FObolonRiderRig::Grasp(int32 S, float Grip, float Index)
 {
     const FQuat& Fist = Turn[Hand + S * Side];
     const FVector Across = FVector::CrossProduct(Along[S], Palm[S]).GetSafeNormal(); // вокруг неё пальцы сгибаются к ладони
@@ -463,7 +446,8 @@ void FObolonRiderRig::Grasp(int32 S, float Grip)
             }
             else
             {
-                Sum += Curl[J] * Grip;
+                static const float Straight[] = {16, 14, 8};
+                Sum += D == 1 ? FMath::Lerp(Curl[J] * Grip, Straight[J], Index) : Curl[J] * Grip;
                 Bend = FQuat(Across, FMath::DegreesToRadians(Sum));
             }
             Turn[Fingers + 15 * S + 3 * D + J] = Fist * Bend;

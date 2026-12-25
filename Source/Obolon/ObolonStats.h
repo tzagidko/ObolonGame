@@ -9,7 +9,10 @@ class UDamageType;
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FObolonStatChanged, float, Value, float, Max);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FObolonDied);
 
-/** Здоровье и выносливость. Вешается на любого актора: игрок, мишень, враг. Урон принимает через обычный ApplyDamage. */
+/**
+ * Здоровье и выносливость. Вешается на любого актора: игрок, мишень, враг.
+ * Урон приносит UObolonCombatComponent. Если его у актора нет, Stats сам слушает обычный ApplyDamage.
+ */
 UCLASS(ClassGroup=(Obolon), meta=(BlueprintSpawnableComponent))
 class OBOLON_API UObolonStats : public UActorComponent
 {
@@ -32,7 +35,10 @@ public:
     UFUNCTION(BlueprintPure, Category="Obolon") float GetStamina() const { return Stamina; }
     UFUNCTION(BlueprintPure, Category="Obolon") bool IsDead() const { return Health <= 0; }
 
-    UFUNCTION(BlueprintCallable, Category="Obolon") void Damage(float Amount);
+    /** Отнимает здоровье. Возвращает, сколько убыло на самом деле. */
+    UFUNCTION(BlueprintCallable, Category="Obolon") float Damage(float Amount);
+    /** Служебное: ровно столько здоровья, из сохранения. Не ранение, реакции нет. */
+    void Restore(float Value);
     UFUNCTION(BlueprintCallable, Category="Obolon") void Heal(float Amount);
     /** Возвращает выносливость. */
     UFUNCTION(BlueprintCallable, Category="Obolon") void Recover(float Amount);

@@ -107,6 +107,10 @@ public:
     float GetMiss() const { return Miss; }
     /** Насколько локоть S выше своего плеча, см. Приклад у плеча, взгляд ровно — оба локтя ниже плеч. */
     float GetElbowRise(int32 S) const { return float(Rig.At[FObolonRiderRig::LowerArm + S * FObolonRiderRig::Side].Z - Rig.At[FObolonRiderRig::UpperArm + S * FObolonRiderRig::Side].Z); }
+    /** Поворот кулака, который просила поза: по нему стоит оружие, даже если запястье так не гнётся. */
+    FQuat GetHeldTurn(int32 S) const { return GetPalm(S).GetRotation() * Rig.Slack[S]; }
+    /** Сустав FObolonRiderRig::EBone: место от начала тела, направления мировые. */
+    const FVector& GetJoint(int32 Bone) const { return Rig.At[Bone]; }
     FVector GetHead() const;
     /** Дальше телом управляет физика: вылетает со скоростью Velocity, вращаясь на Spin радиан в секунду. Safe — точка, где стены точно нет. */
     bool StartFall(const FVector& Velocity, const FVector& Spin, const FVector& Safe, const AActor* Rider);

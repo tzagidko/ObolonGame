@@ -3,6 +3,7 @@
 #include "GameFramework/Character.h"
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/HUD.h"
+#include "ObolonInteract.h"
 #include "ObolonRider.h"
 #include "ObolonWalk.h"
 #include "ObolonCharacter.generated.h"
@@ -13,8 +14,15 @@ class UInputMappingContext;
 class UObolonInteractionComponent;
 class UObolonInteractionWidget;
 class UObolonArsenal;
+class AObolonPickup;
+enum class EObolonWear : uint8;
+enum class EObolonModSlot : uint8;
+class UObolonCombatComponent;
+class UObolonEquipmentComponent;
+class UObolonStatusEffectComponent;
 class UObolonMountComponent;
 class UObolonRiderFigure;
+class UObolonWeapon;
 class UObolonWalkArm;
 class UObolonStats;
 class UPointLightComponent;
@@ -34,7 +42,7 @@ struct FObolonMap;
  * Все цифры ниже меняются в Blueprint-наследнике или прямо здесь; камера настраивается в CameraArm.
  */
 UCLASS()
-class OBOLON_API AObolonCharacter : public ACharacter
+class OBOLON_API AObolonCharacter : public ACharacter, public IObolonPanelSource
 {
     GENERATED_BODY()
 public:
@@ -44,6 +52,10 @@ public:
     /** Дистанция, высота, плечо, скорость возврата за спину, столкновения камеры. */
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Obolon") TObjectPtr<UObolonWalkArm> CameraArm;
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Obolon") TObjectPtr<UObolonStats> Stats;
+    /** Вход урона, надетая броня, кровотечение. */
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Obolon") TObjectPtr<UObolonCombatComponent> Combat;
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Obolon") TObjectPtr<UObolonEquipmentComponent> Equipment;
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Obolon") TObjectPtr<UObolonStatusEffectComponent> Status;
 
     /** Кнопка «взаимодействие»: что под прицелом, удержание, отмена. Настройки — UObolonInteractionSettings. */
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Obolon") TObjectPtr<UObolonInteractionComponent> Interaction;
@@ -85,6 +97,23 @@ public:
 
     /** Консоль в игре: ObolonHurt 25 */
     UFUNCTION(Exec) void ObolonHurt(float Amount);
+    /** Консоль: ObolonWound 20 head 1 — рана в зону (torso, head, arm, leg) через броню, 1 — с кровотечением. */
+    UFUNCTION(Exec) void ObolonWound(float Amount, FName Zone, float Bleed);
+    /** Консоль: ObolonTrick 1 — подбросить пистолет, 2 — осмотреть, 3 — крутить на пальце. Сам герой делает это изредка, когда стоит без дела. */
+    UFUNCTION(Exec) void ObolonTrick(int32 Kind);
+
+    // ---- Сумка (ObolonBag.cpp): окно по Tab. Слева вещи, справа надетое, оружие и его модификации.
+    virtual void FillPage(FObolonPanelPage& Page) const override;
+    virtual bool Pick(int32 Column, FName Row, bool bAll, AActor* User) override;
+    virtual void PanelClosed() override;
+    /** Применить предмет из сумки: надеть, взять в руки, зарядить, поставить, вылечиться. Тратится только при успехе. Why — почему нет. */
+    bool UseItem(FName Item, FString& Why);
+    /** Снять броню с этого места в сумку. */
+    bool TakeOff(EObolonWear Place, FString& Why);
+    /** Снять модификацию с оружия в руках в сумку. */
+    bool RemoveMod(EObolonModSlot Place, FString& Why);
+    /** Положить экземпляр на землю перед собой. */
+    AObolonPickup* DropWeapon(const FGuid& Id);
 
     virtual void Tick(float Dt) override;
     virtual void SetupPlayerInputComponent(UInputComponent* Input) override;
@@ -94,6 +123,7 @@ public:
     virtual void FellOutOfWorld(const UDamageType& Type) override;
     virtual void PossessedBy(AController* NewController) override;
     virtual void UnPossessed() override;
+    virtual void EndPlay(const EEndPlayReason::Type Reason) override;
     /** Глаза героя, а не камера: отсюда меряются расстояние и преграды. */
     virtual FVector GetPawnViewLocation() const override;
     /** Куда смотрит камера. */
@@ -107,6 +137,8 @@ public:
     void GetLookRay(FVector& From, FVector& Dir) const;
     /** Куда попадает луч взгляда: ближайшая преграда или точка вдали. */
     FVector GetAimPoint() const;
+    /** Куда смотрят ствол и фонарь: на той же линии взгляда, но расстояние меняется плавно. Иначе на краю каждого предмета рука прыгала бы. */
+    FVector GetHoldPoint() const;
     /** Поворачивает тело и камеру так, чтобы центр экрана пришёлся на точку. */
     void LookAt(const FVector& Point);
     /** Камера за спину, ноги под тело, без переходов: возрождение, телепорт, сход с транспорта, выход из машины. bKeepCamera — только ноги: камера уже на месте. */
@@ -137,8 +169,25 @@ public:
     ObolonRider::FCarry GetCarry() const;
     /** Ствол к плечу в этом же кадре: выстрел с опущенного оружия должен выйти из ствола. */
     void RaiseGun();
+    /** Выстрел посчитан, но видно, как рука поднимается: возвращает её туда, где она была. */
+    void EaseGun(float Ready);
     /** Огонь нажат, даже если тело ещё доворачивается. */
     bool WantsFire() const;
+    /** 0 — оружие опущено, 1 — поднято к цели. */
+    float GetGunReady() const { return GunReady; }
+    /** Поднято и не прижато к груди бегом. */
+    bool IsOnTarget() const { return GunReady >= 1 && GunLow < .01f; }
+    /** Переход между действиями рук закончен. */
+    bool IsSettled() const { return Settle.GetLeft() <= 0; }
+    /** Модель оружия в кадре. */
+    const UObolonWeapon* GetShownWeapon() const { return Shown; }
+    /** Магазин или патроны в левой руке. */
+    bool HasClip() const { return InHand.bItem; }
+    bool IsGunShown() const { return bGunShown; }
+    /** Редкое движение с пистолетом: 0 — нет. */
+    int32 GetTrick() const { return Trick; }
+    /** Оружие сейчас не в кулаке: летит или крутится на пальце. */
+    bool IsGunFree() const { return InHand.bFree; }
     bool IsFlashing() const { return FlashLeft > 0; }
     /** То, на что подействует кнопка взаимодействия прямо сейчас, или nullptr. */
     AActor* FindUsable() const;
@@ -171,12 +220,16 @@ private:
     void Pick(int32 Index);
     void Cycle(int32 Step);
     void ToggleTorch();
+    void ToggleFists();
+    void Treat();
     void UseOn();
     void UseOff();
     void UseCancel();
     void UseOther();
     void PlayStep(float Volume);
     void ShowWeapon();
+    void SwapGun();
+    void ShowClip();
     void ShowShot();
     void ShowGun(bool bOn);
     /** Поза пешей фигуры на этот кадр. false — героя не видно. */
@@ -191,6 +244,9 @@ private:
     void UpdateLook(float Dt);
     void UpdateSprint(float Dt);
     void UpdateGun(float Dt);
+    /** Стоит без дела с пистолетом в опущенной руке. */
+    bool IsIdle() const;
+    void UpdateTrick(float Dt);
     void UpdateCamera(float Dt);
 
     UPROPERTY(Transient) TObjectPtr<UInputMappingContext> Keys;
@@ -209,6 +265,19 @@ private:
     /** Огонь нажат, пока герой стоял боком: выстрелит, когда довернётся. bFireHeld — кнопку ещё держат. */
     bool bFirePending = false, bFireHeld = false;
     bool bGunShown = true, bSamePose = false;
+    /** Модель, которая сейчас в кадре. При смене прежняя видна, пока рука не дошла до кобуры. */
+    UPROPERTY(Transient) TObjectPtr<UObolonWeapon> Shown;
+    UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Clip; // магазин, обойма или патроны в левой ладони
+    bool bSwap = false;
+    ObolonRider::FHeld InHand;
+    FObolonSettle Settle;
+    FTransform GunAt; // оружие от правого кулака
+    /** Редкое движение прервали, пока оружие было не в кулаке: оно доходит до ладони отсюда. */
+    FTransform GunFrom;
+    float GunBack = 0;
+    int32 Trick = 0, LastTrick = 0;
+    float TrickTime = 0, TrickWait = 0;
+    float PoseDt = 0;
     /** Тело доворачивается к взгляду: идёт или целится. */
     bool bTurning = false;
     FObolonLook Look;
@@ -216,7 +285,9 @@ private:
     FObolonRiderPose WalkPose;
     FVector WalkFeet = FVector::ZeroVector;
     double WalkedAt = 0;
-    float FlashLeft = 0, GunKick = 0, GunLow = 0, GunReady = 0, LookFOV = 90;
+    float FlashLeft = 0, GunKick = 0, GunPush = 0, GunJolt = 0, GunLift = 0, GunLow = 0, GunMove = 0, GunReady = 0, LookFOV = 90;
+    /** Единица, делённая на расстояние до точки под прицелом: угол руки зависит именно от неё. AimSlip — остаток последнего скачка, он тает. */
+    float AimNear = 0, AimSlip = 0, AimSlipRate = 0;
     float EyeZ = 72, LandZ = 0, LandSpeed = 0;
 };
 
@@ -260,4 +331,5 @@ class OBOLON_API AObolonMoveMode : public AGameModeBase
 public:
     AObolonMoveMode();
     virtual void StartPlay() override;
+    virtual void RestartPlayer(AController* NewPlayer) override;
 };
