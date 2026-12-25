@@ -99,6 +99,13 @@ public:
     const FObolonRiderPose& GetPose() const { return Last; }
     /** Кулак S там, где он оказался: место — середина ладони, поворот — как FObolonRiderPose::HandTurn. */
     FTransform GetPalm(int32 S) const;
+    /** Кость в мире. Оси — как у стоящего человека: X вперёд, Y вправо, Z вверх, повёрнутые вместе с костью. */
+    bool FindBone(FName Name, FTransform& Out) const;
+    /** Точка At, заданная на стоящем человеке (от подошв, X вперёд), там, куда её унесла кость. */
+    bool FindBodyPoint(FName Bone, const FTransform& At, FTransform& Out) const;
+    /** Вешает модель на кость в этой точке. Дальше она едет вместе с телом сама и пропадает вместе с ним. */
+    bool Carry(USceneComponent* What, FName Bone, const FTransform& At) const;
+    UPoseableMeshComponent* GetBody() const { return Body; }
     /** Поставить заново в этом же кадре, если поза изменилась. */
     void Refresh() { if (Source && !Rag.IsActive()) Update(0); }
     void Pose(const FObolonRiderPose& P);

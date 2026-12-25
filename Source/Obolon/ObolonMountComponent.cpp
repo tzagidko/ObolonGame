@@ -7,6 +7,7 @@
 #include "ObolonRider.h"
 #include "ObolonStats.h"
 #include "ObolonWalkCamera.h"
+#include "ObolonWeapon.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
 #include "Camera/PlayerCameraManager.h"
@@ -213,6 +214,7 @@ bool UObolonMountComponent::TryMount(AActor* Target)
     SetState(EObolonMountState::Mounting);
     // Пешая фигура скрыта в Begin, эта появляется в том же кадре и в той же позе.
     if (const IObolonMountable* M = Face()) M->GetSeat()->ShowFigure(this, Who()->GetFigure());
+    Who()->DressBody();
     Play(Setup.MountMontage);
     return true;
 }
@@ -271,8 +273,9 @@ void UObolonMountComponent::Hide(bool bOn, const UObolonRiderFigure* Was)
 {
     AObolonCharacter* P = Who();
     P->SetActorHiddenInGame(bOn || bWasHidden);
-    if (bOn) P->HideBody();
-    else P->ShowBody(Was);
+    // Оружие — на тело: в седле руки заняты. Сошёл — достаёт то же самое.
+    if (bOn) { P->Arsenal->Stow(TEXT("Mount"), true); P->HideBody(); }
+    else { P->ShowBody(Was); P->Arsenal->Unstow(TEXT("Mount")); }
 }
 
 void UObolonMountComponent::Play(UAnimMontage* Montage) const
@@ -301,6 +304,7 @@ void UObolonMountComponent::Sit()
     P->SetActorRelativeLocation(Setup.Offset);
     P->SetActorRelativeRotation(FRotator::ZeroRotator);
     if (const IObolonMountable* M = Face()) M->GetSeat()->ShowFigure(this);
+    P->DressBody();
     SetDriving(true);
     SetState(EObolonMountState::Mounted);
 }
@@ -462,6 +466,7 @@ void UObolonMountComponent::Fall(const FVector& Velocity, bool bWatch)
         Scout = float(P->GetControlRotation().Yaw);
         Hide(true);
         if (const IObolonMountable* M = Cast<IObolonMountable>(Old)) M->GetSeat()->ShowFigure(this);
+        P->DressBody();
         if (UObolonRiderFigure* Man = bLimpable ? Fallen() : nullptr)
         {
             // Летит кувырком через голову; дальше решают стены, земля и сама лошадь.

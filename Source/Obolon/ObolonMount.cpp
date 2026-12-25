@@ -170,11 +170,45 @@ FTransform UObolonRiderFigure::GetPalm(int32 S) const
     return FTransform(Palm.GetRotation(), Palm.GetLocation() + Body->GetComponentLocation());
 }
 
+bool UObolonRiderFigure::FindBone(FName Name, FTransform& Out) const
+{
+    if (!Body) return false;
+    const int32 I = Body->GetBoneIndex(Name);
+    if (I == INDEX_NONE || !RestWhole.IsValidIndex(I)) return false;
+    const FTransform Now = Body->GetSocketTransform(Name);
+    Out = FTransform(Now.GetRotation() * RestWhole[I].GetRotation().Inverse() * Rig.GetRestBody(), Now.GetLocation());
+    return true;
+}
+
+bool UObolonRiderFigure::FindBodyPoint(FName Bone, const FTransform& At, FTransform& Out) const
+{
+    if (!Body) return false;
+    const int32 I = Body->GetBoneIndex(Bone);
+    if (I == INDEX_NONE || !RestWhole.IsValidIndex(I)) return false;
+    Out = (At * FTransform(Rig.GetRestBody())).GetRelativeTransform(RestWhole[I]) * Body->GetSocketTransform(Bone);
+    return true;
+}
+
+bool UObolonRiderFigure::Carry(USceneComponent* What, FName Bone, const FTransform& At) const
+{
+    if (!Body || !What) return false;
+    const int32 I = Body->GetBoneIndex(Bone);
+    if (I == INDEX_NONE || !RestWhole.IsValidIndex(I)) return false;
+    if (What->GetAttachParent() != Body || What->GetAttachSocketName() != Bone)
+    {
+        if (What->IsRegistered()) What->AttachToComponent(Body, FAttachmentTransformRules::KeepRelativeTransform, Bone);
+        else What->SetupAttachment(Body, Bone);
+    }
+    What->SetRelativeTransform((At * FTransform(Rig.GetRestBody())).GetRelativeTransform(RestWhole[I]));
+    What->SetVisibility(bShown, true);
+    return true;
+}
+
 void UObolonRiderFigure::Reveal(bool bOn)
 {
     if (bShown == bOn) return;
     bShown = bOn;
-    if (Body) Body->SetVisibility(bOn);
+    if (Body) Body->SetVisibility(bOn, true); // вместе с бронёй и оружием на теле
     for (UStaticMeshComponent* C : Parts) if (C) C->SetVisibility(bOn);
 }
 

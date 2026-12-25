@@ -48,6 +48,10 @@ public:
     /** Столб или ствол тоньше этого, см, камеру не притягивает: он перекрывает только середину кадра. */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Obolon|Camera", meta=(ClampMin=0)) float ThinObstacle = 56;
 
+    /** Камера над другим плечом: правым или левым. Переход плавный. */
+    void SwitchShoulder() { Shoulder = -Shoulder; }
+    /** 1 — правое, -1 — левое. */
+    float GetShoulder() const { return Shoulder; }
     /** Следующий кадр ставит камеру на место без перехода: возрождение, телепорт, сход с транспорта. */
     void Snap() { bSnap = true; }
     /** То же прямо сейчас, не дожидаясь конца кадра: до того, как этот вид покажут. */
@@ -77,6 +81,7 @@ private:
     /** Укорачивает сразу, удлиняет плавно. */
     float Ease(float& Cut, float Want, float Free, float Dt, bool bNow) const;
 
+    float Shoulder = 1, Hand = 1; // выбранное плечо и где камера сейчас
     float Level = 0, Low = 0, Aim = 0, UpCut = 0, SideCut = 0, BackCut = 0, Shut = 0;
     float Up = 105, Aside = 0, Back = 400; // от середины капсулы вверх, к плечу, назад
     /** Лошадь вплотную сзади: опора поднимается, и камера смотрит поверх неё, а не упирается герою в затылок. */

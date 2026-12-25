@@ -5,14 +5,25 @@
 #include "GameFramework/HUD.h"
 #include "ObolonRider.h"
 #include "ObolonWalk.h"
+#include "Perception/AISightTargetInterface.h"
 #include "ObolonCharacter.generated.h"
 
 class UCameraComponent;
 class UInputAction;
 class UInputMappingContext;
 class UObolonInteractionComponent;
+class UObolonCombatHudWidget;
 class UObolonInteractionWidget;
 class UObolonArsenal;
+class UObolonCombatComponent;
+class UObolonEquipmentComponent;
+class UObolonMedicineComponent;
+class UObolonMeleeComponent;
+class UObolonStatusEffectComponent;
+class UObolonStealthComponent;
+class UObolonThrowComponent;
+class UObolonWeaponDisplayComponent;
+class UObolonWeaponWheelComponent;
 class UObolonMountComponent;
 class UObolonRiderFigure;
 class UObolonWalkArm;
@@ -34,7 +45,7 @@ struct FObolonMap;
  * Все цифры ниже меняются в Blueprint-наследнике или прямо здесь; камера настраивается в CameraArm.
  */
 UCLASS()
-class OBOLON_API AObolonCharacter : public ACharacter
+class OBOLON_API AObolonCharacter : public ACharacter, public IAISightTargetInterface
 {
     GENERATED_BODY()
 public:
@@ -50,6 +61,20 @@ public:
 
     /** Оружие: урон, магазин, разброс и всё остальное лежит в файлах /Game/Weapons. */
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Obolon") TObjectPtr<UObolonArsenal> Arsenal;
+
+    /** Полученный урон: зоны, броня, последствия. */
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Obolon") TObjectPtr<UObolonCombatComponent> Combat;
+    /** Кровотечение, оглушение и другие временные состояния. */
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Obolon") TObjectPtr<UObolonStatusEffectComponent> Effects;
+    /** Броня, рюкзак и убранное оружие на теле. */
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Obolon") TObjectPtr<UObolonEquipmentComponent> Equipment;
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Obolon") TObjectPtr<UObolonMeleeComponent> Melee;
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Obolon") TObjectPtr<UObolonThrowComponent> Throwing;
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Obolon") TObjectPtr<UObolonMedicineComponent> Medicine;
+    /** Насколько героя видно и слышно. */
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Obolon") TObjectPtr<UObolonStealthComponent> Stealth;
+    /** Круговое меню оружия: Tab. */
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Obolon") TObjectPtr<UObolonWeaponWheelComponent> Wheel;
 
     /** Посадка на транспорт, езда и высадка. */
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Obolon") TObjectPtr<UObolonMountComponent> Mount;
@@ -104,7 +129,9 @@ public:
      * Луч центра экрана: им выбирают цель кнопка, подсказка и оружие. From лежит на этом луче у головы или плеча, поэтому то,
      * что стоит между камерой и героем, целью не станет. Считается по углам сейчас, без задержки на кадр.
      */
-    void GetLookRay(FVector& From, FVector& Dir) const;
+    virtual void GetLookRay(FVector& From, FVector& Dir) const;
+    /** AI Perception: сколько точек тела открыто наблюдателю и насколько герой заметен. */
+    virtual UAISense_Sight::EVisibilityResult CanBeSeenFrom(const FCanBeSeenFromContext& Context, FVector& OutSeenLocation, int32& OutNumberOfLoSChecksPerformed, int32& OutNumberOfAsyncLosCheckRequested, float& OutSightStrength, int32* UserData = nullptr, const FOnPendingVisibilityQueryProcessedDelegate* Delegate = nullptr) override;
     /** Куда попадает луч взгляда: ближайшая преграда или точка вдали. */
     FVector GetAimPoint() const;
     /** Поворачивает тело и камеру так, чтобы центр экрана пришёлся на точку. */
@@ -125,6 +152,13 @@ public:
     /** Пешая фигура. From — фигура, которую игрок видел до этого: переход идёт от её позы. */
     void ShowBody(const UObolonRiderFigure* From = nullptr);
     void HideBody();
+    /** Броня и убранное оружие — на той фигуре, которую сейчас видно. */
+    void DressBody();
+    UObolonWeaponDisplayComponent* GetGun() const { return Gun; }
+    /** Тянется правой рукой к точке: подбор, стойка, верстак. */
+    void ReachFor(const FVector& Point, float Seconds = .55f);
+    /** Плечо камеры: 1 — правое, -1 — левое. */
+    float GetShoulder() const;
 
     // ---- Точки подключения оружия. Стрельбу считает UObolonArsenal, эти функции дают ему место в мире.
     /** Середина груди: отсюда проверяется, не за стеной ли уже ствол. */
@@ -140,10 +174,13 @@ public:
     /** Огонь нажат, даже если тело ещё доворачивается. */
     bool WantsFire() const;
     bool IsFlashing() const { return FlashLeft > 0; }
+    uint64 FlashFrame = 0; // кадр выстрела: в нём вспышка видна всегда, каким бы долгим он ни был
     /** То, на что подействует кнопка взаимодействия прямо сейчас, или nullptr. */
     AActor* FindUsable() const;
     /** Нажать и отпустить кнопку взаимодействия. */
     void Use();
+    /** Отпустить огонь, прицел, замах. */
+    void ReleaseFire();
     /** Отпустить всё, что удерживается: пересадка в машину, окно, смерть. */
     void ReleaseKeys();
     int32 GetSteps() const { return Steps; }
@@ -154,6 +191,10 @@ public:
 
 protected:
     virtual void BeginPlay() override;
+    /** Через две секунды после смерти. Игрок возвращается к контрольной точке, NPC остаётся лежать. */
+    virtual void AfterDeath();
+    UFUNCTION() virtual void Die();
+    bool bDying = false;
 
 private:
     void Move(const FInputActionValue& Value);
@@ -169,6 +210,11 @@ private:
     void AimOff();
     void Reload();
     void Pick(int32 Index);
+    void SwapLast();
+    void Heal();
+    void SwitchShoulder();
+    void ToggleDevice();
+    void DropWeapon();
     void Cycle(int32 Step);
     void ToggleTorch();
     void UseOn();
@@ -185,9 +231,15 @@ private:
     void HoldGun();
     bool GunUp() const;
     FVector GetFeet() const;
-    UFUNCTION() void Die();
-    void Respawn();
-
+    UFUNCTION() void Used(AActor* Target, FName ObjectID);
+    void ShowSlots();
+    UFUNCTION() void ShowThrowables();
+    void WheelOn();
+    void WheelOff();
+    void ToggleBag();
+    bool bLeftReach = false;
+    /** Оружие в кисти упавшего. */
+    FTransform DeadGrip;
     void UpdateLook(float Dt);
     void UpdateSprint(float Dt);
     void UpdateGun(float Dt);
@@ -195,7 +247,7 @@ private:
 
     UPROPERTY(Transient) TObjectPtr<UInputMappingContext> Keys;
     UPROPERTY(Transient) TObjectPtr<UObolonRiderFigure> Figure;
-    UPROPERTY() TObjectPtr<USceneComponent> Gun;
+    UPROPERTY() TObjectPtr<UObolonWeaponDisplayComponent> Gun;
     UPROPERTY() TObjectPtr<USceneComponent> Muzzle;
     UPROPERTY() TObjectPtr<USceneComponent> Flash;
     UPROPERTY() TObjectPtr<UPointLightComponent> FlashLight;
@@ -205,7 +257,7 @@ private:
 
     FVector2D MoveInput = FVector2D::ZeroVector;
     FVector CameraShift = FVector::ZeroVector;
-    bool bWantsSprint = false, bSprinting = false, bDying = false;
+    bool bWantsSprint = false, bSprinting = false;
     /** Огонь нажат, пока герой стоял боком: выстрелит, когда довернётся. bFireHeld — кнопку ещё держат. */
     bool bFirePending = false, bFireHeld = false;
     bool bGunShown = true, bSamePose = false;
@@ -216,7 +268,14 @@ private:
     FObolonRiderPose WalkPose;
     FVector WalkFeet = FVector::ZeroVector;
     double WalkedAt = 0;
-    float FlashLeft = 0, GunKick = 0, GunLow = 0, GunReady = 0, LookFOV = 90;
+    ObolonRider::FHeld Held;
+    /** Середина хвата относительно модели: её поворачивает набор движений. */
+    FQuat HandTurn = FQuat::Identity;
+    FVector ReachPoint = FVector::ZeroVector;
+    double ReachAt = -10;
+    float ReachTime = .5f;
+    bool bMagazineMoved = false;
+    float FlashLeft = 0, GunGuard = 0, GunKick = 0, GunLow = 0, GunReady = 0, LookFOV = 90;
     float EyeZ = 72, LandZ = 0, LandSpeed = 0;
 };
 
@@ -235,6 +294,7 @@ public:
     UFUNCTION(BlueprintCallable, Category="Obolon") void SetBigMap(bool bOpen);
     UFUNCTION(BlueprintPure, Category="Obolon") bool IsBigMapOpen() const { return bBigMap; }
     const UObolonInteractionWidget* GetPrompt() const { return Prompt; }
+    UObolonCombatHudWidget* GetCombat() const { return Combat; }
     /** Район: сколько контуров у карты. Город: сколько ячеек сетки в картинке. 0 — карты нет. */
     UFUNCTION(BlueprintPure, Category="Obolon") int32 GetMapShapes() const;
     /** Город: доли дорог, домов и воды на карте. */
@@ -248,6 +308,7 @@ private:
     TSharedPtr<FObolonMap> Map;
     /** Одна подсказка на игрока: персонажи меняются, она остаётся. */
     UPROPERTY(Transient) TObjectPtr<UObolonInteractionWidget> Prompt;
+    UPROPERTY(Transient) TObjectPtr<UObolonCombatHudWidget> Combat;
     bool bBigMap = false;
     float Reach = 0;
 };

@@ -35,6 +35,11 @@ namespace ObolonRider
     OBOLON_API FObolonRiderPose Tumble(const FVector& Middle, const FVector& Ground, float Yaw, float Time, float Flat, float Drop, float Up, float Flail);
     /** Посадка: Part от 0 (стоит рядом) до 1 (в седле). Высадка — то же в обратную сторону. */
     OBOLON_API FObolonRiderPose Climb(const FObolonRiderPose& Foot, const FObolonRiderPose& Ride, const FTransform& Seat, bool bHorse, float Part);
+    /** Как держат. Порядок — как в EObolonHold: файл оружия хранит то же число. */
+    enum class EHold : uint8 { Long, Bullpup, Short, Pistol, Knife, Fists, Throw };
+    /** Что делают руки при перезарядке. Порядок — как в EObolonReloadStyle. */
+    enum class EReload : uint8 { Magazine, Rock, Rear, Cylinder, Break, Clip };
+    enum class EBlow : uint8 { None, SlashRight, SlashLeft, Thrust, Heavy, PunchRight, PunchLeft, PunchHeavy };
     /** Как держат оружие: всё, что верхней части тела нужно знать о стрельбе. Заполняет AObolonCharacter из UObolonArsenal. */
     struct FCarry
     {
@@ -47,9 +52,41 @@ namespace ObolonRider
         FVector Fore = FVector(30, 0, 1);     // за что держится левая рука, от рукояти
         FVector Sway = FVector::ZeroVector;   // качание от шага: вперёд, вправо, вверх, см
         float Stock = 30;                     // от рукояти до затылка приклада, см
+        EHold Hold = EHold::Long;
+        float Blade = 30;                     // насколько корпус боком к цели
+        FVector ReadyOffset = FVector::ZeroVector, LowOffset = FVector::ZeroVector;
+        EReload Style = EReload::Magazine;
+        float ReloadAt = 0;                   // ход перезарядки 0–1, 0 — не идёт
+        float Bolt = 0;                       // ход ручного затвора после выстрела 0–1, 0 — не идёт
+        FVector Magazine = FVector(12, -2, -13), Action = FVector(2, 3, 7); // точки оружия, от рукояти
+        // Достаёт и убирает: 1 — оружие ещё (уже) на своём месте на теле, 0 — в рабочем положении.
+        bool bPlace = false;
+        FTransform Place;
+        float Away = 0;
+        // Ближний бой и бросок
+        EBlow Blow = EBlow::None;
+        float BlowAt = 0;
+        float Toss = 0;                       // 0 — замах, до 1 — бросил и рука опустилась
+        bool bTossing = false;
+        float Guard = 0;                      // блок: руки закрывают голову и грудь
     };
-    /** Кладёт в руки оружие: разворачивает грудь, ставит обе кисти. Возвращает место рукояти и поворот оружия в мире. */
-    OBOLON_API FTransform Carry(FObolonRiderPose& P, const FCarry& C);
+    /** Что получилось, кроме позы. */
+    struct FHeld
+    {
+        FTransform Gun;                       // рукоять и поворот оружия в мире
+        float HandOff = 0;                    // правая рука занята затвором: оружие держит левая
+        FVector MagazineShift = FVector::ZeroVector; // на сколько магазин уехал вместе с левой рукой, в осях оружия
+        bool bMagazineGone = false;           // прежний уже в подсумке, новый ещё не достал
+        float Open = 0;                       // затвор, барабан, стволы: 0 закрыто, 1 открыто
+    };
+    /** Кладёт в руки оружие: разворачивает грудь, ставит обе кисти. */
+    OBOLON_API FHeld Carry(FObolonRiderPose& P, const FCarry& C);
+    /** Рукой к точке мира, Weight 0–1: подбор, стойка, верстак. Дальше длины руки не тянется. bLeft — левой: в правой оружие. */
+    OBOLON_API void Reach(FObolonRiderPose& P, const FVector& Point, float Yaw, float Weight, bool bLeft = false);
+    /** Перевязка и укол: левое предплечье перед грудью, правая рука работает над ним. */
+    OBOLON_API void Treat(FObolonRiderPose& P, float Yaw, float Time, float Weight);
+    /** Тело качнуло попаданием: Push — в мире, длина 0–1. */
+    OBOLON_API void Flinch(FObolonRiderPose& P, const FVector& Push);
     /** Кисть правой руки относительно оружия. */
     OBOLON_API FQuat GripTurn();
     OBOLON_API FObolonRiderPose Mix(const FObolonRiderPose& A, const FObolonRiderPose& B, float Part);

@@ -121,16 +121,17 @@ void UObolonWalkArm::Update(float Dt)
     if (FMath::Abs(Aim - Want) < .002f) Aim = Want;
 
     const FRotator Look = P->GetViewRotation();
-    const float SideWant = FMath::Lerp(SideOffset, AimSideOffset, Aim), Wide = FMath::Abs(SideWant);
+    Hand = bNow ? Shoulder : Glide(Hand, Shoulder, Dt, 9);
+    const float SideWant = FMath::Lerp(SideOffset, AimSideOffset, Aim) * Hand, Wide = FMath::Abs(SideWant);
     const FVector Right = FRotator(0, Look.Yaw, 0).RotateVector(FVector(0, FMath::Sign(SideWant), 0));
     // У стены справа плечо недоступно: опора поднимается над головой, иначе голова закрыла бы прицел. Место у плеча меряется всегда
     // на одной высоте, а не там, где опора сейчас, поэтому камера не прыгает вверх и вниз.
-    const float Shoulder = FMath::Lerp(AimHeight, AimCrouchHeight, Low);
+    const float AimUp = FMath::Lerp(AimHeight, AimCrouchHeight, Low);
     float Tight = 0;
-    if (Aim > .01f && Wide > 1) { const FVector Side(At.X, At.Y, Level + Shoulder); Tight = 1 - Reach(Side, Side + Right * Wide, ECC_Visibility, Q) / Wide; }
+    if (Aim > .01f && Wide > 1) { const FVector Side(At.X, At.Y, Level + AimUp); Tight = 1 - Reach(Side, Side + Right * Wide, ECC_Visibility, Q) / Wide; }
     Shut = bNow ? Tight : Glide(Shut, Tight, Dt, RecoverSpeed);
     // Вверх: начало всегда внутри капсулы, там свободно.
-    const float High = FMath::Lerp(FMath::Lerp(Height, CrouchHeight, Low), Shoulder, Aim * (1 - Shut)) + P->GetCameraShift().Z;
+    const float High = FMath::Lerp(FMath::Lerp(Height, CrouchHeight, Low), AimUp, Aim * (1 - Shut)) + P->GetCameraShift().Z;
     // Лошадь за спиной. Стена приближает камеру, а существо — нет: иначе оно прижало бы её к затылку, и герой пропал бы из кадра.
     // Камера поднимается над ним. Если и сверху не обойти (взгляд снизу вверх, низкий потолок), приближается, как у стены.
     const float Long = FMath::Lerp(Distance, AimDistance, Aim);

@@ -1,0 +1,384 @@
+// Снимки боевой системы: как герой держит, носит, перезаряжает и как выглядят меню и износ. Только с ключом -ObolonArmsShots (Tools\\ArmsShots.ps1).
+// -ArmsOnly=Hold+Aim+Reload+Body+Blow+Wear+Screen+Room+Guard+Fx — только эти части. Результат: Saved/ArmsShots/<часть>_<имя>.png.
+#include "CoreMinimal.h"
+#include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
+#include "Engine/Engine.h"
+#include "Engine/World.h"
+#include "GameFramework/HUD.h"
+#include "GameFramework/PlayerController.h"
+#include "GameFramework/PlayerInput.h"
+#include "HAL/PlatformMisc.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
+#include "Misc/Paths.h"
+#include "Obolon.h"
+#include "ObolonCharacter.h"
+#include "ObolonEquipment.h"
+#include "ObolonCombat.h"
+#include "ObolonExplore.h"
+#include "ObolonMedicine.h"
+#include "ObolonMelee.h"
+#include "ObolonStats.h"
+#include "ObolonStatusEffects.h"
+#include "ObolonStealth.h"
+#include "ObolonThrow.h"
+#include "ObolonWeapon.h"
+#include "ObolonWeaponDisplay.h"
+#include "ObolonWeaponWheel.h"
+#include "ShaderCompiler.h"
+#include "EngineUtils.h"
+#include "ObolonFx.h"
+#include "ObolonGuard.h"
+#include "PhysicalMaterials/PhysicalMaterial.h"
+#include "Tickable.h"
+#include "UnrealClient.h"
+
+namespace
+{
+struct FObolonArmsShots : public FTickableGameObject
+{
+    /** Do выполняется в начале шага, снимок — через Wait секунд. bOwn — своя камера игрока и интерфейс, иначе Eye и Look в осях героя от земли. */
+    struct FShot { TFunction<void()> Do; float Wait; FString Name; FVector Eye, Look; bool bOwn = false; };
+    TArray<FShot> Shots;
+    TWeakObjectPtr<APlayerController> PC;
+    TWeakObjectPtr<AObolonCity> City;
+    TWeakObjectPtr<ACameraActor> Cam;
+    TArray<TWeakObjectPtr<AActor>> Stand;
+    TWeakObjectPtr<AActor> Frame; // вместо героя: чьи оси и чьё место у камеры
+    int32 At = 0;
+    float Clock = 0;
+    bool bReady = false, bDone = false, bBegun = false;
+    FString Dir, Only;
+
+    virtual TStatId GetStatId() const override { RETURN_QUICK_DECLARE_CYCLE_STAT(FObolonArmsShots, STATGROUP_Tickables); }
+    virtual bool IsTickable() const override { return !bDone && FParse::Param(FCommandLine::Get(), TEXT("ObolonArmsShots")); }
+    virtual UWorld* GetTickableGameObjectWorld() const override
+    {
+        for (const FWorldContext& C : GEngine->GetWorldContexts()) if (C.WorldType == EWorldType::Game) return C.World();
+        return nullptr;
+    }
+    AObolonCharacter* Me() const { return PC.IsValid() ? Cast<AObolonCharacter>(PC->GetPawn()) : nullptr; }
+    void Key(const FKey& K, bool bDown) const { PC->InputKey(FInputKeyParams(K, bDown ? IE_Pressed : IE_Released, bDown ? 1.0 : 0.0)); }
+    void Add(const FString& Name, const FVector& Eye, const FVector& Look, float Wait, TFunction<void()> Do = [] {}, bool bOwn = false) { Shots.Add({MoveTemp(Do), Wait, Name, Eye, Look, bOwn}); }
+    bool Part(const TCHAR* Name) const { return Only.IsEmpty() || (TEXT("+") + Only + TEXT("+")).Contains(FString::Printf(TEXT("+%s+"), Name)); }
+
+    static FObolonWeaponInstance Make(const TCHAR* Id, float Durability = 92, const TArray<FName>& Parts = {})
+    {
+        FObolonWeaponInstance I = FObolonWeaponInstance::Make(UObolonGearLibrary::Get()->FindWeapon(FName(Id)), Durability);
+        I.InstalledAttachments = Parts;
+        return I;
+    }
+    void Empty() const
+    {
+        UObolonArsenal* A = Me()->Arsenal;
+        TArray<FGuid> All;
+        for (const FObolonSlot& S : A->GetSlots()) All.Add(S.Item.InstanceID);
+        FObolonWeaponInstance Out;
+        for (const FGuid& Id : All) A->TakeInstance(Id, Out);
+    }
+    /** В руках только это. */
+    void Hold(const TCHAR* Id, const TArray<FName>& Parts = {}) const
+    {
+        Empty();
+        UObolonWeapon* W = UObolonGearLibrary::Get()->FindWeapon(FName(Id));
+        if (!W) { UE_LOG(LogTemp, Error, TEXT("ArmsShots: no %s"), Id); return; }
+        if (W->WeaponCategory == EObolonWeaponCategory::Fists) Me()->Arsenal->EquipSpecial(nullptr);
+        else if (W->IsThrown()) { AObolonPlayer::Get(Me())->Inventory->Add(FName(Id), 2); Me()->Arsenal->EquipSpecial(W); }
+        else { Me()->Arsenal->AddInstance(Make(Id, 92, Parts), true); AObolonPlayer::Get(Me())->Inventory->AddRounds(W->AmmoType, 200, 200); }
+    }
+    void Wear(const TArray<FName>& Ids, float Share = 1) const
+    {
+        TArray<FObolonGearItem> Items;
+        for (const FName& Id : Ids) if (const UObolonArmor* A = UObolonGearLibrary::Get()->FindArmor(Id)) { FObolonGearItem G = FObolonGearItem::Make(A); G.Durability *= Share; Items.Add(G); }
+        Me()->Equipment->SetItems(Items);
+    }
+
+    void Plan()
+    {
+        const FVector Front(210, 120, 165), Body(10, 0, 118), Side(40, 250, 140), Back(-235, 105, 165), LeftBack(-215, -130, 165);
+        static const TCHAR* Guns[] = {TEXT("AK47"), TEXT("VulkanM"), TEXT("Saiga"), TEXT("SawedOff"), TEXT("Hopak"), TEXT("Kar98k"), TEXT("Makarov"), TEXT("Beretta"), TEXT("Revolver")};
+        static const TCHAR* Rest[] = {TEXT("ArmyKnife"), TEXT("KitchenKnife"), TEXT("CardKnife"), TEXT("Fists"), TEXT("GrenadeFrag"), TEXT("ChargeRemote")};
+        Add(FString(), Front, Body, 2.5f, [this] { Wear({}); });
+        if (Part(TEXT("Hold")))
+            for (int32 I = 0; I < 15; ++I)
+            {
+                const TCHAR* Id = I < 9 ? Guns[I] : Rest[I - 9];
+                Add(FString(TEXT("Hold_")) + Id, Front, Body, 1.6f, [this, Id] { Hold(Id); });
+            }
+        if (Part(TEXT("Aim")))
+        {
+            for (int32 I = 0; I < 9; ++I)
+            {
+                const TCHAR* Id = Guns[I];
+                Add(FString(), Side, Body, 1.5f, [this, Id] { Hold(Id); Key(EKeys::RightMouseButton, true); });
+                Add(FString(TEXT("Aim_")) + Id, Side, FVector(20, 0, 135), .2f);
+                Add(FString(TEXT("AimF_")) + Id, FVector(190, -95, 160), FVector(10, 0, 135), .1f);
+            }
+            Add(FString(), Side, Body, .2f, [this] { Key(EKeys::RightMouseButton, false); });
+        }
+        if (Part(TEXT("Reload")))
+            for (int32 I = 0; I < 9; ++I)
+            {
+                const TCHAR* Id = Guns[I];
+                const UObolonWeapon* W = UObolonGearLibrary::Get()->FindWeapon(Id);
+                const float T = W ? W->ReloadTime : 2;
+                Add(FString(), Side, Body, 1.4f, [this, Id] { Hold(Id); });
+                Add(FString(), Side, Body, .15f, [this] { Key(EKeys::LeftMouseButton, true); });
+                Add(FString(), Side, Body, 1.2f, [this] { Key(EKeys::LeftMouseButton, false); });
+                const FVector Eye(170, -110, 150), To(20, 0, 125);
+                Add(FString::Printf(TEXT("Reload_%s_1"), Id), Eye, To, T * .3f, [this] { Me()->Arsenal->Reload(); });
+                Add(FString::Printf(TEXT("Reload_%s_2"), Id), Eye, To, T * .22f);
+                Add(FString::Printf(TEXT("Reload_%s_3"), Id), Eye, To, T * .3f);
+            }
+        if (Part(TEXT("Body")))
+        {
+            struct FSet { const TCHAR* Name; TArray<FName> Gear; TArray<const TCHAR*> Arms; };
+            const TArray<FSet> Sets = {
+                {TEXT("Light"), {TEXT("VestLight"), TEXT("Mask"), TEXT("Gloves")}, {TEXT("AK47"), TEXT("Kar98k"), TEXT("Makarov"), TEXT("Beretta"), TEXT("ArmyKnife")}},
+                {TEXT("Heavy"), {TEXT("VestHeavy"), TEXT("Helmet"), TEXT("KneePads"), TEXT("Gloves"), TEXT("Backpack")}, {TEXT("VulkanM"), TEXT("Saiga"), TEXT("Revolver"), TEXT("KitchenKnife")}},
+                {TEXT("Home"), {TEXT("VestHomemade"), TEXT("Backpack")}, {TEXT("Hopak"), TEXT("SawedOff"), TEXT("Revolver"), TEXT("CardKnife")}},
+                {TEXT("Jacket"), {TEXT("Jacket"), TEXT("Helmet"), TEXT("Mask")}, {TEXT("Saiga"), TEXT("VulkanM")}}};
+            for (const FSet& S : Sets)
+            {
+                Add(FString::Printf(TEXT("Body_%s_front"), S.Name), Front, FVector(0, 0, 105), 2.f, [this, S]
+                {
+                    Empty();
+                    Wear(S.Gear);
+                    for (const TCHAR* Id : S.Arms) Me()->Arsenal->AddInstance(Make(Id, 92), false);
+                    Me()->Arsenal->EquipSpecial(nullptr);
+                });
+                Add(FString::Printf(TEXT("Body_%s_back"), S.Name), Back, FVector(0, 0, 105), .2f);
+                Add(FString::Printf(TEXT("Body_%s_left"), S.Name), LeftBack, FVector(0, 0, 105), .2f);
+                Add(FString::Printf(TEXT("Body_%s_crouch"), S.Name), Back, FVector(0, 0, 75), .7f, [this] { Key(EKeys::LeftControl, true); });
+                Add(FString(), Back, Body, .5f, [this] { Key(EKeys::LeftControl, false); });
+            }
+            Add(FString(), Back, Body, .1f, [this] { Wear({}); });
+        }
+        if (Part(TEXT("Blow")))
+        {
+            struct FBlow { const TCHAR* Id; bool bHeavy; };
+            for (const FBlow& B : {FBlow{TEXT("ArmyKnife"), false}, FBlow{TEXT("KitchenKnife"), true}, FBlow{TEXT("CardKnife"), false}, FBlow{TEXT("Fists"), false}, FBlow{TEXT("Fists"), true}})
+            {
+                const FString N = FString::Printf(TEXT("Blow_%s%s"), B.Id, B.bHeavy ? TEXT("_heavy") : TEXT(""));
+                const UObolonWeapon* W = UObolonGearLibrary::Get()->FindWeapon(B.Id);
+                const float T = W ? (B.bHeavy ? W->Melee.HeavyTime : W->Melee.LightTime) : .5f;
+                Add(FString(), Side, Body, 1.2f, [this, B] { Hold(B.Id); });
+                Add(N + TEXT("_1"), Side, Body, T * .28f, [this, B] { Me()->Melee->Strike(B.bHeavy); });
+                Add(N + TEXT("_2"), Side, Body, T * .16f);
+                Add(N + TEXT("_3"), Side, Body, T * .2f);
+                Add(FString(), Side, Body, 1.f);
+                Add(N + TEXT("_block"), Front, Body, .4f, [this] { Me()->Melee->SetBlock(true); });
+                Add(FString(), Side, Body, .3f, [this] { Me()->Melee->SetBlock(false); });
+            }
+            Add(FString(), Front, Body, 1.2f, [this] { Hold(TEXT("GrenadeSmoke")); });
+            Add(TEXT("Blow_Throw_1"), Side, Body, .5f, [this] { Me()->Throwing->Press(); });
+            Add(TEXT("Blow_Throw_2"), Side, Body, .2f, [this] { Me()->Throwing->Release(); });
+            Add(TEXT("Blow_Throw_3"), Side, Body, .2f);
+            Add(FString(), Front, Body, 4.f);
+            Add(TEXT("Blow_Bandage"), Front, Body, 1.f, [this] { AObolonPlayer::Get(Me())->Inventory->Add(TEXT("Bandage"), 2); Me()->Effects->Add(ObolonEffect::Bleeding); Me()->Medicine->Use(TEXT("Bandage")); });
+            Add(FString(), Front, Body, 2.f);
+        }
+        if (Part(TEXT("Wear")))
+        {
+            Add(TEXT("Wear_state"), FVector(-60, 0, 175), FVector(300, 0, 110), 1.2f, [this]
+            {
+                Me()->SetActorHiddenInGame(true);
+                Empty();
+                static const float D[] = {100, 65, 38, 12};
+                static const TCHAR* Row[] = {TEXT("AK47"), TEXT("Kar98k"), TEXT("Makarov"), TEXT("KitchenKnife")};
+                for (int32 I = 0; I < 4; ++I) for (int32 J = 0; J < 4; ++J) Hang(Make(Row[I], D[J]), FVector(190, -105 + J * 78, 170 - I * 34));
+            });
+            Add(TEXT("Wear_near1"), FVector(105, -98, 162), FVector(190, -98, 162), .3f);
+            Add(TEXT("Wear_near4"), FVector(105, 136, 162), FVector(190, 136, 162), .3f);
+            Add(TEXT("Wear_parts"), FVector(-20, 0, 160), FVector(300, 0, 115), 1.f, [this]
+            {
+                Clear();
+                const TArray<FObolonWeaponInstance> All = {
+                    Make(TEXT("AK47"), 90, {TEXT("Collimator"), TEXT("SilencerRifle"), TEXT("GripVertical"), TEXT("Flashlight"), TEXT("StockLight")}), Make(TEXT("AK47"), 60, {TEXT("PaintTeal"), TEXT("Optic"), TEXT("MagExtended"), TEXT("Brake")}),
+                    Make(TEXT("VulkanM"), 90, {TEXT("Optic"), TEXT("SilencerRifle"), TEXT("GripAngled"), TEXT("Laser"), TEXT("PaintSand")}), Make(TEXT("VulkanM"), 40, {TEXT("Collimator"), TEXT("BarrelLong"), TEXT("Brake"), TEXT("MagExtended")}),
+                    Make(TEXT("Saiga"), 85, {TEXT("Collimator"), TEXT("MagExtended"), TEXT("LookStickers"), TEXT("GripVertical")}), Make(TEXT("Hopak"), 80, {TEXT("Optic"), TEXT("LookCloth"), TEXT("Laser"), TEXT("StockLight")}),
+                    Make(TEXT("Beretta"), 85, {TEXT("Collimator"), TEXT("SilencerPistol"), TEXT("Flashlight"), TEXT("MagExtended")}), Make(TEXT("Makarov"), 70, {TEXT("SilencerPistol"), TEXT("Laser"), TEXT("PaintRust")}), Make(TEXT("Kar98k"), 75, {TEXT("Optic"), TEXT("BarrelLong"), TEXT("LookTape")})};
+                for (int32 I = 0; I < All.Num(); ++I) Hang(All[I], FVector(190, I < 6 ? -105 + (I % 2) * 125 : -110 + (I - 6) * 78, I < 6 ? 175 - I / 2 * 34 : 66));
+            });
+            Add(FString(), Front, Body, .2f, [this] { Clear(); Me()->SetActorHiddenInGame(false); });
+        }
+        if (Part(TEXT("Screen")))
+        {
+            Add(TEXT("Screen_1hud"), Front, Body, 2.f, [this]
+            {
+                Empty();
+                Wear({TEXT("VestLight"), TEXT("Helmet")}, .55f);
+                UObolonArsenal* A = Me()->Arsenal;
+                for (const TCHAR* Id : {TEXT("AK47"), TEXT("Saiga"), TEXT("Makarov"), TEXT("Beretta"), TEXT("Revolver"), TEXT("Hopak"), TEXT("ArmyKnife"), TEXT("CardKnife")})
+                    A->AddInstance(Make(Id, 70, FString(Id) == TEXT("Beretta") ? TArray<FName>{TEXT("SilencerPistol"), TEXT("Laser")} : TArray<FName>()), false);
+                A->AddInstance(Make(TEXT("AK47"), 30, {TEXT("Collimator"), TEXT("PaintTeal")}), true);
+                UObolonInventory* Bag = AObolonPlayer::Get(Me())->Inventory;
+                for (const TCHAR* Id : {TEXT("GrenadeFrag"), TEXT("GrenadeSmoke"), TEXT("ChargeRemote"), TEXT("Bandage")}) Bag->Add(Id, 2);
+                { FObolonStatsState St = Me()->Stats->GetState(); St.Health = 24; Me()->Stats->SetState(St); }
+                Me()->Effects->Add(ObolonEffect::Bleeding);
+            }, true);
+            Add(TEXT("Screen_2aim"), Front, Body, .6f, [this] { Key(EKeys::RightMouseButton, true); }, true);
+            Add(FString(), Front, Body, .4f, [this] { Key(EKeys::RightMouseButton, false); }, true);
+            Add(TEXT("Screen_3wheel"), Front, Body, .35f, [this] { Me()->Wheel->Open(); Me()->Wheel->SetSector(1); }, true);
+            Add(TEXT("Screen_4pistol"), Front, Body, .12f, [this] { Me()->Wheel->SetSector(0); }, true);
+            Add(TEXT("Screen_5knife"), Front, Body, .12f, [this] { Me()->Wheel->SetSector(6); }, true);
+            Add(FString(), Front, Body, .5f, [this] { Me()->Wheel->Close(true); }, true);
+            // Удар слева сзади, поиск, присед, пустеющий магазин.
+            Add(TEXT("Screen_6hurt"), Front, Body, .25f, [this]
+            {
+                Me()->Arsenal->EquipPlace(EObolonWeaponPlace::Secondary);
+                { FObolonStatsState St = Me()->Stats->GetState(); St.Health = 90; Me()->Stats->SetState(St); }
+                Me()->Crouch();
+                for (const float Side : {-140.f, 35.f})
+                {
+                    FObolonStrike Hit;
+                    Hit.Damage = 14;
+                    Hit.Kind = EObolonDamageKind::Bullet;
+                    Hit.Zone = EObolonHitZone::Chest;
+                    Hit.Direction = -FRotator(0, Me()->GetViewRotation().Yaw + Side, 0).Vector();
+                    ObolonCombat::Deliver(Me(), Hit, nullptr);
+                }
+                Me()->Arsenal->MarkHit(true, false);
+                if (auto* Stealth = Me()->GetWorld()->GetSubsystem<UObolonStealthSubsystem>()) Stealth->Report(Me(), 62, EObolonAlert::Searching);
+            }, true);
+            Add(FString(), Front, Body, 1.3f, [this]
+            {
+                if (auto* Stealth = Me()->GetWorld()->GetSubsystem<UObolonStealthSubsystem>()) Stealth->Forget(Me());
+                Me()->UnCrouch();
+                FObolonWeaponInstance Long = Make(TEXT("Kar98k"), 88, {TEXT("Optic")});
+                Long.CurrentAmmo = 2;
+                Me()->Arsenal->AddInstance(Long, true);
+                AObolonPlayer::Get(Me())->Inventory->AddRounds(TEXT("AmmoHeavy"), 40, 40);
+            }, true);
+            Add(TEXT("Screen_7reload"), Front, Body, 1.1f, [this] { Me()->Arsenal->Reload(); }, true);
+            Add(FString(), Front, Body, 2.5f, [] {}, true);
+            Add(TEXT("Screen_8scope"), Front, Body, 1.8f, [this] { Key(EKeys::RightMouseButton, true); }, true);
+            Add(FString(), Front, Body, .4f, [this] { Key(EKeys::RightMouseButton, false); }, true);
+            Add(TEXT("Screen_9heal"), Front, Body, .9f, [this] { Me()->Effects->Add(ObolonEffect::Bleeding); Me()->Medicine->Use(TEXT("Bandage")); }, true);
+            Add(FString(), Front, Body, 2.4f, [] {}, true);
+            Add(TEXT("ScreenB_bag"), Front, Body, .8f, [this]
+            {
+                auto* P = AObolonPlayer::Get(Me());
+                for (const TCHAR* Id : {TEXT("VestHeavy"), TEXT("Mask")}) P->Inventory->AddGear(FObolonGearItem::Make(UObolonGearLibrary::Get()->FindArmor(Id)));
+                P->ToggleInventory();
+            }, true);
+            Add(FString(), Front, Body, .3f, [this] { AObolonPlayer::Get(Me())->ClosePanel(); }, true);
+        }
+        if (Part(TEXT("Room")))
+        {
+            // Оружейная на рынке: герой у стен с разных сторон, камера — в осях комнаты.
+            auto Go = [this](float X, float Y, float Yaw) { return [this, X, Y, Yaw] { Empty(); City->PlaceAt(Me(), FVector(X * 100, Y * 100, 647), FRotator(0, Yaw, 0)); }; };
+            Add(FString(), Front, Body, 6.f, Go(-52.3f, 45.2f, 0));
+            Add(FString(), Front, Body, .3f, [this] { Me()->SetActorHiddenInGame(true); });
+            Add(TEXT("Room_1west"), FVector(200, 20, 165), FVector(-300, 0, 120), .6f);
+            Add(TEXT("Room_2east"), FVector(-200, -20, 165), FVector(300, 0, 120), .6f);
+            Add(TEXT("Room_3north"), FVector(20, 230, 165), FVector(0, -360, 110), .6f);
+            Add(TEXT("Room_4south"), FVector(-20, -230, 165), FVector(0, 380, 110), .6f);
+            Add(TEXT("Room_5corner"), FVector(-270, 330, 210), FVector(200, -250, 90), .6f);
+            Add(TEXT("Room_6corner"), FVector(260, -340, 210), FVector(-200, 250, 90), .6f);
+            Add(FString(), Front, Body, .3f, [this] { Me()->SetActorHiddenInGame(false); });
+            Add(TEXT("Room_7own"), Front, Body, 1.f, [] {}, true);
+        }
+        if (Part(TEXT("Fx")))
+        {
+            for (const TCHAR* Id : {TEXT("AK47"), TEXT("SawedOff"), TEXT("Beretta")})
+            {
+                Add(FString(), Side, Body, 1.8f, [this, Id] { Hold(Id); Key(EKeys::RightMouseButton, true); });
+                Add(FString(TEXT("Fx_1shot_")) + Id, FVector(60, 300, 150), FVector(90, 0, 135), .02f, [this] { Key(EKeys::LeftMouseButton, true); });
+                Add(FString(TEXT("Fx_2after_")) + Id, FVector(60, 300, 150), FVector(90, 0, 135), .1f, [this] { Key(EKeys::LeftMouseButton, false); });
+            }
+            Add(FString(), Side, Body, .3f, [this] { Key(EKeys::RightMouseButton, false); });
+            // Попадания в разные покрытия: ряд щитов перед камерой.
+            Add(TEXT("Fx_3hits"), FVector(120, 0, 150), FVector(330, 0, 130), .07f, [this]
+            {
+                Me()->SetActorHiddenInGame(true);
+                const FTransform Base(FRotator(0, Me()->GetActorRotation().Yaw, 0), Me()->GetActorLocation() - FVector(0, 0, 88));
+                static const TCHAR* Kinds[] = {TEXT("Concrete"), TEXT("Metal"), TEXT("Wood"), TEXT("Glass"), TEXT("Carpet")};
+                for (int32 I = 0; I < 5; ++I)
+                {
+                    FHitResult Hit;
+                    Hit.ImpactPoint = Hit.Location = Base.TransformPosition(FVector(330, -110 + I * 55, 130));
+                    Hit.ImpactNormal = Hit.Normal = -Base.GetUnitAxis(EAxis::X);
+                    Hit.PhysMaterial = LoadObject<UPhysicalMaterial>(nullptr, *FString::Printf(TEXT("/Game/Obolon/Interiors/Audio/PM_%s.PM_%s"), Kinds[I], Kinds[I]));
+                    for (int32 K = 0; K < 3; ++K) AObolonFx::Get(Me())->Impact(Hit, false, false);
+                }
+            });
+            Add(FString(), Front, Body, 1.f, [this] { Me()->SetActorHiddenInGame(false); });
+            Add(FString(), Front, Body, 3.5f, [this] { AObolonFx::Get(Me())->Blast(Me()->GetActorLocation() + Me()->GetActorForwardVector() * 1400 - FVector(0, 0, 85), 200); }); // собрать материал следа заранее
+            Add(TEXT("Fx_4blast"), FVector(-300, 260, 220), FVector(600, 0, 90), .09f, [this] { AObolonFx::Get(Me())->Blast(Me()->GetActorLocation() + Me()->GetActorForwardVector() * 700 - FVector(0, 0, 85), 500); });
+            Add(TEXT("Fx_5blast"), FVector(-300, 260, 220), FVector(600, 0, 90), .35f);
+            Add(FString(), Front, Body, 3.f);
+            Add(TEXT("Fx_6smoke"), FVector(-300, 260, 220), FVector(600, 0, 90), 3.f, [this] { AObolonFx::Get(Me())->Cloud(Me()->GetActorLocation() + Me()->GetActorForwardVector() * 700 - FVector(0, 0, 85), 420, 6); });
+        }
+        if (Part(TEXT("Guard")))
+        {
+            Add(FString(), Front, Body, 6.f, [this] { Hold(TEXT("AK47")); City->PlaceOnFoot(Me(), FVector2D(101, 24), 0); });
+            for (int32 I = 0; I < 5; ++I)
+                Add(FString::Printf(TEXT("Guard_%d"), I + 1), FVector(230, 130, 40), FVector(0, 0, 25), .5f, [this, I]
+                {
+                    int32 N = 0;
+                    for (TActorIterator<AObolonGuard> It(GetTickableGameObjectWorld()); It; ++It) if (N++ == I) Frame = *It;
+                });
+            Add(FString(), Front, Body, .2f, [this] { Frame.Reset(); });
+        }
+        Add(FString(), Front, Body, .3f);
+    }
+
+    void Hang(const FObolonWeaponInstance& Item, const FVector& Where)
+    {
+        const FTransform Base(FRotator(0, Me()->GetActorRotation().Yaw, 0), Me()->GetActorLocation() - FVector(0, 0, 88));
+        AActor* A = GetTickableGameObjectWorld()->SpawnActor<AActor>();
+        auto* D = NewObject<UObolonWeaponDisplayComponent>(A);
+        A->SetRootComponent(D);
+        D->RegisterComponent();
+        D->Show(Item);
+        A->SetActorLocationAndRotation(Base.TransformPosition(Where), Base.TransformRotation(FRotator(0, 90, 0).Quaternion()));
+        Stand.Add(A);
+    }
+    void Clear() { for (auto& A : Stand) if (A.IsValid()) A->Destroy(); Stand.Reset(); }
+
+    virtual void Tick(float Dt) override
+    {
+        UWorld* W = GetTickableGameObjectWorld();
+        if (!W) return;
+        const bool bCompiling = GShaderCompilingManager && GShaderCompilingManager->IsCompiling();
+        if (!bReady)
+        {
+            PC = W->GetFirstPlayerController();
+            City = AObolonCity::Get(W);
+            if (!PC.IsValid() || !Me() || !City.IsValid() || City->IsHolding() || W->GetTimeSeconds() < 5 || bCompiling) return;
+            FParse::Value(FCommandLine::Get(), TEXT("ArmsOnly="), Only);
+            Dir = FPaths::ProjectSavedDir() / TEXT("ArmsShots");
+            Cam = W->SpawnActor<ACameraActor>();
+            Cam->GetCameraComponent()->bConstrainAspectRatio = false;
+            Cam->GetCameraComponent()->SetFieldOfView(62);
+            if (City->GetCar()) City->GetCar()->SetAt(City->GetPlaces()[1], 0);
+            City->PlaceOnFoot(Me(), City->GetPlaces()[0], 0);
+            Plan();
+            GAreScreenMessagesEnabled = false;
+            bReady = true;
+        }
+        if (!Shots.IsValidIndex(At) || !Me()) { bDone = true; FPlatformMisc::RequestExit(false); return; }
+        const FShot& S = Shots[At];
+        if (!bBegun) { bBegun = true; Clock = 0; S.Do(); }
+        else if (bCompiling) return; // новые материалы: время шага стоит
+        Clock += Dt;
+        if (PC->GetHUD()) PC->GetHUD()->bShowHUD = S.bOwn;
+        if (S.bOwn) PC->SetViewTarget(Me());
+        else
+        {
+            const FTransform Base = Frame.IsValid() ? FTransform(FRotator(0, Frame->GetActorRotation().Yaw, 0), Frame->GetActorLocation()) : FTransform(FRotator(0, Me()->GetActorRotation().Yaw, 0), Me()->GetActorLocation() - FVector(0, 0, Me()->GetSimpleCollisionHalfHeight()));
+            const FVector Eye = Base.TransformPosition(S.Eye), Look = Base.TransformPosition(S.Look);
+            Cam->SetActorLocationAndRotation(Eye, (Look - Eye).Rotation());
+            PC->SetViewTarget(Cam.Get());
+        }
+        if (Clock < S.Wait) return;
+        if (S.Name.StartsWith(TEXT("Fx_1shot")) && Me()->Arsenal->GetTimeSinceShot() > .03f && Clock < 1) return; // вспышка живёт 0,045 с: снимок в кадре выстрела
+        if (!S.Name.IsEmpty()) FScreenshotRequest::RequestScreenshot(Dir / S.Name + TEXT(".png"), S.bOwn, false);
+        bBegun = false;
+        ++At;
+    }
+};
+FObolonArmsShots GObolonArmsShots;
+}
