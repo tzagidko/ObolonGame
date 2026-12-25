@@ -8,6 +8,7 @@
 
 class AObolonCharacter;
 class UObolonWeapon;
+struct FStreamableHandle;
 class UObolonWeaponWheelWidget;
 
 /** Одна строка сектора: экземпляр оружия, стопка гранат или кулаки. */
@@ -79,15 +80,21 @@ public:
     virtual void TickComponent(float Dt, ELevelTick Type, FActorComponentTickFunction* Fn) override;
 
 protected:
+    virtual void BeginPlay() override;
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
 private:
     void Gather();
     bool CanStay() const;
+    /** Готовит меню и картинки заранее, по одной за раз: иначе всё грузилось бы в кадре первого открытия. */
+    void Warm();
     TArray<FObolonWheelEntry> Entries[Sectors];
     /** Держит оружие из Entries: сами массивы сборщик мусора не видит. */
     UPROPERTY(Transient) TArray<TObjectPtr<UObolonWeapon>> Held;
     UPROPERTY(Transient) TObjectPtr<UObolonWeaponWheelWidget> Widget;
+    TSharedPtr<FStreamableHandle> Looks, Picture;
+    FSoftObjectPath Asked;
+    FTimerHandle WarmTimer;
     int32 Chosen[Sectors] = {};
     int32 Sector = 0;
     FVector2D Pointer = FVector2D::ZeroVector;

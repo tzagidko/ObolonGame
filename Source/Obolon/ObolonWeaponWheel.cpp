@@ -13,10 +13,14 @@
 #include "Blueprint/WidgetTree.h"
 #include "Components/Overlay.h"
 #include "Components/OverlaySlot.h"
+#include "Engine/AssetManager.h"
+#include "Engine/StreamableManager.h"
+#include "Engine/Texture2D.h"
 #include "Engine/World.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/App.h"
+#include "TimerManager.h"
 
 using namespace ObolonPen;
 
@@ -65,6 +69,52 @@ int32 UObolonWeaponWheelComponent::SectorOf(const FVector2D& At, int32 Was, floa
     const double A = FMath::RadiansToDegrees(FMath::Atan2(At.X, At.Y)); // от верха по часовой
     if (Was >= 0 && FMath::Abs(FMath::FindDeltaAngleDegrees(double(Was * SectorStep), A)) < SectorStep / 2 + Slack) return Was;
     return (FMath::RoundToInt(A / SectorStep) + Sectors) % Sectors;
+}
+
+void UObolonWeaponWheelComponent::BeginPlay()
+{
+    Super::BeginPlay();
+    if (FApp::CanEverRender()) GetWorld()->GetTimerManager().SetTimer(WarmTimer, this, &UObolonWeaponWheelComponent::Warm, .4f, true);
+}
+
+void UObolonWeaponWheelComponent::Warm()
+{
+    const AObolonCharacter* P = Who();
+    APlayerController* PC = P ? Cast<APlayerController>(P->GetController()) : nullptr;
+    if (!PC || !PC->IsLocalController() || bOpen) return;
+    auto& Loader = UAssetManager::GetStreamableManager();
+    if (!Widget)
+    {
+        if (!Looks)
+        {
+            TArray<FSoftObjectPath> Paths;
+            for (const TCHAR* Name : {TEXT("WBP_WeaponWheel.WBP_WeaponWheel_C"), TEXT("WBP_WeaponWheelSegment.WBP_WeaponWheelSegment_C"), TEXT("WBP_WeaponWheelCenter.WBP_WeaponWheelCenter_C"),
+                TEXT("MI_UI_WeaponWheelActive.MI_UI_WeaponWheelActive"), TEXT("MI_UI_WeaponWheelInactive.MI_UI_WeaponWheelInactive"), TEXT("M_UI_WeaponIcon.M_UI_WeaponIcon")})
+                Paths.Emplace(FString(TEXT("/Game/Weapons/UI/")) + Name);
+            if (!P->Arsenal->Fists.IsNull()) Paths.Add(P->Arsenal->Fists.ToSoftObjectPath());
+            Looks = Loader.RequestAsyncLoad(Paths);
+        }
+        if (Looks && Looks->IsLoadingInProgress()) return;
+        Widget = UObolonWeaponWheelWidget::Make(PC);
+        if (Widget) Widget->SetVisibility(ESlateVisibility::Collapsed);
+        else GetWorld()->GetTimerManager().ClearTimer(WarmTimer);
+        return;
+    }
+    if (Picture && Picture->IsLoadingInProgress()) return;
+    Picture.Reset();
+    auto* Icons = UObolonWeaponIcons::Get(this);
+    if (!Icons) return;
+    // Только то, что у героя с собой, и не больше одной картинки за раз.
+    Gather();
+    for (const auto& Group : Entries)
+        for (const FObolonWheelEntry& E : Group)
+        {
+            if (Icons->Has(E.Item)) continue;
+            const FSoftObjectPath Path = E.Weapon->WeaponIcon.ToSoftObjectPath();
+            if (Path.IsValid() && Path != Asked && !E.Weapon->WeaponIcon.Get()) { Asked = Path; Picture = Loader.RequestAsyncLoad(Path); if (Picture) return; }
+            Icons->Find(E.Item);
+            return;
+        }
 }
 
 void UObolonWeaponWheelComponent::Press()

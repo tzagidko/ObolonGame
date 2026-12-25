@@ -26,6 +26,8 @@ public:
     const FSlateBrush* Find(const FObolonWeaponInstance& Item);
     /** Снимает экземпляр в новую картинку. Для инструмента, который готовит WeaponIcon. */
     UTextureRenderTarget2D* Shoot(const FObolonWeaponInstance& Item);
+    /** Картинка уже есть. Когда мест не осталось — тоже true: готовить заранее больше нечего. */
+    bool Has(const FObolonWeaponInstance& Item) const { return Icons.Num() >= Limit || Icons.Contains(Item.GetLookKey()); }
     int32 GetShots() const { return Shots; }
     int32 Num() const { return Icons.Num(); }
     enum { Width = 512, Height = 256 };
