@@ -138,7 +138,7 @@ void AObolonProbe::AddStealthChecks()
         ReleaseAll();
         Check(TEXT("Ночью заметность ещё меньше"), Dark < Mem->B * .7f, FString::Printf(TEXT("%.0f"), Dark));
         City->PlaceOnFoot(Me(), FVector2D(115.2, 29.6), 0);
-    }, Ready);
+    }, [this, Ready](float T) { return Ready(T) && T > 1.6f; }); // глаз привыкает около полусекунды
     Then([this, Mem] { Calm(GetWorld()); Mem->A = Me()->Stealth->GetLight(); if (AActor* A = Thing(GetWorld(), TEXT("WHS.Yard.Switch"))) IObolonUsable::Execute_OnUsed(A, Me()); }, [](float T) { return T > 1.6f; });
     Then([this, Mem]
     {

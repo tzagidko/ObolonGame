@@ -52,6 +52,7 @@ private:
     TMap<TWeakObjectPtr<const AActor>, FWatch> Watchers;
     TArray<TWeakObjectPtr<ULightComponent>> Lamps;
     double LampsAt = -10;
+    FVector LampsFor = FVector::ZeroVector; // место, для которого собран список ламп
     FNoise Last;
     int32 Count = 0;
 };

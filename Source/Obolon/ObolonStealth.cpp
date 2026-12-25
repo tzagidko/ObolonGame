@@ -60,8 +60,10 @@ const AActor* UObolonStealthSubsystem::GetNoticer() const
 const TArray<TWeakObjectPtr<ULightComponent>>& UObolonStealthSubsystem::GetLamps(const FVector& At)
 {
     const double Now = GetWorld()->GetTimeSeconds();
-    if (Now - LampsAt < 1) return Lamps;
+    // Список живёт секунду, но только рядом с местом, для которого собран: в другом дворе другие лампы.
+    if (Now - LampsAt < 1 && FVector::DistSquared(At, LampsFor) < FMath::Square(400)) return Lamps;
     LampsAt = Now;
+    LampsFor = At;
     Lamps.Reset();
     for (TObjectIterator<ULocalLightComponent> It; It; ++It)
         if (It->GetWorld() == GetWorld() && It->IsRegistered() && FVector::DistSquared(It->GetComponentLocation(), At) < FMath::Square(It->AttenuationRadius + 600)) Lamps.Add(*It);
