@@ -5,7 +5,7 @@ from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 src, out = sys.argv[sys.argv.index('--') + 1:]
 pack = np.load(src)
-MATS = ['Env', 'Signs', 'Foliage', 'Glow', 'Int', 'IntWindow', 'IntGlass', 'IntSigns', 'IntShaft']   # as in kit.py
+MATS = ['Env', 'Signs', 'Foliage', 'Glow', 'Int', 'IntWindow', 'IntGlass', 'IntSigns', 'IntShaft', 'Weapon', 'Sticker']   # as in kit.py
 rng = np.random.default_rng(7)
 DIRS = rng.normal(size=(28, 3)); DIRS /= np.linalg.norm(DIRS, axis=1, keepdims=True)
 
@@ -17,7 +17,7 @@ def shade(pos, nrm, faces, mat, size):
     tree = BVHTree.FromPolygons([Vector(p) for p in pos], solid)
     reach = min(.8, max(.12, size * .35)); eps = .004
     ao = np.ones(len(pos)); memo = {}
-    ground = pos[:, 2].min() > -.35
+    ground = pos[:, 2].min() > -.35 and not os.environ.get('OBOLON_AIR')   # weapons are held in the air
     for i, (p, n) in enumerate(zip(pos, nrm)):
         key = tuple(np.round(p, 3)) + tuple(np.round(n, 1))
         if key not in memo:

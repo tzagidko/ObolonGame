@@ -15,7 +15,7 @@ ISIGNS = json.loads((HERE.parent / 'Interiors' / 'signs.json').read_text(encodin
 FOLIAGE = ['birch', 'chestnut', 'lime', 'maple', 'poplar', 'shrub', 'grass', 'tallgrass', 'burdock', 'goldenrod', 'flowers', 'reed', 'ivy', 'twigs', 'nettle', 'litter']
 P = dict(concrete='918b7b', plaster='c8b995', amber='eb914b', gold='ffd194', slate='384755', ink='211e25', rust='a24f32', dry='777646', teal='48a99f', deep='1c6660', yellow='efc342',
          white='f1ead9', red='b8452f', steel='7f8790', dark='3b3d44', wood='a5835a', oldwood='8a7357', card='b8905e', green='5f7a4c', blue='4a6d8c', cream='ddd0ae', brown='6d5038', grey='a7a297')
-MATS = ['Env', 'Signs', 'Foliage', 'Glow', 'Int', 'IntWindow', 'IntGlass', 'IntSigns', 'IntShaft']
+MATS = ['Env', 'Signs', 'Foliage', 'Glow', 'Int', 'IntWindow', 'IntGlass', 'IntSigns', 'IntShaft', 'Weapon', 'Sticker']
 # Rooms (Tools/Interiors): TA_Int holds the 16 surfaces above and 16 more; a model with base = 'Int' uses them instead of 'Env'.
 ROOMS = LAYERS + ['wallpaper', 'stripes', 'parquet', 'lino', 'rug', 'marble', 'ktile', 'stone', 'ceil', 'veneer', 'fabric', 'books', 'goods', 'curtain', 'print', 'whitewash']
 

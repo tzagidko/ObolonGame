@@ -8,6 +8,10 @@ class UInstancedStaticMeshComponent;
 class USoundAttenuation;
 class USoundBase;
 
+/** Во что попали: от этого зависят крошка, след и звук. */
+UENUM(BlueprintType)
+enum class EObolonSurface : uint8 { Concrete, Asphalt, Metal, Wood, Glass, Ground, Sand, Water, Armor, Flesh, Cloth };
+
 /** Эффекты на весь уровень: трассеры, искры, дым, следы и звук. Создаётся сам при первом обращении. */
 UCLASS(NotPlaceable, Transient)
 class OBOLON_API AObolonFx : public AActor
@@ -18,8 +22,26 @@ public:
     static AObolonFx* Get(const UObject* Context);
 
     void Tracer(FVector From, FVector To, FLinearColor Color);
-    /** Искры, след и (по желанию) звук удара. bTarget — попали в цель, а не в стену. */
-    void Impact(const FHitResult& Hit, bool bTarget, bool bSound);
+    /** Искры, след и (по желанию) звук удара. bTarget — попали в цель, а не в стену; bArmor — удар приняла её броня. */
+    void Impact(const FHitResult& Hit, bool bTarget, bool bSound, bool bArmor = false);
+    /** Покрытие в точке попадания: физический материал, а если его нет — имя материала. */
+    static EObolonSurface SurfaceOf(const FHitResult& Hit);
+    /** Звук удара о покрытие: пули, ножа, упавшей гранаты. */
+    void Knock(EObolonSurface Surface, FVector At, float Volume);
+    /** Гильза: вылетает, стукается о землю At + Floor и лежит несколько секунд. */
+    void Shell(FVector At, FVector Velocity, FRotator Turn, float Length, bool bPlastic);
+    /** Взрыв: вспышка, осколки, столб дыма и след на земле. */
+    void Blast(FVector At, float Radius);
+    /** Ослепляющая вспышка. */
+    void Flare(FVector At, float Radius);
+    /** Дымовая завеса: клубы держатся Seconds секунд. Сама ничего не заслоняет: это делает AObolonThrown. */
+    void Cloud(FVector At, float Radius, float Seconds);
+    /** Дымок из ствола. */
+    void Wisp(FVector At, FVector Dir);
+    /** Кровь: несколько тёмных капель. Без луж и следов. */
+    void Drops(FVector At, int32 Count);
+    /** Помещение или навес над точкой: выстрел звучит иначе. */
+    bool IsInside(FVector At) const;
     /** Сноп искр: из точки At по направлению Dir (его длина — скорость, см/с). */
     void Sparks(FVector At, FVector Dir, int32 Count);
     /** Клуб дыма: медленно поднимается и тает. Size — поперечник, см. */
@@ -31,6 +53,9 @@ public:
 
     int32 NumBits() const { return Bits.Num(); }
     int32 NumMarks() const { return Marks.Num(); }
+    int32 NumShells() const { return Casings.Num(); }
+    int32 NumPuffs() const { return Puffs.Num(); }
+    EObolonSurface GetLastSurface() const { return LastSurface; }
 
     virtual void Tick(float Dt) override;
 
@@ -49,6 +74,27 @@ private:
         float Stretch = 1;  // длина вдоль полёта
     };
 
+    struct FCasing
+    {
+        FVector Pos, Velocity;
+        FRotator Rotation, Spin;
+        float Length = 4, Age = 0, Floor = 0;
+        bool bPlastic = false, bRest = false;
+    };
+    struct FPuff { FVector Pos; float Size, Age, Life, Phase; FLinearColor Color; float Rise; };
+    void TickShells(float Dt);
+    void TickPuffs(float Dt);
+    void Light(FVector At, FLinearColor Color, float Power, float Reach, float Seconds);
+    TArray<FCasing> Casings;
+    TArray<FPuff> Puffs;
+    UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Shells;
+    UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Balls;
+    UPROPERTY() TObjectPtr<class UPointLightComponent> Glow;
+    UPROPERTY() TArray<TObjectPtr<USoundBase>> Knocks;
+    UPROPERTY() TObjectPtr<UMaterialInterface> Scorch;
+    UPROPERTY() TObjectPtr<USoundBase> ShellSound;
+    float GlowLeft = 0, GlowFull = 1, GlowPower = 0;
+    EObolonSurface LastSurface = EObolonSurface::Concrete;
     UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Mesh;
     UPROPERTY() TObjectPtr<UMaterialInterface> Hole;
     UPROPERTY() TObjectPtr<USoundBase> ImpactSound;
