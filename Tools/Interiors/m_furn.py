@@ -937,7 +937,10 @@ def fire_barrel(m):
     """Light and warmth of the people who stayed; the flame is the same drawn one as outside."""
     m.lathe([(0, .1), (.27, .1), (.28, .0), (.28, .28), (.295, .3), (.28, .32), (.28, .6), (.25, .6), (.25, .4), (0, .4)], 14, 'rust', '7d5a44'); r = m.r
     for k in range(6): a = r.uniform(0, 6.3); m.box((math.cos(a) * .1, math.sin(a) * .1, .5), (.05, .05, .5), 'bark', '3a2f2a', pitch=r.uniform(60, 85), yaw=math.degrees(a), b=.006)
-    for k in range(9): a = k * .7; h = r.uniform(.12, .32); m.lathe([(.0, 0), (.05, .06), (0, h)], 5, (.5 / 16, .5), 'ff9a3c' if k % 2 else 'ffc56a', (math.cos(a) * .12, math.sin(a) * .12, .46)) if False else glow(m, (math.cos(a) * .11, math.sin(a) * .11, .5 + h / 2), (.05, .05, h), 'ff9a3c' if k % 2 else 'ffc56a')
+    for k in range(11):   # tongues of paint around a small glowing heart: a glowing tongue burns out to white
+        a = k * 2.4; d = .05 + .012 * k; h = .42 - .024 * k; x, y = math.cos(a) * d, math.sin(a) * d
+        m.lathe([(.0, 0), (.055, .05), (.05, h * .4), (.022, h * .75), (0, h)], 6, 'paint', ('ff7a1f', 'ff9a2c', 'ffc24a')[k % 3], (x, y, .44))
+    glow(m, (0, 0, .47), (.2, .2, .05), 'ffb050')
     m.hull_box((0, 0, .3), (.5, .5, .6))
 
 
