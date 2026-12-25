@@ -1,0 +1,148 @@
+#include "ObolonWeaponIcon.h"
+#include "ObolonWeapon.h"
+#include "ObolonWeaponDisplay.h"
+#include "Components/PointLightComponent.h"
+#include "Components/SceneCaptureComponent2D.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/Texture2D.h"
+#include "Engine/TextureRenderTarget2D.h"
+#include "Engine/World.h"
+#include "Materials/MaterialInstanceDynamic.h"
+
+UObolonWeaponIcons* UObolonWeaponIcons::Get(const UObject* Context)
+{
+    const UWorld* World = Context ? Context->GetWorld() : nullptr;
+    return World ? World->GetSubsystem<UObolonWeaponIcons>() : nullptr;
+}
+
+void UObolonWeaponIcons::Deinitialize()
+{
+    Icons.Reset();
+    Keep.Reset();
+    if (IsValid(Studio)) Studio->Destroy();
+    Super::Deinitialize();
+}
+
+bool UObolonWeaponIcons::Prepare()
+{
+    if (IsValid(Studio)) return true;
+    UWorld* World = GetWorld();
+    if (!World || !World->IsGameWorld() || !FApp::CanEverRender()) return false;
+    // Съёмочное место глубоко под картой: в кадр игры не попадает, солнце и туман города на снимок не влияют.
+    const FVector At(0, 0, -600000);
+    FActorSpawnParameters P;
+    P.ObjectFlags = RF_Transient;
+    Studio = World->SpawnActor<AActor>(P);
+    if (!Studio) return false;
+    USceneComponent* Root = NewObject<USceneComponent>(Studio);
+    Studio->SetRootComponent(Root);
+    Root->RegisterComponent();
+    Studio->SetActorLocation(At);
+    Model = NewObject<UObolonWeaponDisplayComponent>(Studio);
+    Model->SetupAttachment(Root);
+    Model->RegisterComponent();
+    auto Light = [&](FVector From, FLinearColor Color, float Power)
+    {
+        UPointLightComponent* L = NewObject<UPointLightComponent>(Studio);
+        L->SetupAttachment(Root);
+        L->SetRelativeLocation(From);
+        L->bUseInverseSquaredFalloff = false;
+        L->LightFalloffExponent = 1;
+        L->SetAttenuationRadius(900);
+        L->SetIntensity(Power);
+        L->SetLightColor(Color);
+        L->SetCastShadows(false);
+        L->RegisterComponent();
+    };
+    // Камера смотрит на левый борт: ствол вправо по кадру — как в меню.
+    Light(FVector(60, 220, 260), FLinearColor(1, .94f, .84f), 5);
+    Light(FVector(-160, 240, 30), FLinearColor(.72f, .82f, 1), 2.4f);
+    Light(FVector(0, 200, -200), FLinearColor(.9f, .75f, .6f), 1.2f);
+    Eye = NewObject<USceneCaptureComponent2D>(Studio);
+    Eye->SetupAttachment(Root);
+    Eye->bCaptureEveryFrame = false;
+    Eye->bCaptureOnMovement = false;
+    Eye->ProjectionType = ECameraProjectionMode::Orthographic;
+    Eye->CaptureSource = ESceneCaptureSource::SCS_SceneColorHDR;
+    Eye->PrimitiveRenderMode = ESceneCapturePrimitiveRenderMode::PRM_UseShowOnlyList;
+    Eye->ShowOnlyActors.Add(Studio);
+    for (auto Off : {&FEngineShowFlags::SetFog, &FEngineShowFlags::SetAtmosphere, &FEngineShowFlags::SetVolumetricFog, &FEngineShowFlags::SetSkyLighting, &FEngineShowFlags::SetDirectionalLights, &FEngineShowFlags::SetPostProcessing, &FEngineShowFlags::SetDecals, &FEngineShowFlags::SetLumenGlobalIllumination, &FEngineShowFlags::SetLumenReflections, &FEngineShowFlags::SetCloud, &FEngineShowFlags::SetDynamicShadows})
+        (Eye->ShowFlags.*Off)(false);
+    Eye->RegisterComponent();
+    return true;
+}
+
+UTextureRenderTarget2D* UObolonWeaponIcons::Shoot(const FObolonWeaponInstance& Item)
+{
+    if (!Prepare()) return nullptr;
+    Studio->SetActorHiddenInGame(false);
+    Model->SetRelativeTransform(FTransform::Identity);
+    Model->Show(Item);
+    const FBox Box = Model->GetBox();
+    if (!Box.IsValid) return nullptr;
+    // Модель занимает кадр целиком: длинная — по ширине, высокая — по высоте. Чуть повёрнута, чтобы читался объём.
+    const FVector Size = Box.GetSize(), Middle = Box.GetCenter();
+    Eye->OrthoWidth = float(FMath::Max(Size.X, Size.Z * double(Width) / double(Height)) * 1.14);
+    const FRotator Look(-9, -78, 0);
+    Eye->SetRelativeLocationAndRotation(Middle - Look.Vector() * 300, Look);
+    UTextureRenderTarget2D* Out = NewObject<UTextureRenderTarget2D>(this);
+    Out->ClearColor = FLinearColor(0, 0, 0, 1);
+    Out->bAutoGenerateMips = false;
+    Out->InitCustomFormat(Width, Height, PF_FloatRGBA, true);
+    Out->UpdateResourceImmediate(true);
+    Eye->TextureTarget = Out;
+    // Мелкие части и подробные текстуры нужны сейчас, а не когда подгрузятся.
+    for (UStaticMeshComponent* C : Model->GetParts()) if (C) { C->bForceMipStreaming = true; C->SetForcedLodModel(1); C->SetCullDistance(0); }
+    Eye->CaptureScene();
+    ++Shots;
+    Studio->SetActorHiddenInGame(true);
+    return Out;
+}
+
+const FSlateBrush* UObolonWeaponIcons::Find(const FObolonWeaponInstance& Item)
+{
+    const UObolonWeapon* W = Item.GetWeapon();
+    if (!W) return nullptr;
+    const FString Key = Item.GetLookKey();
+    if (FIcon* Have = Icons.Find(Key)) { Have->Used = FApp::GetCurrentTime(); return Have->Brush.Get(); }
+
+    UObject* Picture = nullptr;
+    const bool bPlain = Item.InstalledAttachments.IsEmpty() && Item.SkinID.IsNone() && Item.GetWear() == EObolonWearLevel::Fine;
+    if (bPlain) Picture = W->WeaponIcon.LoadSynchronous();
+    if (!Picture)
+    {
+        static const TSoftObjectPtr<UMaterialInterface> Ink(FSoftObjectPath(TEXT("/Game/Weapons/UI/M_UI_WeaponIcon.M_UI_WeaponIcon")));
+        UTextureRenderTarget2D* Shot = Shoot(Item);
+        UMaterialInterface* Base = Shot ? Ink.LoadSynchronous() : nullptr;
+        if (Base)
+        {
+            UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(Base, this);
+            M->SetTextureParameterValue(TEXT("Shot"), Shot);
+            Keep.Add(Shot);
+            Picture = M;
+        }
+        else Picture = W->WeaponIcon.LoadSynchronous(); // снять нечем: лучше картинка без модификаций, чем пустое место
+    }
+    if (Icons.Num() >= Limit)
+    {
+        FString Oldest;
+        double Time = MAX_dbl;
+        for (const auto& I : Icons) if (I.Value.Used < Time) { Time = I.Value.Used; Oldest = I.Key; }
+        if (const FSlateBrush* B = Icons[Oldest].Brush.Get())
+        {
+            UObject* Was = B->GetResourceObject();
+            if (const auto* M = Cast<UMaterialInstanceDynamic>(Was)) { UTexture* T = nullptr; M->GetTextureParameterValue(FMaterialParameterInfo(TEXT("Shot")), T); Keep.Remove(T); }
+            Keep.Remove(Was);
+        }
+        Icons.Remove(Oldest);
+    }
+    FIcon& New = Icons.Add(Key);
+    New.Used = FApp::GetCurrentTime();
+    if (!Picture) return nullptr;
+    Keep.Add(Picture);
+    New.Brush = MakeShared<FSlateBrush>();
+    New.Brush->SetResourceObject(Picture);
+    New.Brush->ImageSize = FVector2D(Width, Height);
+    New.Brush->DrawAs = ESlateBrushDrawType::Image;
+    return New.Brush.Get();
+}
