@@ -55,6 +55,27 @@ float UObolonWalkArm::Reach(const FVector& From, const FVector& To, ECollisionCh
     return Long;
 }
 
+FVector UObolonWalkArm::OffWall(const FVector& From, float Higher) const
+{
+    FVector Off = FVector::ZeroVector;
+    for (const float Z : {0.f, Higher})
+        for (const ECollisionChannel Channel : {ECollisionChannel(ProbeChannel), ECC_Visibility})
+        {
+            FCollisionQueryParams Q = Query();
+            for (int32 Try = 0; Try < 4; ++Try)
+            {
+                FHitResult Hit;
+                const FVector At = From + Off + FVector(0, 0, Z);
+                if (!GetWorld()->SweepSingleByChannel(Hit, At, At + FVector(0, 0, .1), FQuat::Identity, Channel, FCollisionShape::MakeSphere(WallGap), Q) || !Hit.bStartPenetrating) break;
+                const UPrimitiveComponent* Thing = Hit.GetComponent();
+                // Пол и потолок камеру не держат: только то, что сбоку.
+                if (Cast<APawn>(Hit.GetActor()) || !Thing || Thing->GetCollisionResponseToChannel(ECC_Pawn) != ECR_Block || Hit.Normal.Size2D() < .5) { if (Thing) Q.AddIgnoredComponent(Thing); else break; continue; }
+                Off += FVector(Hit.Normal.X, Hit.Normal.Y, 0) * (Hit.PenetrationDepth + .2);
+            }
+        }
+    return Off.GetClampedToMaxSize(WallGap);
+}
+
 float UObolonWalkArm::Retreat(const FVector& From, const FRotator& Look, float Want, bool bBeasts) const
 {
     FCollisionQueryParams Q = Query();
@@ -106,9 +127,12 @@ void UObolonWalkArm::Update(float Dt)
     bSlide = false;
     FCollisionQueryParams Q = Query();
     if (const double Long_ = Drift.Size(); Long_ > .5) Drift *= Reach(Is, Is + Drift, ECC_Visibility, Q) / Long_; // не сквозь стену
-    const FVector At = Is + Drift;
     const UCapsuleComponent* Capsule = P->GetCapsuleComponent();
-    const float Half = Capsule->GetScaledCapsuleHalfHeight(), Radius = Capsule->GetScaledCapsuleRadius(), Feet = float(At.Z) - Half;
+    const float Half = Capsule->GetScaledCapsuleHalfHeight(), Radius = Capsule->GetScaledCapsuleRadius();
+    // Идущего держит от стены капсула, а упавшее тело прижимается к ней вплотную.
+    if (!P->GetActorEnableCollision()) Drift += OffWall(Is + Drift, Half - Radius);
+    const FVector At = Is + Drift;
+    const float Feet = float(At.Z) - Half;
     const bool bNow = bSnap || bFar;
     bSnap = false;
     LastAt = Is;

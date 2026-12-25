@@ -78,6 +78,9 @@ private:
     float Reach(const FVector& From, const FVector& To, ECollisionChannel Channel, FCollisionQueryParams& Q, bool bBeasts = true) const;
     /** Назад от опоры: стены останавливают всегда, прочие твёрдые предметы — если закрывают кадр. */
     float Retreat(const FVector& From, const FRotator& Look, float Want, bool bBeasts) const;
+    /** На сколько отойти вбок, чтобы вокруг точки было WallGap до стен. Для лежащего: его тело стены не держит капсула. */
+    FVector OffWall(const FVector& From, float Higher) const;
+    static constexpr float WallGap = 26; // чуть больше шара, которым UObolonMountComponent::SeesFrom ищет свободную сторону
     /** Укорачивает сразу, удлиняет плавно. */
     float Ease(float& Cut, float Want, float Free, float Dt, bool bNow) const;
 
