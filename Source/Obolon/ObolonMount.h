@@ -68,8 +68,9 @@ namespace ObolonShape
 }
 
 /**
- * Тело всадника: модель со скелетом, а пока её не импортировали — примитивы. Позу спрашивает у UObolonMountComponent в конце кадра,
- * когда транспорт уже сдвинулся и поставил свои кости, поэтому от седла и руля не отстаёт.
+ * Тело игрока: модель со скелетом, а пока её не импортировали — примитивы. Одна и та же модель пешком (фигура на AObolonCharacter)
+ * и в седле (фигура на транспорте). Позу спрашивает у того, кто её показал, в конце кадра, когда персонаж и транспорт уже сдвинулись,
+ * поэтому от седла, руля и земли не отстаёт. Источник позы у фигуры всегда один.
  */
 UCLASS()
 class OBOLON_API UObolonRiderFigure : public USceneComponent
@@ -77,8 +78,29 @@ class OBOLON_API UObolonRiderFigure : public USceneComponent
     GENERATED_BODY()
 public:
     UObolonRiderFigure();
+    /** Поза на этот кадр. false — показывать нечего. */
+    using FSource = TFunction<bool(FObolonRiderPose&)>;
     void Build(USkeletalMesh* Model);
-    void Show(const UObolonMountComponent* From);
+    /** Модель игрока, если редактор её уже импортировал, иначе примитивы и одна строка в журнале. */
+    void Build(const TSoftObjectPtr<USkeletalMesh>& Model);
+    /**
+     * Показывает фигуру сразу, в нужной позе: пересадка из пешей в седло и обратно занимает один кадр, без пропажи и двойника.
+     * Who — чей источник: исчез он — исчезает и фигура. From — фигура, которая была видна до этой: переход идёт от её позы Seconds секунд.
+     */
+    void Show(const UObject* Who, FSource Source, const UObolonRiderFigure* From = nullptr, float Seconds = .2f);
+    void Hide();
+    /** Поза поставлена, видимость решена: здесь персонаж кладёт оружие в уже настоящую кисть. */
+    TFunction<void(const UObolonRiderFigure&)> OnPosed;
+    /** Ближе этого к голове и спине камера фигуру прячет, см; обратно — чуть дальше. */
+    float HideNear = 60;
+    bool bHideByBody = false;
+    bool IsShown() const { return bShown; }
+    /** Поза, поставленная последней, в мире. */
+    const FObolonRiderPose& GetPose() const { return Last; }
+    /** Кулак S там, где он оказался: место — середина ладони, поворот — как FObolonRiderPose::HandTurn. */
+    FTransform GetPalm(int32 S) const;
+    /** Поставить заново в этом же кадре, если поза изменилась. */
+    void Refresh() { if (Source && !Rag.IsActive()) Update(0); }
     void Pose(const FObolonRiderPose& P);
     bool IsSkinned() const { return Body != nullptr; }
     /** Наибольший промах ладоней и подошв мимо целей в этом кадре, см. */
@@ -88,7 +110,7 @@ public:
     bool StartFall(const FVector& Velocity, const FVector& Spin, const FVector& Safe, const AActor* Rider);
     bool IsFalling() const { return Rag.IsActive(); }
     const FObolonRiderBody& GetFall() const { return Rag; }
-    /** Встаёт: дальше поза снова из UObolonMountComponent, переход занимает Seconds. */
+    /** Встаёт: дальше поза снова из источника, переход занимает Seconds. */
     void EndFall(float Seconds);
     virtual void TickComponent(float Dt, ELevelTick Type, FActorComponentTickFunction* Fn) override;
 private:
@@ -101,10 +123,16 @@ private:
     void Bone(int32 Index, const FVector& A, const FVector& B, float Width);
     UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> Parts;
     UPROPERTY(Transient) TObjectPtr<UPoseableMeshComponent> Body;
-    TWeakObjectPtr<const UObolonMountComponent> Driver;
+    /** Один кадр: поза, кости, видимость. */
+    void Update(float Dt);
+    TWeakObjectPtr<const UObject> Driver;
+    FSource Source;
     FObolonRiderRig Rig, Before; // Before — поза, от которой идёт переход
     FObolonRiderBody Rag;
     FVector BeforeAt = FVector::ZeroVector;
+    /** Переход едет вместе с ним, а не остаётся там, где начался. */
+    TWeakObjectPtr<const AActor> Anchor;
+    FVector AnchorAt = FVector::ZeroVector;
     TWeakObjectPtr<const AActor> Whose;
     float Blend = 1, BlendTime = 1, Ache = 0;
     TArray<int32> Parents, Driven;  // родитель кости; её номер в Rig или INDEX_NONE
@@ -177,8 +205,8 @@ public:
     void Describe(const AActor* User, FObolonInteractionData& Data) const;
     /** Подсказка седоку: «Сойти». Пусто, пока едет слишком быстро. */
     void DescribeExit(FObolonInteractionData& Data) const;
-    /** Показывает тело всадника; позу даёт From. nullptr — прячет. */
-    void ShowFigure(const UObolonMountComponent* From);
+    /** Показывает тело всадника; позу даёт From, Was — фигура, видимая до этого. nullptr — прячет. */
+    void ShowFigure(const UObolonMountComponent* From, const UObolonRiderFigure* Was = nullptr);
     UObolonRiderFigure* GetFigure() const { return Figure; }
 
     // ---------------------------------------------------------------- Земля

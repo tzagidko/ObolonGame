@@ -61,6 +61,7 @@ void AObolonProbe::BeginPlay()
     Dummy = GetWorld()->SpawnActor<AObolonDummy>(FVector(-600, 0, PadTop), FRotator::ZeroRotator);
     AddWeaponChecks();
     AddChecks();
+    AddViewChecks();
 
     // Ровный прыжок: высота, дальность, время в воздухе.
     for (bool bSprint : {false, true})
@@ -110,6 +111,8 @@ void AObolonProbe::Place(float X)
     P->GetCharacterMovement()->StopMovementImmediately();
     P->SetActorLocation(FVector(X, 0, PadTop + BodyHalf + 3), false, nullptr, ETeleportType::TeleportPhysics);
     PC->SetControlRotation(FRotator::ZeroRotator);
+    P->FaceRotation(FRotator::ZeroRotator);
+    P->ResetView();
     P->Stats->Refill();
 }
 
@@ -124,13 +127,14 @@ void AObolonProbe::AddChecks()
     auto Speed = [this] { return float(Me()->GetVelocity().Size2D()); };
 
     Wait(0.6f, [this] { Layout(0, 0); Dummy->SetActorLocation(FVector(-600, 1500, PadTop)); Place(-7000); });
-    Then([this] { Key(EKeys::W, true); Low = 99; High = -99; }, [this, Speed](float T)
+    Then([this] { Key(EKeys::W, true); Low = 1e9; High = -1e9; }, [this, Speed](float T)
     {
-        const float Z = Me()->GetCameraShift().Z;
+        const float Z = Me()->Camera->GetComponentLocation().Z;
         if (T > 0.8f) { Low = FMath::Min(Low, Z); High = FMath::Max(High, Z); }
         if (T < 2) return false;
         Check(TEXT("W, ходьба"), FMath::IsNearlyEqual(Speed(), Me()->WalkSpeed, 5.f), FString::Printf(TEXT("%.0f см/с"), Speed()));
-        Check(TEXT("Покачивание камеры"), High - Low > 1, FString::Printf(TEXT("размах %.1f см"), High - Low));
+        // Покачивания головы у камеры больше нет: переход к плечу и частоту шагов проверяет ObolonProbeView.cpp.
+        Check(TEXT("Камера на ходу не качается"), High - Low < 1, FString::Printf(TEXT("размах %.1f см"), High - Low));
         return true;
     });
     Wait(1.5f, [this] { Key(EKeys::LeftShift, true); });
@@ -176,14 +180,17 @@ void AObolonProbe::AddChecks()
     });
     Wait(0.4f, [this]
     {
-        const FRotator R = PC->GetControlRotation().GetNormalized();
-        Check(TEXT("Мышь, обзор"), R.Yaw > 1 && R.Pitch > 0.5f, FString::Printf(TEXT("вправо %.1f°, вверх %.1f°"), R.Yaw, R.Pitch));
+        // Стоя мышь поворачивает камеру, а не героя.
+        const FRotator R = Me()->GetViewRotation().GetNormalized();
+        const float Body = FMath::Abs(FRotator::NormalizeAxis(Me()->GetActorRotation().Yaw));
+        Check(TEXT("Мышь, обзор"), R.Yaw > 1 && R.Pitch > 0.5f && Body < .1f, FString::Printf(TEXT("вправо %.1f°, вверх %.1f°, тело %.1f°"), R.Yaw, R.Pitch, Body));
         Place(-7000);
         Dummy->SetActorLocation(FVector(-6850, 0, PadTop));
         Dummy->Stats->Refill();
         Dummy->Stats->Damage(40);
-        Key(EKeys::E, true);
     });
+    Wait(0.3f, [this] { Me()->LookAt(Dummy->GetActorLocation() + FVector(0, 0, 100)); });
+    Wait(0.1f, [this] { Key(EKeys::E, true); });
     Wait(0.1f, [this]
     {
         Check(TEXT("E, действие"), Dummy->Stats->GetHealth() == 100, FString::Printf(TEXT("здоровье мишени %.0f"), Dummy->Stats->GetHealth()));
@@ -205,6 +212,8 @@ void AObolonProbe::AddWeaponChecks()
     auto Gun = [this] { return Me()->Arsenal.Get(); };
     auto Fx = [this] { return AObolonFx::Get(this); };
     auto Aim = [this](float Pitch) { PC->SetControlRotation(FRotator(Pitch, 0, 0)); };
+    // По мишени целимся центром экрана, как игрок: камера теперь не в глазах, одного угла мало.
+    auto Look = [this](float Z) { Me()->LookAt(Dummy->GetActorLocation() + FVector(0, 0, Z)); };
     auto Fire = [this](bool bDown) { Key(EKeys::LeftMouseButton, bDown); };
     static const TCHAR* Files[] = {TEXT("M_Fx"), TEXT("M_BulletHole"), TEXT("DA_Rifle"), TEXT("DA_Shotgun"), TEXT("Sounds/S_RifleFire"), TEXT("Sounds/S_ShotgunFire"), TEXT("Sounds/S_RifleReload"),
         TEXT("Sounds/S_ShotgunReload"), TEXT("Sounds/S_Empty"), TEXT("Sounds/S_Equip"), TEXT("Sounds/S_Impact"), TEXT("Sounds/S_Hit"), TEXT("Sounds/S_Head"), TEXT("Sounds/S_Pickup")};
@@ -221,8 +230,8 @@ void AObolonProbe::AddWeaponChecks()
         Check(TEXT("Стартовое оружие"), Gun()->GetWeapon() && Gun()->GetSlots().Num() == 1, Gun()->GetWeapon() ? Gun()->GetWeapon()->DisplayName.ToString() : TEXT("нет"));
     }, [Gun](float) { return Gun()->GetWeapon() != nullptr; });
 
-    // Мишень в полутора метрах. Прямо — голова, ниже — тело.
-    Wait(0.6f, [this, Aim] { Layout(0, 0); Place(-7000); Dummy->SetActorLocation(FVector(-6850, 0, PadTop)); Aim(-20); });
+    // Мишень в полутора метрах: голова на 163 см, тело ниже.
+    Wait(0.6f, [this, Look] { Layout(0, 0); Place(-7000); Dummy->SetActorLocation(FVector(-6850, 0, PadTop)); Look(100); });
     Then([this, Fire] { Fire(true); bAir = false; Count = 0; }, [this, Fx](float T) { bAir |= Me()->IsFlashing(); Count = FMath::Max(Count, Fx()->NumBits()); return T >= 0.05f; });
     Wait(0.3f, [this, Gun, Fx, Fire]
     {
@@ -232,14 +241,14 @@ void AObolonProbe::AddWeaponChecks()
         Check(TEXT("Попадание в тело"), Lost == Gun()->GetWeapon()->Damage && !Gun()->GetHitMark().bHead && Gun()->GetTimeSinceShot() < 0.1f, FString::Printf(TEXT("урон %.0f"), Lost));
         Check(TEXT("След от пули"), Fx()->NumMarks() == 1, FString::Printf(TEXT("%d"), Fx()->NumMarks()));
     });
-    Wait(0.05f, [this, Aim, Fire] { Dummy->Stats->Refill(); Aim(0); Fire(true); });
+    Wait(0.05f, [this, Look, Fire] { Dummy->Stats->Refill(); Look(163); Fire(true); });
     Wait(0.4f, [this, Gun, Fire]
     {
         Fire(false);
         const float Lost = 100 - Dummy->Stats->GetHealth();
         Check(TEXT("Попадание в голову, урон x2"), Lost == 2 * Gun()->GetWeapon()->Damage && Gun()->GetHitMark().bHead, FString::Printf(TEXT("урон %.0f"), Lost));
     });
-    Wait(0.4f, [Aim, Fire] { Aim(-20); Fire(true); });
+    Wait(0.4f, [Look, Fire] { Look(100); Fire(true); });
     Wait(3.2f, [this, Gun, Fire]
     {
         Fire(false);
@@ -345,13 +354,13 @@ void AObolonProbe::AddWeaponChecks()
         Pickup->FinishSpawning(At);
         Key(EKeys::W, true);
     });
-    Wait(0.7f, [this, Gun, Aim]
+    Wait(0.7f, [this, Gun, Look]
     {
         Check(TEXT("Подбор с земли"), Gun()->GetSlots().Num() == 2 && Gun()->GetWeapon() == Pickup->Weapon && Pickup->IsHidden(), Gun()->GetWeapon()->DisplayName.ToString());
         Place(-7000);
         Dummy->SetActorLocation(FVector(-6850, 0, PadTop));
         Dummy->Stats->Refill();
-        Aim(-20);
+        Look(100);
     });
     Wait(1, [this, Gun, Fire] { Count = Gun()->GetShotCount(); Fire(true); });
     Wait(0.1f, [this, Gun, Fire]

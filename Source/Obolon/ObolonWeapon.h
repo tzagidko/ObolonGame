@@ -26,7 +26,7 @@ struct FObolonPart
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Part") FColor Color = FColor(60, 62, 70);
 
     /** Собирает модель под Parent. Прежние детали удаляет. */
-    static void Build(USceneComponent* Parent, const TArray<FObolonPart>& Parts, bool bFirstPerson);
+    static void Build(USceneComponent* Parent, const TArray<FObolonPart>& Parts);
 };
 
 /**
@@ -88,6 +88,7 @@ public:
     // Вид
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Look") TArray<FObolonPart> Parts;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Look") FVector Muzzle = FVector(58, 0, 3);
+    // Три следующих числа остались от вида из глаз и сейчас не читаются: оружие лежит в руках (ObolonRider::Carry). Файлы их хранят.
     /** Где держится у бедра, относительно камеры. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Look") FVector HipOffset = FVector(30, 13, -15);
     /** Высота прицельной линии над рукоятью и расстояние до глаз при прицеливании. */
@@ -149,6 +150,11 @@ public:
     int32 GetCurrent() const { return Current; }
     int32 GetAmmo() const { return Slots.IsValidIndex(Current) ? Slots[Current].Ammo : 0; }
     int32 GetReserve() const { return Slots.IsValidIndex(Current) ? Slots[Current].Reserve : 0; }
+    /**
+     * Куда попадёт пуля: направление и дальность задаёт луч взгляда Dir, а летит она из ствола, поэтому ближнее укрытие её ловит.
+     * false — ни во что. bFromMuzzle false — ствол уже за преградой или цель ближе его конца: путь мерился от груди.
+     */
+    bool TraceShot(const FVector& Dir, FHitResult& Hit, FVector& End, bool& bFromMuzzle) const;
     bool IsTriggerDown() const { return bTrigger; }
     bool WantsAim() const { return bAim; }
     bool IsAiming() const { return bAim && GetWeapon() && ReloadLeft <= 0 && EquipLeft <= 0; }

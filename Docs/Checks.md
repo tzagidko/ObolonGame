@@ -35,7 +35,7 @@
 
 | Команда | Что проверяет | Отчёт |
 |---|---|---|
-| `Tools\MeasureJump.ps1` | управление, бег, присед, высота и длина прыжка, оружие | Saved\MovementProbe.txt |
+| `Tools\MeasureJump.ps1` | управление, бег, присед, высота и длина прыжка, оружие, камера и тело от третьего лица | Saved\MovementProbe.txt |
 | `Tools\MeasureCity.bat` (`Tools\MeasureJump.ps1 -City`) | персонаж и машина в городе, самокат и лошадь: посадка, езда, высадка, прерывания, сохранение ([MountSystem.md](Architecture/MountSystem.md)), миникарта и карта на M, реестр мира: регион Оболонь и объекты в ячейках ([WorldRegistry.md](Architecture/WorldRegistry.md#проверка)). Три части идут одновременно, `-Only Horse` запускает одну | Saved\CityProbe.txt |
 | `Tools\CheckDistrict.ps1 -Bots 0` | район: миникарта и карта на M, пути ИИ по NavMesh, подходы к местам боя, помещения, крыши, укрытия стрельбой, ориентиры, проезд машины, граница | Saved\DistrictProbe.txt |
 | `Tools\CheckDistrict.ps1 -Minutes 20 -Bots 2` | то же и 20 минут игры двумя ботами: застревания, падения, обходы, попадания, ориентиры | Saved\DistrictPlay.txt |

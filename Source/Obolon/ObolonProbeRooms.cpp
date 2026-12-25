@@ -160,8 +160,8 @@ struct FObolonRooms : public FTickableGameObject
         if (E.IsNearlyZero()) return A->GetActorLocation() + FVector(0, 0, 100);
         // У распахнутых ворот посередине пусто: смотреть надо на ближнюю створку.
         const APlayerController* PC = A->IsA<AObolonDoor>() ? A->GetWorld()->GetFirstPlayerController() : nullptr;
-        if (!PC || !PC->PlayerCameraManager) return C;
-        const FVector Eye = PC->PlayerCameraManager->GetCameraLocation();
+        if (!PC || !PC->GetPawn()) return C;
+        const FVector Eye = PC->GetPawn()->GetPawnViewLocation(); // ближнюю к герою, а не к камере
         double Best = MAX_dbl;
         A->ForEachComponent<UStaticMeshComponent>(false, [&](const UStaticMeshComponent* M)
         {
@@ -536,7 +536,7 @@ struct FObolonRooms : public FTickableGameObject
             {
                 if (!A) { if (Clock > 8) { Bad(TEXT("объекта нет")); Next(); } return; }
                 // Прицел: середина, затем точки вокруг неё — как водит мышью игрок.
-                const FVector Eye = Who->Camera->GetComponentLocation();
+                const FVector Eye = Who->GetPawnViewLocation();
                 FVector C, E;
                 A->GetActorBounds(true, C, E, false);
                 // Попал — прицел замирает: дальше точка меняется, только пока цель не найдена.
@@ -545,7 +545,7 @@ struct FObolonRooms : public FTickableGameObject
                 const int32 Try = Sweep;
                 FVector To = Aim(A);
                 if (Try > 0) To += FVector(FMath::Sin(Try * 2.4f) * E.X, FMath::Cos(Try * 2.4f) * E.Y, FMath::Sin(Try * 1.1f) * E.Z) * FMath::Min(.85f, Try * .06f);
-                PC->SetControlRotation((To - Eye).Rotation());
+                Who->LookAt(To);
                 if (Do == TEXT("hidden")) { if (Who->FindUsable() == A || Who->Interaction->GetFocusedObject() == A) { Bad(TEXT("виден сквозь стену")); Next(); } else if (Clock > 1.2f) Next(); return; }
                 if (Who->FindUsable() != A)
                 {

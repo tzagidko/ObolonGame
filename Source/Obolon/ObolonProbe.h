@@ -46,6 +46,12 @@ private:
     void Check(const FString& Name, bool bOk, const FString& Value);
     void AddChecks();
     void AddWeaponChecks();
+    // Камера и тело от третьего лица (ObolonProbeView.cpp).
+    void AddViewChecks();
+    void AddOrbit(float Degrees);
+    void Mouse(float X);
+    /** Сколько человеческих фигур видно: всегда не больше одной. */
+    int32 CountBodies() const;
     void AddCityChecks();
     void AddRegistryChecks();
     // Транспорт (ObolonProbeMounts.cpp).

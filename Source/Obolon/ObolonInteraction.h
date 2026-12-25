@@ -252,7 +252,7 @@ private:
     struct FFound { AActor* Actor = nullptr; FObolonInteractionData Data; FVector Point = FVector::ZeroVector; float Score = 0; bool bDirect = false; };
     void Search(FFound& Best) const;
     bool Look(FVector& From, FVector& Dir) const;
-    bool Sees(const FVector& From, const AActor* Object, const FVector& Point) const;
+    bool Sees(const AActor* Object, const FVector& Point) const;
     double DistanceTo(const FVector& Point) const;
     bool PlayerIsFree() const;
     void CompleteInteraction();

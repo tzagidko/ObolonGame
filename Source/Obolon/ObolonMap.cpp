@@ -634,7 +634,7 @@ void FObolonMap::CityLabels(AHUD* HUD, const FObolonMapView& View, const FVector
     if (Car && Car != HUD->GetOwningPawn()) Label(HUD, TEXT("машина"), View(Car->GetXY()) + FVector2D(0, 20 * S), FLinearColor(0.6f, 0.8f, 1.f), 0.8f, S);
 }
 
-void FObolonMap::DrawMini(AHUD* HUD, UCanvas* Canvas, const FVector& Where, float Yaw, float S, float Reach) const
+void FObolonMap::DrawMini(AHUD* HUD, UCanvas* Canvas, const FVector& Where, float Yaw, float Facing, float S, float Reach) const
 {
     const float R = 125 * S;
     const FVector2D Mid(Canvas->SizeX - 48 * S - R, 40 * S + R);
@@ -668,8 +668,10 @@ void FObolonMap::DrawMini(AHUD* HUD, UCanvas* Canvas, const FVector& Where, floa
         Peak(Top, T, 10 * S, Dark);
         Peak(Top, T, 7 * S, FLinearColor(0.12f, 0.72f, 0.42f));
     }
-    Arrow(Top, Mid, FVector2D(0, -1), 11 * S, Dark);
-    Arrow(Top, Mid, FVector2D(0, -1), 8 * S, FLinearColor::White);
+    const float A = FMath::DegreesToRadians(Facing);
+    const FVector2D Ahead = (View(View.Centre + FVector2D(FMath::Cos(A), FMath::Sin(A))) - Mid).GetSafeNormal();
+    Arrow(Top, Mid, Ahead, 11 * S, Dark);
+    Arrow(Top, Mid, Ahead, 8 * S, FLinearColor::White);
     Ring(Top, Mid, R, R + 3 * S, FLinearColor(0.02f, 0.02f, 0.02f, 0.95f));
     // Север на ободе.
     const FVector2D NorthDir = (View(View.Centre + North) - Mid).GetSafeNormal();

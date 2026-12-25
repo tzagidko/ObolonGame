@@ -148,6 +148,51 @@ FObolonRiderPose ObolonRider::Tumble(const FVector& Middle, const FVector& Groun
     return P;
 }
 
+// ---------------------------------------------------------------- Оружие в руках
+
+// Рукоять почти вертикальна: кулак охватывает её, костяшки вперёд, большой палец вверх.
+FQuat ObolonRider::GripTurn() { return FRotator(-12, 0, 0).Quaternion(); }
+
+FTransform ObolonRider::Carry(FObolonRiderPose& P, const FCarry& C)
+{
+    const float Ready = C.Ready * (1 - C.Low), Up = float(FRotator::NormalizeAxis(C.Aim.Pitch));
+    // Стрелок стоит вполоборота, левое плечо впереди; корпус помогает поднять и опустить ствол.
+    const float Blade = 30 * Ready + 10 * (1 - C.Ready) * (1 - C.Low);
+    P.Body.Yaw += Blade;
+    P.Twist -= Blade * .7f;
+    P.Body.Pitch += Up * .34f * Ready - 3 * Ready;
+    P.Head = FQuat::Slerp(P.Head.Quaternion(), FRotator(Up * .9f - 5, C.Aim.Yaw, 9).Quaternion(), Ready).Rotator();
+
+    // Место рукояти: у плеча, на поясе, поперёк груди. Плечо берём от позы корпуса, поэтому от него оружие не отрывается.
+    const FQuat Chest = P.Body.Quaternion(), Way = FRotator(0, C.Yaw, 0).Quaternion();
+    const FVector Shoulder = P.Hips + Chest.RotateVector(FVector(-P.Curl * .35, 16, 45));
+    const FQuat Shot = C.Aim.Quaternion();
+    const FVector AtShoulder = Shoulder + Shot.RotateVector(FVector(C.Stock + 5 - C.Kick, -3, 3.5));
+    const FVector AtBelt = Shoulder + Way.RotateVector(FVector(24 - C.Kick, 1, -26));
+    const FVector AtChest = Shoulder + Way.RotateVector(FVector(24, -5, -22));
+    FVector Grip = FMath::Lerp(FMath::Lerp(AtBelt, AtChest, double(C.Low)), AtShoulder, double(Ready));
+    Grip += Way.RotateVector(FVector(-1, -1, -7) * C.Reload + FVector(-3, 3, -11 + 5 * P.Curl / 19) * C.Raise);
+    const FQuat Down = (Way * FRotator(-27, -24, 0).Quaternion()), Across = (Way * FRotator(33, -52, -12).Quaternion());
+    FQuat Turn = FQuat::Slerp(FQuat::Slerp(Down, Across, C.Low), Shot * FRotator(C.Kick * .9f, 0, 0).Quaternion(), Ready);
+    Turn = Turn * FRotator(16 * C.Reload - 38 * C.Raise, 0, -24 * C.Reload).Quaternion();
+
+    const FTransform Gun(Turn, Grip);
+    P.HandRight = Grip;
+    P.HandTurnRight = (Turn * GripTurn()).Rotator();
+    // Левая: снизу под цевьём, большой палец вдоль ствола. На перезарядке идёт к магазину и обратно.
+    // Далеко внизу или вверху цевьё не достать — ладонь съезжает по нему ближе к рукояти.
+    FVector Fore = FMath::Lerp(C.Fore, FVector(12, -2, -13), double(C.Reload));
+    const FVector Left = P.Hips + Chest.RotateVector(FVector(-P.Curl * .35, -17, 44));
+    for (int32 I = 0; I < 6; ++I) Fore.X = FMath::Max(8., Fore.X - 1.3 * FMath::Max(0., FVector::Dist(Gun.TransformPositionNoScale(Fore), Left) - 58));
+    P.HandLeft = FMath::Lerp(Gun.TransformPositionNoScale(Fore), Left + Way.RotateVector(FVector(16, 4, -36)), double(Smooth(.25f, .8f, C.Raise))); // новое оружие ещё за спиной
+    // До магазина у пояса рука дотягивается не из всякого наклона: ладонь останавливается, где может.
+    if (const FVector Out = P.HandLeft - Left; Out.SizeSquared() > 54 * 54) P.HandLeft = FMath::Lerp(P.HandLeft, Left + Out.GetSafeNormal() * 54, double(C.Reload));
+    P.HandTurnLeft = (Turn * Frame(FVector(.5, .78, .28), FVector(.84, -.5, -.1))).Rotator();
+    P.Grip = .82f;
+    P.Elbows = FMath::Lerp(.45f, .7f, Ready);
+    return Gun;
+}
+
 FObolonRiderPose ObolonRider::Mix(const FObolonRiderPose& A, const FObolonRiderPose& B, float Part)
 {
     if (Part <= 0) return A;
@@ -166,6 +211,7 @@ FObolonRiderPose ObolonRider::Mix(const FObolonRiderPose& A, const FObolonRiderP
         P.FootTurn(S) = Turn(A.FootTurn(S), B.FootTurn(S));
     }
     P.Curl = FMath::Lerp(A.Curl, B.Curl, Part);
+    P.Twist = FMath::Lerp(A.Twist, B.Twist, Part);
     P.Grip = FMath::Lerp(A.Grip, B.Grip, Part);
     P.Knees = FMath::Lerp(A.Knees, B.Knees, Part);
     P.Elbows = FMath::Lerp(A.Elbows, B.Elbows, Part);
@@ -288,10 +334,10 @@ static FVector Joint(const FVector& A, FVector& B, double U, double L, const FVe
 void FObolonRiderRig::Solve(const FObolonRiderPose& P, const FVector& Origin)
 {
     const FQuat Body = P.Body.Quaternion(), Back = RestBody.Inverse();
-    auto Bent = [&](float Share) { return Body * FRotator(P.Curl * Share, 0, 0).Quaternion() * Back; };
-    Turn[Pelvis] = Bent(.55f);
-    Turn[Spine1] = Bent(.25f);
-    Turn[Spine2] = Bent(-.12f);
+    auto Bent = [&](float Share, float Hip = 0) { return Body * FRotator(P.Curl * Share, P.Twist * Hip, 0).Quaternion() * Back; };
+    Turn[Pelvis] = Bent(.55f, 1);
+    Turn[Spine1] = Bent(.25f, .66f);
+    Turn[Spine2] = Bent(-.12f, .3f);
     Turn[Spine3] = Bent(-.5f);
     Turn[Head] = P.Head.Quaternion() * Back;
     Turn[Neck] = FQuat::Slerp(Turn[Spine3], Turn[Head], .5f);
@@ -318,6 +364,12 @@ void FObolonRiderRig::BlendFrom(const FObolonRiderRig& From, const FVector& Shif
         At[I] = FMath::Lerp(From.At[I] + Shift, At[I], double(Part));
     }
     PelvisAt = FMath::Lerp(From.PelvisAt + Shift, PelvisAt, double(Part));
+}
+
+FTransform FObolonRiderRig::GetPalm(int32 S) const
+{
+    const FQuat& Fist = Turn[Hand + S * Side];
+    return FTransform(Fist * RestHand[S], At[Hand + S * Side] + Fist.RotateVector(Along[S] * 8.2 + Palm[S] * 2.6));
 }
 
 void FObolonRiderRig::Arm(const FObolonRiderPose& P, int32 S, const FVector& Origin)
@@ -370,7 +422,7 @@ void FObolonRiderRig::Leg(const FObolonRiderPose& P, int32 S, const FVector& Ori
     FVector Ankle = P.Foot(S) - Origin + P.FootTurn(S).Quaternion().RotateVector(FVector(-9, 0, Rest[F].Z));
     Child(T, Pelvis);
     FVector Bend;
-    const FVector Pole = P.Body.Quaternion().RotateVector(FVector(1, Out * P.Knees, .15));
+    const FVector Pole = P.Body.Quaternion().RotateVector(FRotator(0, P.Twist, 0).RotateVector(FVector(1, Out * P.Knees, .15)));
     const FVector Knee = Joint(At[T], Ankle, (Rest[C] - Rest[T]).Size(), (Rest[F] - Rest[C]).Size(), Pole, Bend);
     const FVector Line = (Rest[F] - Rest[T]).GetSafeNormal(), Front = RestBody.GetForwardVector(), RestBend = (Front - Line * (Front | Line)).GetSafeNormal();
     Turn[T] = Align(Rest[C] - Rest[T], RestBend, Knee - At[T], Bend);

@@ -3,6 +3,8 @@
 #include "GameFramework/Character.h"
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/HUD.h"
+#include "ObolonRider.h"
+#include "ObolonWalk.h"
 #include "ObolonCharacter.generated.h"
 
 class UCameraComponent;
@@ -12,13 +14,24 @@ class UObolonInteractionComponent;
 class UObolonInteractionWidget;
 class UObolonArsenal;
 class UObolonMountComponent;
+class UObolonRiderFigure;
+class UObolonWalkArm;
 class UObolonStats;
 class UPointLightComponent;
 class USpotLightComponent;
 struct FInputActionValue;
 struct FObolonMap;
 
-/** Персонаж от первого лица. Все цифры ниже меняются в Blueprint-наследнике или прямо здесь. */
+/**
+ * Игрок. Вид от третьего лица: тело — та же модель, что в седле (SK_Rider), камера — UObolonWalkArm.
+ *
+ * Углы разделены. Курс тела — ControlRotation.Yaw, его, как обычно, применяет ACharacter. Камера смотрит туда же плюс Look.Offset:
+ * стоя мышь меняет только его, в движении он плавно уходит к нулю, с прицелом и огнём переходит в курс тела.
+ * Взгляд целиком — GetViewRotation(), GetControlRotation() — только тело.
+ *
+ * Столкновения и движение — капсула и CharacterMovement. Тело ничего не блокирует и ставится в конце кадра.
+ * Все цифры ниже меняются в Blueprint-наследнике или прямо здесь; камера настраивается в CameraArm.
+ */
 UCLASS()
 class OBOLON_API AObolonCharacter : public ACharacter
 {
@@ -27,6 +40,8 @@ public:
     AObolonCharacter();
 
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Obolon") TObjectPtr<UCameraComponent> Camera;
+    /** Дистанция, высота, плечо, скорость возврата за спину, столкновения камеры. */
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Obolon") TObjectPtr<UObolonWalkArm> CameraArm;
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Obolon") TObjectPtr<UObolonStats> Stats;
 
     /** Кнопка «взаимодействие»: что под прицелом, удержание, отмена. Настройки — UObolonInteractionSettings. */
@@ -47,18 +62,21 @@ public:
     /** Меньше этого запаса бег не начать. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon|Move") float SprintMinStamina = 20;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon|Move") float LookSensitivity = 1;
+    /** Отклонение стика меньше этого — не движение: камера за спину не возвращается. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon|Move", meta=(ClampMin=0, ClampMax=0.9)) float MoveDeadZone = .2f;
+    /** Доворот тела к взгляду с прицелом и огнём: резкость, 1/с, и предел, градусов в секунду. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon|Move") float AimTurnRate = 14;
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon|Move") float AimTurnSpeed = 900;
+    /** Выстрел ждёт, пока тело не довернётся к цели ближе этого угла: сквозь себя герой не стреляет. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon|Move", meta=(ClampMin=1, ClampMax=80)) float FireAngle = 35;
 
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon|Camera") float BaseFOV = 90;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon|Camera") float SprintFOV = 98;
-    /** Размах покачивания, см. 0 выключает. */
-    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon|Camera") float BobHeight = 1.8f;
-    /** Длина двух шагов, см. */
-    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon|Camera") float BobStride = 320;
     /** Сила толчка камеры на единицу скорости падения. 0 выключает. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon|Camera") float LandKick = 0.3f;
 
     UFUNCTION(BlueprintPure, Category="Obolon") bool IsSprinting() const { return bSprinting; }
-    /** Смещение камеры от покачивания и приземления, см. */
+    /** Смещение камеры от приземления, см. */
     FVector GetCameraShift() const { return CameraShift; }
 
     /** Консоль в игре: ObolonHurt 25 */
@@ -70,9 +88,50 @@ public:
     virtual void OnStartCrouch(float Adjust, float ScaledAdjust) override;
     virtual void OnEndCrouch(float Adjust, float ScaledAdjust) override;
     virtual void FellOutOfWorld(const UDamageType& Type) override;
+    virtual void PossessedBy(AController* NewController) override;
     virtual void UnPossessed() override;
-    /** Пули летят ровно из камеры, со всеми её сдвигами. */
+    /** Глаза героя, а не камера: отсюда меряются расстояние и преграды. */
     virtual FVector GetPawnViewLocation() const override;
+    /** Куда смотрит камера. */
+    virtual FRotator GetViewRotation() const override;
+
+    // ---- Взгляд
+    /**
+     * Луч центра экрана: им выбирают цель кнопка, подсказка и оружие. From лежит на этом луче у головы или плеча, поэтому то,
+     * что стоит между камерой и героем, целью не станет. Считается по углам сейчас, без задержки на кадр.
+     */
+    void GetLookRay(FVector& From, FVector& Dir) const;
+    /** Куда попадает луч взгляда: ближайшая преграда или точка вдали. */
+    FVector GetAimPoint() const;
+    /** Поворачивает тело и камеру так, чтобы центр экрана пришёлся на точку. */
+    void LookAt(const FVector& Point);
+    /** Камера за спину, ноги под тело, без переходов: возрождение, телепорт, сход с транспорта, выход из машины. */
+    void ResetView();
+    /** Стоит или присел, без прицела и огня: мышь обходит героя и тело не поворачивает. */
+    bool IsFreeLook() const;
+    /** Камера минус тело, градусы. */
+    float GetLookOffset() const { return Look.Offset; }
+
+    // ---- Тело
+    UObolonRiderFigure* GetFigure() const { return Figure; }
+    const FObolonWalk& GetWalk() const { return Walk; }
+    /** Пешая фигура. From — фигура, которую игрок видел до этого: переход идёт от её позы. */
+    void ShowBody(const UObolonRiderFigure* From = nullptr);
+    void HideBody();
+
+    // ---- Точки подключения оружия. Стрельбу считает UObolonArsenal, эти функции дают ему место в мире.
+    /** Середина груди: отсюда проверяется, не за стеной ли уже ствол. */
+    FVector GetChest() const;
+    /** Рукоять в правой кисти: место и поворот оружия, X — вдоль ствола. */
+    FTransform GetGrip() const;
+    /** Конец ствола. Здесь вспышка и начало трассера. */
+    FVector GetMuzzle() const;
+    /** Всё, что верхняя часть тела знает об оружии: куда ствол, поднят ли, перезарядка, откат. Другая система оружия заполняет то же. */
+    ObolonRider::FCarry GetCarry() const;
+    /** Ствол к плечу в этом же кадре: выстрел с опущенного оружия должен выйти из ствола. */
+    void RaiseGun();
+    /** Огонь нажат, даже если тело ещё доворачивается. */
+    bool WantsFire() const;
     bool IsFlashing() const { return FlashLeft > 0; }
     /** То, на что подействует кнопка взаимодействия прямо сейчас, или nullptr. */
     AActor* FindUsable() const;
@@ -85,7 +144,6 @@ public:
     bool HasTorchOn() const;
     /** Пешая раскладка клавиш. Выключение отпускает всё, что было зажато. */
     void SetFootControls(bool bOn);
-    void ShowGun(bool bOn);
 
 protected:
     virtual void BeginPlay() override;
@@ -113,14 +171,23 @@ private:
     void PlayStep(float Volume);
     void ShowWeapon();
     void ShowShot();
+    void ShowGun(bool bOn);
+    /** Поза пешей фигуры на этот кадр. false — героя не видно. */
+    bool PoseBody(FObolonRiderPose& P);
+    /** Кисть уже на месте: оружие ложится в неё. */
+    void HoldGun();
+    bool GunUp() const;
+    FVector GetFeet() const;
     UFUNCTION() void Die();
     void Respawn();
 
+    void UpdateLook(float Dt);
     void UpdateSprint(float Dt);
     void UpdateGun(float Dt);
     void UpdateCamera(float Dt);
 
     UPROPERTY(Transient) TObjectPtr<UInputMappingContext> Keys;
+    UPROPERTY(Transient) TObjectPtr<UObolonRiderFigure> Figure;
     UPROPERTY() TObjectPtr<USceneComponent> Gun;
     UPROPERTY() TObjectPtr<USceneComponent> Muzzle;
     UPROPERTY() TObjectPtr<USceneComponent> Flash;
@@ -132,10 +199,16 @@ private:
     FVector2D MoveInput = FVector2D::ZeroVector;
     FVector CameraShift = FVector::ZeroVector;
     bool bWantsSprint = false, bSprinting = false, bDying = false;
-    float FlashLeft = 0, GunKick = 0, GunLow = 0, LookFOV = 90;
-    FVector2D GunSway = FVector2D::ZeroVector;
-    FRotator LastView = FRotator::ZeroRotator;
-    float EyeZ = 0, BobPhase = 0, BobAlpha = 0, LandZ = 0, LandSpeed = 0;
+    /** Огонь нажат, пока герой стоял боком: выстрелит, когда довернётся. bFireHeld — кнопку ещё держат. */
+    bool bFirePending = false, bFireHeld = false;
+    bool bGunShown = true, bSamePose = false;
+    FObolonLook Look;
+    FObolonWalk Walk;
+    FObolonRiderPose WalkPose;
+    FVector WalkFeet = FVector::ZeroVector;
+    double WalkedAt = 0;
+    float FlashLeft = 0, GunKick = 0, GunLow = 0, GunReady = 0, LookFOV = 90;
+    float EyeZ = 72, LandZ = 0, LandSpeed = 0;
 };
 
 /** Полоски здоровья и выносливости, патроны, прицел, отметка попадания. В городе ещё строка маршрута. В городе и в районе миникарта и карта на M. */

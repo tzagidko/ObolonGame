@@ -1,5 +1,6 @@
 ﻿#include "ObolonWeapon.h"
 #include "ObolonExplore.h"
+#include "ObolonCharacter.h"
 #include "ObolonFx.h"
 #include "ObolonInteract.h"
 #include "ObolonMountable.h"
@@ -16,7 +17,7 @@
 #include "Sound/SoundBase.h"
 #include "TimerManager.h"
 
-void FObolonPart::Build(USceneComponent* Parent, const TArray<FObolonPart>& Parts, bool bFirstPerson)
+void FObolonPart::Build(USceneComponent* Parent, const TArray<FObolonPart>& Parts)
 {
     TArray<USceneComponent*> Old;
     Parent->GetChildrenComponents(false, Old);
@@ -32,8 +33,6 @@ void FObolonPart::Build(USceneComponent* Parent, const TArray<FObolonPart>& Part
         C->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Engine/BasicShapes/%s.%s"), Name, Name)));
         C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         C->SetCanEverAffectNavigation(false);
-        C->SetCastShadow(!bFirstPerson);
-        if (bFirstPerson) C->SetFirstPersonPrimitiveType(EFirstPersonPrimitiveType::FirstPerson);
         C->SetRelativeTransform(FTransform(P.Rotation, P.Center, P.Size / 100));
         if (Tint)
         {
@@ -105,14 +104,49 @@ namespace
     }
 }
 
+// Взгляд игрока: у персонажа — луч центра экрана, у любого другого Pawn — глаза и ControlRotation.
+static void LookOf(const APawn* Pawn, FVector& From, FVector& Dir)
+{
+    if (const AObolonCharacter* Who = Cast<AObolonCharacter>(Pawn)) { Who->GetLookRay(From, Dir); return; }
+    From = Pawn->GetPawnViewLocation();
+    Dir = Pawn->GetControlRotation().Vector();
+}
+
+bool UObolonArsenal::TraceShot(const FVector& Dir, FHitResult& Hit, FVector& End, bool& bFromMuzzle) const
+{
+    const APawn* Pawn = GetOwner<APawn>();
+    const float Range = GetWeapon()->Range;
+    const FCollisionQueryParams Q(TEXT("ObolonShot"), true, Pawn);
+    auto Trace = [&](const FVector& A, const FVector& B) { return GetWorld()->LineTraceSingleByChannel(Hit, A, B, ECC_Visibility, Q); };
+    FVector Eye, Centre;
+    LookOf(Pawn, Eye, Centre);
+    // 1. Точка цели: куда смотрит игрок.
+    const FVector Goal = Trace(Eye, Eye + Dir * Range) ? Hit.ImpactPoint : Eye + Dir * Range;
+    // 2. Не за преградой ли уже конец ствола.
+    const AObolonCharacter* Who = Cast<AObolonCharacter>(Pawn);
+    const FVector Chest = Who ? Who->GetChest() : Eye, Muzzle = MuzzlePoint ? MuzzlePoint->GetComponentLocation() : Chest;
+    bFromMuzzle = false;
+    if (Trace(Chest, Muzzle)) { End = Hit.ImpactPoint; return true; }
+    // 3. Настоящий путь — от ствола к цели и дальше. Цель вплотную, ближе конца ствола, — от груди.
+    bFromMuzzle = ((Goal - Muzzle) | Dir) > 5;
+    const FVector Start = bFromMuzzle ? Muzzle : Chest;
+    End = Start + (Goal - Start).GetSafeNormal(UE_SMALL_NUMBER, Dir) * Range;
+    if (!Trace(Start, End)) return false;
+    End = Hit.ImpactPoint;
+    return true;
+}
+
 bool UObolonArsenal::IsFireBarred() const
 {
-    const UObolonWeapon* W = GetWeapon();
     const APawn* Pawn = GetOwner<APawn>();
-    if (!W || !Pawn) return false;
+    if (!GetWeapon() || !Pawn) return false;
+    FVector From, Dir, End;
+    LookOf(Pawn, From, Dir);
     FHitResult Hit;
-    const FVector From = Pawn->GetPawnViewLocation();
-    return GetWorld()->LineTraceSingleByChannel(Hit, From, From + Pawn->GetControlRotation().Vector() * W->Range, ECC_Visibility, FCollisionQueryParams(TEXT("ObolonFireBar"), true, Pawn)) && IsHorse(Hit.GetActor());
+    // Лошадь под прицелом или на пути пули.
+    if (GetWorld()->LineTraceSingleByChannel(Hit, From, From + Dir * GetWeapon()->Range, ECC_Visibility, FCollisionQueryParams(TEXT("ObolonFireBar"), true, Pawn)) && IsHorse(Hit.GetActor())) return true;
+    bool bFromMuzzle;
+    return TraceShot(Dir, Hit, End, bFromMuzzle) && IsHorse(Hit.GetActor());
 }
 
 void UObolonArsenal::Fire()
@@ -137,19 +171,22 @@ void UObolonArsenal::Shoot()
     NextShot = Now + W->GetInterval();
     LastShot = Now;
 
-    const FVector From = Pawn->GetPawnViewLocation();
-    const FRotator Aim = Pawn->GetControlRotation();
-    const FVector Muzzle = MuzzlePoint ? MuzzlePoint->GetComponentLocation() : From + Aim.RotateVector(FVector(45, 14, -16));
+    if (AObolonCharacter* Who = Cast<AObolonCharacter>(Pawn)) Who->RaiseGun();
+    FVector From, Aim;
+    LookOf(Pawn, From, Aim);
+    const FVector Muzzle = MuzzlePoint ? MuzzlePoint->GetComponentLocation() : From + Aim.Rotation().RotateVector(FVector(45, 14, -16));
     const float Cone = FMath::DegreesToRadians(GetSpread());
     AObolonFx* Fx = AObolonFx::Get(this);
     bool bHit = false, bHead = false, bKill = false, bImpact = false;
     for (int32 I = 0; I < W->Pellets; ++I)
     {
-        const FVector Dir = FMath::VRandCone(Aim.Vector(), Cone);
+        // Разброс — один раз, вокруг взгляда. Дальше пуля летит точно.
+        const FVector Look = FMath::VRandCone(Aim, Cone);
         FHitResult Hit;
-        FCollisionQueryParams Q(TEXT("ObolonShot"), true, Pawn);
-        const bool bBlocked = GetWorld()->LineTraceSingleByChannel(Hit, From, From + Dir * W->Range, ECC_Visibility, Q);
-        Fx->Tracer(Muzzle, bBlocked ? Hit.ImpactPoint : From + Dir * W->Range, W->TracerColor);
+        FVector End;
+        bool bFromMuzzle = false;
+        const bool bBlocked = TraceShot(Look, Hit, End, bFromMuzzle);
+        if (bFromMuzzle) Fx->Tracer(Muzzle, End, W->TracerColor);
         if (!bBlocked || !Hit.GetActor() || IsHorse(Hit.GetActor())) continue; // дробь по краю разброса лошадь не трогает
 
         const UObolonStats* Target = Hit.GetActor()->FindComponentByClass<UObolonStats>();
@@ -158,7 +195,7 @@ void UObolonArsenal::Shoot()
         const bool bThisHead = Hit.GetComponent()->ComponentHasTag(TEXT("Head")) || Hit.BoneName == TEXT("head");
         Fx->Impact(Hit, Target != nullptr, !bImpact);
         bImpact = true;
-        UGameplayStatics::ApplyPointDamage(Hit.GetActor(), W->Damage * (bThisHead ? W->HeadMultiplier : 1.f), Dir, Hit, Pawn->GetController(), Pawn, nullptr);
+        UGameplayStatics::ApplyPointDamage(Hit.GetActor(), W->Damage * (bThisHead ? W->HeadMultiplier : 1.f), (Hit.TraceEnd - Hit.TraceStart).GetSafeNormal(), Hit, Pawn->GetController(), Pawn, nullptr);
         if (!bAlive) continue;
         bHit = true;
         bHead |= bThisHead;
@@ -362,14 +399,14 @@ void AObolonPickup::OnConstruction(const FTransform& Transform)
 {
     Super::OnConstruction(Transform);
     if (!ItemId.IsNone()) { SetActorTickEnabled(false); return; }
-    FObolonPart::Build(Model, Weapon ? Weapon->Parts : TArray<FObolonPart>(), false);
+    FObolonPart::Build(Model, Weapon ? Weapon->Parts : TArray<FObolonPart>());
 }
 
 void AObolonPickup::BeginPlay()
 {
     Super::BeginPlay();
     if (!ItemId.IsNone()) { SetActorTickEnabled(false); return; }
-    FObolonPart::Build(Model, Weapon ? Weapon->Parts : TArray<FObolonPart>(), false);
+    FObolonPart::Build(Model, Weapon ? Weapon->Parts : TArray<FObolonPart>());
 }
 
 void AObolonPickup::Tick(float Dt)

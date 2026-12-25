@@ -8,7 +8,7 @@
 |---|---|
 | `ObolonMountable.h` | `IObolonMountable`: что обязан уметь любой транспорт. Состояния, вид, аллюр, настройки седла, управление, поза всадника |
 | `ObolonMountComponent.*` | На персонаже: ближайший транспорт, посадка, высадка, клавиши, камера, коллизия, падение, прерывания |
-| `ObolonMount.*` | `UObolonMountSeat` — общее у всех видов: занятость, подсказка, пол, запретные места, сохранение. `UObolonMountArm` — камера. `UObolonRiderFigure` — временная фигура всадника |
+| `ObolonMount.*` | `UObolonMountSeat` — общее у всех видов: занятость, подсказка, пол, запретные места, сохранение. `UObolonMountArm` — камера. `UObolonRiderFigure` — тело игрока, общее с пешим режимом |
 | `ObolonScooter.*` | `UObolonScooterMovementComponent` и `AObolonScooterPawn` |
 | `ObolonHorse.*` | `AObolonHorseCharacter` |
 | `ObolonMountAnim.*` | `UObolonHorseMotion` — анимация лошади без Animation Blueprint. Родители Animation Blueprint лошади и всадника |
@@ -83,7 +83,7 @@ OnFoot → Mounting → Mounted → Dismounting → OnFoot
 
 **Модель лошади.** `/Game/Obolon/Mounts/Horse`: `SK_Horse`, материалы `M_Horse` и `M_HorseTack`, клипы `A_Horse_*`. Как она устроена и как её менять — [ниже](#модель-и-анимации-лошади). Своя модель с другим скелетом: назначьте её компоненту `Mesh` вместе с Anim Class, унаследованным от `ObolonHorseAnimInstance`. Седло, поводья и стремена ищутся по сокетам или костям `Saddle`, `ReinL`, `ReinR`, `StirrupL`, `StirrupR`.
 
-**Модель самого персонажа.** Пешком персонаж пока без тела. Если дать ему Skeletal Mesh, он перестанет прятаться в поездке, а модель всадника не понадобится. Animation Blueprint наследуйте от `ObolonRiderAnimInstance`: цели IK для рук, ног и бёдер лежат в `Pose` в мировых координатах. Монтажи посадки, высадки и падения — `Seat → Saddle`.
+**Модель самого персонажа.** Пешком и верхом это один человек, `Seat → RiderMesh`. Пешая фигура живёт на персонаже, фигура седла — на транспорте, видна всегда одна: [ThirdPerson.md](ThirdPerson.md). Skeletal Mesh на `GetMesh()` персонажа ставить не нужно.
 
 ## Износ самоката
 

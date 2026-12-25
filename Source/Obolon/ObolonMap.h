@@ -25,8 +25,8 @@ struct FObolonMap
     static TSharedPtr<FObolonMap> Load(const UWorld* World);
     ~FObolonMap();
 
-    /** Круг в правом верхнем углу: игрок в центре, взгляд всегда вверх. Where — сантиметры, Reach — метры от центра до края. */
-    void DrawMini(AHUD* HUD, UCanvas* Canvas, const FVector& Where, float Yaw, float S, float Reach) const;
+    /** Круг в правом верхнем углу: игрок в центре, взгляд (Yaw) всегда вверх, стрелка — курс тела (Facing). Where — сантиметры, Reach — метры от центра до края. */
+    void DrawMini(AHUD* HUD, UCanvas* Canvas, const FVector& Where, float Yaw, float Facing, float S, float Reach) const;
     /** Вся карта, север вверху. */
     void DrawBig(AHUD* HUD, UCanvas* Canvas, const FVector& Where, float Yaw, float S) const;
 

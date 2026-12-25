@@ -1,5 +1,6 @@
 ﻿#include "ObolonStand.h"
 #include "Obolon.h"
+#include "ObolonCharacter.h"
 #include "ObolonHorse.h"
 #include "ObolonInteractPrivate.h"
 #include "ObolonInterior.h"
@@ -196,9 +197,10 @@ int32 AObolonMountStand::Aimed(const AActor* User) const
     FVector Eye = User ? User->GetActorLocation() : GetActorLocation();
     FRotator Turn = FRotator::ZeroRotator;
     if (const APawn* P = Cast<APawn>(User)) { Eye = P->GetPawnViewLocation(); Turn = P->GetViewRotation(); }
+    if (const AObolonCharacter* Who = Cast<AObolonCharacter>(User)) { FVector Dir; Who->GetLookRay(Eye, Dir); } // под прицелом, как и сама подсказка
     for (int32 I = 0; I < Slots.Num(); ++I)
     {
-        const double D = FMath::PointDistToSegment(GetTie(I), Eye, Eye + Turn.Vector() * 500);
+        const double D = FMath::PointDistToSegment(GetTie(I), Eye, Eye + Turn.Vector() * 650);
         if (D < Least) { Least = D; Best = I; }
     }
     return Best;

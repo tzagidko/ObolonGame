@@ -214,7 +214,7 @@ void AObolonProbe::AddParkingChecks()
         Reg(this)->RegisterCellObject(Record(Id, AObolonScooterPawn::StaticClass(), UObolonMountSubsystem::Category, FTransform(FRotator(0, -89, 0), Track(X, Y, .3)), {}));
     };
     auto Scooter = [this](FName Id) { return Cast<AObolonScooterPawn>(Reg(this)->GetCellObjectActor(Id)); };
-    auto Look = [this](const FVector& At) { PC->SetControlRotation((At - Me()->GetPawnViewLocation()).Rotation()); };
+    auto Look = [this](const FVector& At) { Me()->LookAt(At); };
 
     // Станция стоит сразу за границей ячейки, а самокаты в ней — уже в соседней.
     Then([this, Free]
@@ -292,7 +292,7 @@ void AObolonProbe::AddParkingChecks()
         AObolonMountStand* S = Stand(this, Dock);
         Check(TEXT("В занятое и сломанное место не ставится, в свободное ставится"), Tries && bAir && S && S->GetOccupiedSlots().Num() == 2, FString::Printf(TEXT("занято %d"), S ? S->GetOccupiedSlots().Num() : -1));
         bool bGood = true;
-        if (S) PC->SetControlRotation((S->GetTie(Count) - Me()->GetPawnViewLocation()).Rotation());
+        if (S) Me()->LookAt(S->GetTie(Count));
         const FString Text = Said(S, Me(), bGood);
         const UObolonMountSeat* Third = Seat(this, Three);
         Check(TEXT("Парковка полна"), !bGood && Text == TEXT("Место занято"), Text + (Third ? FString::Printf(TEXT(", третий в %.0f см, привязан %d, ведут %d"), Off(S, Third, Count).X, Third->IsTied(), Third->IsLed()) : FString(TEXT(", третьего нет"))));

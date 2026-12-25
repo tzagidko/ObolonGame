@@ -56,6 +56,10 @@ public:
     bool Restore(AActor* Target);
     /** Сбрасывает седока с этой скоростью, см/с. bWatch — камера остаётся у транспорта и показывает падение со стороны. */
     UFUNCTION(BlueprintCallable, Category="Obolon") void ThrowOff(FVector Velocity, bool bWatch = false);
+    /** Кадр снимает камера персонажа, а не транспорта. */
+    bool UsesFootCamera() const { return !bLooking && !bWatching; }
+    /** Падение без камеры со стороны: 1 — только упал на землю, 0 — встал. */
+    float GetRecover() const;
     /** Падение видно со стороны: оружие и прицел не рисуются. */
     bool IsWatchingFall() const { return bWatching; }
     /** Сразу прекращает поездку в любом состоянии: смерть, телепорт, загрузка игры. */
@@ -85,7 +89,8 @@ private:
     bool Begin(AActor* Target, float Blend);
     void Attach(float Blend);
     void Play(class UAnimMontage* Montage) const;
-    void Hide(bool bOn);
+    /** Передаёт показ тела: true — его рисует седло (или никто), false — сам персонаж, позой от фигуры Was. */
+    void Hide(bool bOn, const UObolonRiderFigure* Was = nullptr);
     FTransform RideGround() const;
     void Look(AActor* At, float Blend);
     void Sit();
@@ -133,7 +138,8 @@ private:
     FTransform RideAt; // последнее место транспорта на земле: нужно, когда он исчез
     FTransform From;   // начало движения к седлу (от седла) или к земле (в мире)
     FVector Exit = FVector::ZeroVector;
-    float Clock = 0, Down = 0, ScanLeft = 0, LastYaw = 0, SinceLook = 0;
+    float Clock = 0, Down = 0, ScanLeft = 0, LastYaw = 0, SinceLook = 0, ExitYaw = 0;
+    FRotator ExitFrom = FRotator::ZeroRotator; // взгляд в начале высадки
     bool bHadCollision = true, bHadYaw = true, bWasHidden = false, bLooking = false, bWatching = false;
     /** Транспорт, чья камера показывает падение, и куда летит всадник. */
     TWeakObjectPtr<AActor> Watched;
@@ -142,4 +148,6 @@ private:
     FVector ThrownAt = FVector::ZeroVector;
     /** Падением управляет физика тела; потом встаёт с груди или со спины. */
     bool bLimp = false, bProne = true;
+    /** Тело улеглось и встаёт. До этого — ещё летит. */
+    bool bRisen = false;
 };

@@ -82,6 +82,18 @@ void UObolonRiderFigure::Build(USkeletalMesh* Model)
     }
 }
 
+void UObolonRiderFigure::Build(const TSoftObjectPtr<USkeletalMesh>& Model)
+{
+    USkeletalMesh* Loaded = FPackageName::DoesPackageExist(Model.GetLongPackageName()) ? Model.LoadSynchronous() : nullptr;
+    static bool bTold = false;
+    if (!Loaded && !bTold)
+    {
+        bTold = true;
+        UE_LOG(LogObolonMount, Error, TEXT("Модели игрока %s нет, вместо неё фигура из примитивов. Откройте проект в редакторе: Tools/Mounts/UE_Rider.py импортирует её сам."), *Model.ToString());
+    }
+    Build(Loaded);
+}
+
 bool UObolonRiderFigure::Bind(USkeletalMesh* Model)
 {
     const FReferenceSkeleton& Bones = Model->GetRefSkeleton();
@@ -121,12 +133,41 @@ bool UObolonRiderFigure::Bind(USkeletalMesh* Model)
     return true;
 }
 
-void UObolonRiderFigure::Show(const UObolonMountComponent* From)
+void UObolonRiderFigure::Show(const UObject* Who, FSource InSource, const UObolonRiderFigure* From, float Seconds)
 {
-    if (From != Driver.Get() || !From) { Rag.Stop(); Blend = 1; }
-    Driver = From;
-    SetComponentTickEnabled(From != nullptr);
-    if (!From) Reveal(false); // покажется в конце кадра, уже в нужной позе
+    if (!Who || !InSource) { Hide(); return; }
+    if (Who != Driver.Get()) { Rag.Stop(); Blend = 1; }
+    if (From && From != this && From->Body && Body)
+    {
+        Before = From->Rig;
+        BeforeAt = From->Body->GetComponentLocation();
+        Blend = 0;
+        BlendTime = Seconds;
+        const AActor* Man = Cast<AActor>(Who);
+        Anchor = Man;
+        AnchorAt = Man ? Man->GetActorLocation() : FVector::ZeroVector;
+    }
+    Driver = Who;
+    Source = MoveTemp(InSource);
+    SetComponentTickEnabled(true);
+    if (!Rag.IsActive()) Update(0); // уже в этом кадре: прежняя фигура исчезает одновременно
+}
+
+void UObolonRiderFigure::Hide()
+{
+    Rag.Stop();
+    Blend = 1;
+    Driver = nullptr;
+    Source = nullptr;
+    SetComponentTickEnabled(false);
+    Reveal(false);
+}
+
+FTransform UObolonRiderFigure::GetPalm(int32 S) const
+{
+    if (!Body) return FTransform(Last.HandTurn(S), Last.Hand(S));
+    const FTransform Palm = Rig.GetPalm(S);
+    return FTransform(Palm.GetRotation(), Palm.GetLocation() + Body->GetComponentLocation());
 }
 
 void UObolonRiderFigure::Reveal(bool bOn)
@@ -145,10 +186,15 @@ FVector UObolonRiderFigure::GetHead() const
 void UObolonRiderFigure::TickComponent(float Dt, ELevelTick Type, FActorComponentTickFunction* Fn)
 {
     Super::TickComponent(Dt, Type, Fn);
+    Update(Dt);
+}
+
+void UObolonRiderFigure::Update(float Dt)
+{
     FObolonRiderPose P;
-    if (!Driver.IsValid()) { Reveal(false); return; }
+    if (!Driver.IsValid() || !Source) { Reveal(false); return; }
     if (Rag.IsActive()) Tumble(Dt);
-    else if (!Driver->GetFigurePose(P)) { Reveal(false); return; }
+    else if (!Source(P)) { Reveal(false); return; }
     else
     {
         Blend = FMath::Min(1.f, Blend + Dt / FMath::Max(.01f, BlendTime));
@@ -159,7 +205,14 @@ void UObolonRiderFigure::TickComponent(float Dt, ELevelTick Type, FActorComponen
     }
     // Камера вплотную к голове: в начале посадки, в конце высадки и у стены.
     const APlayerController* PC = GetWorld()->GetFirstPlayerController();
-    Reveal(!PC || !PC->PlayerCameraManager || FVector::DistSquared(PC->PlayerCameraManager->GetCameraLocation(), GetHead()) > FMath::Square(60.));
+    double Off = MAX_dbl;
+    if (PC && PC->PlayerCameraManager)
+    {
+        const FVector Eye = PC->PlayerCameraManager->GetCameraLocation(), Skull = GetHead();
+        Off = bHideByBody ? FMath::PointDistToSegment(Eye, Skull + FVector(0, 0, 10), Last.Hips) : FVector::Dist(Eye, Skull);
+    }
+    Reveal(Off > (bShown || !bHideByBody ? HideNear : HideNear + 8)); // запас, чтобы у стены не мигала
+    if (OnPosed) OnPosed(*this);
 }
 
 bool UObolonRiderFigure::StartFall(const FVector& Velocity, const FVector& Spin, const FVector& Safe, const AActor* Rider)
@@ -168,6 +221,7 @@ bool UObolonRiderFigure::StartFall(const FVector& Velocity, const FVector& Spin,
     Whose = Rider;
     Before = Rig;
     BeforeAt = Body->GetComponentLocation();
+    Anchor = nullptr;
     Blend = 0;
     BlendTime = .12f;
     Ache = 0;
@@ -211,6 +265,7 @@ void UObolonRiderFigure::EndFall(float Seconds)
     Rag.Stop();
     Before = Rig;
     BeforeAt = Body->GetComponentLocation();
+    Anchor = nullptr;
     Blend = 0;
     BlendTime = Seconds;
 }
@@ -261,7 +316,7 @@ void UObolonRiderFigure::Pose(const FObolonRiderPose& P)
         const FVector Origin = P.Hips - Rig.Rest[FObolonRiderRig::Pelvis];
         Body->SetWorldLocationAndRotation(Origin, FQuat::Identity);
         Rig.Solve(P, Origin);
-        if (Blend < 1) Rig.BlendFrom(Before, BeforeAt - Origin, FMath::SmoothStep(0.f, 1.f, Blend));
+        if (Blend < 1) Rig.BlendFrom(Before, BeforeAt - Origin + (Anchor.IsValid() ? Anchor->GetActorLocation() - AnchorAt : FVector::ZeroVector), FMath::SmoothStep(0.f, 1.f, Blend));
         Skin(Origin);
         // Меряем по костям движка, а не по расчёту.
         Miss = 0;
@@ -430,7 +485,7 @@ void UObolonMountSeat::DescribeExit(FObolonInteractionData& D) const
     ObolonUse::Fill(D, TEXT("Mount.Exit"), EObolonInteractionType::Dismount, ExitText);
 }
 
-void UObolonMountSeat::ShowFigure(const UObolonMountComponent* From)
+void UObolonMountSeat::ShowFigure(const UObolonMountComponent* From, const UObolonRiderFigure* Was)
 {
     if (From && !Figure)
     {
@@ -438,10 +493,12 @@ void UObolonMountSeat::ShowFigure(const UObolonMountComponent* From)
         Figure->SetupAttachment(GetOwner()->GetRootComponent());
         Figure->RegisterComponent();
         // Модель импортирует редактор при первом запуске (Tools/Mounts/UE_Rider.py): до этого её может не быть.
-        Figure->Build(FPackageName::DoesPackageExist(RiderMesh.GetLongPackageName()) ? RiderMesh.LoadSynchronous() : nullptr);
-        Figure->Show(nullptr);
+        Figure->Build(RiderMesh);
+        Figure->Hide();
     }
-    if (Figure) Figure->Show(From);
+    if (!Figure) return;
+    if (From) Figure->Show(From, [From](FObolonRiderPose& P) { return From->GetFigurePose(P); }, Was);
+    else Figure->Hide();
 }
 
 // ---------------------------------------------------------------- Земля

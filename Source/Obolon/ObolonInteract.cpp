@@ -581,6 +581,7 @@ void AObolonInteriorEntrance::Check()
     User->GetCharacterMovement()->StopMovementImmediately();
     User->SetActorLocation(At, false, nullptr, ETeleportType::TeleportPhysics);
     if (PC) PC->SetControlRotation(To.Rotator());
+    User->ResetView();
     ObolonState::Play(User, TEXT("Ladder"), .7f);
     Finish(FText());
 }

@@ -3,7 +3,7 @@
 #include "ObolonMountable.h"
 
 /**
- * Поза всадника без готовых клипов. Первая часть решает, что он делает на лошади, на самокате, при посадке и падении,
+ * Поза человека без готовых клипов. Первая часть решает, что он делает на лошади, на самокате, при посадке и падении (ходьба — в ObolonWalk.h),
  * вторая ставит скелет: корпус, шея, руки и ноги по IK, пальцы. Только математика: без мира и компонентов, поэтому проверяется отдельно.
  * Скелет узнаётся по именам костей (pelvis, spine_01, upperarm_l…), их собственные оси не важны.
  */
@@ -35,6 +35,22 @@ namespace ObolonRider
     OBOLON_API FObolonRiderPose Tumble(const FVector& Middle, const FVector& Ground, float Yaw, float Time, float Flat, float Drop, float Up, float Flail);
     /** Посадка: Part от 0 (стоит рядом) до 1 (в седле). Высадка — то же в обратную сторону. */
     OBOLON_API FObolonRiderPose Climb(const FObolonRiderPose& Foot, const FObolonRiderPose& Ride, const FTransform& Seat, bool bHorse, float Part);
+    /** Как держат оружие: всё, что верхней части тела нужно знать о стрельбе. Заполняет AObolonCharacter из UObolonArsenal. */
+    struct FCarry
+    {
+        FRotator Aim = FRotator::ZeroRotator; // куда смотрит ствол, в мире
+        float Yaw = 0;                        // курс тела
+        float Ready = 0;                      // 0 — ствол опущен, 1 — приклад у плеча
+        float Low = 0;                        // бег: оружие поперёк груди
+        float Reload = 0, Raise = 0;          // середина перезарядки; 1 — ещё не достал
+        float Kick = 0;                       // откат, см
+        FVector Fore = FVector(30, 0, 1);     // за что держится левая рука, от рукояти
+        float Stock = 30;                     // от рукояти до затылка приклада, см
+    };
+    /** Кладёт в руки оружие: разворачивает грудь, ставит обе кисти. Возвращает место рукояти и поворот оружия в мире. */
+    OBOLON_API FTransform Carry(FObolonRiderPose& P, const FCarry& C);
+    /** Кисть правой руки относительно оружия. */
+    OBOLON_API FQuat GripTurn();
     OBOLON_API FObolonRiderPose Mix(const FObolonRiderPose& A, const FObolonRiderPose& B, float Part);
 }
 
@@ -78,6 +94,8 @@ public:
     void Grasp(int32 S, float Grip);
     /** От запястья до середины кулака. */
     FVector Hold[2];
+    /** Кулак там, где он оказался: место — середина ладони, поворот — как HandTurn. В пространстве компонента. */
+    FTransform GetPalm(int32 S) const;
 
 private:
     void Arm(const FObolonRiderPose& P, int32 S, const FVector& Origin);

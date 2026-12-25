@@ -214,6 +214,8 @@ void AObolonProbe::Teleport(const FVector& Feet, float Yaw)
     P->GetCharacterMovement()->StopMovementImmediately();
     P->SetActorLocation(Feet + FVector(0, 0, ODP::StandHalf + 3), false, nullptr, ETeleportType::TeleportPhysics);
     PC->SetControlRotation(FRotator(0, Yaw, 0));
+    P->FaceRotation(FRotator(0, Yaw, 0));
+    P->ResetView();
     P->Stats->Refill();
     if (District) District->LastPos = P->GetActorLocation();
 }
@@ -594,7 +596,7 @@ void AObolonProbe::AddDistrictChecks()
             const FVector Crown = Me()->GetActorLocation() + FVector(0, 0, Me()->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() - 12);
             D.bOk = Me()->bIsCrouched && !CanSee(Head, Eye, T) && !CanSee(Head, Crown, T);
             D.Note = FString::Printf(TEXT("высота %.0f см, в приседе %s"), D.Low, D.bOk ? TEXT("скрыт") : TEXT("ВИДЕН"));
-            PC->SetControlRotation((Head - Eye).Rotation());
+            Me()->LookAt(Head); // камера мишень видит, а ствол за укрытием
             D.Health0 = T->Stats->GetHealth();
             Key(EKeys::LeftMouseButton, true);
         }, [this](float T) { if (T > 0.06f && Held.Contains(EKeys::LeftMouseButton)) Key(EKeys::LeftMouseButton, false); return T > 0.3f; });
@@ -618,7 +620,7 @@ void AObolonProbe::AddDistrictChecks()
         }, [this](float T)
         {
             AObolonDummy* Tg = District->Target.Get();
-            PC->SetControlRotation((Tg->GetActorLocation() + FVector(0, 0, 110) - Me()->GetPawnViewLocation()).Rotation());
+            Me()->LookAt(Tg->GetActorLocation() + FVector(0, 0, 160)); // в голову: ствол у плеча, на ладонь ниже глаз, и через укрытие по грудь должен смотреть поверх
             const float Phase = T - 0.5f;   // полсекунды на прицел, потом три одиночных
             const bool bDown = Phase > 0 && Phase < 0.9f && FMath::Fmod(Phase, 0.3f) < 0.06f;
             if (bDown != Held.Contains(EKeys::LeftMouseButton)) Key(EKeys::LeftMouseButton, bDown);
@@ -920,7 +922,8 @@ void AObolonProbe::Fight(float Dt)
     AObolonDummy* T = D.Targets[D.TargetAt].Get();
     const FVector Aim = T->GetActorLocation() + FVector(0, 0, 110);
     const FVector Eye = Me()->GetPawnViewLocation();
-    const bool bSee = FVector::Dist(Eye, Aim) < 4500 && CanSee(Eye, Aim, T);
+    // Стрелять есть смысл, когда цель открыта и глазам, и стволу: он у груди.
+    const bool bSee = FVector::Dist(Eye, Aim) < 4500 && CanSee(Eye, Aim, T) && CanSee(Me()->GetChest(), Aim, T);
     D.PhaseTime += Dt;
     auto Done = [&](bool bKilled, const TCHAR* Why)
     {
@@ -950,7 +953,7 @@ void AObolonProbe::Fight(float Dt)
     D.ShootTime += Dt;
     if (!bSee) { ReleaseAll(); D.Phase = 2; return; }
     if (!Held.Contains(EKeys::RightMouseButton)) Key(EKeys::RightMouseButton, true);
-    PC->SetControlRotation((Aim - Eye).Rotation());
+    Me()->LookAt(Aim);
     UObolonArsenal* Gun = Me()->Arsenal;
     if (Gun->GetAmmo() == 0 && !Gun->IsReloading() && D.TapLeft <= 0)
     {

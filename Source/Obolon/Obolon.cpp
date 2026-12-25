@@ -819,6 +819,7 @@ void AObolonCity::PlaceOnFoot(AObolonCharacter* Who, FVector2D P, float Yaw, dou
     bHolding = true;
     Rush(P);
     if (AController* C = Who->GetController()) C->SetControlRotation(FRotator(0, Yaw, 0));
+    Who->ResetView();
     Hold();
 }
 

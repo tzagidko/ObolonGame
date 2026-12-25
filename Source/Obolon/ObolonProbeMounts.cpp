@@ -13,6 +13,7 @@
 #include "ObolonReins.h"
 #include "ObolonScooter.h"
 #include "ObolonStats.h"
+#include "ObolonWalkCamera.h"
 #include "ObolonWeapon.h"
 #include "ObolonWorldRegistrySubsystem.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -160,6 +161,8 @@ void AObolonProbe::AddMountCycle(EObolonMountKind Kind)
         AActor* M = Find(this, Id);
         const bool bState = Rides()->GetState() == EObolonMountState::Mounting, bAgain = Rides()->TryMount(M), bLeave = Rides()->TryDismount();
         Check(N + TEXT("во время посадки нельзя сесть ещё раз или сойти"), bState && !bAgain && !bLeave && M && Face(this, Id)->GetSeat()->GetRider() == Me(), FString::Printf(TEXT("состояние %d"), int32(Rides()->GetState())));
+        const UObolonRiderFigure* Man = M ? Face(this, Id)->GetSeat()->GetFigure() : nullptr;
+        Check(N + TEXT("при посадке в кадре один человек"), Man && Man->IsShown() && !Me()->GetFigure()->IsShown() && CountBodies() == 1, FString::Printf(TEXT("фигур %d"), CountBodies()));
         ReleaseAll();
     });
     Wait(1.2f, [] {});
@@ -185,6 +188,7 @@ void AObolonProbe::AddMountCycle(EObolonMountKind Kind)
         }
         const UObolonRiderFigure* Man = F ? F->GetSeat()->GetFigure() : nullptr;
         Check(N + TEXT("всадник — модель, руки и ноги на местах"), Man && Man->IsSkinned() && Man->GetMiss() < 1.5f, FString::Printf(TEXT("модель: %s, промах до %.1f см. Если модели нет, откройте проект в редакторе: он импортирует её сам"), Yes(Man && Man->IsSkinned()), Man ? Man->GetMiss() : -1.f));
+        Check(N + TEXT("в седле один человек"), Man && Man->IsShown() && CountBodies() == 1, FString::Printf(TEXT("фигур %d"), CountBodies()));
         Low = High = 0;
         if (const AObolonHorseCharacter* H = Cast<AObolonHorseCharacter>(M)) Check(N + TEXT("уздечка и поводья"), H->GetReins() && H->GetReins()->GetLength() > 200 && H->GetReins()->GetLength() < 330, FString::Printf(TEXT("ремень %.0f см"), H->GetReins() ? H->GetReins()->GetLength() : 0.f));
         if (const AObolonHorseCharacter* H = Cast<AObolonHorseCharacter>(M)) Check(N + TEXT("звуки"), H->GetSoundCount() >= 19, FString::Printf(TEXT("%d из 19"), H->GetSoundCount()));
@@ -217,6 +221,25 @@ void AObolonProbe::AddMountCycle(EObolonMountKind Kind)
         ReleaseAll();
         const double D = FVector2D::Distance(Spot(Find(this, Id)), Spot(Me()));
         Check(N + TEXT("E, сошёл рядом"), OnFeet() && Face(this, Id) && !Face(this, Id)->GetSeat()->GetRider() && D > .4 && D < 4, FString::Printf(TEXT("%.1f м, состояние %d"), D, int32(Me()->Mount->GetState())));
+    }, Now);
+    Then([this, N]
+    {
+        const UObolonRiderFigure* Man = Me()->GetFigure();
+        Check(N + TEXT("сошёл: та же модель пешком, камера за спиной"), Man && Man->IsShown() && Man->IsSkinned() && CountBodies() == 1 && FMath::Abs(Me()->GetLookOffset()) < .1f, FString::Printf(TEXT("фигур %d, смещение камеры %.1f°"), CountBodies(), Me()->GetLookOffset()));
+        High = Me()->GetActorRotation().Yaw;
+    }, Now);
+    // Флаг bUseControllerRotationYaw вернулся (OnFeet), но важнее поведение: стоя мышь крутит камеру, а не героя.
+    AddOrbit(60);
+    Then([this, N]
+    {
+        const float Turn = FMath::Abs(FMath::FindDeltaAngleDegrees(High, float(Me()->GetActorRotation().Yaw)));
+        Check(N + TEXT("после схода осмотр свободный"), Me()->IsFreeLook() && FMath::Abs(Me()->GetLookOffset()) >= 60 && Turn < .1f, FString::Printf(TEXT("камера ушла на %.0f°, тело на %.2f°"), Me()->GetLookOffset(), Turn));
+        Key(EKeys::RightMouseButton, true);
+    }, [](float T) { return T > .9f; });
+    Then([this, N]
+    {
+        Check(N + TEXT("после схода прицел работает"), Me()->Arsenal->IsAiming() && Me()->Arsenal->GetAimAlpha() > .99f && FMath::Abs(Me()->GetLookOffset()) < 1 && Me()->CameraArm->GetAimPart() > .95f, FString::Printf(TEXT("камера у плеча на %.2f, до цели %.1f°"), Me()->CameraArm->GetAimPart(), Me()->GetLookOffset()));
+        ReleaseAll();
     }, Now);
     AddWalkCheck(N + TEXT("после поездки управление работает"));
 
@@ -524,7 +547,7 @@ void AObolonProbe::AddTrackChecks()
                 // За низкий забор всадник может перелететь: проверяем только стену.
                 Check(What + TEXT("тела отбились от преграды, а не вошли в неё"), Mark.X > 1 && Mark.Y > 1 && Mark.Y < Stop + .03 && (bJump || Mark.X < Stop + .03), FString::Printf(TEXT("дальше всего всадник %.2f м, лошадь %.2f м, преграда %.0f"), Mark.X, Mark.Y, Stop));
             }, Now);
-            Then([this, What] { Check(What + TEXT("игрок поднялся"), OnFeet() && !Me()->Mount->IsWatchingFall(), FString::Printf(TEXT("состояние %d"), int32(Me()->Mount->GetState()))); }, After(3));
+            Then([this, What] { Check(What + TEXT("игрок поднялся"), OnFeet() && !Me()->Mount->IsWatchingFall() && CountBodies() == 1, FString::Printf(TEXT("состояние %d, фигур в кадре %d"), int32(Me()->Mount->GetState()), CountBodies())); }, After(3));
             Then([this, What, Stop]
             {
                 const IObolonMountable* F = Face(this, Id);

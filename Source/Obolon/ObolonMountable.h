@@ -48,7 +48,7 @@ struct OBOLON_API FObolonMountSetup
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Obolon") float Reach = 280;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Obolon", meta=(ClampMin=0)) float MountTime = .55f;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Obolon", meta=(ClampMin=0)) float DismountTime = .5f;
-    /** true — камера транспорта над плечом, false — вид из глаз персонажа. */
+    /** true — камера транспорта над плечом, false — остаётся пешая камера персонажа. */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Obolon") bool bOwnCamera = true;
     /** Наклон взгляда, к которому камера возвращается сама. */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Obolon") float ViewPitch = -13;
@@ -71,7 +71,7 @@ struct OBOLON_API FObolonMountInput
     UPROPERTY(BlueprintReadWrite, Category="Obolon") bool bJump = false;
 };
 
-/** Поза седока: цели IK в мире и наклон корпуса. Одинаково для Animation Blueprint и временной фигуры из примитивов. */
+/** Поза человека, в седле и пешком: цели IK в мире и наклон корпуса. Одинаково для Animation Blueprint и временной фигуры из примитивов. */
 USTRUCT(BlueprintType)
 struct OBOLON_API FObolonRiderPose
 {
@@ -92,6 +92,8 @@ struct OBOLON_API FObolonRiderPose
     UPROPERTY(BlueprintReadOnly, Category="Obolon") FRotator FootTurnRight = FRotator::ZeroRotator;
     /** Изгиб спины вперёд, градусов: сверх наклона Body, который относится к середине спины. */
     UPROPERTY(BlueprintReadOnly, Category="Obolon") float Curl = 0;
+    /** На сколько градусов таз развёрнут относительно груди (Body): шаг вбок, поворот на месте. */
+    UPROPERTY(BlueprintReadOnly, Category="Obolon") float Twist = 0;
     /** Пальцы: 0 — раскрыты, 1 — кулак. */
     UPROPERTY(BlueprintReadOnly, Category="Obolon") float Grip = 0;
     /** Насколько колени и локти смотрят в стороны. */

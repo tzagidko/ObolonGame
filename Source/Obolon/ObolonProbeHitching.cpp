@@ -14,7 +14,7 @@ void AObolonProbe::AddHitchChecks()
         Reg(this)->UnregisterCellObject(Id);
         Reg(this)->RegisterCellObject(Record(Id, AObolonHorseCharacter::StaticClass(), UObolonMountSubsystem::Category, FTransform(FRotator(0, -89, 0), Track(X, Y, 1)), {}));
     };
-    auto Look = [this](const FVector& At) { PC->SetControlRotation((At - Me()->GetPawnViewLocation()).Rotation()); };
+    auto Look = [this](const FVector& At) { Me()->LookAt(At); };
 
     // ---- Стойка на два места на площадке в небе: земля ровная, кругом пусто.
     Then([this, Free]

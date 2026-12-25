@@ -108,7 +108,7 @@ void IObolonUsable::GetHighlightParts(TArray<UMeshComponent*>& Parts) const
 UObolonInteractionComponent::UObolonInteractionComponent()
 {
     PrimaryComponentTick.bCanEverTick = true;
-    PrimaryComponentTick.TickGroup = TG_PostPhysics; // камера и персонаж уже на своих местах
+    PrimaryComponentTick.TickGroup = TG_PostPhysics; // после CameraArm: камера и персонаж уже на своих местах
 }
 
 UObolonInteractionComponent* UObolonInteractionComponent::Get(const UObject* Context)
@@ -155,8 +155,7 @@ bool UObolonInteractionComponent::Look(FVector& From, FVector& Dir) const
 {
     const auto* Who = Cast<AObolonCharacter>(GetOwner());
     if (!Who) return false;
-    From = Who->Camera->GetComponentLocation();
-    Dir = Who->GetControlRotation().Vector();
+    Who->GetLookRay(From, Dir);
     return true;
 }
 
@@ -164,12 +163,14 @@ double UObolonInteractionComponent::DistanceTo(const FVector& Point) const
 {
     const auto* Who = CastChecked<AObolonCharacter>(GetOwner());
     const FVector L = Who->GetActorLocation();
-    const double Feet = L.Z - Who->GetCapsuleComponent()->GetScaledCapsuleHalfHeight(), Eye = Who->Camera->GetComponentLocation().Z;
+    const double Feet = L.Z - Who->GetCapsuleComponent()->GetScaledCapsuleHalfHeight(), Eye = Who->GetPawnViewLocation().Z;
     return FVector::Dist(FVector(L.X, L.Y, FMath::Clamp(Point.Z, Feet, FMath::Max(Feet, Eye))), Point);
 }
 
-bool UObolonInteractionComponent::Sees(const FVector& From, const AActor* Object, const FVector& Point) const
+// Преграды — от глаз героя, а не от камеры: выглянув камерой из-за угла, до двери не дотянуться.
+bool UObolonInteractionComponent::Sees(const AActor* Object, const FVector& Point) const
 {
+    const FVector From = CastChecked<APawn>(GetOwner())->GetPawnViewLocation();
     ++Traces;
     FHitResult Hit;
     FCollisionQueryParams Q(TEXT("ObolonSee"), false, GetOwner());
@@ -201,28 +202,34 @@ void UObolonInteractionComponent::Search(FFound& Best) const
         {
             // Ближайшая к лучу точка объекта.
             const FBox B = C->Bounds.GetBox();
-            const FVector On = From + Dir * FMath::Clamp((C->Bounds.Origin - From) | Dir, 0., double(S.SearchDistance));
+            const FVector On = From + Dir * FMath::Clamp((C->Bounds.Origin - From) | Dir, 0., S.SearchDistance + 150.);
             Point = B.GetClosestPointTo(On);
             Off = FMath::PointDistToLine(Point, Dir, From);
         }
         if (const IObolonUsable* U = Cast<IObolonUsable>(A)) F.Point = U->GetInteractionPoint(Point); else F.Point = Point;
         const double D = DistanceTo(F.Point);
         if (D > F.Data.MaxDistance) return;
-        if (!bDirect && F.Data.bRequiresLineOfSight && !Sees(From, A, F.Point)) return;
+        if (F.Data.bRequiresLineOfSight && !Sees(A, F.Point))
+        {
+            if (!bDirect || F.Point == Point || !Sees(A, Point)) return;
+            F.Point = Point; // середины не видно, а место под прицелом видно
+        }
         F.Score = .5f * F.Data.Priority / 100 + .6f * FMath::Max(0., 1 - Off / (2 * S.SphereRadius)) + .25f * (1 - D / FMath::Max(1.f, F.Data.MaxDistance)) + (bDirect ? .6f : 0) + (F.Data.bEnabled ? .15f : 0)
             + (C && C->Bounds.SphereRadius < 28 ? .1f : 0) + (A == Focus.Get() ? S.Stickiness : 0);
         if (!Best.Actor || F.Score > Best.Score) Best = MoveTemp(F);
     };
 
+    // Луч начинается у плеча или над головой, а не в глазах: на столько он и длиннее. Дальше руки всё равно не достать — это проверяет DistanceTo.
+    const double Long = S.SearchDistance + FVector::Dist(From, CastChecked<APawn>(Me)->GetPawnViewLocation());
     ++Traces;
     FHitResult Hit;
     FCollisionQueryParams Q(TEXT("ObolonUse"), false, Me);
-    const bool bHit = GetWorld()->LineTraceSingleByChannel(Hit, From, From + Dir * S.SearchDistance, ObolonUse::Ray, Q);
+    const bool bHit = GetWorld()->LineTraceSingleByChannel(Hit, From, From + Dir * Long, ObolonUse::Ray, Q);
     if (bHit) Consider(Hit.GetActor(), Hit.GetComponent(), Hit.ImpactPoint, true);
     // Сфера помогает попасть по мелочи рядом с прицелом. Дальше преграды под прицелом она не идёт.
     ++Traces;
     TArray<FHitResult> Near;
-    const float Reach = FMath::Min(S.SearchDistance, bHit ? Hit.Distance + S.SphereRadius : S.SearchDistance);
+    const double Reach = bHit ? FMath::Min(Long, double(Hit.Distance + S.SphereRadius)) : Long;
     GetWorld()->SweepMultiByChannel(Near, From, From + Dir * Reach, FQuat::Identity, ObolonUse::Target, FCollisionShape::MakeSphere(S.SphereRadius), Q);
     for (const FHitResult& H : Near) Consider(H.GetActor(), H.GetComponent(), H.ImpactPoint, false);
     // Под прицелом ничего нет: на самокат или лошадь рядом можно сесть, не целясь.
@@ -240,11 +247,10 @@ AActor* UObolonInteractionComponent::FindInteractionTarget(FObolonInteractionDat
 
 bool UObolonInteractionComponent::ValidateInteraction(const AActor* Object, FObolonInteractionData& Data, FText& Why, float Slack) const
 {
-    FVector From, Dir;
     Data = FObolonInteractionData();
-    if (!ObolonUse::Describe(Object, GetOwner(), Data) || !Look(From, Dir)) { Why = LOCTEXT("Gone", "Недоступно"); return false; }
+    if (!ObolonUse::Describe(Object, GetOwner(), Data)) { Why = LOCTEXT("Gone", "Недоступно"); return false; }
     if (DistanceTo(FocusPoint) > Data.MaxDistance + Slack) { Why = LOCTEXT("Far", "Слишком далеко"); return false; }
-    if (Data.bRequiresLineOfSight && !Sees(From, Object, FocusPoint)) { Why = LOCTEXT("Hidden", "Не видно"); return false; }
+    if (Data.bRequiresLineOfSight && !Sees(Object, FocusPoint)) { Why = LOCTEXT("Hidden", "Не видно"); return false; }
     if (!Data.bEnabled) { Why = Data.FailureText; return false; }
     return true;
 }
@@ -346,7 +352,7 @@ void UObolonInteractionComponent::UpdateInteractionProgress(float Dt)
     if (!A || A->IsActorBeingDestroyed()) { CancelInteraction(EObolonInteractionCancel::ObjectGone); return; }
     if (!PlayerIsFree()) { CancelInteraction(EObolonInteractionCancel::PlayerState); return; }
     const auto* Who = CastChecked<AObolonCharacter>(GetOwner());
-    if (Who->Arsenal->IsTriggerDown() || Who->Arsenal->IsReloading()) { CancelInteraction(EObolonInteractionCancel::OtherAction); return; }
+    if (Who->WantsFire() || Who->Arsenal->IsReloading()) { CancelInteraction(EObolonInteractionCancel::OtherAction); return; }
     if ((SearchLeft -= Dt) <= 0)
     {
         const auto& S = UObolonInteractionSettings::Get();
@@ -356,7 +362,7 @@ void UObolonInteractionComponent::UpdateInteractionProgress(float Dt)
         Look(From, Dir);
         if (!ObolonUse::Describe(A, Who, Now) || Now.InteractionID != Current.InteractionID || !Now.bEnabled) { CancelInteraction(EObolonInteractionCancel::Changed); return; }
         if (DistanceTo(FocusPoint) > Now.MaxDistance + S.HoldSlack) { CancelInteraction(EObolonInteractionCancel::TooFar); return; }
-        if (Now.bRequiresLineOfSight && ((Dir | (FocusPoint - From).GetSafeNormal()) < .64 || !Sees(From, A, FocusPoint))) { CancelInteraction(EObolonInteractionCancel::LostSight); return; }
+        if (Now.bRequiresLineOfSight && ((Dir | (FocusPoint - From).GetSafeNormal()) < .64 || !Sees(A, FocusPoint))) { CancelInteraction(EObolonInteractionCancel::LostSight); return; }
     }
     Held += Dt;
     OnInteractionProgress.Broadcast(A, GetProgress());
