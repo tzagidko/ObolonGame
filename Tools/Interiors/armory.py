@@ -29,7 +29,7 @@ def room(S, R):
     # by the far wall: the homemade stand, the long rack, pistols, the second cabinet
     rack(f, M + 'HomeStand', 'SM_Arms_HomeStand', -54.4, B1, 270, {1: 'Kar98k:41:3', 4: 'SawedOff:52:2'})
     rack(f, M + 'LongRack', 'SM_Arms_WallRack', -53.12, B1, 270, {3: 'VulkanM:33:18', 5: 'AK47:93:30:StockLight+Brake'})
-    rack(f, M + 'Pistols', 'SM_Arms_PistolBoard', -51.95, B1, 270, {2: 'Beretta:45:9:Flashlight'})
+    rack(f, M + 'Pistols', 'SM_Arms_PistolBoard', -51.95, B1, 270, {0: 'C96:66:10', 2: 'Beretta:45:9:Flashlight'})
     rack(f, M + 'Cabinet2', 'SM_Arms_Cabinet', -50.55, B1, 270, {2: 'Saiga:83:8:Collimator'})
     # by the near wall: armour, knives over the ammunition, the glass case, medicine
     stand(f, M + 'Armor', 'WeaponRack', 'SM_Arms_Mannequin', -53.45, R.b0 + .42, 90, **racks.params('SM_Arms_Mannequin', {1: 'VestLight:70', 2: 'Helmet:55', 4: 'Backpack:100'}))

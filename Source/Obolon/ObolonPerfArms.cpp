@@ -94,7 +94,7 @@ struct FObolonPerfArms : public FTickableGameObject
     /** Все места всех стоек заняты: оружие по категориям, манекены — бронёй. */
     int32 FillRacks() const
     {
-        static const TCHAR* Ids[] = {TEXT("AK47"), TEXT("VulkanM"), TEXT("Saiga"), TEXT("SawedOff"), TEXT("Hopak"), TEXT("Kar98k"), TEXT("Makarov"), TEXT("Beretta"), TEXT("Revolver"), TEXT("ArmyKnife"), TEXT("KitchenKnife"), TEXT("CardKnife")};
+        static const TCHAR* Ids[] = {TEXT("AK47"), TEXT("VulkanM"), TEXT("Saiga"), TEXT("SawedOff"), TEXT("Hopak"), TEXT("Kar98k"), TEXT("Makarov"), TEXT("Beretta"), TEXT("Revolver"), TEXT("C96"), TEXT("ArmyKnife"), TEXT("KitchenKnife"), TEXT("CardKnife")};
         UObolonGearLibrary* Lib = UObolonGearLibrary::Get();
         int32 N = 0, Next = 0;
         for (TActorIterator<AObolonWeaponRack> It(GetTickableGameObjectWorld()); It; ++It)

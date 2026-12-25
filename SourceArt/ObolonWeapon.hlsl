@@ -18,6 +18,13 @@ else if (wood) c *= lerp(1.16, .62, m.a);
 else if (poly) c *= .94 + .12 * k.g;
 else if (cloth) { float2 q = frac(UV * 46.0) - .5; c *= .9 + .16 * step(0.0, q.x * q.y) + .08 * (m.g - .5); }
 else c *= .95 + .1 * m.g;
+// Checkered grip: two families of slanted cuts, .26 cm apart. Far away they melt into an even shade.
+if (id == 10)
+{
+    float2 g = abs(frac(float2(UV.x + UV.y, UV.x - UV.y) * 25.0) - .5);
+    float cut = smoothstep(.33, .45, max(g.x, g.y)), far = saturate(max(fwidth(UV.x), fwidth(UV.y)) * 50.0 - .25);
+    c *= lerp(1.12 - .6 * cut, .88, far);
+}
 // Pen hatching lies in the shaded corners, as on the walls of the city.
 float dark = 1.0 - saturate((VC.a - .42) / .58);
 c *= 1.0 - .3 * m.b * smoothstep(.18, .55, dark) - .09 * k.b * (wood || cloth ? 0.0 : 1.0);

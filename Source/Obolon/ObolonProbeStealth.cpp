@@ -41,13 +41,13 @@ namespace ObolonProbeGuard
     }
     static int32 CountMode(UWorld* W, EObolonGuardMode M) { int32 N = 0; for (TActorIterator<AObolonGuard> It(W); It; ++It) N += !It->IsDead() && It->IsAwake() && ModeOf(*It) == M; return N; }
     static void Calm(UWorld* W) { for (TActorIterator<AObolonGuard> It(W); It; ++It) if (!It->IsDead()) It->Recall(); }
-    struct FMem { TMap<FName, FVector> From; TMap<FName, float> Far; FVector At = FVector::ZeroVector; float A = 0, B = 0; int32 N = 0, M = 0; bool bOk = false; double Near = 1e9; FString Text; };
+    struct FGuardMem { TMap<FName, FVector> From; TMap<FName, float> Far; FVector At = FVector::ZeroVector; float A = 0, B = 0; int32 N = 0, M = 0; bool bOk = false; double Near = 1e9; FString Text; };
 }
 using namespace ObolonProbeGuard;
 
 void AObolonProbe::AddStealthChecks()
 {
-    TSharedRef<FMem> Mem = MakeShared<FMem>();
+    TSharedRef<FGuardMem> Mem = MakeShared<FGuardMem>();
     auto Ready = [this](float T) { return (!City->IsHolding() && T > .8f) || Late(T); };
     auto Put = [this, Ready](double X, double Y, float Yaw) { Then([this, X, Y, Yaw] { City->PlaceOnFoot(Me(), FVector2D(X, Y), Yaw); }, Ready); };
     // За бочкой у западного забора: отсюда двора не видно.
@@ -190,7 +190,7 @@ void AObolonProbe::AddStealthChecks()
 
 void AObolonProbe::AddRaidChecks()
 {
-    TSharedRef<FMem> Mem = MakeShared<FMem>();
+    TSharedRef<FGuardMem> Mem = MakeShared<FGuardMem>();
     auto Ready = [this](float T) { return (!City->IsHolding() && T > .8f) || Late(T); };
     Then([this] { City->SetHours(12); City->PlaceOnFoot(Me(), FVector2D(99.4, 24.8), 0); }, Ready);
     Then([] {}, [this](float T) { const AObolonGuardZone* Z = Zone(GetWorld()); int32 N = 0; for (TActorIterator<AObolonGuard> It(GetWorld()); It; ++It) N += It->IsAwake(); return (Z && Z->IsReady() && N >= 5) || Late(T); });

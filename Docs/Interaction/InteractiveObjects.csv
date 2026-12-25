@@ -247,7 +247,7 @@ MKT.Armory.Bench,ObolonWorkbench,Верстак зброяра,,SM_Ind_Workbench
 MKT.Armory.Panel2,ObolonWeaponRack,Збройна панель,,SM_Arms_Panel,-55.3,47.84,6.47,,,,,,,1=VulkanM:90:30:Collimator+GripVertical;3=Saiga:47:8;7=Beretta:77:15:SilencerPistol,
 MKT.Armory.HomeStand,ObolonWeaponRack,Саморобна стійка,,SM_Arms_HomeStand,-54.4,49.01,6.47,,,,,,,1=Kar98k:41:3;4=SawedOff:52:2,
 MKT.Armory.LongRack,ObolonWeaponRack,Настінна стійка,,SM_Arms_WallRack,-53.12,49.01,6.47,,,,,,,3=VulkanM:33:18;5=AK47:93:30:StockLight+Brake,
-MKT.Armory.Pistols,ObolonWeaponRack,Пістолетна панель,,SM_Arms_PistolBoard,-51.95,49.01,6.47,,,,,,,2=Beretta:45:9:Flashlight,
+MKT.Armory.Pistols,ObolonWeaponRack,Пістолетна панель,,SM_Arms_PistolBoard,-51.95,49.01,6.47,,,,,,,0=C96:66:10;2=Beretta:45:9:Flashlight,
 MKT.Armory.Cabinet2,ObolonWeaponRack,Металева шафа,,SM_Arms_Cabinet,-50.55,49.01,6.47,,,,,,,2=Saiga:83:8:Collimator,
 MKT.Armory.Armor,ObolonWeaponRack,Манекен,,SM_Arms_Mannequin,-53.45,41.77,6.47,,,,,,,1=VestLight:70;2=Helmet:55;4=Backpack:100,
 MKT.Armory.Knives,ObolonWeaponRack,Дошка для ножів,,SM_Arms_KnifeBoard,-52.3,41.42,6.47,,,,,,,1=ArmyKnife:86;2=KitchenKnife:70,

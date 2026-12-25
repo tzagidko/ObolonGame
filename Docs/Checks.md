@@ -37,6 +37,7 @@
 |---|---|---|
 | `Tools\MeasureJump.ps1` | управление, бег, присед, высота и длина прыжка, оружие, камера и тело от третьего лица | Saved\MovementProbe.txt |
 | `Tools\MeasureJump.ps1 -View -Fps 30` | только камера и ноги пешего героя при 30, 60 или 120 кадрах в секунду | Saved\MovementProbe.txt |
+| `Tools\MeasureJump.ps1 -Hands -Fps 60` | руки и пистолеты: прицел, отдача, перезарядка, смена, редкие движения, стена, склон, посадка и смерть посреди перезарядки ([Merge_WeaponsRework.md](Weapons/Merge_WeaponsRework.md)) | Saved\HandsProbe_60.txt |
 | `Tools\WalkFilm.bat` | съёмка: стойка, ход, бег, прыжок, присед, присед с прицелом, шаги вбок, быстрые A и D, развороты, лестница, два падения с лошади. Смотреть глазами | Saved\WalkFilm |
 | `Tools\MeasureCity.bat` (`Tools\MeasureJump.ps1 -City`) | персонаж и машина в городе, самокат и лошадь: посадка, езда, высадка, прерывания, сохранение ([MountSystem.md](Architecture/MountSystem.md)), миникарта и карта на M, реестр мира: регион Оболонь и объекты в ячейках ([WorldRegistry.md](Architecture/WorldRegistry.md#проверка)). Три части идут одновременно, `-Only Horse` запускает одну | Saved\CityProbe.txt |
 | `Tools\CheckDistrict.ps1 -Bots 0` | район: миникарта и карта на M, пути ИИ по NavMesh, подходы к местам боя, помещения, крыши, укрытия стрельбой, ориентиры, проезд машины, граница | Saved\DistrictProbe.txt |

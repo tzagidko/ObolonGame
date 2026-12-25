@@ -3,6 +3,7 @@
 #include "Components/DecalComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "PhysicalMaterials/PhysicalMaterial.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -16,7 +17,8 @@
 namespace ObolonFx
 {
     constexpr float TracerSpeed = 30000, TracerLength = 420, TracerWidth = 1.6f;
-    constexpr int32 MaxMarks = 120, MaxBits = 600, MaxShells = 48, MaxPuffs = 160;
+    constexpr int32 MaxMarks = 120, MaxBits = 600, MaxShells = 48, MaxPuffs = 160, MaxDrops = 4;
+    constexpr float DropLife = 7;
     static const TCHAR* SurfaceNames[] = {TEXT("Concrete"), TEXT("Asphalt"), TEXT("Metal"), TEXT("Wood"), TEXT("Glass"), TEXT("Ground"), TEXT("Sand"), TEXT("Water"), TEXT("Armor"), TEXT("Flesh"), TEXT("Cloth")};
     // Крошка каждого покрытия: цвет, доля искр, размер, разлёт, жизнь.
     struct FChip { FLinearColor Color; float Sparks, Size, Speed, Life; int32 Count; };
@@ -221,6 +223,81 @@ void AObolonFx::Shell(FVector At, FVector Velocity, FRotator Turn, float Length,
     Casings.Add(C);
 }
 
+void AObolonFx::DropMagazine(const UStaticMeshComponent* Of, FVector Velocity)
+{
+    if (!Of || !Of->GetStaticMesh()) return;
+    FDrop D;
+    if (Fallen.Num() >= ObolonFx::MaxDrops) { D.Part = Fallen[0].Part; Fallen.RemoveAt(0); }
+    else while (Fallen.ContainsByPredicate([&D](const FDrop& O) { return O.Part == D.Part; })) ++D.Part;
+    if (!Magazines.IsValidIndex(D.Part))
+    {
+        UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this);
+        C->SetUsingAbsoluteLocation(true);
+        C->SetUsingAbsoluteRotation(true);
+        C->SetUsingAbsoluteScale(true);
+        C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        C->SetCanEverAffectNavigation(false);
+        C->SetCastShadow(false);
+        C->SetupAttachment(Mesh);
+        C->RegisterComponent();
+        Magazines.Add(C);
+        D.Part = Magazines.Num() - 1;
+    }
+    UStaticMeshComponent* C = Magazines[D.Part];
+    C->SetStaticMesh(Of->GetStaticMesh());
+    C->EmptyOverrideMaterials();
+    for (int32 I = 0; I < Of->GetNumOverrideMaterials(); ++I) C->SetMaterial(I, Of->GetMaterial(I));
+    const TArray<float>& Look = Of->GetCustomPrimitiveData().Data; // износ и краска
+    for (int32 I = 0; I < Look.Num(); ++I) C->SetCustomPrimitiveDataFloat(I, Look[I]);
+    D.At = Of->GetComponentTransform();
+    D.Velocity = Velocity;
+    D.Axis = D.At.GetRotation().GetRightVector();
+    D.Spin = FMath::FRandRange(60.f, 150.f);
+    D.Half = float(Of->GetStaticMesh()->GetBounds().BoxExtent.Y);
+    FHitResult Hit;
+    const FVector From = D.At.GetLocation();
+    if (GetWorld()->LineTraceSingleByChannel(Hit, From, From + Velocity * .3f - FVector(0, 0, 500), ECC_Visibility, FCollisionQueryParams(TEXT("ObolonMagazine"), false))) { D.Floor = float(Hit.ImpactPoint.Z); D.Normal = Hit.ImpactNormal; }
+    else D.Floor = float(From.Z) - 500;
+    C->SetWorldTransform(D.At);
+    C->SetHiddenInGame(false);
+    Fallen.Add(D);
+}
+
+void AObolonFx::TickDrops(float Dt)
+{
+    for (int32 I = Fallen.Num() - 1; I >= 0; --I)
+    {
+        FDrop& D = Fallen[I];
+        UStaticMeshComponent* C = Magazines[D.Part];
+        if ((D.Age += Dt) > ObolonFx::DropLife) { C->SetHiddenInGame(true); Fallen.RemoveAt(I); continue; }
+        if (!D.bRest)
+        {
+            D.Velocity.Z -= 980 * Dt;
+            FVector Pos = D.At.GetLocation() + D.Velocity * Dt;
+            FQuat Turn = D.At.GetRotation();
+            // Лёг на бок: широкой стороной к земле, как бы она ни шла.
+            const FVector Side = Turn.GetRightVector();
+            const FQuat Flat = FQuat::FindBetweenNormals(Side, (Side | D.Normal) < 0 ? -D.Normal : D.Normal) * Turn;
+            if (!D.bHit) Turn = FQuat(D.Axis, FMath::DegreesToRadians(D.Spin * Dt)) * Turn;
+            else Turn = FQuat::Slerp(Turn, Flat, 1 - FMath::Exp(-14 * Dt));
+            // До удара магазин висит концом вниз: он касается земли раньше своей середины.
+            const float Low = D.Floor + D.Half + (D.bHit ? 0 : 5 * float(FMath::Abs(Turn.GetUpVector().Z)));
+            if (Pos.Z < Low)
+            {
+                if (!D.bHit) { D.bHit = true; Knock(EObolonSurface::Metal, Pos, .16f); }
+                Pos.Z = D.bHit ? FMath::Max(Pos.Z, double(D.Floor + D.Half)) : Low;
+                if (D.Velocity.Z < -110) D.Velocity = FVector(D.Velocity.X * .4, D.Velocity.Y * .4, -D.Velocity.Z * .24);
+                else { D.Velocity = FVector::ZeroVector; if (Turn.AngularDistance(Flat) < .03) { Turn = Flat; D.bRest = true; } }
+            }
+            D.At.SetLocation(Pos);
+            D.At.SetRotation(Turn.GetNormalized());
+        }
+        FTransform Now = D.At;
+        Now.MultiplyScale3D(FVector(FMath::Clamp((ObolonFx::DropLife - D.Age) / .5f, .01f, 1.f)));
+        C->SetWorldTransform(Now);
+    }
+}
+
 void AObolonFx::TickShells(float Dt)
 {
     if (Casings.IsEmpty() && Shells->GetInstanceCount() == 0) return;
@@ -409,6 +486,7 @@ void AObolonFx::Tick(float Dt)
 {
     Super::Tick(Dt);
     TickShells(Dt);
+    TickDrops(Dt);
     TickPuffs(Dt);
     if (Bits.IsEmpty() && Mesh->GetInstanceCount() == 0) return;
     TArray<FTransform> Where;

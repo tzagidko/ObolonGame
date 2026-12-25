@@ -180,7 +180,7 @@ def sounds():
 # ---------------------------------------------------------------- data
 def data(name, where, cls):
     p = where + '/' + name
-    if E.does_asset_exist(p): return E.load_asset(p), RESET
+    if E.does_asset_exist(p): return E.load_asset(p), RESET and wanted(name)
     f = u.DataAssetFactory(); f.set_editor_property('data_asset_class', cls); a = tools.create_asset(name, where, cls, f)
     if not a: raise RuntimeError('cannot create ' + name)
     return a, True
@@ -203,11 +203,11 @@ def arms():
         an, new = data('AS_' + i, DST + '/Sets', u.ObolonWeaponAnimSet)
         if new:
             h = dict(d['hold']); h['hold'] = getattr(u.ObolonHold, h['hold']); h['reload'] = getattr(u.ObolonReloadStyle, h.get('reload', 'MAGAZINE'))
-            if 'ready_offset' in h: h['ready_offset'] = u.Vector(*h['ready_offset'])
+            h['ready_offset'] = u.Vector(*h.get('ready_offset', (0, 0, 0))); h.setdefault('one_hand', False)
             if 'hand_turn' in h: h['hand_turn'] = rot(h['hand_turn'])
             fill(an, **h); E.save_loaded_asset(an, False)
         ss, new = data('SS_' + i, DST + '/Sets', u.ObolonWeaponSounds)
-        if new: fill(ss, **{k: sound(v) for k, v in A.sound_set(i, d).items()}); E.save_loaded_asset(ss, False)
+        if new: fill(ss, **{k: [sound(x) for x in v] if isinstance(v, list) else sound(v) for k, v in A.sound_set(i, d).items()}); E.save_loaded_asset(ss, False)
         w, new = data('DA_' + i, DST, u.ObolonWeapon)
         if not new: continue
         fill(w, display_name=d['name'], weapon_id=i, weapon_category=cat(d['cat']), animation_set=an, sound_set=ss, weapon_mesh=mesh(d.get('mesh')), magazine_mesh=mesh(d.get('mag')), action_mesh=mesh(d.get('act')), ammo_type=d.get('ammo'))
@@ -216,7 +216,7 @@ def arms():
         if not d.get('ammo'): fill(w, start_reserve=0, max_reserve=0, magazine_size=1, automatic=False)
         if 'tracer' in d: fill(w, tracer_color=u.LinearColor(*d['tracer']))
         if 'travel' in d: fill(w, action_travel=u.Vector(*d['travel']))
-        if 'turn' in d: fill(w, action_turn=rot(d['turn']))
+        fill(w, action_turn=rot(d.get('turn', (0, 0, 0))), action_open=rot(d.get('open', (0, 0, 0))), action_pivot=u.Vector(*d.get('pivot', (0, 0, 0))))
         if d.get('mesh') and 'Muzzle' in INFO[d['mesh']]['sockets']: x, y, z = INFO[d['mesh']]['sockets']['Muzzle'][:3]; fill(w, muzzle=u.Vector(x, -y, z))
         if d['cat'] in A.LONG:
             back = INFO[d['mesh']]['min'][0]

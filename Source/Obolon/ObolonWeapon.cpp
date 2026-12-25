@@ -171,6 +171,7 @@ void UObolonArsenal::SetBlocked(FName Why, bool bOn)
     if (!bOn) { Blocks.Remove(Why); return; }
     Blocks.Add(Why);
     SetTrigger(false);
+    RaiseWait = -1;
     bAim = false;
 }
 
@@ -262,10 +263,23 @@ void UObolonArsenal::Fire()
     const UObolonWeapon* W = GetWeapon();
     if (!W || !W->IsGun() || EquipLeft > 0 || ReloadLeft > 0 || IsBlocked() || (Effects && Effects->IsStunned())) return;
     if (IsFireBarred()) return; // очередь продолжится, когда прицел уйдёт с лошади
-    if (GetAmmo() > 0) { Shoot(); return; }
+    if (GetAmmo() > 0)
+    {
+        if (RaiseWait >= 0) return;
+        if (MustRaise()) RaiseWait = 0; // выстрелит TickComponent, когда ствол поднимется
+        else Shoot();
+        return;
+    }
     if (Reload()) return;
     Play(W->SoundSet && W->SoundSet->Empty ? W->SoundSet->Empty.Get() : W->EmptySound.Get());
     GetWorld()->GetTimerManager().ClearTimer(FireTimer);
+}
+
+// Пистолет опущен к бедру: рука сначала поднимает его, не дольше десятой доли секунды. Остальное оружие стреляет сразу, приклад встаёт к плечу в этом же кадре.
+bool UObolonArsenal::MustRaise() const
+{
+    const AObolonCharacter* Who = Cast<AObolonCharacter>(GetOwner());
+    return Who && GetWeapon()->GetAnim().Hold == EObolonHold::Pistol && Who->GetGunReady() < .6f;
 }
 
 void UObolonArsenal::Shoot()
@@ -280,7 +294,9 @@ void UObolonArsenal::Shoot()
     NextShot = Now + W->GetInterval();
     LastShot = Now;
 
-    if (AObolonCharacter* Who = Cast<AObolonCharacter>(Pawn)) Who->RaiseGun();
+    AObolonCharacter* Who = Cast<AObolonCharacter>(Pawn);
+    const float Ready = Who ? Who->GetGunReady() : 1;
+    if (Who) Who->RaiseGun();
     FVector From, Aim;
     LookOf(Pawn, From, Aim);
     const FVector Muzzle = MuzzlePoint ? MuzzlePoint->GetComponentLocation() : From + Aim.Rotation().RotateVector(FVector(45, 14, -16));
@@ -323,6 +339,11 @@ void UObolonArsenal::Shoot()
     if (const UObolonWeaponSounds* Set = W->SoundSet)
     {
         USoundBase* Shot = Runtime.bSuppressed && Set->Quiet ? Set->Quiet.Get() : Set->Shot.Get();
+        if (const int32 N = Set->MoreShots.Num(); N && Shot == Set->Shot)
+        {
+            LastRecord = (LastRecord + FMath::RandRange(1, N)) % (N + 1);
+            if (LastRecord && Set->MoreShots[LastRecord - 1]) Shot = Set->MoreShots[LastRecord - 1];
+        }
         if (Shot) Fx->Play(Shot, Muzzle, 1);
         if (!Runtime.bSuppressed) if (USoundBase* Tail = Fx->IsInside(Muzzle) ? Set->TailInside.Get() : Set->TailOutside.Get()) Fx->Play(Tail, Muzzle, .8f);
     }
@@ -334,6 +355,7 @@ void UObolonArsenal::Shoot()
     KickSide += FMath::FRandRange(-1.f, 1.f) * Runtime.RecoilSide * Kick;
     SpendDurability(W->DurabilityCost);
     OnShot.Broadcast();
+    if (Who && W->GetAnim().Hold == EObolonHold::Pistol) Who->EaseGun(Ready);
 }
 
 void UObolonArsenal::MarkHit(bool bHead, bool bKill)
@@ -360,13 +382,13 @@ bool UObolonArsenal::Reload()
     if (!W || !W->IsGun() || EquipLeft > 0 || IsBlocked() || GetAmmo() >= Runtime.MagazineSize || GetReserve() <= 0) return false;
     ReloadLeft = ReloadFull = Runtime.ReloadTime;
     if (!W->SoundSet) Play(W->ReloadSound);
-    else Play(W->SoundSet->ReloadStart);
+    else if (W->GetAnim().Hold != EObolonHold::Pistol) Play(W->SoundSet->ReloadStart);
     return true;
 }
 
 void UObolonArsenal::CancelReload() { ReloadLeft = 0; } // незаконченная перезарядка пропадает, патроны остаются в запасе
 
-// Звук каждой детали — в тот же момент, когда её касается рука (ObolonRider::Carry).
+// Звук каждой детали — в тот же момент, когда её касается рука: время даёт тот же путь руки.
 void UObolonArsenal::UpdateReload(float Before_)
 {
     const UObolonWeapon* W = GetWeapon();
@@ -374,9 +396,12 @@ void UObolonArsenal::UpdateReload(float Before_)
     if (!S) return;
     const float Now = ReloadLeft > 0 ? GetReloadProgress() : 1;
     auto At = [&](float T, USoundBase* Sound) { if (Before_ < T && Now >= T) Play(Sound); };
-    At(.22f, S->MagazineOut);
-    At(.62f, S->MagazineIn);
-    At(.86f, S->ReloadEnd);
+    const ObolonRider::FLoadCues When = ObolonRider::CuesOf(ObolonRider::EReload(W->GetAnim().Reload), ObolonRider::EHold(W->GetAnim().Hold));
+    At(When.Start, S->ReloadStart);
+    At(When.Out, S->MagazineOut);
+    At(When.In, S->MagazineIn);
+    At(When.End, S->ReloadEnd);
+    if (When.Next > 0) for (int32 I : {1, 2, 3, 5}) At(When.First + I * When.Next, S->Round);
 }
 
 void UObolonArsenal::Swap(int32 Index, UObolonWeapon* NewSpecial)
@@ -388,6 +413,7 @@ void UObolonArsenal::Swap(int32 Index, UObolonWeapon* NewSpecial)
     if (InHand.IsValid() && InHand != Id) Before = InHand;
     if (Stows.Num() && (Id.IsValid() || NewSpecial)) { Stowed = Id; StowedSpecial = NewSpecial; return; } // руки заняты: достанет, когда освободятся
     ReloadLeft = ShotSpread = AimAlpha = 0;
+    RaiseWait = -1;
     if (Id.IsValid())
     {
         TGuardValue<bool> Guard(bInBag, true);
@@ -554,6 +580,7 @@ float UObolonArsenal::GetCycle() const
     if (!W || !W->IsGun()) return 0;
     if (W->GetAnim().bHandCycle) { const float T = GetHandCycle(); return T > .3f && T < .8f ? FMath::Sin((T - .3f) * 2 * PI) : 0; }
     const float T = GetTimeSinceShot() / FMath::Max(.02f, W->GetAnim().CycleTime);
+    if (!W->ActionTurn.IsNearlyZero()) return T < 1 ? FMath::SmoothStep(0.f, 1.f, T) : 0; // барабан проворачивается на одну камору и дальше выглядит так же
     return T < 1 ? FMath::Sin(T * PI) : 0;
 }
 
@@ -596,6 +623,11 @@ void UObolonArsenal::TickComponent(float Dt, ELevelTick Type, FActorComponentTic
             I->CurrentAmmo += Bag->TakeRounds(W->GetAmmoType(), Runtime.MagazineSize - I->CurrentAmmo);
             Hand.CurrentAmmo = I->CurrentAmmo;
         }
+    }
+    if (RaiseWait >= 0 && ((RaiseWait += Dt) > .1f || !MustRaise()))
+    {
+        RaiseWait = -1;
+        if (GetAmmo() > 0 && !IsFireBarred() && !(Effects && Effects->IsStunned())) Shoot();
     }
     AimAlpha = FMath::FInterpConstantTo(AimAlpha, IsAiming() ? 1.f : 0.f, Dt, 1 / FMath::Max(.02f, Runtime.AimTime));
 

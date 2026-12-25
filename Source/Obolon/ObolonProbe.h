@@ -67,6 +67,8 @@ private:
     // Этап 5 (ObolonProbeCombat.cpp): оружейная, бой, смерть и контрольные точки, охрана (ObolonProbeStealth.cpp).
     void AddArmoryChecks();
     void AddCombatChecks();
+    // Руки и оружие: суставы, хват, скорость кистей, отдача, редкие движения (ObolonProbeHands.cpp).
+    void AddHandChecks();
     void AddDeathChecks();
     void AddStealthChecks();
     void AddRaidChecks();
@@ -143,6 +145,9 @@ private:
     TArray<FName> Tour;
     double Battery = 0;
 };
+
+/** В руках у героя только это оружие, в магазинах по Ammo патронов. Первое — сразу в руки. */
+OBOLON_API void ObolonArm(class AObolonCharacter* Who, const TArray<FString>& Ids, int32 Ammo);
 
 /** Метка для проверки привязки объектов к ячейкам. Ставит её только проверка города, в игре её нет. */
 UCLASS(NotPlaceable, Transient)

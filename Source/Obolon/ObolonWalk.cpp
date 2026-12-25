@@ -266,7 +266,7 @@ void FObolonWalk::Begin(const FFrame& F, FFloor Floor)
     bMoving = bBack = bDodge = false;
     for (FObolonEase* E : {&Go, &Hip, &Chest, &Gaze, &LeanX, &LeanY, &Weight, &Back, &Duck, &Dodge}) E->Set(0);
     Crouch.Set(F.bCrouch ? 1 : 0);
-    Phase = Pace = Air = Drop = Climb = Restless = SwayZ = Sink = SinkSpeed = Fell = Aloft = Leap = Stretch = 0;
+    ArmPhase = ArmLag = ArmMove = Phase = Pace = Air = Drop = Climb = Restless = SwayZ = Sink = SinkSpeed = Fell = Aloft = Leap = Stretch = 0;
     Flips = Still = 0;
     Sway = Course = FVector::ZeroVector;
     LastVelocity = F.Velocity;
@@ -657,15 +657,24 @@ FObolonRiderPose FObolonWalk::Step(const FFrame& F, FFloor Floor)
     P.Elbows = FMath::Lerp(.35f, .2f, Moving);
 
     // ---- Свободные руки: от плеча и локтя, а не от точки в воздухе. Рука идёт навстречу ноге той же стороны.
-    const float Loose = 1 - Moving;
+    // Руки с пистолетом раскачиваются не с первого кадра: иначе с места в бег кисть взлетает к груди за десятую секунды.
+    ArmMove = F.bEasyArms ? Damped(ArmMove, Moving, Dt, Moving > ArmMove ? 5.5f : 11) : Moving;
+    const float Loose = 1 - ArmMove;
+    {
+        float Went = Phase - ArmPhase;
+        Went -= FMath::RoundToFloat(Went);
+        const float Most = Speed * Dt / 100 + .004f; // больше за кадр шаг не проходит: остальное — прыжок фазы
+        ArmLag = F.bEasyArms ? (ArmLag - (Went - FMath::Clamp(Went, -Most, Most))) * FMath::Exp(-3.2f * Dt) : 0;
+        ArmPhase = Phase;
+    }
     P.Grip = FMath::Lerp(.3f, G.Of1(&FGait::Grip), Moving);
     const FQuat Trunk = P.Body.Quaternion(), Hang = FRotator(P.Body.Pitch * .45f, ChestYaw, P.Body.Roll * .5f).Quaternion();
     for (int32 S = 0; S < 2; ++S)
     {
-        const float Out = S ? 1 : -1, At = Phase + .5f * S - .03f;
-        float Shoulder = Moving * G.Sum([&](const FGait& K) { return Around(K.Arm, At); }) + Loose * (3 + 1.2f * Lungs + 18 * Squat + 2 * Weight.At * Out);
-        float Elbow = Moving * G.Sum([&](const FGait& K) { return Around(K.Elbow, At); }) + Loose * (17 + 1.5f * Lungs + 44 * Squat);
-        float Open = Moving * G.Of1(&FGait::Open) + Loose * (9 + .8f * Lungs + 5 * Squat);
+        const float Out = S ? 1 : -1, At = Phase + ArmLag + .5f * S - .03f;
+        float Shoulder = ArmMove * G.Sum([&](const FGait& K) { return Around(K.Arm, At); }) + Loose * (3 + 1.2f * Lungs + 18 * Squat + 2 * Weight.At * Out);
+        float Elbow = ArmMove * G.Sum([&](const FGait& K) { return Around(K.Elbow, At); }) + Loose * (17 + 1.5f * Lungs + 44 * Squat);
+        float Open = ArmMove * G.Of1(&FGait::Open) + Loose * (9 + .8f * Lungs + 5 * Squat);
         // Полёт: руки в стороны для равновесия; приземление: опускаются вслед за тазом.
         Shoulder = FMath::Lerp(Shoulder, (S == Lead ? -14.f : 34.f) * Stretch + 14 * (1 - Stretch) + 16 * Up, Air) - .5f * Give * Loose;
         Elbow = FMath::Lerp(Elbow, 48.f, Air) - .9f * Give * Loose;

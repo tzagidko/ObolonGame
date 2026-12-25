@@ -99,6 +99,10 @@ public:
     const FObolonRiderPose& GetPose() const { return Last; }
     /** Кулак S там, где он оказался: место — середина ладони, поворот — как FObolonRiderPose::HandTurn. */
     FTransform GetPalm(int32 S) const;
+    /** Кончик пальца в мире: 0 — большой, 1 — указательный. */
+    FVector GetTip(int32 S, int32 Finger) const { return GetPalm(S).GetLocation() + Rig.GetTip(S, Finger) - Rig.GetPalm(S).GetLocation(); }
+    /** Щепоть: середина между кончиками большого и указательного, в мире. */
+    FVector GetPinch(int32 S) const { return GetPalm(S).GetLocation() + (Rig.GetTip(S, 0) + Rig.GetTip(S, 1)) / 2 - Rig.GetPalm(S).GetLocation(); }
     /** Кость в мире. Оси — как у стоящего человека: X вперёд, Y вправо, Z вверх, повёрнутые вместе с костью. */
     bool FindBone(FName Name, FTransform& Out) const;
     /** Точка At, заданная на стоящем человеке (от подошв, X вперёд), там, куда её унесла кость. */
@@ -114,6 +118,10 @@ public:
     float GetMiss() const { return Miss; }
     /** Насколько локоть S выше своего плеча, см. Приклад у плеча, взгляд ровно — оба локтя ниже плеч. */
     float GetElbowRise(int32 S) const { return float(Rig.At[FObolonRiderRig::LowerArm + S * FObolonRiderRig::Side].Z - Rig.At[FObolonRiderRig::UpperArm + S * FObolonRiderRig::Side].Z); }
+    /** Поворот кулака, который просила поза: по нему стоит оружие, даже если запястье так не гнётся. */
+    FQuat GetHeldTurn(int32 S) const { return GetPalm(S).GetRotation() * Rig.Slack[S]; }
+    /** Сустав FObolonRiderRig::EBone: место от начала тела, направления мировые. */
+    const FVector& GetJoint(int32 Bone) const { return Rig.At[Bone]; }
     FVector GetHead() const;
     /** Дальше телом управляет физика: вылетает со скоростью Velocity, вращаясь на Spin радиан в секунду. Safe — точка, где стены точно нет. */
     bool StartFall(const FVector& Velocity, const FVector& Spin, const FVector& Safe, const AActor* Rider);

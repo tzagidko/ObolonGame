@@ -49,6 +49,10 @@
 #include "Misc/Parse.h"
 #include "TimerManager.h"
 
+static constexpr float GunBackTime = .16f; // за сколько оружие доходит до ладони, если редкое движение прервали
+/** У пистолета свои прицеливание, отдача, перезарядка и мягкие переходы. Остальное оружие движется по-своему. */
+static bool IsPistol(const UObolonWeapon* W) { return W && W->GetAnim().Hold == EObolonHold::Pistol; }
+
 AObolonCharacter::AObolonCharacter()
 {
     PrimaryActorTick.bCanEverTick = true;
@@ -491,6 +495,14 @@ FVector AObolonCharacter::GetAimPoint() const
     return GetWorld()->LineTraceSingleByChannel(Hit, From, Far, ECC_Visibility, FCollisionQueryParams(TEXT("ObolonAim"), true, this)) ? Hit.ImpactPoint : Far;
 }
 
+FVector AObolonCharacter::GetHoldPoint() const
+{
+    FVector From, Dir;
+    GetLookRay(From, Dir);
+    if (!IsPistol(Arsenal->GetHandWeapon())) return From + Dir * FMath::Max(250., (GetAimPoint() - From) | Dir);
+    return From + Dir / FMath::Clamp(double(AimNear + AimSlip), 1. / 20000, 1. / 250);
+}
+
 void AObolonCharacter::LookAt(const FVector& Point)
 {
     AController* C = GetController();
@@ -571,7 +583,9 @@ bool AObolonCharacter::PoseBody(FObolonRiderPose& P)
         F.bGround = !M->IsFalling();
         F.bCrouch = bIsCrouched;
         F.Low = Mount->GetRecover();
+        F.bEasyArms = IsPistol(Arsenal->GetHandWeapon());
         WalkedAt = Now;
+        PoseDt = F.Dt;
         FCollisionQueryParams Q(TEXT("ObolonFeet"), false, this);
         if (bIsCrouched)
         {
@@ -594,8 +608,26 @@ bool AObolonCharacter::PoseBody(FObolonRiderPose& P)
     }
     P = WalkPose;
     if (bSamePose) for (FVector* Point : {&P.Hips, &P.HandLeft, &P.HandRight, &P.FootLeft, &P.FootRight}) *Point += Feet - WalkFeet;
-    Held = Arsenal->GetWeapon() ? ObolonRider::Carry(P, GetCarry()) : ObolonRider::FHeld();
     const float Yaw = GetActorRotation().Yaw;
+    if (const UObolonWeapon* W = Arsenal->GetHandWeapon(); W && Arsenal->GetWeapon())
+    {
+        const bool bPistol = IsPistol(W);
+        const ObolonRider::FCarry C = GetCarry();
+        Held = ObolonRider::Carry(P, C);
+        GunAt = bPistol ? Held.Gun.GetRelativeTransform(FTransform(P.HandTurnRight.Quaternion() * ObolonRider::GripTurn().Inverse(), P.HandRight)) : FTransform::Identity;
+        if (bPistol && GunBack > 0)
+        {
+            if (!bSamePose) GunBack = FMath::Max(0.f, GunBack - PoseDt);
+            const float From = FMath::SmoothStep(0.f, 1.f, GunBack / GunBackTime);
+            GunAt = FTransform(FQuat::Slerp(GunAt.GetRotation(), GunFrom.GetRotation(), From), FMath::Lerp(GunAt.GetLocation(), GunFrom.GetLocation(), double(From)));
+        }
+        // Чем заняты руки: сменилось — новое движение начинается оттуда, где они сейчас. За новым оружием рука доходит раньше, чем оно сойдёт с места.
+        const bool bEquip = Arsenal->GetEquipLeft() > 0;
+        const uint32 Doing = HashCombine(GetTypeHash(W) + GetTypeHash(Arsenal->GetHandItem().InstanceID), GetTypeHash(int32(Arsenal->IsReloading()) + 2 * Trick));
+        // Мягко — у пистолета и когда меняют на него или с него.
+        Settle.Apply(P, Yaw, Doing, bSamePose ? 0 : PoseDt, !bPistol && !C.bSoft ? 0 : bEquip ? FMath::Clamp(W->EquipTime * .75f, .2f, .3f) : .28f, !bEquip);
+    }
+    else { Held = ObolonRider::FHeld(); Settle.Reset(); }
     if (Medicine->GetWeight() > 0) ObolonRider::Treat(P, Yaw, Medicine->GetTime(), Medicine->GetWeight());
     if (const double Part = (GetWorld()->GetTimeSeconds() - ReachAt) / ReachTime; Part > 0 && Part < 1) ObolonRider::Reach(P, ReachPoint, Yaw, FMath::Sin(float(Part) * PI), bLeftReach);
     if (const FVector Push = Combat->GetFlinch(); !Push.IsNearlyZero(.01)) ObolonRider::Flinch(P, Push);
@@ -606,7 +638,7 @@ bool AObolonCharacter::PoseBody(FObolonRiderPose& P)
         const FVector From = GetChest();
         const float Aside = FMath::Min(1.f, FMath::Abs(Look.Offset) / 60);
         const FRotator Ahead(FRotator::NormalizeAxis(GetViewRotation().Pitch) * (1 - Aside) - 4 * Aside, GetActorRotation().Yaw, 0);
-        const FVector To = GunReady > .01f ? GetAimPoint() - From : FVector::ZeroVector;
+        const FVector To = GunReady > .01f ? (IsPistol(Arsenal->GetHandWeapon()) ? GetHoldPoint() : GetAimPoint()) - From : FVector::ZeroVector;
         const FQuat At = To.SizeSquared() > 60 * 60 ? FQuat::Slerp(Ahead.Quaternion(), To.Rotation().Quaternion(), GunReady) : Ahead.Quaternion();
         Torch->SetWorldLocationAndRotation(From + FRotator(0, GetActorRotation().Yaw, 0).RotateVector(FVector(24, 12, -5)), At);
     }
@@ -733,32 +765,38 @@ ObolonRider::FCarry AObolonCharacter::GetCarry() const
     if (GunReady > .01f)
     {
         // Ствол смотрит в точку под прицелом, но не вплотную и не дальше, чем пускают плечи: на развороте он идёт за телом.
-        FVector From, Dir;
-        GetLookRay(From, Dir);
-        const FVector To = From + Dir * FMath::Max(250., (GetAimPoint() - From) | Dir);
-        // От настоящего плеча: в приседе оно выше, чем GetChest, и ствол смотрел бы мимо прицела.
-        C.Aim = (To - WalkPose.Hips - FRotator(0, C.Yaw, 0).RotateVector(FVector(0, 14, 45))).Rotation();
+        // От настоящего плеча: в приседе оно выше, чем GetChest, и ствол смотрел бы мимо прицела. Пистолет держат посередине и выше.
+        const FVector Base = IsPistol(W) ? FVector(0, W->GetAnim().bOneHand ? 9 : 4, 55 + Muzzle->GetRelativeLocation().Z) : FVector(0, 14, 45);
+        C.Aim = (GetHoldPoint() - WalkPose.Hips - FRotator(0, C.Yaw, 0).RotateVector(Base)).Rotation();
         C.Aim.Yaw = C.Yaw + FMath::Clamp(FMath::FindDeltaAngleDegrees(C.Yaw, float(C.Aim.Yaw)), -50.f, 50.f);
     }
     C.Ready = FMath::SmoothStep(0.f, 1.f, GunReady);
     C.Low = GunLow;
     C.Kick = GunKick;
+    C.Lift = GunLift;
+    C.Move = GunMove;
+    C.Trick = Trick;
+    C.Time = TrickTime;
     C.Sway = Walk.GetSway();
     const UObolonWeaponAnimSet& Set = W->GetAnim();
     C.Hold = ObolonRider::EHold(Set.Hold);
     C.Style = ObolonRider::EReload(Set.Reload);
     C.Stock = Set.Stock;
     C.Blade = Set.Blade;
+    C.bOne = Set.bOneHand;
     C.ReadyOffset = Set.ReadyOffset;
     C.LowOffset = Set.LowOffset;
     C.Fore = Gun->GetPoint(TEXT("Grip_Left"), FVector(W->Muzzle.X * .5, 0, 1)).GetLocation();
-    C.Magazine = Gun->GetPoint(TEXT("Magazine"), C.Magazine).GetLocation();
+    // У револьвера это донце патрона в верхней каморе открытого барабана.
+    C.Magazine = Gun->GetMagazineHome(1).TransformPositionNoScale(C.Style == ObolonRider::EReload::Cylinder ? FVector(1.3, 0, 1.24) : FVector::ZeroVector);
     C.Action = Gun->GetPoint(TEXT("Action"), C.Action).GetLocation();
+    C.Rack = Gun->GetRack();
     C.ReloadAt = Arsenal->GetReloadProgress();
     C.Reload = C.ReloadAt > 0 ? FMath::SmoothStep(0.f, .12f, C.ReloadAt) * (1 - FMath::SmoothStep(.86f, 1.f, C.ReloadAt)) : 0;
     C.Bolt = Arsenal->GetHandCycle();
     // Достаёт с тела и убирает туда же. Из рюкзака — просто поднимает.
     const float Away = Arsenal->IsStowing() ? Arsenal->GetStow() : 1 - Arsenal->GetDraw();
+    C.bSoft = Away > 0 && (Arsenal->IsStowing() ? IsPistol(Arsenal->GetWeapon()) : bAfterPistol);
     C.bPlace = Away > 0 && Arsenal->GetHandPlace() != EObolonWeaponPlace::Pack && Equipment->FindPlace(Arsenal->GetHandPlace(), W, C.Place);
     if (C.bPlace) C.Away = Away;
     else if (W->WeaponCategory != EObolonWeaponCategory::Fists) C.Raise = Away;
@@ -778,24 +816,34 @@ void AObolonCharacter::RaiseGun()
     Figure->Refresh();
 }
 
+void AObolonCharacter::EaseGun(float Ready)
+{
+    if (!Figure || Ready >= GunReady) return;
+    GunReady = Ready;
+    TGuardValue<bool> Guard(bSamePose, true);
+    Figure->Refresh();
+}
+
 // Рука уже стоит, оружие ложится в неё в том же кадре. Обратной связи нет: место кисти дал Carry, а не модель оружия.
 void AObolonCharacter::HoldGun()
 {
     if (bDying) return;
     ShowGun(Figure->IsShown() && !Gun->IsEmpty() && !(Medicine->GetWeight() > .3f));
-    const FTransform Palm = Figure->GetPalm(1);
-    FTransform At(Palm.GetRotation() * ObolonRider::GripTurn().Inverse(), Palm.GetLocation());
-    if (Held.HandOff > 0) At.Blend(At, FTransform(Held.Gun.GetRotation(), Held.Gun.GetLocation()), Held.HandOff); // правая рука у затвора
+    FTransform At = GunAt * FTransform(Figure->GetHeldTurn(1) * ObolonRider::GripTurn().Inverse(), Figure->GetPalm(1).GetLocation());
+    // Правая рука у затвора — оружие держит левая. Рука ещё тянется к новому — оно пока на своём месте на теле.
+    if (const float Own = FMath::Max(Held.HandOff, !Arsenal->IsStowing() && Arsenal->GetEquipLeft() > 0 && Arsenal->GetHandPlace() != EObolonWeaponPlace::Pack ? Settle.GetWeight() : 0.f); Own > 0) At.Blend(At, Held.Gun, Own);
     Gun->SetWorldLocationAndRotation(At.GetLocation(), At.GetRotation() * HandTurn);
     if (Arsenal->IsReloading() || bMagazineMoved)
     {
-        // Магазин едет вместе с левой рукой, затвор и барабан — по своему ходу.
+        // Магазин едет вместе с левой рукой, затвор и барабан — по своему ходу. У пистолета он ещё и поворачивается с ладонью.
         bMagazineMoved = Arsenal->IsReloading();
-        const FTransform Home = Gun->GetPoint(TEXT("Magazine"));
-        Gun->MoveMagazine(Held.MagazineShift.IsNearlyZero() ? 0 : 1, FTransform(Home.GetRotation(), Home.GetLocation() + Held.MagazineShift));
-        Gun->ShowMagazine(!Held.bMagazineGone, bMagazineMoved);
+        FTransform Home = Gun->GetMagazineHome(Held.Open);
+        if (Held.bItem && bMagazineMoved) Home = ObolonRider::ItemAt(Held, Home, FTransform(Figure->GetHeldTurn(0), Figure->GetPalm(0).GetLocation()).GetRelativeTransform(Gun->GetComponentTransform()));
+        else Home.AddToTranslation(Held.MagazineShift);
+        Gun->MoveMagazine(Home);
+        Gun->ShowMagazine(!Held.bMagazineGone, bMagazineMoved && (Held.bItem || !IsPistol(Arsenal->GetWeapon())));
     }
-    Gun->MoveAction(FMath::Max(Held.Open, Arsenal->GetCycle()));
+    Gun->MoveAction(Arsenal->GetCycle(), Held.Open);
     if (Melee->IsStriking())
     {
         const bool bLeft = Melee->GetBlow() == ObolonRider::EBlow::PunchLeft;
@@ -818,11 +866,12 @@ void AObolonCharacter::ShowWeapon()
 {
     // В кисти — то же, что скажет арсенал: пока прежнее убирают, это ещё оно. На теле его в этом кадре уже нет.
     const UObolonWeapon* W = Arsenal->GetHandWeapon();
+    bAfterPistol = IsPistol(Gun->GetWeapon()) && Gun->GetItem().InstanceID != Arsenal->GetHandItem().InstanceID;
     if (W) Gun->Show(Arsenal->GetHandItem());
     else Gun->Clear();
     Muzzle->SetRelativeLocation(Gun->GetPoint(TEXT("Muzzle"), W ? W->Muzzle : FVector::ZeroVector).GetLocation());
     HandTurn = W ? W->GetAnim().HandTurn.Quaternion() : FQuat::Identity;
-    GunKick = 0;
+    GunPush = GunJolt = GunKick = 0;
     ShowSlots();
     if (!bGunShown) { bGunShown = true; ShowGun(false); } // новые детали видны сразу, а оружия в кадре нет
 }
@@ -848,7 +897,8 @@ void AObolonCharacter::ShowThrowables()
 void AObolonCharacter::ShowShot()
 {
     const UObolonWeapon* W = Arsenal->GetWeapon();
-    GunKick = FMath::Min(GunKick + W->KickBack, W->KickBack * 1.6f);
+    if (IsPistol(W)) GunPush = FMath::Min(GunKick + W->KickBack, W->KickBack * 1.3f);
+    else GunKick = FMath::Min(GunKick + W->KickBack, W->KickBack * 1.6f);
     FlashLeft = 0.045f;
     FlashFrame = GFrameCounter;
     Flash->SetRelativeRotation(FRotator(0, 0, FMath::FRandRange(0.f, 90.f)));
@@ -887,10 +937,93 @@ void AObolonCharacter::UpdateGun(float Dt)
     }
     // Поднимает к плечу для прицела и огня, на развороте — когда цель уже не за спиной; опускает не сразу.
     const bool bUp = (GunUp() || Melee->IsReady() || Arsenal->GetTimeSinceShot() < .7f) && FMath::Abs(Look.Offset) < 60;
-    GunReady = FMath::FInterpConstantTo(GunReady, bUp ? 1 : 0, Dt, bUp ? 6 : 3.5f);
-    GunKick = FMath::FInterpTo(GunKick, 0, Dt, 13);
+    if (IsPistol(Arsenal->GetHandWeapon())) UpdatePistol(Dt, bUp);
+    else
+    {
+        GunReady = FMath::FInterpConstantTo(GunReady, bUp ? 1 : 0, Dt, bUp ? 6 : 3.5f);
+        GunKick = FMath::FInterpTo(GunKick, 0, Dt, 13);
+        GunPush = GunJolt = GunLift = AimNear = 0;
+    }
+    GunMove = FMath::FInterpTo(GunMove, float(FMath::Min(1., GetVelocity().Size2D() / 260)), Dt, 7);
     GunLow = FMath::FInterpTo(GunLow, bSprinting ? 1 : 0, Dt, 9);
     GunGuard = FMath::FInterpConstantTo(GunGuard, Melee->IsBlocking() ? 1.f : 0.f, Dt, 8);
+    SpillGun();
+    UpdateTrick(Dt);
+}
+
+void AObolonCharacter::SpillGun()
+{
+    const float Now = Arsenal->GetReloadProgress(), Before = LoadWas;
+    LoadWas = Now;
+    const UObolonWeapon* W = Arsenal->GetWeapon();
+    if (!IsPistol(W) || !bGunShown) return;
+    const float At = ObolonRider::CuesOf(ObolonRider::EReload(W->GetAnim().Reload), ObolonRider::EHold::Pistol).Spill;
+    AObolonFx* Fx = AObolonFx::Get(this);
+    if (At <= 0 || Before >= At || Now < At || !Fx) return;
+    const FQuat Way = Gun->GetComponentQuat();
+    if (W->GetAnim().Reload != EObolonReloadStyle::Cylinder) { Fx->DropMagazine(Gun->GetMagazine(), Way.GetUpVector() * -70 + GetVelocity()); return; }
+    // Высыпаются только стреляные: сколько в барабане пусто, столько и гильз.
+    const FVector Drum = Gun->GetComponentTransform().TransformPosition(Gun->GetMagazineHome(1).GetLocation());
+    for (int32 I = Arsenal->GetAmmo(); I < Arsenal->GetRuntime().MagazineSize; ++I)
+        Fx->Shell(Drum + FMath::VRand() * 1.4, Way.RotateVector(FVector(FMath::FRandRange(-90.f, -40.f), FMath::FRandRange(-60.f, -10.f), 0)) + GetVelocity(), Way.Rotator(), 2.4f, false);
+}
+
+void AObolonCharacter::UpdatePistol(float Dt, bool bUp)
+{
+    if (bUp || GunReady > 0)
+    {
+        FVector From, Dir;
+        GetLookRay(From, Dir);
+        const float Near = float(1 / FMath::Max(250., (GetAimPoint() - From) | Dir));
+        if (GunReady <= 0 || AimNear <= 0) AimSlip = AimSlipRate = 0; // оружие опущено: поднимется сразу к верной точке
+        else
+        {
+            // Вдоль стены или земли расстояние меняется плавно, рука идёт за ним без задержки. На краю предмета оно прыгает: лишнее уходит в AimSlip.
+            const float Step = Near - AimNear;
+            AimSlip -= Step - FMath::Clamp(Step, -.01f * Dt, .01f * Dt); // около 25° в секунду
+            FMath::CriticallyDampedSmoothing(AimSlip, AimSlipRate, 0.f, 0.f, Dt, .17f);
+        }
+        AimNear = Near;
+    }
+    GunReady = FMath::FInterpConstantTo(GunReady, bUp ? 1 : 0, Dt, bUp ? Arsenal->IsRaising() ? 6 : 3.4f : 2.9f);
+    // Толчок приходит за три сотых секунды, а не за один кадр: одинаково при 30 и 120 кадрах. Подбрасывает за десятую секунды, оседает почти полсекунды.
+    auto Chase = [Dt](float& V, float To, float Rate) { V += (To - V) * (1 - FMath::Exp(-Rate * Dt)); };
+    Chase(GunPush, 0, 7.5f);
+    Chase(GunJolt, GunPush * 1.6f, 28);
+    Chase(GunKick, GunJolt, 28);
+    GunLift = FMath::FInterpTo(GunLift, bUp && GunReady < 1 ? 1 : 0, Dt, GunReady < 1 ? 12 : 8);
+}
+
+bool AObolonCharacter::IsIdle() const
+{
+    const UObolonWeapon* W = Arsenal->GetWeapon();
+    return IsPistol(W) && GunReady <= 0 && bGunShown && !bDying && !GunUp() && !Arsenal->IsReloading() && !Arsenal->IsBlocked() && Arsenal->GetEquipLeft() <= 0
+        && Mount->IsOnFoot() && MoveInput.IsZero() && !bIsCrouched && !GetCharacterMovement()->IsFalling() && GetVelocity().SizeSquared2D() < 30 * 30
+        && !Medicine->IsBusy() && !Wheel->IsOpen() && !Interaction->IsInteracting() && Combat->GetFlinch().IsNearlyZero(.01) && GetWorld()->GetTimeSeconds() - ReachAt > ReachTime;
+}
+
+void AObolonCharacter::ObolonTrick(int32 Kind)
+{
+    if (!IsIdle() || Kind < 1 || Kind > 3) return;
+    Trick = LastTrick = Kind;
+    TrickTime = 0;
+}
+
+// Любое дело прерывает движение сразу: руки идут дальше оттуда, где были, оружие возвращается в кулак.
+void AObolonCharacter::UpdateTrick(float Dt)
+{
+    const bool bIdle = IsIdle();
+    if (Trick)
+    {
+        TrickTime += Dt;
+        if (bIdle && TrickTime < ObolonRider::TrickSeconds(Trick)) return;
+        if (Held.bFree) { GunFrom = GunAt; GunBack = GunBackTime; }
+        Trick = 0;
+        TrickWait = 0;
+    }
+    if (!bIdle) { TrickWait = 0; return; }
+    if (TrickWait <= 0) TrickWait = FMath::FRandRange(16.f, 34.f);
+    if ((TrickWait -= Dt) <= 0) ObolonTrick((LastTrick + FMath::RandRange(0, 1)) % 3 + 1);
 }
 
 // ---------------------------------------------------------------- Смерть

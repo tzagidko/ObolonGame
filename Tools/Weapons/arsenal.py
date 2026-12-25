@@ -23,15 +23,19 @@ def slots(sight=None, muzzle='Muzzle', mag=True, under=None, barrel=False, stock
 
 
 WEAPONS = {
- 'Revolver': dict(PISTOL, name='Револьвер', cat='PISTOL', damage=55, head_multiplier=2.2, rounds_per_minute=105, magazine_size=6, ammo='AmmoMagnum', start_reserve=18, max_reserve=60, reload_time=2.7, equip_time=.36, weight=1.1, accuracy=66,
-    spread_per_shot=1.5, max_shot_spread=3.2, spread_recovery=4.5, recoil_up=3.3, recoil_side=.7, recoil_return=.8, durability_cost=.07, kick_back=6, flash_size=1.1, noise=108,
-    mesh='SM_Revolver', mag='SM_Revolver_Loader', act='SM_Revolver_Cylinder', travel=(0, 0, 0), turn=(0, 0, 60), slots=slots('Rail', None, False, look=(.9, 1.5, 2.3)), hold=dict(hold='PISTOL', stock=45, ready_offset=(-1, 0, 0), blade=22, reload='CYLINDER', cycle_time=.24, holster_time=.3)),
- 'Makarov': dict(PISTOL, name='Макаров', cat='PISTOL', damage=23, rounds_per_minute=270, magazine_size=8, ammo='AmmoPistol', start_reserve=40, max_reserve=120, reload_time=1.35, equip_time=.24, weight=.73, accuracy=48, spread_per_shot=.5, max_shot_spread=2.6,
-    recoil_up=1.05, recoil_side=.3, kick_back=2.2, durability_cost=.03, noise=92, mesh='SM_Makarov', mag='SM_Makarov_Mag', act='SM_Makarov_Slide', travel=(-3.4, 0, 0),
-    slots=slots(None, look=(.7, 1.6, 2.2)), hold=dict(hold='PISTOL', stock=45, ready_offset=(-3, 0, -.5), blade=14, cycle_time=.07, holster_time=.24)),
- 'Beretta': dict(PISTOL, name='Beretta', cat='PISTOL', damage=27, rounds_per_minute=390, magazine_size=15, ammo='AmmoPistol', start_reserve=45, max_reserve=120, reload_time=1.6, equip_time=.29, weight=.95, accuracy=56, spread_per_shot=.62, max_shot_spread=3.,
+ 'Revolver': dict(PISTOL, name='Револьвер', cat='PISTOL', damage=55, head_multiplier=2.2, rounds_per_minute=105, magazine_size=6, ammo='AmmoMagnum', start_reserve=18, max_reserve=60, reload_time=3.1, equip_time=.4, weight=1.1, accuracy=66,
+    spread_per_shot=1.5, max_shot_spread=3.2, spread_recovery=4.5, recoil_up=3.3, recoil_side=.7, recoil_return=.8, durability_cost=.07, kick_back=4.8, flash_size=1.1, noise=108,
+    mesh='SM_Revolver', mag='SM_Revolver_Round', act='SM_Revolver_Cylinder', travel=(0, 0, 0), turn=(0, 0, 60), open=(0, 0, -68), pivot=(0, -1.2, -3.4), kit_sounds=True,
+    slots=slots('Rail', None, False, look=(.8, 1.7, 2.1)), hold=dict(hold='PISTOL', stock=45, blade=-38, one_hand=True, reload='CYLINDER', cycle_time=.24, holster_time=.32)),
+ 'Makarov': dict(PISTOL, name='Макаров', cat='PISTOL', damage=23, rounds_per_minute=270, magazine_size=8, ammo='AmmoPistol', start_reserve=40, max_reserve=120, reload_time=2.05, equip_time=.28, weight=.73, accuracy=48, spread_per_shot=.5, max_shot_spread=2.6,
+    recoil_up=1.05, recoil_side=.3, kick_back=2.2, durability_cost=.03, noise=92, mesh='SM_Makarov', mag='SM_Makarov_Mag', act='SM_Makarov_Slide', travel=(-2.9, 0, 0), kit_sounds=True,
+    slots=slots(None, look=(.85, 1.75, 1.9)), hold=dict(hold='PISTOL', stock=45, blade=7, cycle_time=.07, holster_time=.26)),
+ 'C96': dict(PISTOL, name='Маузер', cat='PISTOL', damage=30, head_multiplier=2.1, range=12000, rounds_per_minute=260, magazine_size=10, ammo='AmmoPistol', start_reserve=40, max_reserve=120, reload_time=2.7, equip_time=.42, weight=1.2, accuracy=64, base_spread=.8, spread_per_shot=.6,
+    max_shot_spread=2.6, recoil_up=1.7, recoil_side=.4, kick_back=3.4, durability_cost=.045, noise=98, mesh='SM_C96', mag='SM_C96_Clip', act='SM_C96_Bolt', travel=(-4, 0, 0), kit_sounds=True,
+    slots=slots(None, mag=False, look=(.8, 1.8, 1.9)), hold=dict(hold='PISTOL', stock=45, blade=-38, one_hand=True, reload='CLIP', cycle_time=.07, holster_time=.34)),
+ 'Beretta': dict(PISTOL, name='Beretta', cat='PISTOL', damage=27, rounds_per_minute=390, magazine_size=15, ammo='AmmoPistol', start_reserve=45, max_reserve=120, reload_time=1.95, equip_time=.31, weight=.95, accuracy=56, spread_per_shot=.62, max_shot_spread=3.,
     recoil_up=1.65, recoil_side=.45, kick_back=3, durability_cost=.035, noise=96, mesh='SM_Beretta', mag='SM_Beretta_Mag', act='SM_Beretta_Slide', travel=(-4.2, 0, 0),
-    slots=slots('Rail', look=(.8, 1.8, 2.3)), hold=dict(hold='PISTOL', stock=45, blade=16, cycle_time=.06, holster_time=.27)),
+    slots=slots('Rail', look=(.8, 1.9, 2.2)), hold=dict(hold='PISTOL', stock=45, blade=7, cycle_time=.06, holster_time=.28)),
  'AK47': dict(GUN, name='АК-47', cat='AUTOMATIC', damage=31, rounds_per_minute=600, automatic=True, magazine_size=30, ammo='AmmoRifle', start_reserve=120, max_reserve=240, reload_time=1.9, equip_time=.42, weight=3.9, accuracy=50, recoil_up=.62, recoil_side=.3,
     durability_cost=.03, kick_back=4, noise=110, mesh='SM_AK47', mag='SM_AK47_Mag', act='SM_AK47_Bolt', travel=(-6, 0, 0), stock_mesh='SM_AK47_Stock',
     slots=slots('Rail', barrel=True, under='Under', stock=True, look=(1.05, 2.5, 2.4)), hold=dict(hold='LONG', stock=30.5, blade=32, reload='ROCK', cycle_time=.07, holster_time=.34)),
@@ -40,7 +44,7 @@ WEAPONS = {
     slots=slots('Rail', barrel=True, under='Under', look=(.75, 2.5, 6.6)), hold=dict(hold='BULLPUP', stock=37, ready_offset=(-2, 0, 0), blade=26, reload='REAR', cycle_time=.06, holster_time=.3)),
  'SawedOff': dict(GUN, name='Обрез', cat='SHOTGUN', damage=12, pellets=9, head_multiplier=1.6, range=3200, rounds_per_minute=140, magazine_size=2, ammo='AmmoShell', start_reserve=16, max_reserve=48, reload_time=2.3, equip_time=.32, weight=2.1, accuracy=50, base_spread=4.6,
     spread_per_shot=1.2, max_shot_spread=2.4, spread_recovery=3, move_spread=.5, air_spread=1.5, crouch_multiplier=.85, aim_multiplier=.72, recoil_up=6.4, recoil_side=1.5, recoil_return=.78, aim_recoil_multiplier=.85, aim_fov=70, durability_cost=.12, kick_back=11, flash_size=2.1, noise=122,
-    mesh='SM_SawedOff', mag='SM_SawedOff_Shells', act='SM_SawedOff_Barrels', travel=(0, 0, 0), turn=(-38, 0, 0), slots=slots(None, None, False, look=(.55, 2.7, 1.5)), hold=dict(hold='SHORT', stock=24, ready_offset=(4, 0, -6), blade=20, reload='BREAK', cycle_time=.1, holster_time=.3)),
+    mesh='SM_SawedOff', mag='SM_SawedOff_Shells', act='SM_SawedOff_Barrels', travel=(0, 0, 0), open=(-38, 0, 0), slots=slots(None, None, False, look=(.55, 2.7, 1.5)), hold=dict(hold='SHORT', stock=24, ready_offset=(4, 0, -6), blade=20, reload='BREAK', cycle_time=.1, holster_time=.3)),
  'Saiga': dict(GUN, name='Сайга', cat='SHOTGUN', damage=9, pellets=8, head_multiplier=1.8, range=5200, rounds_per_minute=190, magazine_size=8, ammo='AmmoShell', start_reserve=24, max_reserve=48, reload_time=2.2, equip_time=.46, weight=3.6, accuracy=54, base_spread=3.1,
     spread_per_shot=.7, max_shot_spread=1.8, spread_recovery=3.4, move_spread=.6, air_spread=1.5, crouch_multiplier=.8, aim_multiplier=.65, recoil_up=2.9, recoil_side=.8, recoil_return=.75, aim_recoil_multiplier=.8, aim_fov=68, aim_time=.22, durability_cost=.08, kick_back=8, flash_size=1.6, noise=116,
     mesh='SM_Saiga', mag='SM_Saiga_Mag', act='SM_Saiga_Bolt', travel=(-6, 0, 0), stock_mesh='SM_Saiga_Stock', slots=slots('Rail', barrel=True, under='Under', stock=True, look=(1.2, 2.6, 2.75)), hold=dict(hold='LONG', stock=31, blade=30, reload='ROCK', cycle_time=.1, holster_time=.38)),
@@ -82,8 +86,8 @@ ATTACHMENTS = {
  'GripVertical': dict(name='Вертикальная рукоятка', type='GRIP', mesh='SM_Att_GripVertical', cats=LONG, recoil_scale=.82, weight=.2),
  'GripAngled': dict(name='Угловая рукоятка', type='GRIP', mesh='SM_Att_GripAngled', cats=LONG, recoil_scale=.93, aim_time_scale=.84, weight=.15),
  'StockLight': dict(name='Облегчённый приклад', type='STOCK', mesh='SM_Att_StockLight', weapons=['AK47', 'Saiga', 'Hopak'], recoil_scale=1.14, equip_scale=.8, aim_time_scale=.88, weight=-.6),
- 'Flashlight': dict(name='Фонарик', type='DEVICE', mesh='SM_Att_Flashlight', mesh_for={'Makarov': 'SM_Att_FlashlightPistol', 'Beretta': 'SM_Att_FlashlightPistol', 'Revolver': 'SM_Att_FlashlightPistol'}, cats=['PISTOL', *LONG], weight=.18, light=True),
- 'Laser': dict(name='Лазерный указатель', type='DEVICE', mesh='SM_Att_Laser', mesh_for={'Makarov': 'SM_Att_LaserPistol', 'Beretta': 'SM_Att_LaserPistol', 'Revolver': 'SM_Att_LaserPistol'}, cats=['PISTOL', *LONG], spread_scale=.86, weight=.12, laser=True),
+ 'Flashlight': dict(name='Фонарик', type='DEVICE', mesh='SM_Att_Flashlight', mesh_for={i: 'SM_Att_FlashlightPistol' for i in ('Makarov', 'Beretta', 'Revolver', 'C96')}, cats=['PISTOL', *LONG], weight=.18, light=True),
+ 'Laser': dict(name='Лазерный указатель', type='DEVICE', mesh='SM_Att_Laser', mesh_for={i: 'SM_Att_LaserPistol' for i in ('Makarov', 'Beretta', 'Revolver', 'C96')}, cats=['PISTOL', *LONG], spread_scale=.86, weight=.12, laser=True),
  'LookTape': dict(name='Изолента', type='LOOK', mesh='SM_Att_Tape', cats=['PISTOL', *LONG]), 'LookCloth': dict(name='Тканевая обмотка', type='LOOK', mesh='SM_Att_Cloth', cats=['PISTOL', *LONG]), 'LookStickers': dict(name='Наклейки', type='LOOK', mesh='SM_Att_Stickers', cats=['PISTOL', *LONG]),
  'PaintSand': dict(name='Краска: песок', type='LOOK', cats=['PISTOL', *LONG], paint=('c9ad74', .82)), 'PaintTeal': dict(name='Краска: бирюза', type='LOOK', cats=['PISTOL', *LONG], paint=('2f9c93', .8)), 'PaintRust': dict(name='Краска: сурик', type='LOOK', cats=['PISTOL', *LONG], paint=('b5482f', .8)), 'PaintBlue': dict(name='Краска: синяя', type='LOOK', cats=['PISTOL', *LONG], paint=('3f6fb0', .8)),
 }
@@ -116,8 +120,8 @@ def sound_set(i, d):
     c = d['cat']
     if c in ('PISTOL', 'AUTOMATIC', 'SHOTGUN', 'RIFLE'):
         big = 'Pistol' if c == 'PISTOL' else 'Shotgun' if c == 'SHOTGUN' else 'Rifle'
-        return dict(shot=f'S_{i}_Shot', tail_inside=f'S_Tail{big}_Room', tail_outside=f'S_Tail{big}_Street', quiet=None if c == 'SHOTGUN' or i in ('Revolver', 'Hopak') else f'S_Quiet_{big}', empty=f'S_Dry_{"Small" if c == "PISTOL" else "Big"}',
-                    reload_start=f'S_{i}_Open', magazine_out=f'S_{i}_Out', magazine_in=f'S_{i}_In', reload_end=f'S_{i}_Close', action=f'S_{i}_Bolt' if d['hold'].get('hand_cycle') else None, draw='S_Draw_Pistol' if c == 'PISTOL' else 'S_Draw_Long', holster='S_Holster_Pistol' if c == 'PISTOL' else 'S_Holster_Long')
+        return dict(shot=f'S_{i}_Shot', more_shots=[f'S_{i}_Shot2'] if d.get('kit_sounds') else None, tail_inside=f'S_Tail{big}_Room', tail_outside=f'S_Tail{big}_Street', quiet=None if c == 'SHOTGUN' or i in ('Revolver', 'Hopak') else f'S_Quiet_{big}', empty='S_Revolver_Dry' if i == 'Revolver' else f'S_Dry_{"Small" if c == "PISTOL" else "Big"}',
+                    reload_start=f'S_{i}_Open', magazine_out=f'S_{i}_Out', magazine_in=f'S_{i}_In', reload_end=f'S_{i}_Close', round='S_Revolver_Round' if i == 'Revolver' else None, action=f'S_{i}_Bolt' if d['hold'].get('hand_cycle') else None, draw='S_Revolver_Draw' if i == 'Revolver' else 'S_Draw_Pistol' if c == 'PISTOL' else 'S_Draw_Long', holster='S_Holster_Pistol' if c == 'PISTOL' else 'S_Holster_Long')
     if c == 'MELEE': return dict(action=f'S_{i}_Swing', strike=f'S_{i}_Hit', draw=f'S_{i}_Draw', holster='S_Holster_Knife')
     if c == 'FISTS': return dict(action='S_Fists_Swing', strike='S_Fists_Hit')
     return dict(shot={'BLAST': 'S_Blast', 'REMOTE': 'S_Blast_Big', 'SMOKE': 'S_SmokeHiss', 'FLASH': 'S_FlashBang', 'NONE': 'S_Can'}[d['throw']['effect']], action={'REMOTE': 'S_Beep', 'NONE': None}.get(d['throw']['effect'], 'S_Pin'), draw='S_Draw_Pistol', holster='S_Holster_Knife')

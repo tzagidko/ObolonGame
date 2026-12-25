@@ -64,6 +64,7 @@ void AObolonProbe::BeginPlay()
     Dummy = GetWorld()->SpawnActor<AObolonDummy>(FVector(-600, 0, PadTop), FRotator::ZeroRotator);
     // Только камера и ноги: их сравнивают при 30, 60 и 120 кадрах в секунду (Tools/MeasureJump.ps1 -View -Fps 30).
     if (FParse::Param(FCommandLine::Get(), TEXT("ProbeView"))) { AddViewChecks(); return; }
+    if (FParse::Param(FCommandLine::Get(), TEXT("ProbeHands"))) { AddHandChecks(); return; }
     AddWeaponChecks();
     AddChecks();
     AddViewChecks();
@@ -463,7 +464,7 @@ void AObolonProbe::Finish()
 {
     SetActorTickEnabled(false);
     Check(TEXT("Все шаги пройдены"), Index == Steps.Num(), FString::Printf(TEXT("%d из %d"), Index, Steps.Num()));
-    if (!City && !District && !FParse::Param(FCommandLine::Get(), TEXT("ProbeView")))
+    if (!City && !District && !FParse::Param(FCommandLine::Get(), TEXT("ProbeView")) && !FParse::Param(FCommandLine::Get(), TEXT("ProbeHands")))
     {
     Check(TEXT("Предел пропасти с шага"), WalkGap > 0, FString::Printf(TEXT("%.0f см"), WalkGap));
     Check(TEXT("Предел пропасти с бега"), SprintGap > WalkGap, FString::Printf(TEXT("%.0f см"), SprintGap));
@@ -736,15 +737,17 @@ void AObolonProbe::AddCityChecks()
         Check(TEXT("Присед и стрельба, следы на асфальте"), Me()->bIsCrouched && Me()->Arsenal->GetShotCount() > 3 && Holes >= Me()->Arsenal->GetShotCount() - 1, FString::Printf(TEXT("выстрелов %d, следов %d"), Me()->Arsenal->GetShotCount(), Holes));
         ReleaseAll();
         int32 Guns = 0, Targets = 0;
+        TSet<const UObolonWeapon*> Kinds;
         Pickup = nullptr;
         for (TActorIterator<AObolonPickup> It(GetWorld()); It; ++It)
         {
             if (!It->Weapon) continue; // вещи, а не оружие
             ++Guns;
+            Kinds.Add(It->Weapon);
             if (!Pickup || It->GetDistanceTo(Me()) < Pickup->GetDistanceTo(Me())) Pickup = *It;
         }
         for (TActorIterator<AObolonDummy> It(GetWorld()); It; ++It) ++Targets;
-        Check(TEXT("Дробовики и мишени в городе"), Guns == 9 && Targets == 3, FString::Printf(TEXT("%d и %d"), Guns, Targets));
+        Check(TEXT("Находки оружия и мишени в городе"), Guns == 10 && Kinds.Num() == 10 && Targets == 3, FString::Printf(TEXT("%d, разных %d, мишеней %d"), Guns, Kinds.Num(), Targets));
         City->PlaceOnFoot(Me(), FVector2D(Pickup->GetActorLocation()) / 100 + FVector2D(0, 3), -90);
     });
     Then([] {}, Settled);

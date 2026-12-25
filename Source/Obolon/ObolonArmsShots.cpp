@@ -97,28 +97,30 @@ struct FObolonArmsShots : public FTickableGameObject
     void Plan()
     {
         const FVector Front(210, 120, 165), Body(10, 0, 118), Side(40, 250, 140), Back(-235, 105, 165), LeftBack(-215, -130, 165);
-        static const TCHAR* Guns[] = {TEXT("AK47"), TEXT("VulkanM"), TEXT("Saiga"), TEXT("SawedOff"), TEXT("Hopak"), TEXT("Kar98k"), TEXT("Makarov"), TEXT("Beretta"), TEXT("Revolver")};
+        static const TCHAR* Guns[] = {TEXT("AK47"), TEXT("VulkanM"), TEXT("Saiga"), TEXT("SawedOff"), TEXT("Hopak"), TEXT("Kar98k"), TEXT("Makarov"), TEXT("Beretta"), TEXT("Revolver"), TEXT("C96")};
         static const TCHAR* Rest[] = {TEXT("ArmyKnife"), TEXT("KitchenKnife"), TEXT("CardKnife"), TEXT("Fists"), TEXT("GrenadeFrag"), TEXT("ChargeRemote")};
         Add(FString(), Front, Body, 2.5f, [this] { Wear({}); });
         if (Part(TEXT("Hold")))
-            for (int32 I = 0; I < 15; ++I)
+            for (int32 I = 0; I < 16; ++I)
             {
-                const TCHAR* Id = I < 9 ? Guns[I] : Rest[I - 9];
+                const TCHAR* Id = I < 10 ? Guns[I] : Rest[I - 10];
                 Add(FString(TEXT("Hold_")) + Id, Front, Body, 1.6f, [this, Id] { Hold(Id); });
             }
         if (Part(TEXT("Aim")))
         {
-            for (int32 I = 0; I < 9; ++I)
+            for (int32 I = 0; I < 10; ++I)
             {
                 const TCHAR* Id = Guns[I];
                 Add(FString(), Side, Body, 1.5f, [this, Id] { Hold(Id); Key(EKeys::RightMouseButton, true); });
-                Add(FString(TEXT("Aim_")) + Id, Side, FVector(20, 0, 135), .2f);
-                Add(FString(TEXT("AimF_")) + Id, FVector(190, -95, 160), FVector(10, 0, 135), .1f);
+                Add(FString(TEXT("Aim_")) + Id, Side, FVector(40, 0, 135), .2f);
+                Add(FString(TEXT("AimF_")) + Id, FVector(215, -135, 160), FVector(35, 0, 135), .1f);
             }
             Add(FString(), Side, Body, .2f, [this] { Key(EKeys::RightMouseButton, false); });
         }
         if (Part(TEXT("Reload")))
-            for (int32 I = 0; I < 9; ++I)
+        {
+            Add(FString(), Side, Body, 1.f, [this] { City->PlaceOnFoot(Me(), City->GetPlaces()[0], 180); }); // спиной к лошади: в неё герой стрелять не станет, а полный магазин не меняют
+            for (int32 I = 0; I < 10; ++I)
             {
                 const TCHAR* Id = Guns[I];
                 const UObolonWeapon* W = UObolonGearLibrary::Get()->FindWeapon(Id);
@@ -127,17 +129,23 @@ struct FObolonArmsShots : public FTickableGameObject
                 Add(FString(), Side, Body, .15f, [this] { Key(EKeys::LeftMouseButton, true); });
                 Add(FString(), Side, Body, 1.2f, [this] { Key(EKeys::LeftMouseButton, false); });
                 const FVector Eye(170, -110, 150), To(20, 0, 125);
-                Add(FString::Printf(TEXT("Reload_%s_1"), Id), Eye, To, T * .3f, [this] { Me()->Arsenal->Reload(); });
+                Add(FString::Printf(TEXT("Reload_%s_1"), Id), Eye, To, T * .3f, [this, Id]
+                {
+                    UObolonArsenal* A = Me()->Arsenal;
+                    if (!A->Reload()) UE_LOG(LogTemp, Error, TEXT("ArmsShots: %s не перезаряжается: патронов %d, запас %d, спуск закрыт %d"), Id, A->GetAmmo(), A->GetReserve(), A->IsFireBarred());
+                });
                 Add(FString::Printf(TEXT("Reload_%s_2"), Id), Eye, To, T * .22f);
                 Add(FString::Printf(TEXT("Reload_%s_3"), Id), Eye, To, T * .3f);
             }
+            Add(FString(), Side, Body, 1.f, [this] { City->PlaceOnFoot(Me(), City->GetPlaces()[0], 0); });
+        }
         if (Part(TEXT("Body")))
         {
             struct FSet { const TCHAR* Name; TArray<FName> Gear; TArray<const TCHAR*> Arms; };
             const TArray<FSet> Sets = {
                 {TEXT("Light"), {TEXT("VestLight"), TEXT("Mask"), TEXT("Gloves")}, {TEXT("AK47"), TEXT("Kar98k"), TEXT("Makarov"), TEXT("Beretta"), TEXT("ArmyKnife")}},
                 {TEXT("Heavy"), {TEXT("VestHeavy"), TEXT("Helmet"), TEXT("KneePads"), TEXT("Gloves"), TEXT("Backpack")}, {TEXT("VulkanM"), TEXT("Saiga"), TEXT("Revolver"), TEXT("KitchenKnife")}},
-                {TEXT("Home"), {TEXT("VestHomemade"), TEXT("Backpack")}, {TEXT("Hopak"), TEXT("SawedOff"), TEXT("Revolver"), TEXT("CardKnife")}},
+                {TEXT("Home"), {TEXT("VestHomemade"), TEXT("Backpack")}, {TEXT("Hopak"), TEXT("SawedOff"), TEXT("C96"), TEXT("CardKnife")}},
                 {TEXT("Jacket"), {TEXT("Jacket"), TEXT("Helmet"), TEXT("Mask")}, {TEXT("Saiga"), TEXT("VulkanM")}}};
             for (const FSet& S : Sets)
             {
@@ -201,6 +209,14 @@ struct FObolonArmsShots : public FTickableGameObject
                     Make(TEXT("Beretta"), 85, {TEXT("Collimator"), TEXT("SilencerPistol"), TEXT("Flashlight"), TEXT("MagExtended")}), Make(TEXT("Makarov"), 70, {TEXT("SilencerPistol"), TEXT("Laser"), TEXT("PaintRust")}), Make(TEXT("Kar98k"), 75, {TEXT("Optic"), TEXT("BarrelLong"), TEXT("LookTape")})};
                 for (int32 I = 0; I < All.Num(); ++I) Hang(All[I], FVector(190, I < 6 ? -105 + (I % 2) * 125 : -110 + (I - 6) * 78, I < 6 ? 175 - I / 2 * 34 : 66));
             });
+            // Пистолеты вблизи, голые и с модификациями: одна серия, а не четыре разных.
+            Add(TEXT("Wear_pistols"), FVector(48, 0, 160), FVector(190, 0, 160), 1.f, [this]
+            {
+                Clear();
+                static const TCHAR* Row[] = {TEXT("Makarov"), TEXT("Beretta"), TEXT("Revolver"), TEXT("C96")};
+                const TArray<FName> Parts[] = {{TEXT("SilencerPistol"), TEXT("Laser")}, {TEXT("Collimator"), TEXT("Flashlight"), TEXT("MagExtended")}, {TEXT("Flashlight"), TEXT("LookTape")}, {TEXT("Laser"), TEXT("LookCloth")}};
+                for (int32 J = 0; J < 4; ++J) for (int32 I = 0; I < 2; ++I) Hang(Make(Row[J], 95, I ? Parts[J] : TArray<FName>()), FVector(190, -71 + J * 42, 178 - I * 34));
+            });
             Add(FString(), Front, Body, .2f, [this] { Clear(); Me()->SetActorHiddenInGame(false); });
         }
         if (Part(TEXT("Screen")))
@@ -210,7 +226,7 @@ struct FObolonArmsShots : public FTickableGameObject
                 Empty();
                 Wear({TEXT("VestLight"), TEXT("Helmet")}, .55f);
                 UObolonArsenal* A = Me()->Arsenal;
-                for (const TCHAR* Id : {TEXT("AK47"), TEXT("Saiga"), TEXT("Makarov"), TEXT("Beretta"), TEXT("Revolver"), TEXT("Hopak"), TEXT("ArmyKnife"), TEXT("CardKnife")})
+                for (const TCHAR* Id : {TEXT("AK47"), TEXT("Saiga"), TEXT("Makarov"), TEXT("Beretta"), TEXT("Revolver"), TEXT("C96"), TEXT("Hopak"), TEXT("ArmyKnife"), TEXT("CardKnife")})
                     A->AddInstance(Make(Id, 70, FString(Id) == TEXT("Beretta") ? TArray<FName>{TEXT("SilencerPistol"), TEXT("Laser")} : TArray<FName>()), false);
                 A->AddInstance(Make(TEXT("AK47"), 30, {TEXT("Collimator"), TEXT("PaintTeal")}), true);
                 UObolonInventory* Bag = AObolonPlayer::Get(Me())->Inventory;

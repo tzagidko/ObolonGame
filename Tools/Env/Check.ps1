@@ -15,10 +15,17 @@ $tmp = Join-Path $root $(if ($Only -eq 'Map') { 'Saved\EnvMapCheck' } else { 'Sa
 New-Item -ItemType Directory -Force $tmp | Out-Null
 Get-ChildItem $tmp -Filter *.txt | Remove-Item
 $layer = if ($Env) { "-ObolonEnvDir=`"$([IO.Path]::GetFullPath($Env))`"" } else { '' }
+# Каждому движку нужно около 3 ГБ. Сколько их идёт разом, решает свободная память: если её не хватит, упадут все.
+$free = (Get-CimInstance Win32_OperatingSystem).FreeVirtualMemory / 1MB
+$atOnce = [Math]::Max(2, [Math]::Min(12, [int][Math]::Floor(($free - 4) / 3)))
+$going = New-Object Collections.ArrayList
 function Start-Pass([string]$name, [string[]]$more) {
+    while (@($going | Where-Object { -not $_.HasExited }).Count -ge $atOnce) { Start-Sleep -Milliseconds 300 }
     $list = @("`"$(Join-Path $root 'Obolon.uproject')`"", '/Game/Maps/Obolon_Test', '-game', '-ObolonPass', "-PassOut=`"$(Join-Path $tmp "$name.txt")`"", '-nullrhi', '-nosound', '-unattended', '-benchmark', '-fps=60', "-LOG=EnvPass_$name.log") + $more
     if ($layer) { $list += $layer }
-    @{ Name = $name; More = $more; P = Start-Process (Join-Path $engine 'Engine\Binaries\Win64\UnrealEditor-Cmd.exe') -PassThru -NoNewWindow -RedirectStandardOutput (Join-Path $env:TEMP "ObolonPass_$name.out") -ArgumentList $list }
+    $p = Start-Process (Join-Path $engine 'Engine\Binaries\Win64\UnrealEditor-Cmd.exe') -PassThru -NoNewWindow -RedirectStandardOutput (Join-Path $env:TEMP "ObolonPass_$name.out") -ArgumentList $list
+    [void]$going.Add($p)
+    @{ Name = $name; More = $more; P = $p }
 }
 # Движок изредка падает ещё до загрузки карты, когда стартует сразу много процессов. Такой запуск повторяется один раз, и это видно в отчёте. Падение в игре остаётся ошибкой.
 function Repeat-Lost($run, [int]$ms) {

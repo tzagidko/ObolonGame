@@ -1,5 +1,7 @@
 # Отчёт: этап 5, персонаж, бой, оружие и стелс
 
+> Отчёт описывает этап до слияния с `WeaponsRework`. Новые пистолеты и их движения — [Merge_WeaponsRework](Weapons/Merge_WeaponsRework.md).
+
 - **Карта:** `/Game/Maps/Obolon_Test`, Unreal Engine 5.5.4. Игра целиком от третьего лица, герой — `SK_Rider`.
 - **Точка возврата:** тег `stage5-baseline`. Работа — в ветке `feature/stage5-combat-weapons-stealth`, с `main` не объединялась.
 - **Техника замеров:** RTX 4070 Ti 12 ГБ, Ryzen 7 7700X, 31 ГБ памяти, 1920 × 1080, VSync выключен.

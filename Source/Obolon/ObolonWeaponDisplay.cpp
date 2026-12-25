@@ -115,21 +115,32 @@ FTransform UObolonWeaponDisplayComponent::GetPoint(FName Name, const FVector& Fa
     return T;
 }
 
-void UObolonWeaponDisplayComponent::MoveMagazine(float Out, const FTransform& At)
+FTransform UObolonWeaponDisplayComponent::GetMagazineHome(float Open) const
 {
-    if (!Magazine) return;
-    FTransform T = MagazineAt;
-    if (Out > 0) T.Blend(MagazineAt, At, FMath::Clamp(Out, 0.f, 1.f));
-    Magazine->SetRelativeTransform(T);
+    if (!Action || !Weapon || Weapon->ActionOpen.IsNearlyZero()) return MagazineAt;
+    return MagazineAt * ActionAt.Inverse() * GetMoved(0, Open);
 }
+
+void UObolonWeaponDisplayComponent::MoveMagazine(const FTransform& At) { if (Magazine) Magazine->SetRelativeTransform(At); }
 
 void UObolonWeaponDisplayComponent::ShowMagazine(bool bOn, bool bLoading) { if (Magazine) Magazine->SetHiddenInGame(!bOn || (bLoose && !bLoading)); }
 
-void UObolonWeaponDisplayComponent::MoveAction(float Part)
+FTransform UObolonWeaponDisplayComponent::GetMoved(float Cycle, float Open) const
 {
-    if (!Action || !Weapon) return;
-    const FTransform Moved(FQuat::Slerp(FQuat::Identity, Weapon->ActionTurn.Quaternion(), FMath::Clamp(Part, 0.f, 1.f)), Weapon->ActionTravel * Part);
-    Action->SetRelativeTransform(Moved * ActionAt);
+    Open = FMath::Clamp(Open, 0.f, 1.f);
+    const bool bSwings = !Weapon->ActionOpen.IsNearlyZero();
+    const float Part = FMath::Clamp(bSwings ? Cycle : FMath::Max(Cycle, Open), 0.f, 1.f);
+    FTransform T(FQuat::Slerp(FQuat::Identity, Weapon->ActionTurn.Quaternion(), Part), Weapon->ActionTravel * Part);
+    if (bSwings && Open > 0) T = T * FTransform(-Weapon->ActionPivot) * FTransform(FQuat::Slerp(FQuat::Identity, Weapon->ActionOpen.Quaternion(), Open)) * FTransform(Weapon->ActionPivot);
+    return T * ActionAt;
+}
+
+void UObolonWeaponDisplayComponent::MoveAction(float Cycle, float Open) { if (Action && Weapon) Action->SetRelativeTransform(GetMoved(Cycle, Open)); }
+
+FVector UObolonWeaponDisplayComponent::GetRack() const
+{
+    if (!Weapon || !Action) return FVector(4, 0, 6);
+    return GetPoint(TEXT("Rack"), GetPoint(TEXT("Sight"), FVector(0, 0, 8)).GetLocation() + FVector(-.5, 0, -3)).GetLocation();
 }
 
 bool UObolonWeaponDisplayComponent::HasDevice() const

@@ -65,6 +65,7 @@ public:
         bool bGround = true, bCrouch = false;
         float Ceiling = 1000;                   // до потолка от ступней, см: под низким пригибается сильнее
         float Low = 0;                          // встаёт после падения: 1 — на корточках
+        bool bEasyArms = false;                 // в руке пистолет: руки раскачиваются с места не сразу
     };
     /** Высота и наклон пола под точкой. false — пола рядом нет. */
     using FFloor = TFunctionRef<bool(const FVector& At, double& Z, FVector& Normal)>;
@@ -107,6 +108,7 @@ private:
     FLeg Legs[2];
     FVector LastFeet = FVector::ZeroVector, LastWay = FVector::ForwardVector, Course = FVector::ZeroVector, LastVelocity = FVector::ZeroVector, Sway = FVector::ZeroVector;
     FObolonEase Go, Crouch, Duck, Hip, Chest, Gaze, LeanX, LeanY, Weight, Back, Dodge;
+    float ArmPhase = 0, ArmLag = 0, ArmMove = 0; // шаг начинается с нужной ноги, и фаза прыгает; руки её догоняют
     float Phase = 0, Pace = 0, Air = 0, Drop = 0, Height = 0, Climb = 0, Restless = 0, SwayZ = 0;
     float Breath = 0, Effort = 0, Clock = 0, Shift = 0, ShiftAt = 0;
     float Sink = 0, SinkSpeed = 0, Loud = 0, Fell = 0;

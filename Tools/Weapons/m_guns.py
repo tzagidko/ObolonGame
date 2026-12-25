@@ -2,20 +2,26 @@
 from wkit import *
 
 
+def trigger(m, x, z, h=2.4, col=STEEL, w=.32):
+    """Curved forward, as a finger wants it."""
+    m.plate(curve([(x + .9, z + .2), (x + .55, z - h * .35), (x + .75, z - h * .72), (x + 1.35, z - h)], 4) + curve([(x + 1.05, z - h - .08), (x + .3, z - h * .74), (x - .1, z - h * .36), (x, z + .2)], 4), w, .13, 'metal', col)
+
+
 def guard(m, x0, x1, z, drop=3.0, col=BLUED, r=.28):
     """Trigger guard and the trigger."""
-    m.tube([(x0, 0, z), (x0 + .5, 0, z - drop * .75), (x0 + 1.6, 0, z - drop), (x1 - 1.4, 0, z - drop), (x1 - .3, 0, z - drop * .7), (x1, 0, z)], r, 8, 'metal', col)
-    m.plate(curve([(x0 + 2.3, z + .2), (x0 + 2.9, z - 1.1), (x0 + 3.4, z - 2.2), (x0 + 3.0, z - 2.25), (x0 + 2.3, z - 1.2), (x0 + 1.5, z + .2)], 3), .32, .12, 'metal', STEEL)
+    p = curve([np.array(q, float) for q in ((x0, 0, z + .2), (x0 + .35, 0, z - drop * .55), (x0 + 1.5, 0, z - drop * .95), ((x0 + x1) / 2, 0, z - drop), (x1 - 1.4, 0, z - drop * .95), (x1 - .25, 0, z - drop * .5), (x1, 0, z + .2))], 4)
+    m.tube(p, r, 10, 'metal', col); trigger(m, x0 + 1.6, z, 2.3)
 
 
 def pistol_grip(m, layer='rubber', col=POLY, x=-1.6, z=.2, h=10.5, lean=2.6, w=1.55, front=2.4, back=2.5, ribs=5):
-    """AK style grip behind the trigger."""
-    p = curve([(x + front - .3, z), (x + front - .9, z - 2.6), (x + front - 1.1 - lean * .35, z - 5), (x + front - .9 - lean * .7, z - 7.6), (x + front - .2 - lean, z - h)], 3) + \
-        curve([(x - back + .4 - lean, z - h + .2), (x - back - .1 - lean * .72, z - 7.4), (x - back + .1 - lean * .35, z - 4.4), (x - back + .5, z - 1.8), (x - back - .3, z)], 3)
-    m.plate(p, w, .7, layer, col, n=2)
-    for i in range(ribs):
-        t = (i + 1.2) / (ribs + 1.6); cx = x - lean * t - .15; cz = z - 1.8 - (h - 3) * t
-        m.both(lambda s: m.box((cx, s * w, cz), (2.1, .22, .5), 'rubber' if layer != 'wood' else 'wood', np.clip(rgb(col) * .8, 0, 1), pitch=-14, b=.08))
+    """AK style grip behind the trigger, with a checkered panel on both sides."""
+    F = [(x + front - .3, z), (x + front - .9, z - 2.6), (x + front - 1.1 - lean * .35, z - 5), (x + front - .9 - lean * .7, z - 7.6), (x + front - .2 - lean, z - h)]
+    B = [(x - back + .4 - lean, z - h + .2), (x - back - .1 - lean * .72, z - 7.4), (x - back + .1 - lean * .35, z - 4.4), (x - back + .5, z - 1.8), (x - back - .3, z)]
+    m.plate(curve(F, 4) + curve(B, 4), w, .75, layer, col, n=3)
+    q = lambda p, t: tuple(np.array(p[0]) * (1 - t) + np.array(p[1]) * t)
+    f, b = curve(F, 6), curve(B[::-1], 6); k = len(f)
+    pane = [q((f[i], b[i]), .24) for i in range(int(k * .24), int(k * .9))] + [q((f[i], b[i]), .78) for i in range(int(k * .9) - 1, int(k * .24) - 1, -1)]
+    m.both(lambda s: m.plate(pane, .16, .1, CHECK, np.clip(rgb(col) * .86, 0, 1), y=s * w, n=1))
 
 
 def curved_mag(m, h, w, d0, d1, bend, col=BLUED, layer='metal', ribs=3, half=1.15):
@@ -209,7 +215,8 @@ def sawed(m):
     m.plate(curve([(-1.0, 3.4), (-3.6, 2.4), (-6.2, -.6), (-8.4, -4.6), (-11.4, -9.4)], 4) + curve([(-7.0, -11.4), (-4.4, -7), (-2.4, -3.4), (-.6, -1.4)], 4), 1.8, .8, 'wood', WALNUT, n=3)
     m.plate(curve([(-6.6, -3.2), (-8.2, -6.0), (-9.4, -8.0)], 3) + curve([(-6.2, -9.6), (-4.6, -7), (-3.2, -4.8)], 3), 1.98, .3, 'cloth', TAPE)
     guard(m, -.6, 6.4, -1.3, 2.9, STEEL)
-    m.plate(curve([(4.6, -1.3), (5.0, -2.4), (5.3, -3.3), (4.9, -3.35), (4.4, -2.4), (3.8, -1.3)], 3), .3, .12, 'metal', STEEL)
+    trigger(m, 3.4, -1.3, 2.0)
+    m.both(lambda s: m.plate([(-3.6, 1.0), (-5.4, -1.2), (-6.4, -2.9), (-4.4, -4.1), (-3.2, -2.4), (-2.0, -.2)], .14, .1, CHECK, '7c4b2b', y=s * 1.76, n=1))
     m.both(lambda s: m.plate(curve([(-1.2, 3.4), (-2.8, 5.4), (-2.2, 6.0), (-.6, 5.0), (.6, 3.8)], 3), .32, .12, 'metal', STEEL, y=s * .95))
     m.slab((.6, -.35, 4.2), (3.6, .35, 4.9), layer='metal', col=DARK, b=.12)
     m.both(lambda s: [m.tube([(1 + k * 2.6, s * 2.32, .2), (2.2 + k * 2.6, s * 2.34, 1.6), (3.4 + k * 2.6, s * 2.32, .6), (2.6 + k * 2.6, s * 2.33, -.3)], .13, 5, 'metal', BRIGHT) for k in range(2)])
@@ -316,93 +323,43 @@ def slide(m, x0, x1, z, hw, hh, col, serr=6, p=4.5, front=0.):
     m.both(lambda s: [m.box((x0 + .8 + i * .5, s * hw, z), (.2, .14, hh * 1.5), 'metal', np.clip(rgb(col) * .72, 0, 1), b=.04) for i in range(serr)])
 
 
-@model('Guns', 'SM_Makarov')
-def makarov(m):
-    m.plate([(-3.0, 1.0), (-3.6, 2.2), (11.2, 2.4), (11.4, 1.2), (8.6, .6), (1.6, .3), (1.2, -.6), (-.4, -8.2), (-5.0, -7.6), (-3.6, -1.4)], 1.12, .22, 'metal', BLUED)
-    m.both(lambda s: m.plate(curve([(1.0, -.2), (.4, -3.4), (-.5, -7.9)], 3) + curve([(-5.0, -7.4), (-4.2, -4), (-3.2, -1), (-2.0, .2)], 3), .42, .3, 'wood', BAKELITE, y=s * 1.12, n=2))
-    m.both(lambda s: [m.box((-1.75 - k * .24, s * 1.52, -2.4 - k * 1.0), (2.2, .14, .36), 'wood', '6f321d', b=.05, pitch=12) for k in range(5)])
-    m.both(lambda s: m.cyl((-2.0, s * 1.5, -.9), (-2.0, s * 1.62, -.9), .55, .5, 12, 'wood', '6f321d'))
-    m.tube([(1.0, 0, -.4), (2.2, 0, -2.2), (5.2, 0, -2.2), (6.6, 0, -.8), (6.9, 0, .6)], .3, 8, 'metal', BLUED)
-    m.plate(curve([(3.2, .6), (3.6, -.6), (3.9, -1.5), (3.5, -1.55), (3.0, -.6), (2.4, .6)], 3), .3, .12, 'metal', STEEL)
-    m.rod(2, 12.0, 3.2, .66, col=STEEL, n=12); m.bore(12.0, 3.2, .42)
-    m.plate(curve([(-3.4, 2.4), (-4.6, 3.6), (-4.4, 4.4), (-3.4, 4.0), (-2.6, 3.0)], 3), .4, .15, 'metal', STEEL)
-    m.socket('Grip_Left', -1.4, 2.4, -3.2); m.socket('Magazine', -2.5, 0, -6.4, 9); m.socket('Action', 0, 0, 3.4); m.socket('Muzzle', 12.0, 0, 3.2); m.socket('MuzzleMount', 11.8, 0, 3.2)
-    m.socket('Sight', -2.2, 0, 5.0); m.socket('Rail', -.5, 0, 4.7); m.socket('Stock', -3.4, 0, 0); m.socket('ShellEject', 3.6, -1.2, 4.2, 40, -90); m.socket('Under', 8.6, 0, .8); m.socket('Device', 9.4, 0, .6); m.socket('Wrap', -2.2, 0, -4.4, 77)
-
-
-@model('Guns', 'SM_Makarov_Slide')
-def makarov_slide(m):
-    slide(m, -3.5, 11.6, 0, 1.22, 1.32, BLUED, 6, 3.6, .5); m.plate([(2.2, -.2), (5.6, -.2), (5.4, 1.0), (2.4, 1.0)], .05, .02, 'metal', STEEL, y=-1.22)
-    m.slab((-2.8, -.5, 1.2), (-2.2, -.16, 1.75), layer='metal', col=DARK, b=.05); m.slab((-2.8, .16, 1.2), (-2.2, .5, 1.75), layer='metal', col=DARK, b=.05); m.slab((10, -.16, 1.2), (10.7, .16, 1.75), layer='metal', col=DARK, b=.05)
-    m.plate([(-2.6, -.3), (-1.0, -.2), (-.9, .4), (-2.4, .7)], .2, .08, 'metal', STEEL, y=1.36)
-
-
-@model('Guns', 'SM_Makarov_Mag')
-def makarov_mag(m): straight_mag(m, 1.2, 3.8, .85, 0, STEEL, 'metal', BRASS, .55)
-
-
-@model('Guns', 'SM_Makarov_MagLong')
-def makarov_mag_long(m): straight_mag(m, 5.6, 3.8, .85, 0, STEEL, 'metal', BRASS, .55, 3); m.wrap(-2.05, 2.0, -3.6, .95, .9, 'cloth', TAPE, 1, p=6, fat=.05)
-
-
+# The middle of the grip is at the origin, as on the other pistols (m_kits.py)
 @model('Guns', 'SM_Beretta')
 def beretta(m):
-    m.plate([(-4.2, 1.4), (-4.4, 2.5), (12.4, 2.6), (12.6, 1.3), (9.2, .7), (1.8, .4), (1.3, -.8), (-.3, -9.6), (-5.6, -9.2), (-4.0, -1.4), (-5.2, .6)], 1.3, .25, 'metal', DARK)
-    m.both(lambda s: m.plate(curve([(.9, -.6), (.2, -4), (-.8, -9.1)], 3) + curve([(-5.2, -8.8), (-4.6, -5), (-3.7, -1.4), (-2.2, -.2)], 3), .4, .25, 'rubber', '26272d', y=s * 1.3, n=2))
-    m.both(lambda s: [m.box((-1.75 - k * .2, s * 1.68, -2.2 - k * .9), (2.4, .12, .42), 'rubber', '3d3f48', b=.05, pitch=12) for k in range(7)])
-    m.tube([(1.0, 0, -.6), (2.4, 0, -2.8), (5.6, 0, -2.9), (7.0, 0, -1.6), (7.6, 0, .6)], .34, 8, 'metal', DARK)
-    m.plate(curve([(3.6, .6), (4.1, -.8), (4.5, -1.9), (4.0, -1.95), (3.4, -.8), (2.8, .6)], 3), .32, .12, 'metal', STEEL)
-    m.rod(3, 13.8, 3.8, .74, col=STEEL, n=12); m.bore(13.8, 3.8, .45); m.rod(9, 13.0, 2.5, .5, col=STEEL)
-    m.plate(curve([(-4.2, 2.6), (-5.6, 4.0), (-5.2, 5.0), (-4.2, 4.4), (-3.2, 3.2)], 3), .42, .15, 'metal', STEEL)
-    m.plate([(9.6, .9), (12.4, 1.2), (12.4, .2), (9.6, .1)], .9, .12, 'metal', DARK)
-    m.both(lambda s: m.cyl((-2.6, s * 1.62, -3.4), (-2.6, s * 1.78, -3.4), .3, .26, 8, 'metal', STEEL)); m.plate([(.6, 1.2), (4.6, 1.6), (4.6, 2.2), (.6, 2.0)], .14, .06, 'metal', STEEL, y=1.42)
-    m.mark('n7', 10.6, 1.9, 1.0, 1.3, 1)
-    m.socket('Grip_Left', -1.5, 2.6, -3.6); m.socket('Magazine', -2.9, 0, -7.6, 9); m.socket('Action', 0, 0, 3.9); m.socket('Muzzle', 13.8, 0, 3.8); m.socket('MuzzleMount', 13.6, 0, 3.8)
-    m.socket('Sight', -3, 0, 5.8); m.socket('Rail', -1, 0, 5.4); m.socket('Stock', -4.4, 0, 0); m.socket('ShellEject', 4.6, -1.3, 5.0, 45, -90); m.socket('Under', 11, 0, .1); m.socket('Device', 10.6, 0, .1); m.socket('Wrap', -2.5, 0, -5.2, 77)
+    m.plate(curve([(-3.4, 4.9), (-4.7, 4.5), (-5.0, 4.0), (-3.9, 3.4), (-3.1, 2.3), (-2.75, .8), (-3.1, -1.6), (-3.75, -4.0), (-4.15, -5.7)], 4) + [(-4.15, -6.0), (.25, -6.85)] +
+            curve([(.75, -6.4), (1.35, -3.6), (1.9, -1.0), (2.2, .9), (2.7, 2.3), (3.6, 2.95)], 4) + [(9.6, 3.1), (10.6, 3.5), (14.0, 3.75), (14.4, 4.2), (14.4, 4.9)], 1.28, .35, 'metal', DARK, n=3)
+    m.both(lambda s: m.plate(curve([(1.55, 1.4), (1.6, -.6), (1.0, -3.4), (.4, -6.15)], 4) + curve([(-3.6, -5.45), (-3.2, -3.9), (-2.6, -1.5), (-2.3, .6), (-1.6, 2.0), (.2, 2.4)], 4), .36, .3, 'rubber', '26272d', y=s * 1.24, n=3))
+    m.both(lambda s: m.plate(curve([(1.0, .9), (1.1, -.8), (.55, -3.3), (.05, -5.5)], 4) + curve([(-3.0, -4.95), (-2.65, -3.7), (-2.1, -1.4), (-1.75, .3), (-.8, 1.3)], 4), .12, .08, CHECK, '2c2d34', y=s * 1.58, n=1))
+    for x, z in ((-.3, 1.75), (-1.7, -5.65)): m.pin(x, z, 1.56, .3)
+    m.tube(curve([np.array(q, float) for q in ((2.5, 0, 2.0), (3.0, 0, .9), (4.4, 0, .25), (6.6, 0, .15), (8.5, 0, .45), (9.3, 0, 1.6), (9.7, 0, 3.3))], 4), .3, 10, 'metal', DARK); trigger(m, 4.9, 3.0, 2.3)
+    m.rod(3, 16.1, 6.15, .7, col=STEEL, n=20); m.rod(15.9, 16.25, 6.15, .6, col=STEEL, n=20); m.bore(16.25, 6.15, .45); m.rod(9, 15.0, 4.85, .42, col=STEEL)
+    m.plate(curve([(-3.6, 4.9), (-4.5, 5.9), (-5.0, 6.8)], 4) + curve([(-4.1, 7.0), (-3.6, 6.2), (-2.8, 5.0)], 4), .36, .15, 'metal', STEEL); m.cyl((-4.75, -.4, 6.95), (-4.75, .4, 6.95), .62, .62, 16, 'metal', STEEL); m.both(lambda s: m.cyl((-4.75, s * .4, 6.95), (-4.75, s * .42, 6.95), .28, .28, 12, 'paint', '17181d'))
+    m.plate(curve([(2.6, 3.5), (4.2, 3.9), (5.6, 4.3)], 3) + [(5.6, 4.7), (2.8, 4.4)], .14, .06, 'metal', STEEL, y=1.36); m.cyl((3.2, 1.3, 1.9), (3.2, 1.5, 1.9), .34, .3, 12, 'metal', STEEL); m.pin(9.0, 4.2, 1.26, .26); m.pin(-2.4, 4.0, 1.26, .22)
+    m.mark('n7', 12.0, 4.25, .8, 1.28, 1)
+    m.socket('Grip_Left', 0, 2.6, -.6); m.socket('Magazine', -1.6, 0, -4.9, -11); m.socket('Action', 0, 0, 6.2); m.socket('Muzzle', 16.25, 0, 6.15); m.socket('MuzzleMount', 16.0, 0, 6.15)
+    m.socket('Sight', -2.4, 0, 8.1); m.socket('Rail', 0, 0, 7.62); m.socket('Stock', -3.2, 0, 1.5); m.socket('ShellEject', 6.6, -1.3, 7.2, 45, -90); m.socket('Under', 12.6, 0, 3.6); m.socket('Device', 12.4, 0, 3.6); m.socket('Wrap', -1.0, 0, -2.6, 78)
 
 
 @model('Guns', 'SM_Beretta_Slide')
 def beretta_slide(m):
-    slide(m, -4.4, 3.2, 0, 1.36, 1.42, DARK, 7, 3.6); slide(m, 11.6, 13.0, 0, 1.36, 1.42, DARK, 0, 3.6)
-    m.both(lambda s: m.slab((2.8, s * 1.36, -1.3), (12, s * .84, .25), layer='metal', col=DARK, b=.15))
-    m.slab((-3.7, -.55, 1.3), (-3.0, -.18, 1.95), layer='metal', col=BLUED, b=.05); m.slab((-3.7, .18, 1.3), (-3.0, .55, 1.95), layer='metal', col=BLUED, b=.05); m.slab((11.8, -.18, 1.3), (12.6, .18, 1.95), layer='metal', col=BLUED, b=.05)
-    m.both(lambda s: m.plate([(-3.4, -.1), (-1.4, .1), (-1.3, .7), (-3.2, 1.0)], .2, .08, 'metal', STEEL, y=s * 1.5))
+    P, Z = 4.2, .1
+    m.loft([(-4.2, Z - .2, 1.0, 1.0, P), (-3.9, Z, 1.24, 1.3, P), (-3.3, Z, 1.32, 1.4, P), (5.3, Z, 1.32, 1.4, P), (6.0, Z - .15, 1.28, 1.2, P), (6.4, Z - .5, 1.2, .8, P)], 'metal', DARK, n=28)
+    m.loft([(12.4, Z - .5, 1.2, .8, P), (12.8, Z - .1, 1.3, 1.25, P), (14.2, Z, 1.3, 1.38, P), (14.7, Z, 1.18, 1.26, P), (14.9, Z, .95, 1.05, P)], 'metal', DARK, n=28)
+    m.both(lambda s: m.plate([(5.0, -1.3), (13.0, -1.3), (13.0, .1), (12.2, .0), (11.4, -.25), (7.2, -.25), (6.2, .05), (5.0, .3)], .24, .12, 'metal', DARK, y=s * 1.06))
+    m.both(lambda s: [m.box((-3.0 + i * .42, s * 1.3, Z), (.16, .1, 1.9), 'metal', '20242c', b=.03, pitch=-8, wear=.9) for i in range(8)])
+    m.both(lambda s: [m.cyl((-2.0, s * 1.3, .75), (-2.0, s * 1.5, .75), .42, .4, 14, 'metal', STEEL), m.plate([(-2.2, .45), (-.4, .55), (-.2, .8), (-.5, 1.05), (-2.2, 1.0)], .1, .06, 'metal', STEEL, y=s * 1.46), m.cyl((-1.0, s * 1.31, .1), (-1.0, s * 1.36, .1), .12, .12, 8, 'paint', REDSHELL)])
+    m.plate([(1.6, .7), (4.6, .7), (4.4, 1.15), (1.8, 1.15)], .04, .02, 'metal', STEEL, y=-1.27)
+    m.both(lambda s: m.slab((-3.4, s * .2, 1.42), (-2.7, s * .58, 2.0), layer='metal', col=BLUED, b=.05)); m.slab((-3.4, -.55, 1.38), (-2.7, .55, 1.6), layer='metal', col=BLUED, b=.05); m.plate([(13.0, 1.4), (13.9, 1.4), (13.7, 2.05), (13.4, 2.05)], .15, .05, 'metal', BLUED)
+
+
+def beretta_body(m, h=0.):
+    m.plate([(-1.75, 9.0), (1.75, 9.0), (1.75, -1.6 - h), (-1.75, -1.6 - h)], .92, .2, 'metal', BLUED); m.slab((-1.2, -.55, 8.9), (1.5, .55, 9.6), layer='metal', col=BRASS, b=.2)
+    m.both(lambda s: [m.cyl((.3, s * .9, z), (.3, s * .97, z), .26, .26, 8, 'metal', BRASS) for z in (1.4, 3.2, 5.0, 6.8)]); m.plate([(-2.05, -1.5 - h), (2.2, -1.5 - h), (2.2, -2.2 - h), (-2.05, -2.2 - h)], 1.12, .2, 'rubber', DARK)
 
 
 @model('Guns', 'SM_Beretta_Mag')
-def beretta_mag(m): straight_mag(m, 1.6, 4.2, 1.0, 0, BLUED, 'metal', BRASS, .6)
+def beretta_mag(m): beretta_body(m)
 
 
 @model('Guns', 'SM_Beretta_MagLong')
-def beretta_mag_long(m): straight_mag(m, 7.4, 4.2, 1.0, 0, BLUED, 'metal', BRASS, .6, 4); m.wrap(-2.25, 2.2, -5.0, 1.1, .8, 'cloth', YTAPE, 1, p=6, fat=.05)
-
-
-@model('Guns', 'SM_Revolver')
-def revolver(m):
-    m.plate([(-3.2, -.6), (-3.5, 3.2), (-2.4, 5.4), (8.2, 5.7), (8.2, 4.75), (.6, 4.65), (.6, .55), (7.0, .55), (7.0, 4.75), (8.2, 4.75), (8.4, .2), (7.4, -.5), (1.4, -.5), (.2, -1.6)], .95, .2, 'metal', STEEL)
-    m.plate([(7.0, 2.4), (9.4, 2.2), (22.6, 2.8), (22.6, 5.4), (9.4, 5.6), (7.0, 5.4)], .78, .2, 'metal', STEEL)
-    m.rod(7.6, 23.2, 4.3, .95, col=STEEL, n=14); m.bore(23.2, 4.3, .55); m.rod(9.0, 19.6, 2.6, .55, col=STEEL, n=10)
-    m.slab((8.6, -.4, 5.4), (22.8, .4, 6.0), layer='metal', col=BRIGHT, b=.1); m.plate([(20.2, 5.9), (22.4, 5.9), (22.0, 7.2), (21.4, 7.2)], .2, .08, 'metal', '9b3a28')
-    m.both(lambda s: m.slab((-1.8, s * .5, 5.4), (-1.0, s * .16, 6.4), layer='metal', col=DARK, b=.06))
-    m.plate(curve([(-2.8, 3.6), (-4.4, 5.0), (-5.2, 6.2), (-4.4, 6.6), (-3.2, 5.6), (-2.0, 4.6)], 3), .36, .15, 'metal', STEEL)
-    m.plate(curve([(1.0, -1.0), (.4, -3), (-1.0, -5.6), (-1.6, -8.4), (-1.0, -10.6)], 4) + curve([(-5.6, -11.2), (-6.4, -8.4), (-5.6, -5), (-4.4, -2), (-3.4, 1.0), (-2.6, 2.4)], 4), 1.5, .7, 'wood', '9b5a33', n=3)
-    m.both(lambda s: m.cyl((-2.8, s * 1.45, -3.6), (-2.8, s * 1.6, -3.6), .5, .42, 12, 'metal', BRASS))
-    m.tube([(1.2, 0, -.6), (2.0, 0, -2.6), (4.8, 0, -3.0), (6.8, 0, -1.8), (7.4, 0, -.2)], .32, 8, 'metal', STEEL)
-    m.plate(curve([(3.6, -.4), (3.8, -1.4), (4.4, -2.4), (3.9, -2.45), (3.2, -1.5), (2.8, -.4)], 3), .32, .12, 'metal', DARK)
-    m.socket('Grip_Left', -1.8, 2.4, -3.4); m.socket('Magazine', 1.0, 0, 2.6); m.socket('Action', 3.8, 0, 2.6); m.socket('Muzzle', 23.2, 0, 4.3); m.socket('MuzzleMount', 23.0, 0, 4.3)
-    m.socket('Sight', -1.4, 0, 6.3); m.socket('Rail', 1.6, 0, 5.75); m.socket('Stock', -3.4, 0, 0); m.socket('ShellEject', 3, -1.6, 3, 0, -90); m.socket('Under', 14, 0, 2.0); m.socket('Device', 13, 0, 2.0); m.socket('Wrap', -3.4, 0, -5.2, 74)
-
-
-@model('Guns', 'SM_Revolver_Cylinder')
-def revolver_cylinder(m):
-    m.loft([(-3.0, 0, 1.75, 1.75, 2), (-2.7, 0, 1.98, 1.98, 2), (2.6, 0, 1.98, 1.98, 2), (3.0, 0, 1.72, 1.72, 2)], 'metal', BRIGHT, n=24)
-    for i in range(6):
-        a = math.radians(60 * i + 30); y, z = 1.18 * math.cos(a), 1.18 * math.sin(a)
-        m.cyl((-3.08, y, z), (-2.98, y, z), .5, .5, 10, 'metal', BRASS); m.cyl((2.98, y, z), (3.06, y, z), .42, .42, 10, 'paint', '141519')
-        b = a + math.radians(30); m.box((1.2, 1.93 * math.cos(b), 1.93 * math.sin(b)), (2.6, .34, .34), 'paint', '3a3d45', roll=math.degrees(b), b=.12)
-
-
-@model('Guns', 'SM_Revolver_Loader')
-def revolver_loader(m):
-    m.rod(-1.6, -.6, 0, 1.6, 'rubber', DARK, n=14); m.rod(-2.4, -1.6, 0, .7, 'metal', STEEL)
-    for i in range(6): a = math.radians(60 * i + 30); m.rod(-.7, 1.9, 1.18 * math.sin(a), .42, col=BRASS, y=1.18 * math.cos(a), n=8); m.rod(1.9, 2.8, 1.18 * math.sin(a), .4, col='7a7f88', y=1.18 * math.cos(a), n=8, r1=.14)
+def beretta_mag_long(m): beretta_body(m, 5.4); m.wrap(-2.0, 2.0, -4.4, 1.0, .8, 'cloth', YTAPE, 1, p=6, fat=.05)

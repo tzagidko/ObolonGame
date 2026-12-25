@@ -134,6 +134,8 @@ public:
     virtual UAISense_Sight::EVisibilityResult CanBeSeenFrom(const FCanBeSeenFromContext& Context, FVector& OutSeenLocation, int32& OutNumberOfLoSChecksPerformed, int32& OutNumberOfAsyncLosCheckRequested, float& OutSightStrength, int32* UserData = nullptr, const FOnPendingVisibilityQueryProcessedDelegate* Delegate = nullptr) override;
     /** Куда попадает луч взгляда: ближайшая преграда или точка вдали. */
     FVector GetAimPoint() const;
+    /** Куда смотрит ствол: та же точка, но пистолет на краю предмета рука переводит плавно. */
+    FVector GetHoldPoint() const;
     /** Поворачивает тело и камеру так, чтобы центр экрана пришёлся на точку. */
     void LookAt(const FVector& Point);
     /** Камера за спину, ноги под тело, без переходов: возрождение, телепорт, сход с транспорта, выход из машины. bKeepCamera — только ноги: камера уже на месте. */
@@ -171,6 +173,21 @@ public:
     ObolonRider::FCarry GetCarry() const;
     /** Ствол к плечу в этом же кадре: выстрел с опущенного оружия должен выйти из ствола. */
     void RaiseGun();
+    /** После выстрела с опущенного пистолета: рука поднимается дальше оттуда, где была. */
+    void EaseGun(float Ready);
+    /** 0 — оружие опущено, 1 — поднято к цели. */
+    float GetGunReady() const { return GunReady; }
+    bool IsOnTarget() const { return GunReady >= 1 && GunLow < .01f; }
+    /** Прежнее движение рук закончилось, переход не идёт. */
+    bool IsSettled() const { return Settle.GetLeft() <= 0; }
+    bool IsGunShown() const { return bGunShown; }
+    /** Оружие не в кулаке: подброшено или крутится на пальце. */
+    bool IsGunFree() const { return Held.bFree || GunBack > 0; }
+    const ObolonRider::FHeld& GetHeld() const { return Held; }
+    /** Редкое движение с опущенным пистолетом, 0 — его нет. */
+    int32 GetTrick() const { return Trick; }
+    /** Консоль в игре: ObolonTrick 1 — подбросить и поймать, 2 — осмотреть, 3 — покрутить на пальце. */
+    UFUNCTION(Exec) void ObolonTrick(int32 Kind);
     /** Огонь нажат, даже если тело ещё доворачивается. */
     bool WantsFire() const;
     bool IsFlashing() const { return FlashLeft > 0; }
@@ -243,6 +260,10 @@ private:
     void UpdateLook(float Dt);
     void UpdateSprint(float Dt);
     void UpdateGun(float Dt);
+    void UpdatePistol(float Dt, bool bUp);
+    /** Стоит без дела с опущенным пистолетом. */
+    bool IsIdle() const;
+    void UpdateTrick(float Dt);
     void UpdateCamera(float Dt);
 
     UPROPERTY(Transient) TObjectPtr<UInputMappingContext> Keys;
@@ -269,13 +290,27 @@ private:
     FVector WalkFeet = FVector::ZeroVector;
     double WalkedAt = 0;
     ObolonRider::FHeld Held;
+    FObolonSettle Settle;
+    /** Оружие от правого кулака. Обычно они совпадают; при броске пистолета и работе затвором — нет. */
+    FTransform GunAt;
+    /** Редкое движение прервали, пока оружие было не в кулаке: оно доходит до ладони отсюда. */
+    FTransform GunFrom;
+    float GunBack = 0, PoseDt = 0;
+    bool bAfterPistol = false; // это оружие достали вместо пистолета
+    int32 Trick = 0, LastTrick = 0;
+    float TrickTime = 0, TrickWait = 0;
     /** Середина хвата относительно модели: её поворачивает набор движений. */
     FQuat HandTurn = FQuat::Identity;
     FVector ReachPoint = FVector::ZeroVector;
     double ReachAt = -10;
     float ReachTime = .5f;
+    /** Что высыпается при перезарядке: пустой магазин пистолета, гильзы револьвера. */
+    void SpillGun();
+    float LoadWas = 0;
     bool bMagazineMoved = false;
-    float FlashLeft = 0, GunGuard = 0, GunKick = 0, GunLow = 0, GunReady = 0, LookFOV = 90;
+    float FlashLeft = 0, GunGuard = 0, GunKick = 0, GunPush = 0, GunJolt = 0, GunLift = 0, GunMove = 0, GunLow = 0, GunReady = 0, LookFOV = 90;
+    /** Единица, делённая на расстояние до точки под прицелом: угол руки зависит именно от неё. AimSlip — остаток последнего скачка, он тает. */
+    float AimNear = 0, AimSlip = 0, AimSlipRate = 0;
     float EyeZ = 72, LandZ = 0, LandSpeed = 0;
 };
 

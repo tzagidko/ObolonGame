@@ -2,7 +2,9 @@
 # С ключом -City проверяет персонажа, машину, самокат, лошадь, коновязи, парковки, рельеф, оружейную, бой, смерть и охрану в городе: части идут одновременно. Результат: Saved\CityProbe.txt
 #   Tools\MeasureJump.ps1 -City -Only Horse   только одна часть: City, Scooter, Horse, Hitching, Parking, Terrain, Armory, Combat, Death, Stealth, Raid или Pass
 #   Tools\MeasureJump.ps1 -View -Fps 30      только камера и ноги пешего героя при 30, 60 или 120 кадрах в секунду
-param([switch]$City, [string[]]$Only = @(), [switch]$View, [int]$Fps = 60)
+#   Tools\MeasureJump.ps1 -Hands -Fps 30     руки с каждым оружием: суставы, хват, скорость кистей, отдача, редкие движения. Результат: Saved\HandsProbe_30.txt
+#                                            -Scene "смена": только сцены с этим словом; -Trace: каждый кадр в Saved\Logs\HandsProbe_30.log
+param([switch]$City, [string[]]$Only = @(), [switch]$View, [switch]$Hands, [int]$Fps = 60, [string]$Scene, [switch]$Trace)
 $parts = 'City', 'Scooter', 'Horse', 'Hitching', 'Parking', 'Terrain', 'Armory', 'Combat', 'Death', 'Stealth', 'Raid', 'Pass'
 $Only = @($Only -split ',' | Where-Object { $_ })   # -File передаёт список одной строкой
 if (-not $Only.Count) { $Only = $parts }
@@ -17,13 +19,14 @@ if (-not $engine) { Write-Host 'UE 5.5 not found. Set $env:UE55.'; exit 1 }
 $map = if ($City) { '/Game/Maps/Obolon_Test' } else { '/Engine/Maps/Entry?game=/Script/Obolon.ObolonMoveMode' }
 $text = @(); $run = @()
 foreach ($part in $(if ($City) { $Only } else { '' })) {
-    $name = if ($part) { "CityProbe_$part" } else { 'MovementProbe' }
+    $name = if ($part) { "CityProbe_$part" } elseif ($Hands) { "HandsProbe_$Fps" } else { 'MovementProbe' }
     $out = Join-Path $root "Saved\$name.txt"
     if (Test-Path -LiteralPath $out) { Remove-Item -LiteralPath $out }
     $list = @("`"$(Join-Path $root 'Obolon.uproject')`"", $map,
-        '-game', '-ObolonProbe', '-nullrhi', '-nosound', '-unattended', '-benchmark', "-fps=$Fps", "-ObolonSlot=Probe$part", "-LOG=$name.log")
+        '-game', '-ObolonProbe', '-nullrhi', '-nosound', '-unattended', '-benchmark', "-fps=$Fps", "-ObolonSlot=Probe$part$(if ($Hands) { "Hands$Fps" })", "-LOG=$name.log")
     if ($part) { $list += "-ProbePart=$part" }
     if ($View) { $list += '-ProbeView' }
+    if ($Hands) { $list += '-ProbeHands'; if ($Scene) { $list += "-HandsOnly=`"$Scene`"" }; if ($Trace) { $list += '-HandsTrace' } }
     $run += @{ Name = $name; Out = $out; P = Start-Process (Join-Path $engine 'Engine\Binaries\Win64\UnrealEditor-Cmd.exe') -PassThru -NoNewWindow -RedirectStandardOutput (Join-Path $env:TEMP "$name.out") -ArgumentList $list }
 }
 foreach ($r in $run) {

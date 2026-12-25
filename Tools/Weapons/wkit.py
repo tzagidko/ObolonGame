@@ -15,6 +15,7 @@ AKWOOD, WALNUT, BAKELITE, BIRCH = 'c0713a', '8a5532', '96452a', 'c79a62'
 POLY, OLIVE, TAN = '393b43', '73774c', 'b89d6e'
 BRASS, REDSHELL = 'd1a344', 'b8452f'
 TAPE, YTAPE, CLOTH = '4778a8', 'e0b23c', 'a8946c'
+CHECK = 'brick'   # surface 10 of the second UV: checkered grip, SourceArt/ObolonWeapon.hlsl draws the lines
 MARKS = json.loads((HERE / 'marks.json').read_text(encoding='utf8')) if (HERE / 'marks.json').exists() else {}
 ALL = {}      # name -> (function, options)
 SOCKETS = {}  # name -> {socket: (x, y, z, pitch, yaw, roll)}
@@ -56,8 +57,9 @@ class Gun(Model):
 
     def socket(self, name, x, y=0, z=0, pitch=0, yaw=0, roll=0): self.sockets[name] = (x, y, z, pitch, yaw, roll)
 
-    def plate(self, poly, w, b=.25, layer='metal', col=BLUED, y=0., n=1, taper=None, edge=1.14, smooth=38):
+    def plate(self, poly, w, b=.25, layer='metal', col=BLUED, y=0., n=None, taper=None, edge=1.14, smooth=38):
         """Side view polygon (x, z) given a half width w. b: rounded edge, n: its steps. taper(x, z): share of the width at a point."""
+        n = n or (2 if b >= .15 else 1)
         poly = [tuple(map(float, p)) for p in poly]
         poly = [p for i, p in enumerate(poly) if math.dist(p, poly[i - 1]) > 1e-4]
         if area(poly) < 0: poly = poly[::-1]
@@ -146,14 +148,17 @@ class Gun(Model):
         if caps[0]: self.face(R[0][::-1], [(p[1], p[2]) for p in R[0][::-1]], layer, lit, wear=.7)
         if caps[1]: self.face(R[-1], [(p[1], p[2]) for p in R[-1]], layer, lit, wear=.7)
 
-    def rod(self, x0, x1, z, r, layer='metal', col=BLUED, y=0., n=12, r1=None, caps=(1, 1)): self.cyl((x0, y, z), (x1, y, z), r, r1, n, layer, col, caps)
+    def rod(self, x0, x1, z, r, layer='metal', col=BLUED, y=0., n=12, r1=None, caps=(1, 1)): n = max(n, 18 if r > .6 else 14 if r > .4 else 0); self.cyl((x0, y, z), (x1, y, z), r, r1, n, layer, col, caps)
 
     def bore(self, x, z, r, y=0.):
         """Dark opening of a barrel."""
         self.cyl((x - .02, y, z), (x + .06, y, z), r, r, 10, 'paint', '0d0d10', (0, 1), wear=0)
 
-    def pin(self, x, z, y, r=.32, col=STEEL, h=.14):
-        for sg in (1, -1): self.cyl((x, sg * (y - .1), z), (x, sg * (y + h), z), r, r * .82, 8, 'metal', col)
+    def pin(self, x, z, y, r=.32, col=STEEL, h=.1):
+        """Screw on both sides: a rim, a flat head and a slot that never points the same way."""
+        for sg in (1, -1):
+            self.cyl((x, sg * (y - .1), z), (x, sg * (y + h * .6), z), r, r, 12, 'metal', col, (0, 0), wear=.6); self.cyl((x, sg * (y + h * .6), z), (x, sg * (y + h), z), r, r * .8, 12, 'metal', col, wear=1.)
+            self.box((x, sg * (y + h), z), (r * 1.5, .03, r * .34), 'paint', '17181d', pitch=self.r.uniform(-80, 80), b=.005, wear=0.)
 
     def both(self, f):
         for sg in (1, -1): f(sg)

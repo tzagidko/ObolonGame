@@ -27,12 +27,20 @@ public:
     /** Точка модели относительно этого компонента: Grip_Left, Magazine, Muzzle, Sight, Stock, ShellEject… Модификации сдвигают Muzzle. */
     FTransform GetPoint(FName Name, const FVector& Fallback = FVector::ZeroVector) const;
     bool HasPoint(FName Name) const;
-    /** Магазин во время перезарядки: 0 — на месте, иначе едет к точке At (в осях компонента). */
-    void MoveMagazine(float Out, const FTransform& At);
+    /** Гнездо магазина. У револьвера и обреза оно ходит вместе с открытой частью: Open 0–1. */
+    FTransform GetMagazineHome(float Open = 0) const;
+    /** Магазин во время перезарядки, в осях компонента. */
+    void MoveMagazine(const FTransform& At);
     /** bLoading — идёт перезарядка: обойма и держатель револьвера видны только в это время. */
     void ShowMagazine(bool bOn, bool bLoading = false);
-    /** Затвор, барабан, стволы обреза: 0 — на месте, 1 — открыто. */
-    void MoveAction(float Part);
+    /** Магазин, каким он нарисован сейчас, в мире. Не нарисован — nullptr. */
+    const UStaticMeshComponent* GetShownMagazine() const { return Magazine && !Magazine->bHiddenInGame ? Magazine.Get() : nullptr; }
+    /** Магазин, даже спрятанный. */
+    const UStaticMeshComponent* GetMagazine() const { return Magazine; }
+    /** Затвор, барабан, стволы обреза. Cycle — ход от выстрела, Open — открыто для перезарядки. */
+    void MoveAction(float Cycle, float Open = 0);
+    /** Где ладонь берётся за затвор пистолета: задний верх кожуха. */
+    FVector GetRack() const;
     /** Фонарик и лазер на оружии. */
     void SetDevice(bool bOn);
     bool HasDevice() const;
@@ -49,6 +57,7 @@ protected:
     virtual void OnComponentDestroyed(bool bDestroyingHierarchy) override;
 
 private:
+    FTransform GetMoved(float Cycle, float Open) const;
     UStaticMeshComponent* Add(UStaticMesh* Mesh, const FTransform& At, bool bSmall);
     UPROPERTY(Transient) TObjectPtr<UObolonWeapon> Weapon;
     UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> Parts;

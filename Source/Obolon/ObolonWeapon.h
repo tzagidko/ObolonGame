@@ -70,6 +70,8 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Hold") FRotator HandTurn = FRotator::ZeroRotator;
     /** Поворот корпуса боком к цели, градусы. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Hold") float Blade = 30;
+    /** Целится с одной руки, левая свободна. Корпус тогда идёт правым плечом вперёд: Blade меньше нуля. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Hold") bool bOneHand = false;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Reload") EObolonReloadStyle Reload = EObolonReloadStyle::Magazine;
     /** Работа затвора после выстрела, секунд. У Kar98k его передёргивает правая рука. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Reload") float CycleTime = .08f;
@@ -85,6 +87,8 @@ class OBOLON_API UObolonWeaponSounds : public UDataAsset
     GENERATED_BODY()
 public:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Shot") TObjectPtr<USoundBase> Shot;
+    /** Другие записи того же выстрела: две одинаковые подряд не звучат. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Shot") TArray<TObjectPtr<USoundBase>> MoreShots;
     /** Отзвук поверх выстрела: в помещении и на улице. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Shot") TObjectPtr<USoundBase> TailInside;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Shot") TObjectPtr<USoundBase> TailOutside;
@@ -95,6 +99,8 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Reload") TObjectPtr<USoundBase> MagazineOut;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Reload") TObjectPtr<USoundBase> MagazineIn;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Reload") TObjectPtr<USoundBase> ReloadEnd;
+    /** Ещё один патрон вошёл в барабан: первый и пятый звучат как MagazineOut и MagazineIn. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Reload") TObjectPtr<USoundBase> Round;
     /** Затвор вручную, взмах ножа, чека гранаты. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Reload") TObjectPtr<USoundBase> Action;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Draw") TObjectPtr<USoundBase> Draw;
@@ -233,6 +239,9 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Look") TSoftObjectPtr<UStaticMesh> ActionMesh;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Look") FVector ActionTravel = FVector(-4, 0, 0);
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Look") FRotator ActionTurn = FRotator::ZeroRotator;
+    /** Для перезарядки деталь откидывается вокруг ActionPivot (от точки Action): барабан — вбок, стволы обреза — вниз. Ноль — отходит так же, как от выстрела. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Look") FRotator ActionOpen = FRotator::ZeroRotator;
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Look") FVector ActionPivot = FVector::ZeroVector;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Look") TSoftObjectPtr<UTexture2D> WeaponIcon;
     /** Сдвиг на спине или в кобуре, в осях модели. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Look") FTransform BodyOffset;
@@ -362,6 +371,8 @@ public:
     bool IsStowed() const { return Stows.Num() > 0; }
     bool IsBlocked() const { return Blocks.Num() > 0; }
     bool IsReloading() const { return ReloadLeft > 0; }
+    /** Выстрел из пистолета уже нажат, но рука ещё поднимает ствол. */
+    bool IsRaising() const { return RaiseWait >= 0; }
     /** 0..1, вне перезарядки 0. */
     float GetReloadProgress() const { return ReloadLeft > 0 ? 1 - ReloadLeft / FMath::Max(.01f, ReloadFull) : 0; }
     /** 1 сразу после переключения, 0 — готово к стрельбе. */
@@ -399,6 +410,7 @@ private:
     void StartFire();
     void Fire();
     void Shoot();
+    bool MustRaise() const;
     void UpdateRecoil(float Dt);
     void UpdateReload(float Before);
     void Play(USoundBase* Sound, float Volume = 1) const;
@@ -422,9 +434,10 @@ private:
     TSet<FName> Blocks, Stows;
     FGuid Stowed;
     UPROPERTY() TObjectPtr<UObolonWeapon> StowedSpecial;
-    int32 Current = INDEX_NONE, ShotCount = 0;
+    int32 Current = INDEX_NONE, ShotCount = 0, LastRecord = 0;
     bool bTrigger = false, bAim = false, bInBag = false;
     float ReloadLeft = 0, ReloadFull = 1, EquipLeft = 0, EquipFull = 1, DrawFull = 1, AimAlpha = 0, ShotSpread = 0, BodySpread = 0;
+    float RaiseWait = -1; // сколько выстрел ждёт поднятый ствол, меньше нуля — не ждёт
     float KickUp = 0, KickSide = 0, KickDebt = 0, LastPitch = 0;
     double NextShot = 0, LastShot = -100;
     FObolonHitMark HitMark;

@@ -1,6 +1,7 @@
 ﻿# Оружие, модификации и экипировка этапа 5 в /Game/Weapons. Без окна. Перед запуском закройте редактор с этим проектом.
 #   Tools\Weapons\Import.ps1                 всё: материалы, затем модели и звуки одновременно, затем данные
 #   Tools\Weapons\Import.ps1 -Step Data -Reset   записать числа из Tools\Weapons\arsenal.py поверх изменённых в редакторе
+#   Tools\Weapons\Import.ps1 -Step Data -Reset -Only C96,Makarov   то же только для этого оружия
 #   Tools\Weapons\Import.ps1 -Step Mesh -Only TinCan   только модели и звуки, в имени которых есть эти слова (через запятую)
 # Логи: Saved\Logs\Arms*.log
 param([ValidateSet('All', 'Base', 'Mesh', 'Sounds', 'Data')][string]$Step = 'All', [switch]$Reset, [int]$Jobs = 3, [string]$Only = '')

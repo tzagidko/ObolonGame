@@ -36,7 +36,7 @@
 
 namespace ObolonProbeArms
 {
-    static const FVector Room(-5330, 4500, 650); // середина оружейной, см
+    static const FVector ArmoryAt(-5330, 4500, 650); // середина оружейной, см
     static AObolonWeaponRack* Rack(UWorld* W, const TCHAR* Name)
     {
         for (TActorIterator<AObolonWeaponRack> It(W); It; ++It) if (It->ActorHasTag(FName(*FString::Printf(TEXT("MKT.Armory.%s"), Name)))) return *It;
@@ -89,7 +89,7 @@ namespace ObolonProbeArms
     }
     static AObolonCharacter* TheMan(UWorld* W) { for (TActorIterator<AObolonCharacter> It(W); It; ++It) if (It->ActorHasTag(TEXT("ProbeMan")) && !It->IsActorBeingDestroyed()) return *It; return nullptr; }
     static FVector BoneAt(const AObolonCharacter* M, const TCHAR* Bone) { FTransform T; return M && M->GetFigure() && M->GetFigure()->FindBone(Bone, T) ? T.GetLocation() : FVector::ZeroVector; }
-    struct FMem { FString Text, Other; TMap<FGuid, int32> All; float A = 0, B = 0, C = 0; int32 N = 0, M = 0; FGuid Id; FVector At = FVector::ZeroVector; };
+    struct FArmsMem { FString Text, Other; TMap<FGuid, int32> All; float A = 0, B = 0, C = 0; int32 N = 0, M = 0; FGuid Id; FVector At = FVector::ZeroVector; };
 }
 using namespace ObolonProbeArms;
 
@@ -97,10 +97,10 @@ using namespace ObolonProbeArms;
 
 void AObolonProbe::AddArmoryChecks()
 {
-    TSharedRef<FMem> Mem = MakeShared<FMem>();
+    TSharedRef<FArmsMem> Mem = MakeShared<FArmsMem>();
     auto Ready = [this](float T) { return (!City->IsHolding() && T > .8f) || Late(T); };
     auto Go = [this, Ready](FVector Feet, float Yaw) { Then([this, Feet, Yaw] { City->PlaceAt(Me(), Feet, FRotator(0, Yaw, 0)); }, Ready); };
-    Go(Room, 180);
+    Go(ArmoryAt, 180);
     Then([this, Mem]
     {
         int32 Racks = 0, Slots = 0, Full = 0, Shown = 0, Ticks = 0, Live = 0;
@@ -263,7 +263,7 @@ void AObolonProbe::AddArmoryChecks()
         for (TActorIterator<AObolonWeaponRack> It(GetWorld()); It; ++It) ++N;
         Check(TEXT("Вдали стоек в памяти нет"), !N, FString::Printf(TEXT("%d"), N));
     }, [](float) { return true; });
-    Go(Room, 180);
+    Go(ArmoryAt, 180);
     Then([this, Mem]
     {
         const FString Now = Describe(GetWorld());
@@ -276,7 +276,7 @@ void AObolonProbe::AddArmoryChecks()
 
 void AObolonProbe::AddCombatChecks()
 {
-    TSharedRef<FMem> Mem = MakeShared<FMem>();
+    TSharedRef<FArmsMem> Mem = MakeShared<FArmsMem>();
     auto Ready = [this](float T) { return (!City->IsHolding() && T > .5f) || Late(T); };
     // Пустая улица у места 1: стрелять можно, мимо никто не ходит.
     Then([this] { City->PlaceOnFoot(Me(), City->GetPlaces()[0] - FVector2D(3.5, 0), -89); }, Ready);
@@ -655,9 +655,9 @@ void AObolonProbe::AddCombatChecks()
 
 void AObolonProbe::AddDeathChecks()
 {
-    TSharedRef<FMem> Mem = MakeShared<FMem>();
+    TSharedRef<FArmsMem> Mem = MakeShared<FArmsMem>();
     auto Ready = [this](float T) { return (!City->IsHolding() && T > .8f) || Late(T); };
-    Then([this] { City->PlaceAt(Me(), Room, FRotator(0, 180, 0)); }, Ready);
+    Then([this] { City->PlaceAt(Me(), ArmoryAt, FRotator(0, 180, 0)); }, Ready);
     Then([this, Mem]
     {
         AObolonPlayer* P = AObolonPlayer::Get(this);
@@ -719,7 +719,7 @@ void AObolonProbe::AddDeathChecks()
         const FString Now = Describe(GetWorld());
         if (Now != Mem->Text) UE_LOG(LogTemp, Warning, TEXT("ObolonProbe death\nsaved  %s\nloaded %s"), *Mem->Text, *Now);
         const AObolonCharacter* W = Me();
-        const double Off = W ? FVector::Dist2D(W->GetActorLocation(), Room) : 1e9;
+        const double Off = W ? FVector::Dist2D(W->GetActorLocation(), ArmoryAt) : 1e9;
         const float H = W ? W->Stats->GetHealth() : 0;
         Check(TEXT("E загружает точку: живой, на месте, здоровье то же"), W && !W->Stats->IsDead() && Off < 120 && FMath::IsNearlyEqual(H, 75.f, 1.f) && !UObolonCheckpointSubsystem::Get(this)->IsWaiting(), FString::Printf(TEXT("здоровье %.0f, до точки %.0f см"), H, Off));
         const TMap<FGuid, int32> All = Census(GetWorld());
@@ -735,7 +735,7 @@ void AObolonProbe::AddDeathChecks()
     Then([this, Mem]
     {
         const AObolonCharacter* W = Me();
-        Check(TEXT("R: очнулся у метро со своим оружием и бронёй"), W && !W->Stats->IsDead() && FVector::Dist2D(W->GetActorLocation(), Room) > 3000 && AObolonPlayer::Get(this)->Inventory->GetWeapons().Num() == Mem->N && W->Equipment->GetWorn(EObolonGearSlot::Torso) && !Doubles(Census(GetWorld())), FString::Printf(TEXT("оружия %d"), Mem->N));
+        Check(TEXT("R: очнулся у метро со своим оружием и бронёй"), W && !W->Stats->IsDead() && FVector::Dist2D(W->GetActorLocation(), ArmoryAt) > 3000 && AObolonPlayer::Get(this)->Inventory->GetWeapons().Num() == Mem->N && W->Equipment->GetWorn(EObolonGearSlot::Torso) && !Doubles(Census(GetWorld())), FString::Printf(TEXT("оружия %d"), Mem->N));
         for (const FString& S : {AObolonPlayer::GetSlot(), UObolonCheckpointSubsystem::SlotName()}) UGameplayStatics::DeleteGameInSlot(S, 0);
     }, [](float) { return true; });
 }

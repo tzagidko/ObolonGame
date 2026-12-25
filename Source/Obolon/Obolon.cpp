@@ -701,13 +701,13 @@ void AObolonCity::Supply()
         return false;
     };
     FTransform At;
-    // По одному образцу у каждого из девяти мест: весь арсенал можно найти на улице.
-    static const TCHAR* Finds[] = {TEXT("Saiga"), TEXT("Makarov"), TEXT("VulkanM"), TEXT("Revolver"), TEXT("Kar98k"), TEXT("SawedOff"), TEXT("Beretta"), TEXT("Hopak"), TEXT("ArmyKnife")};
-    for (int32 I = 0; I < FMath::Min(Places.Num(), 9); ++I)
+    // По одному образцу у каждого из девяти мест, десятый — у второго с другой стороны: весь арсенал можно найти на улице.
+    static const TCHAR* Finds[] = {TEXT("Saiga"), TEXT("Makarov"), TEXT("VulkanM"), TEXT("Revolver"), TEXT("Kar98k"), TEXT("SawedOff"), TEXT("Beretta"), TEXT("Hopak"), TEXT("ArmyKnife"), TEXT("C96")};
+    for (int32 I = 0; I < (Places.Num() < 9 ? Places.Num() : 10); ++I)
     {
         UObolonWeapon* Find = UObolonGearLibrary::Get()->FindWeapon(Finds[I]);
         if (!Find) continue;
-        if (!Open(I, {FVector2D(-3, 4.5), FVector2D(-3, -4.5), FVector2D(6, 0), FVector2D(-10, 0)}, 75, At)) continue;
+        if (I < 9 ? !Open(I, {FVector2D(-3, 4.5), FVector2D(-3, -4.5), FVector2D(6, 0), FVector2D(-10, 0)}, 75, At) : !Open(1, {FVector2D(7, 5), FVector2D(7, -5), FVector2D(-12, 3)}, 75, At)) continue;
         AObolonPickup* P = GetWorld()->SpawnActorDeferred<AObolonPickup>(AObolonPickup::StaticClass(), At);
         P->Weapon = Find;
         P->FinishSpawning(At);

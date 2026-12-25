@@ -43,25 +43,31 @@ namespace ObolonRider
     /** Как держат оружие: всё, что верхней части тела нужно знать о стрельбе. Заполняет AObolonCharacter из UObolonArsenal. */
     struct FCarry
     {
+        EHold Hold = EHold::Long;
+        EReload Style = EReload::Magazine;
         FRotator Aim = FRotator::ZeroRotator; // куда смотрит ствол, в мире
         float Yaw = 0;                        // курс тела
-        float Ready = 0;                      // 0 — ствол опущен, 1 — приклад у плеча
-        float Low = 0;                        // бег: оружие поперёк груди
-        float Reload = 0, Raise = 0;          // середина перезарядки; 1 — ещё не достал
+        float Ready = 0;                      // 0 — ствол опущен, 1 — приклад у плеча или пистолет на вытянутых руках
+        float Move = 0;                       // 0 стоит, 1 идёт: рука с пистолетом машет меньше
+        float Low = 0;                        // бег: длинное оружие поперёк груди
+        float Reload = 0, Raise = 0;          // середина перезарядки; 1 — ещё не достал из рюкзака
+        float ReloadAt = 0;                   // ход перезарядки 0–1, 0 — не идёт
         float Kick = 0;                       // откат, см
+        float Lift = 0;                       // пистолет вскинут: рука проскакивает цель вверх и оседает на неё, 0–1
+        int32 Trick = 0;                      // редкое движение с опущенным пистолетом: 1 — подбросил и поймал, 2 — осмотрел, 3 — крутит на пальце
+        float Time = 0;                       // сколько секунд оно идёт
+        float Bolt = 0;                       // ход ручного затвора после выстрела 0–1, 0 — не идёт
+        bool bOne = false;                    // целится с одной руки, левая свободна: револьвер, маузер
         FVector Fore = FVector(30, 0, 1);     // за что держится левая рука, от рукояти
         FVector Sway = FVector::ZeroVector;   // качание от шага: вперёд, вправо, вверх, см
         float Stock = 30;                     // от рукояти до затылка приклада, см
-        EHold Hold = EHold::Long;
-        float Blade = 30;                     // насколько корпус боком к цели
+        float Blade = 30;                     // насколько корпус боком к цели; меньше нуля — вперёд правым плечом
         FVector ReadyOffset = FVector::ZeroVector, LowOffset = FVector::ZeroVector;
-        EReload Style = EReload::Magazine;
-        float ReloadAt = 0;                   // ход перезарядки 0–1, 0 — не идёт
-        float Bolt = 0;                       // ход ручного затвора после выстрела 0–1, 0 — не идёт
-        FVector Magazine = FVector(12, -2, -13), Action = FVector(2, 3, 7); // точки оружия, от рукояти
+        FVector Magazine = FVector(12, 0, -4), Action = FVector(2, 0, 5), Rack = FVector(4, 0, 6); // от рукояти: горловина магазина или барабан, затвор, место ладони на затворе
         // Достаёт и убирает: 1 — оружие ещё (уже) на своём месте на теле, 0 — в рабочем положении.
         bool bPlace = false;
         FTransform Place;
+        bool bSoft = false;                   // меняют на пистолет или с пистолета: рука не перелетает за спину, а доходит
         float Away = 0;
         // Ближний бой и бросок
         EBlow Blow = EBlow::None;
@@ -74,13 +80,35 @@ namespace ObolonRider
     struct FHeld
     {
         FTransform Gun;                       // рукоять и поворот оружия в мире
+        bool bFree = false;                   // оружие не в кулаке: летит, крутится на пальце
         float HandOff = 0;                    // правая рука занята затвором: оружие держит левая
         FVector MagazineShift = FVector::ZeroVector; // на сколько магазин уехал вместе с левой рукой, в осях оружия
-        bool bMagazineGone = false;           // прежний уже в подсумке, новый ещё не достал
+        bool bItem = false;                   // у пистолета он в ладони и поворачивается вместе с ней
+        FTransform Grab;                      // где ладонь, когда он на своём месте, в осях оружия
+        FVector Slide = FVector(0, 0, -1);    // куда он выходит из гнезда, в своих осях
+        float Sink = 0;                       // на сколько он уходит внутрь дальше своего места: патроны из обоймы
+        float Near = 6;                       // ладонь дальше этого в стороне от гнезда — он целиком в ней
+        float Deep = 3;                       // и сколько сантиметров идёт прямо, прежде чем его можно повернуть
+        bool bMagazineGone = false;           // прежний выпал, новый ещё не достал
         float Open = 0;                       // затвор, барабан, стволы: 0 закрыто, 1 открыто
     };
     /** Кладёт в руки оружие: разворачивает грудь, ставит обе кисти. */
     OBOLON_API FHeld Carry(FObolonRiderPose& P, const FCarry& C);
+    /** То же для пистолета: свои прицеливание, перезарядка и редкие движения (ObolonCarry.cpp). */
+    OBOLON_API FHeld Pistol(FObolonRiderPose& P, const FCarry& C);
+    /** Длинное оружие за спину или из-за спины, когда второе в этой смене — пистолет. */
+    OBOLON_API void OverShoulder(FObolonRiderPose& P, FHeld& H, const FCarry& C, const FVector& Shoulder, const FQuat& Way, const FObolonRiderPose& Free);
+    /** Когда рука берётся за детали, доля перезарядки: открыл, вынул, вставил, закрыл. По ней же играют звуки. Spill — выпал пустой магазин или гильзы; First и Next — патроны по одному, 0 — не по одному. */
+    struct FLoadCues { float Start, Out, In, End, Spill = 0, First = 0, Next = 0; };
+    OBOLON_API FLoadCues CuesOf(EReload Style, EHold Hold);
+    /** Место магазина в осях оружия. Home — его гнездо, Palm — левая ладонь сейчас: из гнезда он выходит прямо и только потом поворачивается вместе с рукой. */
+    OBOLON_API FTransform ItemAt(const FHeld& H, const FTransform& Home, const FTransform& Palm);
+    /** Сколько длится редкое движение, с. */
+    inline float TrickSeconds(int32 Trick) { return Trick == 1 ? 2.12f : Trick == 2 ? 1.9f : 2.45f; }
+    /** Левая ладонь на рукояти пистолета, от рукояти. */
+    inline FVector PistolCup() { return FVector(2.1, -2.2, -2.6); }
+    /** Кулаки не заходят в грудь: переход идёт по прямой, а рука — вокруг тела. */
+    OBOLON_API void Clear(FObolonRiderPose& P, float Yaw, double Trunk = 19);
     /** Рукой к точке мира, Weight 0–1: подбор, стойка, верстак. Дальше длины руки не тянется. bLeft — левой: в правой оружие. */
     OBOLON_API void Reach(FObolonRiderPose& P, const FVector& Point, float Yaw, float Weight, bool bLeft = false);
     /** Перевязка и укол: левое предплечье перед грудью, правая рука работает над ним. */
@@ -91,6 +119,26 @@ namespace ObolonRider
     OBOLON_API FQuat GripTurn();
     OBOLON_API FObolonRiderPose Mix(const FObolonRiderPose& A, const FObolonRiderPose& B, float Part);
 }
+
+/**
+ * Переход между действиями рук. Прервали перезарядку, сменили оружие, начали движение посреди другого — разница с прежней позой тает, а не пропадает рывком.
+ * Всё считается от таза и курса тела, поэтому ходьба и поворот рук не отрывают.
+ */
+struct OBOLON_API FObolonSettle
+{
+    void Reset() { bReady = false; Left = 0; }
+    /** Key — чем заняты руки. Сменился — переход начинается от того, что было видно в прошлом кадре. bClear — кулаки обходят тело; у места оружия на теле это не нужно. */
+    void Apply(FObolonRiderPose& P, float Yaw, uint32 Key, float Dt, float Seconds, bool bClear);
+    float GetLeft() const { return Left; }
+    /** 1 — ещё прежняя поза, 0 — перешёл. */
+    float GetWeight() const { return FMath::SmoothStep(0.f, 1.f, Left / FMath::Max(.01f, Time)); }
+private:
+    struct FState { FVector At[2]; FQuat Turn[2], Body, Head; float Twist = 0, Elbows = 0, Plumb = 0, Wrist = 0, Loose = 0, Grip[2] = {0, 0}, Index = 0; };
+    FState Last, Off;
+    uint32 Was = 0;
+    float Left = 0, Time = 1;
+    bool bReady = false;
+};
 
 /** Ставит скелет в позу. Повороты и места — в пространстве компонента. */
 class OBOLON_API FObolonRiderRig
@@ -130,17 +178,21 @@ public:
     /** Ставит сустав Bone туда, где он держится за Parent. */
     void Child(int32 Bone, int32 Parent) { At[Bone] = At[Parent] + Turn[Parent].RotateVector(Rest[Bone] - Rest[Parent]); }
     /** Пальцы: 0 — раскрыты, 1 — кулак. */
-    void Grasp(int32 S, float Grip);
+    void Grasp(int32 S, float Grip, float Index = 0, float Pinch = 0);
     /** От запястья до середины кулака. */
     FVector Hold[2];
     /** Кулак там, где он оказался: место — середина ладони, поворот — как HandTurn. В пространстве компонента. */
     FTransform GetPalm(int32 S) const;
+    /** Кончик пальца: 0 — большой, 1 — указательный и дальше по порядку. В пространстве компонента. */
+    FVector GetTip(int32 S, int32 Finger) const;
+    /** На сколько кисть довёрнута в хвате: поворот ладони * Slack — тот HandTurn, который просила поза. */
+    FQuat Slack[2] = {FQuat::Identity, FQuat::Identity};
 
 private:
     void Arm(const FObolonRiderPose& P, int32 S, const FVector& Origin);
     void Leg(const FObolonRiderPose& P, int32 S, const FVector& Origin);
 
     FQuat RestBody = FQuat::Identity, RestHand[2], RestFoot[2];
-    FVector Palm[2], Along[2];
+    FVector Palm[2], Along[2], Lean[2] = {FVector::ZeroVector, FVector::ZeroVector}; // куда кисть уже довёрнута
     bool bReady = false;
 };

@@ -7944,7 +7944,7 @@
    "Name": "Пістолетна панель",
    "Slots": "9.5 -23 172 0 -90 0|Hang|P;9.5 23 172 0 -90 0|Hang|P;9.5 -23 142 0 -90 0|Hang|P;9.5 23 142 0 -90 0|Hang|P;9.5 -23 112 0 -90 0|Hang|P;9.5 23 112 0 -90 0|Hang|P",
    "Mark": "24 2 14",
-   "Items": "2=Beretta:45:9:Flashlight"
+   "Items": "0=C96:66:10;2=Beretta:45:9:Flashlight"
   },
   "Transform": {
    "Rotation": {

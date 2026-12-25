@@ -30,6 +30,8 @@ public:
     void Knock(EObolonSurface Surface, FVector At, float Volume);
     /** Гильза: вылетает, стукается о землю At + Floor и лежит несколько секунд. */
     void Shell(FVector At, FVector Velocity, FRotator Turn, float Length, bool bPlastic);
+    /** Пустой магазин: выпал из рукояти оттуда, где был, стукнулся о землю, полежал на боку и пропал. Of — магазин в оружии. */
+    void DropMagazine(const class UStaticMeshComponent* Of, FVector Velocity);
     /** Взрыв: вспышка, осколки, столб дыма и след на земле. */
     void Blast(FVector At, float Radius);
     /** Ослепляющая вспышка. */
@@ -55,6 +57,7 @@ public:
     int32 NumMarks() const { return Marks.Num(); }
     int32 NumShells() const { return Casings.Num(); }
     int32 NumPuffs() const { return Puffs.Num(); }
+    int32 NumDrops() const { return Fallen.Num(); }
     EObolonSurface GetLastSurface() const { return LastSurface; }
 
     virtual void Tick(float Dt) override;
@@ -82,11 +85,23 @@ private:
         bool bPlastic = false, bRest = false;
     };
     struct FPuff { FVector Pos; float Size, Age, Life, Phase; FLinearColor Color; float Rise; };
+    struct FDrop
+    {
+        FTransform At;
+        FVector Velocity, Axis, Normal = FVector::UpVector;
+        float Age = 0, Floor = 0, Half = 1, Spin = 0;
+        bool bHit = false, bRest = false;
+        int32 Part = 0;
+    };
+    void TickDrops(float Dt);
     void TickShells(float Dt);
     void TickPuffs(float Dt);
     void Light(FVector At, FLinearColor Color, float Power, float Reach, float Seconds);
     TArray<FCasing> Casings;
     TArray<FPuff> Puffs;
+    TArray<FDrop> Fallen;
+    /** Модели лежащих магазинов. Их немного, и они служат по кругу. */
+    UPROPERTY() TArray<TObjectPtr<class UStaticMeshComponent>> Magazines;
     UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Shells;
     UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Balls;
     UPROPERTY() TObjectPtr<class UPointLightComponent> Glow;

@@ -7,7 +7,7 @@ Result: SourceArt/Weapons/Meshes/<Category>/<name>.fbx and Tools/Weapons/meshes.
 import os, subprocess, tempfile, time
 from concurrent.futures import ThreadPoolExecutor
 from wkit import *
-import m_guns, m_parts
+import m_guns, m_kits, m_parts
 ROOT = HERE.parents[1]
 OUT = ROOT / 'SourceArt' / 'Weapons' / 'Meshes'
 BLENDER = r'C:\Program Files\Blender Foundation\Blender 5.0\blender.exe'
@@ -16,7 +16,7 @@ BLENDER = r'C:\Program Files\Blender Foundation\Blender 5.0\blender.exe'
 def whole(base, extra=()):
     """The gun with its usual parts, for the preview."""
     m = Gun('Guns', base); ALL[base][1](m); at = dict(m.sockets)
-    for tail, where in (('Mag', 'Magazine'), ('Bolt', 'Action'), ('Slide', 'Action'), ('Barrels', 'Action'), ('Cylinder', 'Action'), ('Stock', 'Stock'), *extra):
+    for tail, where in (('Mag', 'Magazine'), ('Bolt', 'Action'), ('Slide', 'Action'), ('Barrels', 'Action'), ('Cylinder', 'Action'), ('Clip', 'Magazine'), ('Stock', 'Stock'), *extra):
         n = tail if tail in ALL else f'{base}_{tail}'
         if n not in ALL or where not in at or (tail == 'Mag' and any(w == 'Magazine' for _, w in extra)) or (tail == 'Stock' and any(w == 'Stock' and t != 'Stock' for t, w in extra)): continue
         x, y, z, pitch, yaw, roll = at[where]
