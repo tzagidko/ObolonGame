@@ -174,6 +174,13 @@ def meshes(i, n):
 def sounds():
     files = sorted(f for f in os.listdir(os.path.join(ART, 'Sounds')) if f.endswith('.wav') and wanted(f))
     for f in files: E.save_loaded_asset(run(os.path.join(ART, 'Sounds', f), DST + '/Sounds'), False)
+    # Which file plays when is not a number anybody tunes: the sets follow arsenal.py at once
+    for i, d in A.WEAPONS.items():
+        if not E.does_asset_exist(DST + '/Sets/SS_' + i): continue
+        ss = E.load_asset(DST + '/Sets/SS_' + i); k = {k: v for k, v in A.sound_set(i, d).items() if v}
+        lost = [x for v in k.values() for x in (v if isinstance(v, list) else [v]) if not sound(x)]
+        if lost: raise RuntimeError('SS_%s: no sound %s' % (i, lost))
+        fill(ss, **{a: [sound(x) for x in v] if isinstance(v, list) else sound(v) for a, v in k.items()}); E.save_loaded_asset(ss, False)
     u.log(LOG + 'sounds %d' % len(files))
 
 

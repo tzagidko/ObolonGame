@@ -116,12 +116,14 @@ ITEMS = {
 }
 AMMO_NAMES = {'AmmoPistol': 'Пистолетные', 'AmmoMagnum': 'Револьверные', 'AmmoRifle': 'Автоматные', 'AmmoLight': 'Малокалиберные', 'AmmoShell': 'Дробь', 'AmmoHeavy': 'Винтовочные'}
 # Sounds: which file plays when. {id} is the weapon's own file
+SHOTS = dict(Revolver=2, Makarov=2, C96=2, AK47=4, VulkanM=2, Beretta=3, Saiga=2, SawedOff=2, Kar98k=4, Hopak=3)   # recorded variants of the shot, up to four
+FAR = ('AK47', 'VulkanM', 'Beretta', 'Saiga', 'SawedOff', 'Kar98k')   # and the same shot heard from afar
 def sound_set(i, d):
     c = d['cat']
     if c in ('PISTOL', 'AUTOMATIC', 'SHOTGUN', 'RIFLE'):
         big = 'Pistol' if c == 'PISTOL' else 'Shotgun' if c == 'SHOTGUN' else 'Rifle'
-        return dict(shot=f'S_{i}_Shot', more_shots=[f'S_{i}_Shot2'] if d.get('kit_sounds') else None, tail_inside=f'S_Tail{big}_Room', tail_outside=f'S_Tail{big}_Street', quiet=None if c == 'SHOTGUN' or i in ('Revolver', 'Hopak') else f'S_Quiet_{big}', empty='S_Revolver_Dry' if i == 'Revolver' else f'S_Dry_{"Small" if c == "PISTOL" else "Big"}',
-                    reload_start=f'S_{i}_Open', magazine_out=f'S_{i}_Out', magazine_in=f'S_{i}_In', reload_end=f'S_{i}_Close', round='S_Revolver_Round' if i == 'Revolver' else None, action=f'S_{i}_Bolt' if d['hold'].get('hand_cycle') else None, draw='S_Revolver_Draw' if i == 'Revolver' else 'S_Draw_Pistol' if c == 'PISTOL' else 'S_Draw_Long', holster='S_Holster_Pistol' if c == 'PISTOL' else 'S_Holster_Long')
+        return dict(shot=f'S_{i}_Shot', more_shots=[f'S_{i}_Shot{n}' for n in range(2, SHOTS.get(i, 1) + 1)], far=f'S_{i}_Far' if i in FAR else None, tail_inside=f'S_Tail{big}_Room', tail_outside=f'S_Tail{big}_Street', quiet=None if c == 'SHOTGUN' or i in ('Revolver', 'Hopak') else f'S_Quiet_{big}', empty=f'S_{i}_Dry' if i in ('Revolver', 'AK47') else f'S_Dry_{"Small" if c == "PISTOL" else "Big"}',
+                    reload_start=f'S_{i}_Open', magazine_out=f'S_{i}_Out', magazine_in=f'S_{i}_In', reload_end=f'S_{i}_Close', round='S_Revolver_Round' if i == 'Revolver' else None, action=f'S_{i}_Bolt' if d['hold'].get('hand_cycle') else None, draw='S_Revolver_Draw' if i == 'Revolver' else 'S_Draw_Pistol' if c == 'PISTOL' else f'S_{i}_Draw', holster='S_Holster_Pistol' if c == 'PISTOL' else f'S_{i}_Holster')
     if c == 'MELEE': return dict(action=f'S_{i}_Swing', strike=f'S_{i}_Hit', draw=f'S_{i}_Draw', holster='S_Holster_Knife')
     if c == 'FISTS': return dict(action='S_Fists_Swing', strike='S_Fists_Hit')
     return dict(shot={'BLAST': 'S_Blast', 'REMOTE': 'S_Blast_Big', 'SMOKE': 'S_SmokeHiss', 'FLASH': 'S_FlashBang', 'NONE': 'S_Can'}[d['throw']['effect']], action={'REMOTE': 'S_Beep', 'NONE': None}.get(d['throw']['effect'], 'S_Pin'), draw='S_Draw_Pistol', holster='S_Holster_Knife')
