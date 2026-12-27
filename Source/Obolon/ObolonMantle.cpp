@@ -34,10 +34,21 @@ constexpr FClimb Low = {97.2f, 63, .3f, .68f, .5f, 1.f, 1.45f, .27f, .5f, .3f, .
 constexpr float Past = 15;               // встаёт за краем
 constexpr float Apart = 27, Above = 1;   // запястье: в сторону, над краем
 constexpr float Least = 8;               // в полёте: ниже герой перешагнёт сам
+constexpr float Lands[] = {.18f, .24f};   // захват в полёте, низкий и высокий: через сколько тело у стены, а руки на краю, с
 constexpr float Calm = 1500;             // разгон, пока клип тает: тело ещё разгибается, см/с²
 constexpr float Most = .84f;                        // какую часть пути вперёд капсула проходит к моменту Free
-const FClimb& Of(EObolonClimb Kind) { return Kind == EObolonClimb::High ? High : Low; }
+const FClimb& Of(EObolonClimb Kind) { return Kind >= EObolonClimb::High ? High : Low; }
 float Ease(float A, float B, float X) { return FMath::SmoothStep(A, B, X); }
+/** Кривая между двумя точками с заданными скоростями в них. X — от 0 до 1, Long — сколько она длится. */
+template <typename T> T Between(const T& A, const T& VA, const T& B, const T& VB, float X, float Long)
+{
+    const float X2 = X * X, X3 = X2 * X;
+    return A * (2 * X3 - 3 * X2 + 1) + VA * (Long * (X3 - 2 * X2 + X)) + B * (3 * X2 - 2 * X3) + VB * (Long * (X3 - X2));
+}
+// ---- Прыжок к краю: где в клипе кончаются присед, толчок, полёт, вис и подтягивание и как быстро он в этих местах идёт
+constexpr float LeapKeys[] = {0, .27f, .38f, .45f, .475f, .83f}, LeapRates[] = {1.35f, 1, .5f, .12f, .45f, 1.35f};
+constexpr float HangLow = 96, HangSag = 5; // повис: таз ниже края; на сколько ещё провисает
+constexpr float HangNear = 11;             // и на сколько ближе к стене, чем в клипе: руки почти прямые
 }
 
 UObolonMantleComponent::UObolonMantleComponent()
@@ -122,7 +133,7 @@ bool UObolonMantleComponent::FindEdge(const FVector& Way, float Far, float Lowes
     return true;
 }
 
-bool UObolonMantleComponent::TryStart(const FVector& Way)
+bool UObolonMantleComponent::TryStart(const FVector& Way, bool bMoved)
 {
     AObolonCharacter* Man = Me();
     if (bActive) return true;
@@ -131,7 +142,7 @@ bool UObolonMantleComponent::TryStart(const FVector& Way)
     const FVector Go = Way.GetSafeNormal2D();
     const float Along = FMath::Max(0.f, float(Man->GetVelocity() | Go));
     if (!FindEdge(Go, Reach + Along * ReachTime, MinHeight, MaxHeight)) return false;
-    Begin(Go, false);
+    Begin(Go, false, bMoved);
     return bActive;
 }
 
@@ -143,30 +154,30 @@ bool UObolonMantleComponent::TryCatch(const FVector& Way)
     const FVector Go = Way.GetSafeNormal2D();
     const double Feet = Man->GetActorLocation().Z - Man->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
     // Выше, чем с земли, прыжок достать не помогает: по этому пределу строятся заборы.
-    const float Top = float(FMath::Min(double(MaxHeight) - 25, Takeoff + MaxHeight - Feet));
-    if (Top < 12 || !FindEdge(Go, AirReach, Least, Top)) return false;
+    const float Top = float(FMath::Min(double(StretchHeight) - 5, Takeoff + MaxHeight - Feet));
+    if (Top < 12 || !FindEdge(Go, AirReach + .02f * FMath::Max(0.f, float(Man->GetVelocity() | Go)), Least, Top)) return false;
     // Перелетает и так: хватать нечего.
     const float Along = float(Man->GetVelocity() | In), Gap = float((Near - From) | In), Soon = Along > 20 ? FMath::Max(0.f, Gap) / Along : .1f;
     const float Then = float(Feet) + float(Man->GetVelocity().Z) * Soon + .5f * M->GetGravityZ() * Soon * Soon;
     if (Then > Edge.Z - 4) return Refuse(TEXT("и так долетит"));
     if (Man->GetVelocity().Z > 260) return Refuse(TEXT("ещё взлетает"));
     if (Edge.Z - Feet < 40 && Gap > 14 && Along > 100) return Refuse(TEXT("стопой ещё не достать")); // руками опереться не на что: ждёт, пока край будет под ногой
-    Begin(Go, true);
+    Begin(Go, true, true);
     return bActive;
 }
 
-void UObolonMantleComponent::Begin(const FVector& Way, bool bAir)
+void UObolonMantleComponent::Begin(const FVector& Way, bool bAir, bool bMoved)
 {
     AObolonCharacter* Man = Me();
     const double Height = Edge.Z - From.Z;
-    Kind = Height > ChestHeight ? EObolonClimb::High : Height > WaistHeight ? EObolonClimb::Middle : EObolonClimb::Low;
+    Kind = Height > StretchHeight && !bAir ? EObolonClimb::Leap : Height > ChestHeight ? EObolonClimb::High : Height > WaistHeight ? EObolonClimb::Middle : EObolonClimb::Low;
     // Опирается рука той стороны, чья нога сейчас стоит: другая нога уже идёт вверх.
     Hand = Man->GetWalk().IsFootDown(1) ? 1 : 0;
     // Двуручное лезть мешает: правая рука уносит его за спину, опирается пока левая.
     const UObolonWeapon* Held = Man->Arsenal->GetHandWeapon();
     const bool bLong = Held && Held->IsGun() && Held->GetAnim().Hold != EObolonHold::Pistol;
     if (bLong) Hand = 0;
-    const EObolonMotion What = Kind == EObolonClimb::High ? EObolonMotion::MantleHigh : Hand ? EObolonMotion::MantleLowLeft : EObolonMotion::MantleLowRight;
+    const EObolonMotion What = IsTall() ? EObolonMotion::MantleHigh : Hand ? EObolonMotion::MantleLowLeft : EObolonMotion::MantleLowRight;
     if (!Man->Motion->Get(What)) { Refuse(TEXT("нет клипа")); return; }
     Refusal = TEXT("");
     Pushed = FMath::Clamp(float(Man->GetVelocity() | In), 0.f, 800.f);
@@ -176,22 +187,26 @@ void UObolonMantleComponent::Begin(const FVector& Way, bool bAir)
     Man->Roll->Forget();
     if (bLong)
     {
-        Man->Arsenal->Stow(TEXT("Climb"), false, bAir ? .1f : Kind == EObolonClimb::High ? .26f : .18f);
+        Man->Arsenal->Stow(TEXT("Climb"), false, bAir ? .17f : IsTall() ? .26f : .2f);
         bPut = true;
         Busy = 1;
     }
+    const FVector Flying = Man->GetVelocity();
     Man->GetCharacterMovement()->StopMovementImmediately();
     Man->GetCharacterMovement()->SetMovementMode(MOVE_None);
+    if (bMoved) Man->GetCharacterMovement()->Velocity = Flying; // в этом кадре капсула уже прошла свой путь, и ноги должны знать, с какой скоростью
     Put = Man->GetActorLocation();
     for (FVector& W : Wrist) W += In * Of(Kind).Before + FVector(0, 0, Above);
     // Чем ниже край под поднятой ногой, тем с более позднего места клипа: стопа сразу встаёт наверх.
-    Time = Started = 0;
-    Lag = LagSpeed = FVector::ZeroVector;
+    Time = Real = Started = 0;
+    Lag = LagSpeed = Soles[0] = Soles[1] = FVector::ZeroVector;
+    const UAnimSequence* Clip = Man->Motion->Get(What);
+    if (Kind == EObolonClimb::Leap) PlanLeap(Clip);
+    if (!bAir) PlanSteps(Clip);
     if (bAir)
     {
         const FClimb& C = Of(Kind);
         const UObolonRiderFigure* F = Man->GetFigure();
-        const UAnimSequence* Clip = Man->Motion->Get(What);
         const FVector Hips = F->GetPose().Hips, Final = Edge - In * C.Shown + FVector(0, 0, To.Z - Edge.Z - C.Rise);
         Started = C.AirFrom;
         while (Started < C.AirTo && F->GetClipPelvis(Clip, Started).Z < Hips.Z - Final.Z) Started += .01f;
@@ -199,14 +214,106 @@ void UObolonMantleComponent::Begin(const FVector& Way, bool bAir)
         const FQuat Turn = FRotator(0, In.Rotation().Yaw - 90, 0).Quaternion();
         const FVector Now = F->GetClipPelvis(Clip, Started), Next = F->GetClipPelvis(Clip, Started + .03f);
         Lag = Hips - Final - Turn.RotateVector(Now);
-        LagSpeed = Man->GetVelocity() - Turn.RotateVector((Next - Now) / .03f) * (Kind == EObolonClimb::High ? HighRate : LowRate);
+        LagSpeed = Flying - Turn.RotateVector((Next - Now) / .03f) * (IsTall() ? HighRate : LowRate);
     }
     Drive = Pushed;
     Begun = GFrameCounter;
     Fade = 0;
     bActive = true;
-    bChecked = false;
+    bChecked = bGrips = bStands = false;
     SetComponentTickEnabled(true);
+    // Кнопку обрабатывают до того, как CharacterMovement сдвинет капсулу: первый шаг подъёма — уже сейчас, иначе бегущий герой на кадр замер бы.
+    if (!bMoved) Advance(GetWorld()->GetDeltaSeconds());
+}
+
+void UObolonMantleComponent::PlanLeap(const UAnimSequence* Clip)
+{
+    const UObolonRiderFigure* F = Me()->GetFigure();
+    auto Hips = [&](float T) { return float(F->GetClipPelvis(Clip, T).Z); };
+    auto Speed = [&](int32 I) { return (Hips(LeapKeys[I] + .015f) - Hips(LeapKeys[I] - .015f)) / .03f * LeapRates[I]; };
+    FLeap& J = Jumps;
+    J.Heavy = FMath::Max(100.f, -Me()->GetCharacterMovement()->GetGravityZ());
+    J.Off = Hips(LeapKeys[2]);
+    // До виса долетает по инерции: скорость толчка — та, что гаснет ровно там. Чем она больше, тем глубже присед.
+    J.Kick = FMath::Sqrt(2 * J.Heavy * FMath::Max(6.f, float(Edge.Z - From.Z) - HangLow - J.Off));
+    const float Dips = FMath::GetMappedRangeValueClamped(FVector2f(150, 450), FVector2f(.2f, .16f), Pushed), Kicks = .14f, Flies = J.Kick / J.Heavy;
+    J.At[0] = 0;
+    J.At[1] = Dips;
+    J.At[2] = J.At[1] + Kicks;
+    J.At[3] = J.At[2] + Flies;
+    J.At[4] = J.At[3] + .13f;
+    J.At[5] = J.At[4] + .5f;
+    const float Bottom = Hips(LeapKeys[1]);
+    J.Dip = FMath::Max(0.f, Bottom - (J.Off - J.Kick * Kicks * .5f));
+    J.Low = Bottom - J.Dip;
+    J.LowSpeed = Speed(1);
+    J.Top = float(To.Z - From.Z) - High.Rise + Hips(LeapKeys[5]);
+    J.TopSpeed = Speed(5);
+}
+
+float UObolonMantleComponent::LeapClip() const
+{
+    int32 I = 0;
+    while (I < 5 && Real >= Jumps.At[I + 1]) ++I;
+    if (I == 5) return LeapKeys[5] + (Real - Jumps.At[5]) * HighRate;
+    const float Long = Jumps.At[I + 1] - Jumps.At[I];
+    return Between(LeapKeys[I], LeapRates[I], LeapKeys[I + 1], LeapRates[I + 1], (Real - Jumps.At[I]) / Long, Long);
+}
+
+float UObolonMantleComponent::LeapHips(float Own) const
+{
+    const FLeap& J = Jumps;
+    const float Peak = J.Off + J.Kick * J.Kick / (2 * J.Heavy);
+    auto Part = [&](int32 I) { return (Real - J.At[I]) / (J.At[I + 1] - J.At[I]); };
+    if (Real < J.At[1]) return Own - J.Dip * Ease(0, 1, Part(0));
+    if (Real < J.At[2]) return Between(J.Low, J.LowSpeed, J.Off, J.Kick, Part(1), J.At[2] - J.At[1]);
+    if (Real < J.At[3]) return J.Off + J.Kick * (Real - J.At[2]) - J.Heavy * FMath::Square(Real - J.At[2]) / 2;
+    if (Real < J.At[4]) return Between(Peak, 0.f, Peak - HangSag, 0.f, Part(3), J.At[4] - J.At[3]);
+    if (Real < J.At[5]) return Between(Peak - HangSag, 0.f, J.Top, J.TopSpeed, Part(4), J.At[5] - J.At[4]);
+    return Own + float(To.Z - From.Z) - High.Rise;
+}
+
+float UObolonMantleComponent::LeapLift(float Hips) const
+{
+    const float Over = Hips - Jumps.Off;
+    return .5f * (Over + FMath::Sqrt(Over * Over + 36)) * Ease(Jumps.At[1], Jumps.At[2], Real);
+}
+
+void UObolonMantleComponent::PlanSteps(const UAnimSequence* Clip)
+{
+    const AObolonCharacter* Man = Me();
+    const UObolonRiderFigure* F = Man->GetFigure();
+    const FTransform Stands(FRotator(0, In.Rotation().Yaw - 90, 0), FVector(Near.X, Near.Y, From.Z)); // клип, начатый у самой стены
+    float Far[2];
+    bool bUp[2];
+    for (int32 S = 0; S < 2; ++S)
+    {
+        Steps[S] = FStep();
+        Steps[S].Off = F->GetSole(S).GetLocation() - F->GetClipSole(Clip, 0, Stands, S);
+        Far[S] = float(Steps[S].Off.Size2D());
+        bUp[S] = !Man->GetWalk().IsFootDown(S);
+    }
+    // Первой идёт та, что уже в воздухе; стоят обе — та, что дальше от своего места. Вторая ещё держит вес.
+    const int32 First = bUp[0] != bUp[1] ? (bUp[0] ? 0 : 1) : Far[0] > Far[1] ? 0 : 1;
+    const bool bRuns = Pushed > 200;
+    for (int32 S = 0; S < 2; ++S)
+    {
+        FStep& P = Steps[S];
+        if (bUp[S]) P.Speed = F->GetSoleSpeed(S).GetClampedToMaxSize(900);
+        P.From = S == First || bUp[S] ? 0.f : bRuns ? .06f : .07f;
+        P.To = S == First ? .15f : .24f;
+        // На невысокий край с разбега второй раз не встаёт: толчковая нога остаётся позади и идёт сразу вверх.
+        if (bRuns && !IsTall()) P.To = S == First ? .17f : .34f;
+        P.High = FMath::Clamp(Far[S] * .2f, 0.f, 9.f);
+    }
+}
+
+FVector UObolonMantleComponent::GetStep(int32 S) const
+{
+    const FStep& P = Steps[S];
+    if (Real >= P.To || Started > 0) return FVector::ZeroVector;
+    const float Long = P.To - P.From, X = FMath::Clamp((Real - P.From) / Long, 0.f, 1.f);
+    return Between(P.Off, P.Speed, FVector::ZeroVector, FVector::ZeroVector, X, Long) + FVector(0, 0, P.High * FMath::Square(FMath::Sin(UE_PI * X)));
 }
 
 void UObolonMantleComponent::Release(bool bRuns)
@@ -221,6 +328,7 @@ void UObolonMantleComponent::Release(bool bRuns)
     // Скорость капсулы продолжается, остальное доберёт обычный разгон.
     M->MaxAcceleration = bRuns ? Calm : Man->GetClass()->GetDefaultObject<AObolonCharacter>()->GetCharacterMovement()->MaxAcceleration;
     M->Velocity = bRuns ? In * FMath::Max(Drive, FMath::Clamp(Pushed * .4f, 170.f, 280.f)) : FVector::ZeroVector;
+    Man->TakeFeet();
     Man->EndAction();
 }
 
@@ -246,13 +354,17 @@ void UObolonMantleComponent::GiveBack()
 
 float UObolonMantleComponent::GetHold(int32 S) const
 {
-    if (!bActive) return 0;
+    // Побежал или сорвался посреди хвата: рука сходит с края, а не срывается за кадр.
+    const float Keeps = bActive ? 1 : Fade > 0 ? 1 - Ease(0, .14f, Since) : 0;
+    if (Keeps <= 0) return 0;
     const FClimb& C = Of(Kind);
-    if (Kind == EObolonClimb::Low && S != Hand || Kind != EObolonClimb::High && Started > .56f) return 0;
-    const int32 Which = Kind == EObolonClimb::High ? S : S == Hand ? 0 : 1;
+    if (Kind == EObolonClimb::Low && S != Hand || !IsTall() && Started > .56f) return 0;
+    const int32 Which = IsTall() ? S : S == Hand ? 0 : 1;
     // В полёте рука ложится, когда тело уже подтянулось к стене, и дольше остаётся.
-    const float Late = Started > C.Grab[Which] - .13f ? .08f : 0, Loose = FMath::Max(C.Loose[Which], Late > 0 ? Started + .2f : 0);
-    return Ease(FMath::Max(C.Grab[Which] - .13f, Started + Late * .5f), FMath::Max(C.Grab[Which] + .03f, Started + .12f + Late), Time) * (1 - Ease(Loose, Loose + .16f, Time)) * (S ? 1 - FMath::SmoothStep(0.f, 1.f, Busy) : 1);
+    const float Late = Started <= 0 ? 0 : IsTall() ? Lands[1] * HighRate - .12f : Started > C.Grab[Which] - .13f ? .08f : 0, Loose = FMath::Max(C.Loose[Which], Late > 0 ? Started + Late + .12f : 0);
+    // В прыжке руки тянутся к краю весь полёт и ложатся на него в верхней точке.
+    if (Kind == EObolonClimb::Leap) return Ease(FMath::Lerp(Jumps.At[2], Jumps.At[3], .15f), Jumps.At[3], Real) * (1 - Ease(Loose, Loose + .26f, Time)) * (S ? 1 - FMath::SmoothStep(0.f, 1.f, Busy) : 1) * Keeps;
+    return Ease(FMath::Max(C.Grab[Which] - .4f, Started + Late * .5f), FMath::Max(C.Grab[Which] + .03f, Started + .12f + Late), Time) * (1 - Ease(Loose, Loose + .26f, Time)) * (S ? 1 - FMath::SmoothStep(0.f, 1.f, Busy) : 1) * Keeps;
 }
 
 void UObolonMantleComponent::TickComponent(float Dt, ELevelTick Type, FActorComponentTickFunction* Fn)
@@ -260,7 +372,7 @@ void UObolonMantleComponent::TickComponent(float Dt, ELevelTick Type, FActorComp
     Super::TickComponent(Dt, Type, Fn);
     AObolonCharacter* Man = Me();
     const FClimb& C = Of(Kind);
-    if (!Man->Arsenal->IsStowing()) Busy = FMath::Max(0.f, Busy - Dt / .22f); // убрал — рука возвращается к клипу
+    if (!Man->Arsenal->IsStowing()) Busy = FMath::Max(0.f, Busy - Dt / .3f); // убрал — рука возвращается к клипу
     if (!bActive)
     {
         Since += Dt;
@@ -270,9 +382,9 @@ void UObolonMantleComponent::TickComponent(float Dt, ELevelTick Type, FActorComp
         const FVector Now = Man->GetActorLocation();
         Fade -= Dt / FMath::Max(.02f, FadeTime);
         if (Fade <= 0 || !Man->Mount->IsOnFoot() || FVector::DistSquared(Now, Put) > FMath::Square(150)) { Fade = .001f; Stop(); return; }
-        Origin += Now - Put;
+        Origin += (Now - Put) * FMath::SmoothStep(0.f, .55f, 1 - Fade); // тело в клипе ещё идёт своим шагом: со скоростью капсулы оно сравнивается постепенно
         Put = Now;
-        Time = FMath::Min(Time + Dt * (Kind == EObolonClimb::High ? HighRate : LowRate), C.End + .1f);
+        Time = FMath::Min(Time + Dt * (IsTall() ? HighRate : LowRate), C.End + .1f);
         Pose(FMath::SmoothStep(0.f, 1.f, Fade));
         return;
     }
@@ -280,41 +392,82 @@ void UObolonMantleComponent::TickComponent(float Dt, ELevelTick Type, FActorComp
     if (!Man->Mount->IsOnFoot() || Man->GetCharacterMovement()->MovementMode != MOVE_None || !Man->GetActorLocation().Equals(Put, 1)) { Stop(); return; }
     // Опора исчезла или уехала: руки отпускают, дальше — обычное падение.
     if (!Ledge.IsValid() || !Ledge->GetComponentTransform().Equals(LedgeAt, .5)) { Refusal = TEXT("опора ушла"); Release(false); return; }
-    if (Begun == GFrameCounter) return;
-    const float Rate = Kind == EObolonClimb::High ? HighRate : LowRate;
-    Time += Dt * Rate;
+    if (Begun != GFrameCounter) Advance(Dt);
+}
+
+void UObolonMantleComponent::Advance(float Dt)
+{
+    AObolonCharacter* Man = Me();
+    const FClimb& C = Of(Kind);
+    const bool bLeap = Kind == EObolonClimb::Leap;
+    const float Rate = IsTall() ? HighRate : LowRate;
+    Real += Dt;
+    Time = bLeap ? LeapClip() : Time + Dt * Rate;
     if (!bChecked && Time > C.OverFrom)
     {
         bChecked = true;
         if (!HasRoom()) { Refusal = TEXT("место наверху заняли"); Release(false); return; }
     }
+    if (!bGrips && FMath::Max(GetHold(0), GetHold(1)) > .9f) { bGrips = true; Man->PlayStep(bLeap || Started > 0 ? .4f : .25f, &Edge); }
+    if (!bStands && Time > (IsTall() ? 1.54f : .67f)) { bStands = true; Man->PlayStep(.3f, &To); }
     // К стене — с той скоростью, с которой бежал; вверх; вперёд. К Free капсула уже за краем и всё ещё движется.
-    const float Span = Started > 0 ? .28f : C.UpFrom + .06f, Close = FMath::Clamp((Time - Started) / Span, 0.f, 1.f);
-    const float Slope = FMath::Clamp(Pushed * Span / Rate / FMath::Max(1.f, float(FVector::Dist2D(From, Near))), 0.f, 3.f);
+    const float Span = bLeap ? Jumps.At[2] : (Started > 0 ? .28f : C.UpFrom + .06f) / Rate, Close = FMath::Clamp(Real / Span, 0.f, 1.f);
+    const float Slope = FMath::Clamp(Pushed * Span / FMath::Max(1.f, float(FVector::Dist2D(From, Near))), 0.f, 3.f);
     const float Come = Close * (Close * (3 - 2 * Close) + Slope * FMath::Square(1 - Close)); // Эрмит: наклон в начале Slope, в конце 0
-    const float Up = Ease(FMath::Max(Started, C.UpFrom), FMath::Max(Started + .2f, C.UpTo), Time);
+    double High_ = FMath::Lerp(From.Z, To.Z, double(Ease(FMath::Max(Started, C.UpFrom), FMath::Max(Started + .2f, C.UpTo), Time)));
+    float Own = 0, Hips = 0;
+    if (bLeap)
+    {
+        // Капсула ждёт на земле, летит вместе со стопами, висит и доходит доверху, пока тело подтягивается.
+        Own = float(Man->GetFigure()->GetClipPelvis(Man->Motion->Get(EObolonMotion::MantleHigh), Time).Z);
+        Hips = LeapHips(Own);
+        const float Hangs = Jumps.Off + Jumps.Kick * Jumps.Kick / (2 * Jumps.Heavy) - HangSag, Waits = LeapLift(FMath::Min(Hips, Hangs)), Long = Jumps.At[5] - Jumps.At[4] + .2f;
+        High_ = From.Z + (Real < Jumps.At[4] ? LeapLift(Hips) : Between(Waits, 0.f, float(To.Z - From.Z), 0.f, FMath::Min(1.f, (Real - Jumps.At[4]) / Long), Long));
+    }
     const float Walks = FMath::Clamp((Time - FMath::Max(C.OverFrom, Started)) / (C.Free - FMath::Max(C.OverFrom, Started)), 0.f, 1.f);
     const float Over = Time < C.Free ? Most * Walks * Walks * (2 - Walks) : Most + (1 - Most) * Ease(C.Free, C.End, Time);
     const FVector Flat = FMath::Lerp(FMath::Lerp(From, Near, double(Come)), To, double(Over));
-    Put = FVector(Flat.X, Flat.Y, FMath::Lerp(From.Z, To.Z, double(Up)) + Man->GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+    Put = FVector(Flat.X, Flat.Y, High_ + Man->GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
     const FVector Was = Man->GetActorLocation();
     Man->SetActorLocation(Put, false, nullptr, ETeleportType::TeleportPhysics);
     // Ноги под клипом и камера видят настоящую скорость: герой добегает до стены, а не встаёт перед ней.
-    if (Dt > 0) Man->GetCharacterMovement()->Velocity = In * (Drive = float((Put - Was) | In) / Dt);
+    if (Dt > 0) Man->GetCharacterMovement()->Velocity = In * (Drive = float((Put - Was) | In) / Dt) + FVector(0, 0, (Put.Z - Was.Z) / Dt);
     // Тело — лицом к стене, взгляд игрока на месте.
     Man->TurnBody(FMath::FindDeltaAngleDegrees(float(Man->GetActorRotation().Yaw), float(In.Rotation().Yaw)) * (1 - FMath::Exp(-14 * Dt)));
     // Клип снят на свою высоту: пока ноги ещё внизу, его начало съезжает так, чтобы конец пришёлся на настоящий край.
     const FVector Final = Edge - In * C.Shown + FVector(0, 0, To.Z - Edge.Z - C.Rise);
     const FVector Here(Flat.X, Flat.Y, From.Z);
-    // В полёте — сразу там, но тело сначала продолжает лететь: сдвиг гаснет, начиная с настоящей скорости.
-    const float Soft = 16, Dies = FMath::Exp(-Soft * Dt);
-    const FVector Run = (LagSpeed + Lag * Soft) * Dt;
-    Lag = (Lag + Run) * Dies;
-    LagSpeed = (LagSpeed - Run * Soft) * Dies;
-    if (Started > 0) Origin = Final + Lag;
-    else Origin = FMath::Lerp(Here, Final, double(Ease(FMath::Max(Started, C.SetFrom), FMath::Max(Started + .16f, C.SetTo), Time)));
+    const float Fly = Lands[IsTall()];
+    // В полёте — сразу там, но тело сначала продолжает лететь со своей скоростью и к сроку, когда руки на краю, приходит на место.
+    if (Started > 0) Origin = Final + (Real < Fly ? Between(Lag, LagSpeed, FVector::ZeroVector, FVector::ZeroVector, Real / Fly, Fly) : FVector::ZeroVector);
+    else if (bLeap)
+    {
+        const float* At = Jumps.At;
+        const FVector Side = FMath::Lerp(Here, Final, double(Ease(At[1], At[3], Real))) + In * (HangNear * (Ease(At[1], At[3], Real) - Ease(At[4], At[5], Real)));
+        Origin = FVector(Side.X, Side.Y, From.Z + Hips - Own);
+    }
+    else
+    {
+        const double Part = Ease(C.SetFrom, C.SetTo, Time);
+        Origin = FMath::Lerp(Here, Final, Part);
+        // Край выше, чем снято: тело поднимает нога, ещё до того, как руки лягут на него, иначе грудь ложилась бы на край.
+        if (Final.Z > From.Z && !IsTall()) Origin.Z = FMath::Lerp(From.Z, Final.Z, double(Ease(.08f, .42f, Time)));
+    }
+    if (Started <= 0)
+    {
+        // Ступни сначала стоят у стены, а не едут вслед за капсулой. Потом их ведёт клип.
+        const float Holds = bLeap ? 1 - Ease(Jumps.At[2] - .03f, Jumps.At[2] + .1f, Real) : IsTall() ? 1 - Ease(.36f, .47f, Time) : 1 - Ease(C.SetFrom, C.SetTo, Time);
+        FVector Stands = (FVector(Near.X, Near.Y, From.Z) - Origin) * Holds;
+        if (bLeap)
+        {
+            // На земле — на земле, в полёте — под телом, колени чуть согнуты. Переход плавный: нога не выпрямляется до щелчка.
+            const float Down = Own - Hips, Bent = 5 * Ease(Jumps.At[2], Jumps.At[3], Real) + 5 * Ease(Jumps.At[3], Jumps.At[4], Real) - 10 * Ease(Jumps.At[4], Jumps.At[5], Real);
+            Stands.Z = .5f * (Down + Bent + FMath::Sqrt(FMath::Square(Down - Bent) + 25 * Ease(0, Jumps.At[1], Real) * (1 - Ease(Jumps.At[4], Jumps.At[5], Real))));
+        }
+        for (int32 S = 0; S < 2; ++S) Soles[S] = Stands + GetStep(S);
+    }
     if (Time >= C.End || (Time >= C.Free && Man->WantsMove())) { Release(Time < C.End); Pose(1); return; }
-    Pose(Ease(Started, Started + (Started > 0 ? .16f : .2f), Time));
+    Pose(Ease(Started, Started + (Started > 0 ? .25f : .2f), Time));
 }
 
 void UObolonMantleComponent::Draw() const
@@ -336,14 +489,18 @@ void UObolonMantleComponent::Pose(float Weight) const
 {
     const AObolonCharacter* Man = Me();
     FObolonBodyClip& C = Man->GetFigure()->Clip;
-    C.Motion = Man->Motion->Get(Kind == EObolonClimb::High ? EObolonMotion::MantleHigh : Hand ? EObolonMotion::MantleLowLeft : EObolonMotion::MantleLowRight);
+    C.Motion = Man->Motion->Get(IsTall() ? EObolonMotion::MantleHigh : Hand ? EObolonMotion::MantleLowLeft : EObolonMotion::MantleLowRight);
     C.Time = Time;
     C.bArmed = Man->HoldsThing();
     C.Busy = FMath::SmoothStep(0.f, 1.f, Busy);
     C.Weight = Weight;
+    C.bSteps = !bActive;
+    C.bFeet = bActive && Started <= 0;
+    C.Ground = From.Z;
     C.At = FTransform(FRotator(0, In.Rotation().Yaw - 90, 0), Origin); // скелет смотрит вдоль Y
     for (int32 S = 0; S < 2; ++S)
     {
+        C.Feet[S] = Soles[S];
         C.Wrist[S] = Wrist[S];
         C.Pull[S] = GetHold(S);
     }

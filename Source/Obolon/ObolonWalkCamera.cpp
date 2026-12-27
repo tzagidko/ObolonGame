@@ -38,17 +38,20 @@ FCollisionQueryParams UObolonWalkArm::Query() const
     return Q;
 }
 
-float UObolonWalkArm::Reach(const FVector& From, const FVector& To, ECollisionChannel Channel, FCollisionQueryParams& Q, bool bBeasts) const
+float UObolonWalkArm::Reach(const FVector& From, const FVector& To, ECollisionChannel Channel, FCollisionQueryParams& Q, bool bBeasts, float Extra) const
 {
     const float Long = FVector::Dist(From, To);
     if (Long < 1) return Long;
+    float Size = ProbeSize + Extra;
     for (int32 Try = 0; Try < 8; ++Try)
     {
         FHitResult Hit;
-        if (!GetWorld()->SweepSingleByChannel(Hit, From, To, FQuat::Identity, Channel, FCollisionShape::MakeSphere(ProbeSize), Q)) return Long;
+        if (!GetWorld()->SweepSingleByChannel(Hit, From, To, FQuat::Identity, Channel, FCollisionShape::MakeSphere(Size), Q)) return Long;
         // Сквозь что герой проходит, то и камеру не держит: зоны, предметы на земле, трава. Иначе внутри такой зоны она оказалась бы в голове.
         const UPrimitiveComponent* Thing = Hit.GetComponent();
         if (Thing && !Cast<APawn>(Hit.GetActor()) && Thing->GetCollisionResponseToChannel(ECC_Pawn) != ECR_Block) { Q.AddIgnoredComponent(Thing); continue; }
+        // Опора краем задела балку, под которой только что прошла: это ещё не стена между героем и камерой.
+        if (Long * Hit.Time < .5f && Size > ProbeSize - 1 && !Cast<APawn>(Hit.GetActor())) { Size = ProbeSize - 4; continue; }
         if ((bBeasts && !Hit.bStartPenetrating) || !Cast<APawn>(Hit.GetActor())) return Long * Hit.Time;
         Q.AddIgnoredActor(Hit.GetActor());
     }
@@ -91,12 +94,17 @@ float UObolonWalkArm::Retreat(const FVector& From, const FRotator& Look, float W
     return Closed == 2 || bInside ? Things : Walls;
 }
 
-float UObolonWalkArm::Ease(float& Cut, float Want, float Free, float Dt, bool bNow, float Soon) const
+float UObolonWalkArm::Ease(FObolonEase& Cut, float Want, float Free, float Dt, bool bNow, float Soon, float Haste) const
 {
     // Стена уже здесь — сразу к герою, сквозь неё камера не проходит. Скоро будет — подъезжает плавно.
     const float Need = FMath::Max(0.f, Want - Free), Ahead = FMath::Max(Need, Soon);
-    Cut = bNow || Need > Cut ? Need : Glide(Cut, Ahead, Dt, Ahead > Cut ? 7 : RecoverSpeed);
-    return FMath::Max(0.f, Want - Cut);
+    if (bNow) Cut.Set(Need);
+    else if (const float Was = Cut.At; Cut.Step(Ahead, Dt, Ahead > Cut.At ? Haste : RecoverSpeed * 1.6f) < Need)
+    {
+        Cut.At = Need;
+        Cut.Speed = Dt > 0 ? FMath::Min((Need - Was) / Dt, 300.f) : 0;
+    }
+    return FMath::Max(0.f, Want - Cut.At);
 }
 
 void UObolonWalkArm::TickComponent(float Dt, ELevelTick Type, FActorComponentTickFunction* Fn)
@@ -150,24 +158,45 @@ void UObolonWalkArm::Update(float Dt)
     LastAt = Is;
 
     // Ступени и присед сдвигают капсулу за один кадр, камера догоняет плавно. От ступней, поэтому присед высоту опоры не дёргает.
-    Level = bNow ? Feet : FMath::Clamp(Glide(Level, Feet, Dt, P->GetCharacterMovement()->IsFalling() ? 26 : StepSpeed), Feet - 40, Feet + 40);
-    Low = bNow ? float(P->bIsCrouched) : Glide(Low, P->bIsCrouched ? 1 : 0, Dt, StepSpeed);
+    // Это пружина со своей скоростью: коснулся герой земли — камера ещё чуть оседает, а не встаёт вместе с ним. В полёте и на лестнице она идёт почти вровень.
+    const UCharacterMovementComponent* M = P->GetCharacterMovement();
+    const bool bFlies = M->IsFalling() || M->MovementMode == MOVE_None;
+    const float Went = Dt > 0 && !bNow ? (Feet - Floor) / Dt : 0, Real = bFlies ? Went : 0;
+    if (bNow) { Level = Feet; LevelSpeed = Climb = 0; }
+    else if (Dt > 0)
+    {
+        Climb = bFlies || bFlew ? 0 : Glide(Climb, FMath::Clamp(Went, -500.f, 500.f), Dt, 7);
+        const float Holds = bFlies ? 18 : StepSpeed * 1.2f;
+        if (bFlew && !bFlies) Follow = FMath::Min(Follow, Holds) * (1 - .38f * FMath::Clamp((-LevelSpeed - 550) / 700, 0.f, 1.f)); // упал с высоты — оседает глубже, но не ударяется
+        else Follow = Glide(Follow, Holds, Dt, 4);
+        const float Rate = Follow, Rests = 2 * ((bFlies ? .7f * Went : Climb) - Real) / Rate; // на таком расстоянии от героя камера держится на ровном ходу
+        FObolonEase Off;
+        Off.At = Level - (Feet - Real * Dt) - Rests;
+        Off.Speed = LevelSpeed - Real;
+        Level = Feet + FMath::Clamp(Off.Step(0, Dt, Rate) + Rests, -70.f, 70.f);
+        LevelSpeed = Off.Speed + Real;
+    }
+    Floor = Feet;
+    bFlew = bFlies;
+    if (bNow) Low.Set(P->bIsCrouched ? 1 : 0);
+    else Low.Step(P->bIsCrouched || bStoops ? 1 : 0, Dt, StepSpeed * 1.2f);
     const float Want = FMath::SmoothStep(0.f, 1.f, P->Arsenal->GetAimAlpha());
     Aim = bNow ? Want : Glide(Aim, Want, Dt, BlendSpeed);
     if (FMath::Abs(Aim - Want) < .002f) Aim = Want;
 
     const FRotator Look = P->GetViewRotation();
-    Hand = bNow ? Shoulder : Glide(Hand, Shoulder, Dt, 9);
-    const float SideWant = FMath::Lerp(SideOffset, AimSideOffset, Aim) * Hand, Wide = FMath::Abs(SideWant);
+    if (bNow) Hand.Set(Shoulder);
+    else Hand.Step(Shoulder, Dt, 13);
+    const float SideWant = FMath::Lerp(SideOffset, AimSideOffset, Aim) * Hand.At, Wide = FMath::Abs(SideWant);
     const FVector Right = FRotator(0, Look.Yaw, 0).RotateVector(FVector(0, FMath::Sign(SideWant), 0));
     // У стены справа плечо недоступно: опора поднимается над головой, иначе голова закрыла бы прицел. Место у плеча меряется всегда
     // на одной высоте, а не там, где опора сейчас, поэтому камера не прыгает вверх и вниз.
-    const float AimUp = FMath::Lerp(AimHeight, AimCrouchHeight, Low);
+    const float AimUp = FMath::Lerp(AimHeight, AimCrouchHeight, Low.At);
     float Tight = 0;
     if (Aim > .01f && Wide > 1) { const FVector Side(At.X, At.Y, Level + AimUp); Tight = 1 - Reach(Side, Side + Right * Wide, ECC_Visibility, Q) / Wide; }
     Shut = bNow ? Tight : Glide(Shut, Tight, Dt, RecoverSpeed);
     // Вверх: начало всегда внутри капсулы, там свободно.
-    const float High = FMath::Lerp(FMath::Lerp(Height, CrouchHeight, Low), AimUp, Aim * (1 - Shut)) + P->GetCameraShift().Z;
+    const float High = FMath::Lerp(FMath::Lerp(Height, CrouchHeight, Low.At), AimUp, Aim * (1 - Shut)) + P->GetCameraShift().Z;
     // Лошадь за спиной. Стена приближает камеру, а существо — нет: иначе оно прижало бы её к затылку, и герой пропал бы из кадра.
     // Камера поднимается над ним. Если и сверху не обойти (взгляд снизу вверх, низкий потолок), приближается, как у стены.
     const float Long = FMath::Lerp(Distance, AimDistance, Aim);
@@ -187,25 +216,75 @@ void UObolonWalkArm::Update(float Dt)
             break;
         }
     }
-    Over = bNow ? WantOver : Glide(Over, WantOver, Dt, 7);
-    const float Top = Level + High + Over, Base = FMath::Min(float(At.Z) + Half - Radius, Top);
+    if (bNow) Over.Set(WantOver);
+    else Over.Step(WantOver, Dt, 11);
+    // Начало — внутри капсулы присевшего: когда герой встаёт, опора из-под балки поднимается, а не выскакивает вместе с капсулой.
+    const float Top = Level + High + Over.At, Base = FMath::Min(Feet + 2 * M->GetCrouchedHalfHeight() - Radius, Top);
     const FVector Start(At.X, At.Y, Base);
-    const float Rise = Ease(UpCut, Top - Base, Reach(Start, FVector(At.X, At.Y, Top), ECC_Visibility, Q), Dt, bNow);
+    // Прошёл под низкой балкой, а камера ещё за ней. Поднимись опора сейчас — балка встала бы между ними, и камеру бросило бы к герою.
+    // Опора ждёт, пока камера пройдёт следом. Герой остановился — камера сначала сама плавно подъезжает.
+    // Начала пригибаться из-за заметной помехи, а держится до конца: отпусти её раньше, и балка подтолкнула бы камеру краем.
+    float Holds_ = 0, Under = 0;
+    const float Least = bStoops ? 2.f : 40.f;
+    bStoops = false;
+    if (const float Was = Level + Crest; !bNow && Aim < .5f && Was < Top - 1)
+    {
+        const FVector Here(At.X, At.Y, Was), More(At.X, At.Y, FMath::Min(Top, Was + 14 + .12f * FMath::Max(0.f, -UpCut.Speed)));
+        if (const float Then_ = Retreat(More, Look, Long, false); Then_ < Back - Least && Retreat(Here, Look, Long, false) > Then_ + Least)
+        {
+            bStoops = true;
+            Holds_ = Top - Was;
+            if (Back - Then_ > .8f * float(P->GetVelocity() | FRotator(0, Look.Yaw, 0).Vector())) Under = Long - Then_;
+        }
+    }
+    // Впереди балка или притолока ниже опоры: она опускается заранее, а не в тот кадр, когда герой уже под ней.
+    if (const FVector Runs = FVector(P->GetVelocity().X, P->GetVelocity().Y, 0) * .3; !bNow && Runs.SizeSquared() > 30 * 30)
+    {
+        FCollisionQueryParams Way = Query();
+        const float Clear = Reach(Start, Start + Runs, ECC_Visibility, Way);
+        for (const float Part : {.4f, 1.f})
+        {
+            const FVector There = Start + Runs.GetSafeNormal() * FMath::Max(0.f, Clear * Part - 1);
+            Holds_ = FMath::Max(Holds_, Top - Base - Reach(There, There + FVector(0, 0, Top - Base), ECC_Visibility, Way, true, 3));
+        }
+    }
+    const float Rise = Ease(UpCut, Top - Base, Reach(Start, FVector(At.X, At.Y, Top), ECC_Visibility, Q, true, 3), Dt, bNow, Holds_, 18); // с запасом: у самого края балки опора её не касается
+    Crest = Base + Rise - Level;
     Up = Base + Rise - float(At.Z);
 
     const FVector Crown(At.X, At.Y, Base + Rise);
     Aside = Ease(SideCut, Wide, Reach(Crown, Crown + Right * Wide, ECC_Visibility, Q), Dt, bNow) * FMath::Sign(SideWant);
 
     const FVector Pivot = GetPivot(Look);
-    // Где камера окажется через Foresee секунд: лист арки или стена впереди приближают её заранее.
-    float Soon = 0;
-    if (const FVector Run = FVector(P->GetVelocity().X, P->GetVelocity().Y, 0) * Foresee; Aim < .5f && !bHemmed && Run.SizeSquared() > 40 * 40)
+    // Где камера окажется вот-вот и через Foresee секунд: лист арки, стена впереди или край крыши, с которой герой падает, приближают её заранее.
+    float Soon = 0, Haste = 11, Till = 0;
+    if (Aim < .5f && !bHemmed && Foresee > 0)
     {
-        FCollisionQueryParams Way = Query();
-        const FVector Next = Pivot + Run * (Reach(Pivot, Pivot + Run, ECC_Visibility, Way) / Run.Size());
-        Soon = Long - Retreat(Next, Look, Long, false);
+        const float Lands = M->IsFalling() ? P->GetLandingTime() : 0;
+        // Падает с края — смотрит ещё дальше: крыша закрывает героя сразу и сильно.
+        for (const float T : {Foresee * .4f, Foresee, Foresee * 1.6f})
+        {
+            if (T > Foresee && !M->IsFalling()) continue;
+            const float Fall = M->IsFalling() ? FMath::Min(T, Lands) : T;
+            const FVector Run(P->GetVelocity().X * T, P->GetVelocity().Y * T, bFlies ? Real * Fall + (M->IsFalling() ? .5f * M->GetGravityZ() * Fall * Fall : 0) : 0);
+            if (Run.SizeSquared() < FMath::Square(114 * T)) continue;
+            FCollisionQueryParams Way = Query();
+            // У стены героя держит капсула: вплотную к ней опора камеры не бывает.
+            const float Far = Run.Size(), Clear = Reach(Pivot, Pivot + Run, ECC_Visibility, Way);
+            const FVector Next = Pivot + Run * ((Clear < Far - .1f ? FMath::Max(0.f, Clear - (Radius - ProbeSize + 2)) : Far) / Far);
+            const float Need = Long - Retreat(Next, Look, Long, false);
+            if (Need > BackCut.At) Haste = FMath::Max(Haste, 4.5f / T);
+            if (Need > Soon) { Soon = Need; Till = T; }
+        }
     }
-    Back = Ease(BackCut, Long, Retreat(Pivot, Look, Long, bHemmed || Aim >= .5f), Dt, bNow, Soon);
+    // Теснее всего в первый же миг, дальше помеха остаётся позади, и ближняя проба видит уже меньше. Поэтому самое тесное держится, пока этот миг не пройдёт.
+    if (Under > Soon) { Soon = Under; Till = .1f; }
+    WorstFor -= Dt;
+    if (bNow) Worst = Fears = 0;
+    else if (Soon >= Worst) { Worst = Soon; WorstFor = Till + .06f; }
+    else if (WorstFor <= 0) Worst = Glide(Worst, Soon, Dt, 9);
+    if (!bNow) Fears = Glide(Fears, Worst, Dt, Worst > Fears ? Haste * 1.7f : 30);
+    Back = Ease(BackCut, Long, Retreat(Pivot, Look, Long, bHemmed || Aim >= .5f), Dt, bNow, Fears, Haste);
 
     TargetArmLength = Back;
     SetWorldLocationAndRotation(Pivot, Look);

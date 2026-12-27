@@ -115,9 +115,14 @@ struct OBOLON_API FObolonRiderPose
     /** Насколько колени и локти смотрят в стороны. */
     UPROPERTY(BlueprintReadOnly, Category="Obolon") float Knees = .15f;
     UPROPERTY(BlueprintReadOnly, Category="Obolon") float Elbows = .5f;
+    /** На скольких последних сантиметрах нога подходит к прямому колену плавно. 0 — опора точно там, где сказано. */
+    UPROPERTY(BlueprintReadOnly, Category="Obolon") float Supple = 0;
     /** Куда смотрит колено, если не по тазу: направление в мире, длина — насколько ему верить, 0–1. */
     UPROPERTY(BlueprintReadOnly, Category="Obolon") FVector KneeLeft = FVector::ZeroVector;
     UPROPERTY(BlueprintReadOnly, Category="Obolon") FVector KneeRight = FVector::ZeroVector;
+    /** То же про локоть, если он смотрит не вниз от груди. */
+    UPROPERTY(BlueprintReadOnly, Category="Obolon") FVector ElbowLeft = FVector::ZeroVector;
+    UPROPERTY(BlueprintReadOnly, Category="Obolon") FVector ElbowRight = FVector::ZeroVector;
     /** Локоть висит: 0 — от груди, 1 — по отвесу. */
     UPROPERTY(BlueprintReadOnly, Category="Obolon") float Plumb = 0;
     UPROPERTY(BlueprintReadOnly, Category="Obolon") float Blink = 0;

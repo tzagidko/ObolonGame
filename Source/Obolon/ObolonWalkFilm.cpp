@@ -1,8 +1,12 @@
 ﻿// Записывает движения пешего героя и падения с лошади в окне игры. Работает только с ключом -ObolonWalkFilm (Tools\WalkFilm.bat).
 // Результат: Saved/WalkFilm/<сцена>.mjpg — кадры JPEG подряд, 30 в секунду (открывается в VLC и ffmpeg).
+// С ключом -FilmTrace вместо картинки пишет числа каждого кадра: <сцена>.trace, их разбирает Tools/Motion/Smooth.py.
 #include "CoreMinimal.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
+#include "Camera/PlayerCameraManager.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/PoseableMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
@@ -25,9 +29,15 @@
 #include "Obolon.h"
 #include "ObolonCharacter.h"
 #include "ObolonHorse.h"
+#include "ObolonMantle.h"
+#include "ObolonMount.h"
 #include "ObolonMountComponent.h"
 #include "ObolonMountSubsystem.h"
 #include "ObolonProbe.h"
+#include "ObolonRoll.h"
+#include "ObolonScooter.h"
+#include "ObolonSlide.h"
+#include "ObolonWeaponDisplay.h"
 #include "ObolonStats.h"
 #include "ObolonWeapon.h"
 #include "ObolonWorldRegistrySubsystem.h"
@@ -52,6 +62,7 @@ struct FObolonWalkFilm : public FTickableGameObject
     int32 At = -1, Next = 0, Beat = 0;
     float Clock = 0;
     bool bReady = false, bRuns = false, bDone = false;
+    bool bTrace = false;
     static constexpr float Yaw = -89;
 
     virtual TStatId GetStatId() const override { RETURN_QUICK_DECLARE_CYCLE_STAT(FObolonWalkFilm, STATGROUP_Tickables); }
@@ -66,6 +77,9 @@ struct FObolonWalkFilm : public FTickableGameObject
     void Key(const FKey& K, bool bDown) const { PC->InputKey(FInputKeyParams(K, bDown ? IE_Pressed : IE_Released, bDown ? 1.0 : 0.0)); }
     void Mouse(float X) const { PC->InputKey(FInputKeyParams(EKeys::MouseX, double(X), 1.f / 60, 1)); }
 
+    /** Начало дорожки. На пустой карте города нет: там площадка висит над началом координат. */
+    FVector Zero() const { return City.IsValid() ? FVector(City->GetPlaces()[0] * 100, 0) : FVector::ZeroVector; }
+
     /** Клавиши по пройденному пути: At здесь — сантиметры от начала вдоль дорожки. */
     TFunction<void(float)> Along(const TArray<FPress>& Marks)
     {
@@ -73,15 +87,53 @@ struct FObolonWalkFilm : public FTickableGameObject
         return [this, Marks, Done](float T)
         {
             if (T < .05f) *Done = 0;
-            const double X = FRotator(0, Yaw, 0).UnrotateVector(Me()->GetActorLocation() - FVector(City->GetPlaces()[0] * 100, 0)).X;
+            const double X = FRotator(0, Yaw, 0).UnrotateVector(Me()->GetActorLocation() - Zero()).X;
             for (; *Done < Marks.Num() && X >= Marks[*Done].At; ++*Done) Key(Marks[*Done].Key, Marks[*Done].bDown);
         };
+    }
+
+    /** Числа кадра, когда всё уже на своих местах: герой, камера, оружие, кости. Порядок знает Tools/Motion/Smooth.py. */
+    void Write(UWorld* World, ELevelTick, float)
+    {
+        const AObolonCharacter* Man = Me();
+        if (!bRuns || !File || !Man || World != GetTickableGameObjectWorld() || !Man->GetFigure() || !Man->GetFigure()->GetBody()) return;
+        TArray<float, TInlineAllocator<256>> Row;
+        auto Vector = [&Row](const FVector& V) { Row.Append({float(V.X), float(V.Y), float(V.Z)}); };
+        auto Turn = [&Row](const FQuat& Q) { Row.Append({float(Q.X), float(Q.Y), float(Q.Z), float(Q.W)}); };
+        const FVector Zero = this->Zero();
+        const UCharacterMovementComponent* M = Man->GetCharacterMovement();
+        const UObolonRiderFigure* F = Man->GetFigure();
+        // В седле и на самокате видна фигура транспорта: пишем ту, что в кадре.
+        if (const IObolonMountable* Ride = F->IsShown() ? nullptr : Cast<IObolonMountable>(Man->Mount->GetMount()))
+            if (const UObolonRiderFigure* On = Ride->GetSeat()->GetFigure(); On && On->GetBody()) F = On;
+        const auto& W = Man->GetWalk();
+        const int32 Flags = int32(M->IsFalling()) | int32(Man->bIsCrouched) << 1 | int32(Man->Mantle->IsActive()) << 2 | int32(Man->Roll->IsActive()) << 3 | int32(Man->Slide->IsActive()) << 4 | int32(Man->HoldsThing()) << 5
+            | int32(Man->IsSprinting()) << 6 | int32(Man->Arsenal->IsAiming()) << 7 | int32(W.IsFootDown(0)) << 8 | int32(W.IsFootDown(1)) << 9 | int32(Man->Mount->IsOnFoot()) << 10 | int32(F->IsShown()) << 11;
+        Row.Append({Clock, float(Flags), float(Man->Mantle->GetKind()), Man->Mantle->GetTime(), Man->Roll->GetTime()});
+        Vector(Man->GetActorLocation() - Zero);
+        Row.Append({float(Man->GetActorRotation().Yaw), Man->GetCapsuleComponent()->GetScaledCapsuleHalfHeight()});
+        Vector(Man->GetVelocity());
+        const APlayerCameraManager* Eye = PC->PlayerCameraManager;
+        Vector(Eye->GetCameraLocation() - Zero);
+        Row.Append({float(Eye->GetCameraRotation().Pitch), float(Eye->GetCameraRotation().Yaw), Eye->GetFOVAngle()});
+        Row.Append({F->Mix.Part, F->Clip.Weight, Man->GetGunReady(), W.GetSink()});
+        Vector(Man->GetGun()->GetComponentLocation() - Zero);
+        Turn(Man->GetGun()->GetComponentQuat());
+        for (int32 K = 0; K < FObolonRiderRig::LidTop + 2; ++K)
+        {
+            FTransform Place;
+            const int32 Joint = K < FObolonRiderRig::LidTop ? K : FObolonRiderRig::Toes + K - FObolonRiderRig::LidTop;
+            F->FindBone(FObolonRiderRig::NameOf(Joint), Place);
+            Vector(Place.GetLocation() - Zero);
+            Turn(Place.GetRotation());
+        }
+        File->Serialize(Row.GetData(), Row.Num() * sizeof(float));
     }
 
     /** Ровная площадка высоко над улицей: ни бордюров, ни кустов на пути. */
     void Pad()
     {
-        const FVector Spot(City->GetPlaces()[0] * 100, Me()->GetActorLocation().Z + 2500);
+        const FVector Spot(Zero().X, Zero().Y, City.IsValid() ? Me()->GetActorLocation().Z + 2500 : 5095);
         Me()->GetCharacterMovement()->StopMovementImmediately();
         Me()->SetActorLocation(Spot, false, nullptr, ETeleportType::TeleportPhysics);
         Box(FVector(3000, 0, -53), FVector(8000, 3000, 100));
@@ -91,7 +143,7 @@ struct FObolonWalkFilm : public FTickableGameObject
 
     void Box(const FVector& Local, const FVector& Size, const TCHAR* Shape = TEXT("Cube"))
     {
-        const FVector Feet(City->GetPlaces()[0] * 100, Me()->GetActorLocation().Z - 90);
+        const FVector Feet(Zero().X, Zero().Y, Me()->GetActorLocation().Z - 90);
         AStaticMeshActor* A = GetTickableGameObjectWorld()->SpawnActor<AStaticMeshActor>();
         A->SetMobility(EComponentMobility::Movable);
         A->GetStaticMeshComponent()->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Engine/BasicShapes/%s.%s"), Shape, Shape)));
@@ -143,8 +195,8 @@ struct FObolonWalkFilm : public FTickableGameObject
         auto Blocks = [this] { Box(FVector(1150, 0, 45), FVector(500, 700, 90)); Box(FVector(2000, 0, 125), FVector(600, 700, 250)); };
         Course(TEXT("flow"), 8.8f, {{.3f, W, true}, {.5f, Run, true}, {8.2f, Run, false}, {8.2f, W, false}}, Chain, Blocks, Bare);
         Course(TEXT("flowAK"), 8.8f, {{.3f, W, true}, {.5f, Run, true}, {8.2f, Run, false}, {8.2f, W, false}}, Chain, Blocks, {TEXT("AK47")});
-        // Подъёмы трёх высот с бега и с места.
-        for (const float Rise : {70.f, 115.f, 200.f})
+        // Подъёмы на разную высоту с бега и с места.
+        for (const float Rise : {55.f, 70.f, 90.f, 100.f, 115.f, 130.f, 160.f, 200.f, 210.f, 225.f, 240.f})
         {
             Course(FString::Printf(TEXT("climb%.0f"), Rise), 4, {{.3f, W, true}, {3.4f, W, false}}, {{390, Jump, true}, {460, Jump, false}}, [this, Rise] { Box(FVector(500 + 800, 0, Rise / 2), FVector(1600, 700, Rise)); }, Bare);
             Course(FString::Printf(TEXT("stand%.0f"), Rise), 3.6f, {{.4f, Jump, true}, {.5f, Jump, false}}, {}, [this, Rise] { Box(FVector(60 + 800, 0, Rise / 2), FVector(1600, 700, Rise)); }, Bare);
@@ -166,6 +218,17 @@ struct FObolonWalkFilm : public FTickableGameObject
         for (const bool bFast : {false, true})
             for (const auto& V : TArray<TPair<const TCHAR*, FVector>>{{TEXT("front"), FVector(400, -110, 60)}, {TEXT("back"), FVector(-400, 90, 70)}, {TEXT("side"), Far}, {TEXT("game"), Game}})
                 Scenes.Add({FString(bFast ? TEXT("dash_") : TEXT("jog_")) + V.Key, 7.4f, V.Value, bFast ? TArray<FPress>{{.3f, W, true}, {.4f, Run, true}, {7.2f, Run, false}, {7.2f, W, false}} : TArray<FPress>{{.3f, W, true}, {7.2f, W, false}}, [this] { Pad(); }, nullptr, Bare});
+        // Спрыгивает с тумбы разной высоты: сбегает с края и бежит дальше, сходит и останавливается, прыгает с места, сходит шагом. Высота — по числу в имени.
+        for (const float High : {60.f, 120.f, 200.f, 300.f, 450.f, 700.f})
+        {
+            auto Tower = [this, High] { Box(FVector(0, 0, High / 2), FVector(400, 400, High)); Me()->SetActorLocation(Me()->GetActorLocation() + FVector(0, 0, High + 1), false, nullptr, ETeleportType::TeleportPhysics); };
+            const FString H = FString::Printf(TEXT("%.0f"), High);
+            Course(TEXT("dropRun") + H, 3.6f, {{.6f, W, true}, {3.3f, W, false}}, {}, Tower, Bare);
+            Course(TEXT("dropStop") + H, 3.6f, {{.6f, W, true}}, {{250, W, false}}, Tower, Bare);
+            Course(TEXT("dropHop") + H, 3.6f, {{.6f, W, true}}, {{130, Jump, true}, {150, W, false}, {190, Jump, false}}, Tower, Bare);
+            Course(TEXT("dropDash") + H, 3.6f, {{.6f, W, true}, {.6f, Run, true}, {3.3f, W, false}, {3.3f, Run, false}}, {{150, Jump, true}, {250, Jump, false}}, Tower, Bare);
+            Course(TEXT("dropStep") + H, 4.2f, {{.6f, EKeys::LeftAlt, true}, {.6f, W, true}, {4.f, W, false}, {4.f, EKeys::LeftAlt, false}}, {}, Tower, Bare);
+        }
         // Темп: шаг — спринт — бег — шаг — стоп, короткий присед на ходу.
         const FKey Slow = EKeys::LeftAlt;
         Course(TEXT("tempo"), 9, {{.3f, Slow, true}, {.3f, W, true}, {2.6f, Slow, false}, {2.6f, Run, true}, {4.4f, Run, false}, {5.3f, Low, true}, {5.7f, Low, false}, {6.5f, Slow, true}, {8.f, W, false}, {8.f, Slow, false}}, {}, nullptr, Bare);
@@ -174,6 +237,31 @@ struct FObolonWalkFilm : public FTickableGameObject
         for (const auto& V : Eyes) Scenes.Add({FString(TEXT("curve_")) + V.Key, 5, V.Value, {{.3f, W, true}, {.4f, Run, true}, {4.4f, Run, false}, {4.4f, W, false}}, [this] { Pad(); }, [this](float T) { if (T > 1.2f && T < 2.4f) Mouse(9); else if (T > 2.6f && T < 3.8f) Mouse(-9); }, Bare});
         Course(TEXT("squat"), 5.6f, {{.4f, Low, true}, {2.2f, W, true}, {4.f, W, false}, {4.8f, Low, false}}, {}, nullptr, Bare);
         Course(TEXT("hop"), 5.2f, {{.4f, Jump, true}, {.5f, Jump, false}, {2.f, W, true}, {4.6f, W, false}}, {{250, Jump, true}, {300, Jump, false}, {640, Jump, true}, {690, Jump, false}}, nullptr, Bare);
+        // Переходы подряд: трогается и встаёт, разворачивается, приседает, прыгает, целится и меняет оружие на ходу.
+        const FKey First = EKeys::One, Third = EKeys::Three, Other = EKeys::Q;
+        Course(TEXT("starts"), 9, {{.3f, W, true}, {.6f, W, false}, {1.4f, W, true}, {2.4f, W, false}, {3.2f, W, true}, {3.2f, Run, true}, {4.6f, W, false}, {4.6f, Run, false}, {5.6f, Slow, true}, {5.6f, W, true}, {6.8f, W, false}, {6.8f, Slow, false}, {7.6f, D, true}, {8.4f, D, false}}, {}, nullptr, Bare);
+        Course(TEXT("flips"), 7, {{.3f, W, true}, {1.3f, W, false}, {1.3f, S, true}, {2.3f, S, false}, {2.3f, W, true}, {2.3f, Run, true}, {3.4f, W, false}, {3.4f, S, true}, {4.5f, S, false}, {4.5f, Run, false}, {4.5f, D, true}, {5.2f, D, false}, {5.2f, A, true}, {5.9f, A, false}, {5.9f, W, true}, {5.9f, A, true}, {6.6f, W, false}, {6.6f, A, false}}, {}, nullptr, Bare);
+        const TArray<FPress> Lows = {{.4f, Low, true}, {.9f, Low, false}, {1.4f, W, true}, {2.2f, Low, true}, {3.f, Low, false}, {3.8f, Low, true}, {4.1f, Low, false}, {4.6f, W, false}, {4.7f, Low, true}, {5.3f, A, true}, {6.1f, A, false}, {6.1f, D, true}, {6.9f, D, false}, {7.f, Low, false}};
+        Course(TEXT("lows"), 7.8f, Lows, {}, nullptr, Bare);
+        const TArray<FPress> Hops = {{.4f, Jump, true}, {.5f, Jump, false}, {1.9f, W, true}, {5.6f, W, false}, {6.4f, Jump, true}, {6.45f, W, true}, {6.5f, Jump, false}, {7.6f, W, false}}, HopsAt = {{250, Jump, true}, {300, Jump, false}, {800, Jump, true}, {850, Jump, false}, {960, Low, true}, {1010, Low, false}};
+        const TArray<FPress> Aims = {{.3f, W, true}, {1.1f, Aim, true}, {1.9f, Aim, false}, {2.6f, Aim, true}, {2.7f, W, false}, {2.7f, A, true}, {3.5f, A, false}, {3.5f, D, true}, {4.3f, D, false}, {4.4f, Aim, false}, {4.6f, W, true}, {4.6f, Run, true}, {5.6f, Aim, true}, {6.4f, Aim, false}, {7.f, Run, false}, {7.f, W, false}};
+        for (const TCHAR* G : {TEXT("AK47"), TEXT("Makarov")})
+        {
+            Course(FString(TEXT("hops")) + G, 8.4f, Hops, HopsAt, nullptr, {G});
+            Course(FString(TEXT("aims")) + G, 7.8f, Aims, {}, nullptr, {G});
+            Course(FString(TEXT("lows")) + G, 7.8f, Lows, {}, nullptr, {G});
+        }
+        TArray<FPress> Arms3 = {{.3f, W, true}, {4.4f, Run, true}, {8.2f, Run, false}, {8.6f, W, false}};
+        for (const TPair<float, FKey>& K : TArray<TPair<float, FKey>>{{.9f, Third}, {1.9f, First}, {2.9f, Other}, {3.9f, First}, {5.4f, Third}, {6.6f, First}, {9.4f, Third}, {10.4f, First}}) { Arms3.Add({K.Key, K.Value, true}); Arms3.Add({K.Key + .08f, K.Value, false}); }
+        Course(TEXT("change"), 11.4f, Arms3, {}, nullptr, {TEXT("AK47"), TEXT("Makarov")});
+        // Из пустых рук и обратно: автомат с бега и стоя, пистолет стоя. Оружие ждёт руку на своём месте.
+        for (const auto& V : Eyes)
+            Scenes.Add({FString(TEXT("bare_")) + V.Key, 8.4f, V.Value, {{.3f, W, true}, {2.2f, First, true}, {2.3f, First, false}, {4.4f, W, false}, {4.8f, Third, true}, {4.9f, Third, false}, {7.f, First, true}, {7.1f, First, false}}, [this] { Pad(); },
+                [this](float T)
+                {
+                    const UObolonWeapon* Now = Me()->Arsenal->GetWeapon();
+                    for (const float At : {1.f, 3.4f, 6.f}) if (T > At && T < At + .2f && Now && Now->WeaponCategory != EObolonWeaponCategory::Fists) Me()->Arsenal->EquipSpecial(nullptr);
+                }, {TEXT("AK47"), TEXT("Makarov")}});
         // Арка на спринте: камера не проходит сквозь перемычку и не прыгает к спине.
         Course(TEXT("arch"), 4.4f, {{.3f, W, true}, {.4f, Run, true}, {3.8f, Run, false}, {3.8f, W, false}}, {}, [this] { Box(FVector(1200, 0, 290), FVector(80, 700, 140)); for (float Y : {-1.f, 1.f}) Box(FVector(1200, 230 * Y, 110), FVector(80, 240, 220)); }, Bare);
         Course(TEXT("rollArch"), 4.4f, {{.3f, W, true}, {.4f, Run, true}, {3.8f, Run, false}, {3.8f, W, false}}, {{500, Jump, true}, {560, Jump, false}, {900, Low, true}, {960, Low, false}}, [this] { Box(FVector(1300, 0, 290), FVector(80, 700, 140)); for (float Y : {-1.f, 1.f}) Box(FVector(1300, 230 * Y, 110), FVector(80, 240, 220)); }, Bare);
@@ -189,6 +277,11 @@ struct FObolonWalkFilm : public FTickableGameObject
                 if (T > .8f && T < 1.f && Me()->Mount->IsOnFoot() && Horse()) Me()->Mount->Restore(Horse());
                 if (T > 4.1f && Me()->Mount->IsMounted()) Me()->Mount->ThrowOff(FRotator(0, Yaw, 0).RotateVector(FVector(bBack ? -420 : 560, 0, 200)), true);
             }});
+        // Садится и сходит: подошёл, сел, проехал, остановился, сошёл и пошёл дальше. Нужен город.
+        for (const bool bScoot : {false, true}) Scenes.Add({bScoot ? TEXT("fall_scoot_game") : TEXT("fall_ride_game"), 11.5f, Game,
+            {{1.f, EKeys::E, true}, {1.1f, EKeys::E, false}, {3.4f, W, true}, {5.6f, W, false}, {5.6f, EKeys::LeftControl, true}, {7.8f, EKeys::LeftControl, false}, {8.4f, EKeys::E, true}, {8.5f, EKeys::E, false}, {10.4f, W, true}, {11.4f, W, false}},
+            [this, bScoot] { UObolonMountSubsystem::Get(GetTickableGameObjectWorld())->Put(TEXT("Film.Horse"), bScoot ? AObolonScooterPawn::StaticClass() : AObolonHorseCharacter::StaticClass(), City->GetPlaces()[0], Yaw); },
+            nullptr, Bare});
         // Оружие: идёт, останавливается, поднимает, целится, стреляет, перезаряжает, опускает. С трёх сторон и глазами игрока.
         const FKey Fire = EKeys::LeftMouseButton, Load = EKeys::R;
         auto Click = [](TArray<FPress>& To, float T, const FKey& K) { To.Add({T, K, true}); To.Add({T + .07f, K, false}); };
@@ -259,7 +352,8 @@ struct FObolonWalkFilm : public FTickableGameObject
         if (auto* R = UObolonWorldRegistrySubsystem::Get(GetTickableGameObjectWorld())) R->UnregisterCellObject(TEXT("Film.Horse"));
         const bool bRides = Scenes[At].Name.StartsWith(TEXT("fall"));
         const FVector2D Side = FVector2D(FRotator(0, Yaw + 90, 0).Vector()) * (bRides ? -1.9 : 0);
-        City->PlaceOnFoot(Me(), City->GetPlaces()[0] + Side, Yaw);
+        if (City.IsValid()) City->PlaceOnFoot(Me(), City->GetPlaces()[0] + Side, Yaw);
+        else Pad();
         Me()->Stats->Refill();
         PC->SetControlRotation(FRotator(0, Yaw, 0));
         if (Scenes[At].Guns.Num()) ObolonArm(Me(), Scenes[At].Guns, 4);
@@ -278,13 +372,15 @@ struct FObolonWalkFilm : public FTickableGameObject
         {
             PC = World->GetFirstPlayerController();
             City = AObolonCity::Get(World);
-            if (!PC.IsValid() || !Me() || !City.IsValid() || City->IsHolding() || World->GetTimeSeconds() < 6 || bCompiling) return;
+            if (!PC.IsValid() || !Me() || (City.IsValid() ? City->IsHolding() || World->GetTimeSeconds() < 6 : World->GetTimeSeconds() < 1) || bCompiling) return;
             if (PC->GetHUD()) PC->GetHUD()->bShowHUD = false;
-            if (City->GetCar()) City->GetCar()->SetAt(City->GetPlaces()[1], 0);
+            if (City.IsValid() && City->GetCar()) City->GetCar()->SetAt(City->GetPlaces()[1], 0);
             Cam = World->SpawnActor<ACameraActor>();
             Cam->GetCameraComponent()->bConstrainAspectRatio = false;
             Cam->GetCameraComponent()->SetFieldOfView(58);
+            bTrace = FParse::Param(FCommandLine::Get(), TEXT("FilmTrace"));
             Plan();
+            if (bTrace) FWorldDelegates::OnWorldPostActorTick.AddRaw(this, &FObolonWalkFilm::Write);
             Jpeg = FModuleManager::LoadModuleChecked<IImageWrapperModule>(TEXT("ImageWrapper")).CreateImageWrapper(EImageFormat::JPEG);
             UGameViewportClient::OnScreenshotCaptured().AddRaw(this, &FObolonWalkFilm::Take);
             if (Scenes.IsEmpty()) { Finish(); return; }
@@ -299,10 +395,10 @@ struct FObolonWalkFilm : public FTickableGameObject
         if (!bRuns)
         {
             // Герой встал на землю, ячейка достроена.
-            if (City->IsHolding() || Clock < 1.2f || bCompiling) return;
+            if ((City.IsValid() && City->IsHolding()) || Clock < (City.IsValid() ? 1.2f : .5f) || bCompiling) return;
             bRuns = true;
             Clock = 0;
-            File.Reset(IFileManager::Get().CreateFileWriter(*(FPaths::ProjectSavedDir() / TEXT("WalkFilm") / Now.Name + TEXT(".mjpg"))));
+            File.Reset(IFileManager::Get().CreateFileWriter(*(FPaths::ProjectSavedDir() / TEXT("WalkFilm") / Now.Name + (bTrace ? TEXT(".trace") : TEXT(".mjpg")))));
             if (Now.Begin) Now.Begin();
         }
         for (; Next < Now.Keys.Num() && Clock >= Now.Keys[Next].At; ++Next) Key(Now.Keys[Next].Key, Now.Keys[Next].bDown);
@@ -317,7 +413,7 @@ struct FObolonWalkFilm : public FTickableGameObject
         }
         else if (PC->GetViewTarget() == Cam.Get()) PC->SetViewTarget(Me());
         // Игра идёт по 60 кадров в секунду, пишем каждый второй.
-        if (++Beat % 2 == 0) Shoot();
+        if (++Beat % 2 == 0 && !bTrace) Shoot();
         if (Clock < Now.Seconds) return;
         if (File) File->Close();
         File.Reset();
@@ -341,6 +437,7 @@ struct FObolonWalkFilm : public FTickableGameObject
     {
         bDone = true;
         UGameViewportClient::OnScreenshotCaptured().RemoveAll(this);
+        FWorldDelegates::OnWorldPostActorTick.RemoveAll(this);
         if (File) File->Close();
         File.Reset();
         Jpeg.Reset();

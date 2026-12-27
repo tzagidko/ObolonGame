@@ -29,7 +29,7 @@ void UObolonMotionComponent::Load()
 {
     if (Clips.Num()) return;
     static const TCHAR* Names[] = {TEXT("Mantle_High"), TEXT("Mantle_Low_Left"), TEXT("Mantle_Low_Right"), TEXT("Roll"), TEXT("Idle"), TEXT("Crouch"), TEXT("Walk"), TEXT("Run"), TEXT("Sprint"),
-        TEXT("Crouch_Walk"), TEXT("Jump_Run_Left"), TEXT("Jump_Run_Right"), TEXT("Jump_Walk_Left"), TEXT("Jump_Loop"),
+        TEXT("Crouch_Walk"), TEXT("Jump_Loop"),
         TEXT("Run_Left"), TEXT("Run_Right"), TEXT("Sprint_Start")};
     static_assert(UE_ARRAY_COUNT(Names) == int32(EObolonMotion::Count), "имя у каждого клипа");
     for (const TCHAR* Name : Names)
@@ -59,8 +59,9 @@ void UObolonMotionComponent::Mix(const FObolonWalk& Walk, float Free, FObolonBod
         Out.Parts.Add({Clip, bLoop ? FMath::Fmod(FMath::Max(0.f, Time), Long) : FMath::Clamp(Time, 0.f, Long), Weight});
     };
     // Ноль фазы — касание левой ноги, и у расчётной походки, и в клипах.
-    auto Cycle = [&](EObolonMotion What, float Weight, float Phase) { if (const UAnimSequence* Clip = Get(What)) Add(What, Weight, Phase * Clip->GetPlayLength()); };
-    const float Ground = 1 - C.Air, Up = Ground * (1 - C.Low), Stands = 1 - C.Moving;
+    auto Cycle = [&](EObolonMotion What, float Weight, float Phase) { if (const UAnimSequence* Clip = Get(What)) Add(What, Weight, FMath::Frac(Phase) * Clip->GetPlayLength()); }; // руки догоняют шаг, и фаза бывает меньше нуля
+    // Обычный прыжок руками не машет: корпус и руки остаются в том же беге или стойке, чуть приподняты. Своя поза — только у долгого падения.
+    const float Ground = 1 - C.Long, Up = Ground * (1 - C.Low), Stands = 1 - C.Moving;
     Add(EObolonMotion::Idle, Up * Stands, C.Clock);
     Add(EObolonMotion::Crouch, Ground * C.Low * Stands, 0, false);
     Cycle(EObolonMotion::CrouchWalk, Ground * C.Low * C.Moving, C.Phase);
@@ -86,13 +87,9 @@ void UObolonMotionComponent::Mix(const FObolonWalk& Walk, float Free, FObolonBod
     const float Wide = Up * C.Moving * (RunOpen * C.Run + SprintOpen * C.Dash);
     for (int32 S = 0; S < 2; ++S)
     {
-        Out.Open[S] = Wide + Ground * Liveliness * C.Open[S];
-        Out.Swing[S] = Ground * Liveliness * C.Swing[S];
-        Out.Bend[S] = Ground * Liveliness * C.Bend[S];
+        Out.Open[S] = Wide + Ground * (Liveliness * C.Open[S] + C.HopOpen);
+        Out.Swing[S] = Ground * (Liveliness * C.Swing[S] + C.HopSwing);
+        Out.Bend[S] = Ground * (Liveliness * C.Bend[S] + C.HopBend);
     }
-    // Прыжок: в левом клипе вперёд идёт правое колено. Дольше полутора секунд — цикл падения.
-    const float Falls = FMath::SmoothStep(1.35f, 1.6f, C.Aloft), Jump = C.Air * (1 - Falls);
-    Add(C.Lead ? EObolonMotion::JumpRunLeft : EObolonMotion::JumpRunRight, Jump * C.Stretch, C.Aloft, false);
-    Add(EObolonMotion::JumpWalk, Jump * (1 - C.Stretch), C.Aloft, false);
-    Add(EObolonMotion::JumpLoop, C.Air * Falls, C.Aloft);
+    Add(EObolonMotion::JumpLoop, C.Long, C.Clock);
 }

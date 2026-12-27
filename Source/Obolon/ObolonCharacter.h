@@ -108,6 +108,8 @@ public:
     /** Доворот тела к взгляду в движении: резкость, 1/с, и предел, градусов в секунду. Разгоняется и тормозит плавно, кругом — около 0,7 с. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon|Move", meta=(ClampMin=1)) float MoveTurnRate = 11;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon|Move", meta=(ClampMin=30)) float MoveTurnSpeed = 540;
+    /** Попросили обратно на ходу: с каким трением тело гасит скорость. 8 — почти мгновенно, меньше — дольше и мягче. Вбок трение обычное, 8. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon|Move", meta=(ClampMin=1, ClampMax=8)) float BackFriction = 3;
     /** В полёте тело доворачивается медленно, траектория от этого не меняется. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon|Move", meta=(ClampMin=1)) float AirTurnRate = 6;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon|Move", meta=(ClampMin=30)) float AirTurnSpeed = 260;
@@ -197,6 +199,8 @@ public:
     // ---- Тело
     UObolonRiderFigure* GetFigure() const { return Figure; }
     const FObolonWalk& GetWalk() const { return Walk; }
+    /** Клип отпускает тело: шаг продолжается с того места, где клип оставил ступни. */
+    void TakeFeet();
     /** Пешая фигура. From — фигура, которую игрок видел до этого: переход идёт от её позы. */
     void ShowBody(const UObolonRiderFigure* From = nullptr);
     void HideBody();
@@ -224,6 +228,8 @@ public:
     /** 0 — оружие опущено, 1 — поднято к цели. */
     float GetGunReady() const { return GunReady; }
     bool IsOnTarget() const { return GunReady >= 1 && GunLow < .01f; }
+    /** Через сколько секунд полёта под ногами окажется земля; 10 — нескоро. */
+    float GetLandingTime() const;
     /** Прежнее движение рук закончилось, переход не идёт. */
     bool IsSettled() const { return Settle.GetLeft() <= 0; }
     bool IsGunShown() const { return bGunShown; }
@@ -247,6 +253,8 @@ public:
     /** Отпустить всё, что удерживается: пересадка в машину, окно, смерть. */
     void ReleaseKeys();
     int32 GetSteps() const { return Steps; }
+    /** Звук шага по тому, что под ногами. At — касание в другом месте: ладони на краю, спина в кувырке. Такое не считается шагом, и охрана его не слышит. */
+    void PlayStep(float Volume, const FVector* At = nullptr);
     FName GetStepSurface() const { return StepSurface; }
     bool HasTorchOn() const;
     /** Пешая раскладка клавиш. Выключение отпускает всё, что было зажато. */
@@ -270,7 +278,8 @@ private:
     void StrollOff() { bWantsStroll = false; }
     void CrouchOn();
     void CrouchOff();
-    void StartJump();
+    /** bMoved — CharacterMovement в этом кадре уже сдвинул капсулу. */
+    void StartJump(bool bMoved);
     void UpdateAir();
     void ShowState() const;
     void FireOn();
@@ -290,7 +299,6 @@ private:
     void UseOff();
     void UseCancel();
     void UseOther();
-    void PlayStep(float Volume);
     void ShowWeapon();
     void ShowShot();
     void ShowGun(bool bOn);
@@ -300,6 +308,8 @@ private:
     void HoldGun();
     bool GunUp() const;
     FVector GetFeet() const;
+    /** Сколько герой ещё проедет по земле, если направление отпустили, см. */
+    float GetHalt() const;
     UFUNCTION() void Used(AActor* Target, FName ObjectID);
     void ShowSlots();
     UFUNCTION() void ShowThrowables();
@@ -353,6 +363,8 @@ private:
     FTransform GunFrom;
     float GunBack = 0, PoseDt = 0, FreeArms = 0;
     bool bAfterPistol = false; // это оружие достали вместо пистолета
+    bool bAfterEmpty = false; // до него в руках ничего не было
+    FVector PosedFeet = FVector::ZeroVector; // где стоял герой, когда тело ставили в позу
     int32 Trick = 0, LastTrick = 0;
     float TrickTime = 0, TrickWait = 0;
     /** Середина хвата относительно модели: её поворачивает набор движений. */
@@ -364,7 +376,8 @@ private:
     void SpillGun();
     float LoadWas = 0;
     bool bMagazineMoved = false;
-    float FlashLeft = 0, GunGuard = 0, GunKick = 0, GunPush = 0, GunJolt = 0, GunLift = 0, GunMove = 0, GunLow = 0, GunReady = 0, LookFOV = 90;
+    float FlashLeft = 0, GunGuard = 0, GunKick = 0, GunPush = 0, GunJolt = 0, GunLift = 0, GunMove = 0, GunLow = 0, GunLowRate = 0, GunReady = 0;
+    FObolonEase LookFOV; // угол обзора без прицела
     /** Единица, делённая на расстояние до точки под прицелом: угол руки зависит именно от неё. AimSlip — остаток последнего скачка, он тает. */
     float AimNear = 0, AimSlip = 0, AimSlipRate = 0;
     float EyeZ = 72, LandZ = 0, LandSpeed = 0;

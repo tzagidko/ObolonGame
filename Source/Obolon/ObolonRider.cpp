@@ -190,7 +190,14 @@ namespace ObolonRider
         H.Gun.SetRotation(FQuat::Slerp(H.Gun.GetRotation(), C.Place.GetRotation(), Smooth(.05f, .92f, A)));
         P.HandRight = H.Gun.GetLocation();
         P.HandTurnRight = (H.Gun.GetRotation() * GripTurn()).Rotator();
+        if (C.bBack && C.bReaches)
+        {
+            // Сразу за шею рука пошла бы сквозь грудь. Оружие до встречи поднимается само — его за спиной не видно.
+            P.Loose = FMath::Max(P.Loose, Smooth(.5f, .85f, C.Away));
+            P.HandRight = FMath::Lerp(P.HandRight, Shoulder + Way.RotateVector(AtEar()), double(P.Loose));
+        }
         const float Let = Smooth(.1f, .45f, A);
+        if (C.bClimbs) { P.HandLeft = FMath::Lerp(P.HandLeft, EdgeWait(P, Way), double(Let)); return; }
         P.HandLeft = FMath::Lerp(P.HandLeft, Free.HandLeft, double(Let));
         P.HandTurnLeft = FQuat::Slerp(P.HandTurnLeft.Quaternion(), Free.HandTurnLeft.Quaternion(), Let).Rotator();
     }
@@ -345,6 +352,8 @@ namespace ObolonRider
             P.HandTurnLeft = FQuat::Slerp(Free.HandTurnLeft.Quaternion(), LeftTurn, Ready).Rotator();
         }
         ToPlace(P, H, C, Shoulder, Way, Free);
+        P.ElbowLeft *= 1 - Ready;
+        P.ElbowRight *= 1 - Ready;
         P.Grip = FMath::Lerp(P.Grip, .85f, FMath::Max(Ready, bFists ? 0.f : .75f));
         P.Elbows = FMath::Lerp(P.Elbows, .55f, Ready);
         P.Plumb = 0;
@@ -397,6 +406,7 @@ ObolonRider::FHeld ObolonRider::Carry(FObolonRiderPose& P, const FCarry& C)
     }
     if (C.ReloadAt > 0 || C.Bolt > 0) WorkBolt(P, H, C);
     ToPlace(P, H, C, Shoulder, Way, Free);
+    P.ElbowLeft = P.ElbowRight = FVector::ZeroVector;
     P.Grip = .82f;
     P.Elbows = FMath::Lerp(.45f, .7f, Ready);
     P.Plumb = Ready;
@@ -508,7 +518,7 @@ FObolonRiderPose ObolonRider::Climb(const FObolonRiderPose& Foot, const FObolonR
     const FQuat Q = Seat.GetRotation();
     const FVector From = Q.UnrotateVector(Foot.Hips - Seat.GetLocation());
     const int32 Near = From.Y > 0 ? 1 : 0, Far = 1 - Near; // с какой стороны стоял: та нога и первая
-    const float Out = Near ? 1 : -1;
+    const float Out = Near ? 1 : -1, Soft = 5 * Smooth(0, .1f, Part) * (1 - Smooth(.9f, 1, Part)); // нога тянется к стремени и к платформе, не щёлкая коленом
     if (!bHorse)
     {
         // Самокат: ближняя нога встаёт на платформу, потом вторая.
@@ -520,6 +530,7 @@ FObolonRiderPose ObolonRider::Climb(const FObolonRiderPose& Foot, const FObolonR
             const float Reach = Smooth(0, .65f, Part);
             P.Hand(S) = FMath::Lerp(Foot.Hand(S), Ride.Hand(S), double(Reach)) + FVector(0, 0, 7 * FMath::Sin(Reach * UE_PI));
         }
+        P.Supple = Soft;
         return P;
     }
     // Лошадь: нога в стремя, толчок, другая нога через круп, садится.
@@ -536,7 +547,7 @@ FObolonRiderPose ObolonRider::Climb(const FObolonRiderPose& Foot, const FObolonR
         return P;
     };
     FObolonRiderPose Keys[6] = {Foot,
-        Key(-8, 58, -68, FVector(-22, 62, -160), 12, 62, 0),   // стоит у бока, нога в стремени
+        Key(-16, 73, -66, FVector(-28, 74, -160), 18, 62, 0),  // стоит у бока, нога в стремени: до него почти шаг, иначе колено сложилось бы вдвое
         Key(-6, 40, 4, FVector(-34, 50, -62), 24, 40, 1),      // поднялся на стремени
         Key(-3, 16, 25, FVector(-74, 6, 24), 34, 14, 1),       // нога над крупом
         Key(-1, 3, 22, FVector(-34, -49, -4), 20, 3, .6f),     // перенёс
@@ -555,13 +566,23 @@ FObolonRiderPose ObolonRider::Climb(const FObolonRiderPose& Foot, const FObolonR
     };
     P.Hips = Curve([](const FObolonRiderPose& K) { return K.Hips; });
     P.Foot(Far) = Curve([Far](const FObolonRiderPose& K) { return K.Foot(Far); });
-    // Нога поднимается в стремя по дуге.
+    // Нога поднимается в стремя перед телом: сначала вперёд, потом вверх. Сходит — обратно.
     const float Step = Smooth(0, .3f, Part);
-    P.Foot(Near) = FMath::Lerp(Foot.Foot(Near), Ride.Foot(Near), double(Step)) + Q.RotateVector(FVector(0, Out * 12, 14)) * FMath::Sin(Step * UE_PI);
+    P.Foot(Near) = FMath::Lerp(Foot.Foot(Near), Ride.Foot(Near), double(Smooth(0, .27f, Part)));
+    P.Foot(Near).Z = FMath::Lerp(Foot.Foot(Near).Z, Ride.Foot(Near).Z, double(Step)) + 6 * FMath::Sin(Step * UE_PI);
+    P.Supple = Soft;
     return P;
 }
 
 // ---------------------------------------------------------------- Скелет
+
+float FObolonEase::Step(float To, float Dt, float Rate)
+{
+    const float Off = At - To, Fade = FMath::Exp(-Rate * Dt), Run = (Speed + Rate * Off) * Dt;
+    At = To + (Off + Run) * Fade;
+    Speed = (Speed - Rate * Run) * Fade;
+    return At;
+}
 
 FName FObolonRiderRig::NameOf(int32 Bone)
 {
@@ -590,6 +611,8 @@ bool FObolonRiderRig::Init(TFunctionRef<bool(FName, FVector&)> Find)
         Along[S] = (Knuckles - Wrist).GetSafeNormal();
         RestHand[S] = FRotationMatrix::MakeFromXZ(Along[S], Thumbs).ToQuat(); // X — к костяшкам, Z — к большому пальцу
         Palm[S] = RestHand[S].GetRightVector() * (S ? -1 : 1);               // из ладони наружу
+        const FVector Upper = Rest[LowerArm + S * Side] - Rest[UpperArm + S * Side], Line = (Wrist - Rest[UpperArm + S * Side]).GetSafeNormal();
+        RestElbow[S] = (Upper - Line * (Upper | Line)).GetSafeNormal();
         if (!Find(FName(S ? TEXT("ball_r") : TEXT("ball_l")), RestToe[S])) return false;
         FVector Toe = RestToe[S];
         Toe -= Rest[Foot + S * Side];
@@ -616,8 +639,9 @@ static FVector Joint(const FVector& A, FVector& B, double U, double L, const FVe
     return A + Dir * X + Out * FMath::Sqrt(FMath::Max(0., U * U - X * X));
 }
 
-void FObolonRiderRig::Solve(const FObolonRiderPose& P, const FVector& Origin)
+void FObolonRiderRig::Solve(const FObolonRiderPose& P, const FVector& Origin, float Dt)
 {
+    Passed = Dt;
     const FQuat Body = P.Body.Quaternion(), Back = RestBody.Inverse();
     auto Bent = [&](float Share, float Hip = 0) { return Body * FRotator(P.Curl * Share, P.Twist * Hip, P.Tilt * Hip).Quaternion() * Back; };
     Turn[Pelvis] = Bent(.55f, 1);
@@ -652,28 +676,53 @@ void FObolonRiderRig::BlendFrom(const FObolonRiderRig& From, const FVector& Shif
     PelvisAt = FMath::Lerp(From.PelvisAt + Shift, PelvisAt, double(Part));
 }
 
-void FObolonRiderRig::Pull(int32 S, const FVector& To, float Part)
+void FObolonRiderRig::Pull(int32 S, const FVector& To, float Part, const FVector& Nudge)
 {
     if (Part <= 0) return;
     const int32 U = UpperArm + S * Side, L = LowerArm + S * Side, H = Hand + S * Side;
-    FVector Wrist = FMath::Lerp(At[H], To, double(Part)), Bend;
-    const FVector Line = (At[H] - At[U]).GetSafeNormal(), Was = (At[L] - At[U]) - Line * ((At[L] - At[U]) | Line);
-    const FVector Elbow = Joint(At[U], Wrist, (Rest[L] - Rest[U]).Size(), (Rest[H] - Rest[L]).Size(), Was, Bend);
-    const FVector WasBend = Was.GetSafeNormal(UE_SMALL_NUMBER, Bend);
-    Turn[U] = Align(At[L] - At[U], WasBend, Elbow - At[U], Bend) * Turn[U];
-    Turn[L] = Align(At[H] - At[L], WasBend, Wrist - Elbow, Bend) * Turn[L];
+    // К прямой руке локоть подходит плавно: на последних сантиметрах кисть чуть не достаёт, зато он не щёлкает.
+    const FVector Now = At[H] - At[U], Goal = To - At[U], From = Now.GetSafeNormal(), Up = Goal.GetSafeNormal(UE_SMALL_NUMBER, From);
+    const double Near = (Rest[L] - Rest[U]).Size() + (Rest[H] - Rest[L]).Size() - 2, Far = Goal.Size(), Long = Far > Near ? Near + 2 * (1 - FMath::Exp((Near - Far) / 2)) : Far;
+    // Кисть идёт вокруг плеча, как у поднятой руки. По прямой она прошла бы у самой груди, и локоть вывернуло бы в сторону.
+    FVector Wrist = At[U] + FQuat::Slerp(FQuat::Identity, FQuat::FindBetweenNormals(From, Up), Part).RotateVector(From) * FMath::Lerp(Now.Size(), Long, double(Part)), Bend;
+    // У почти прямой руки сгиба не видно: его сторону держит сам сустав, иначе локоть перекинулся бы на другую.
+    const FVector Line = (At[H] - At[U]).GetSafeNormal(), Was = (At[L] - At[U]) + Turn[U].RotateVector(RestElbow[S]) * 2, Out = Was - Line * (Was | Line);
+    // Сгиб поворачивается вместе с рукой: заново отсчитанный от новой линии, он у сложенной руки перекинулся бы через плечо.
+    const FVector Along_ = FQuat::FindBetweenNormals(Line, (Wrist - At[U]).GetSafeNormal(UE_SMALL_NUMBER, Line)).RotateVector(Out);
+    const FVector Elbow = Joint(At[U], Wrist, (Rest[L] - Rest[U]).Size(), (Rest[H] - Rest[L]).Size(), Along_ + Nudge * Part, Bend);
+    const FVector WasAxis = Line ^ Out.GetSafeNormal(UE_SMALL_NUMBER, Bend), Hinge = (Wrist - At[U]) ^ Bend; // ось локтя, а не сторона сгиба: так же, как в Arm
+    Turn[U] = Align(At[L] - At[U], WasAxis, Elbow - At[U], Hinge) * Turn[U];
+    Turn[L] = Align(At[H] - At[L], WasAxis, Wrist - Elbow, Hinge) * Turn[L];
     At[L] = Elbow;
     At[H] = Wrist;
 }
 
-void FObolonRiderRig::Raise(int32 S, const FVector& Up, double Rise)
+FTransform FObolonRiderRig::GetSole(int32 S) const
 {
-    const int32 U = UpperArm + S * Side, L = LowerArm + S * Side, H = Hand + S * Side;
-    const FVector Elbow = At[U] + (At[L] + Up * Rise - At[U]).GetSafeNormal() * (Rest[L] - Rest[U]).Size(), Wrist = Elbow + (At[H] + Up * Rise - Elbow).GetSafeNormal() * (Rest[H] - Rest[L]).Size();
-    Turn[U] = FQuat::FindBetweenVectors(At[L] - At[U], Elbow - At[U]) * Turn[U];
-    Turn[L] = FQuat::FindBetweenVectors(At[H] - At[L], Wrist - Elbow) * Turn[L];
-    At[L] = Elbow;
-    At[H] = Wrist;
+    const int32 F = Foot + S * Side;
+    const FQuat Q = (Turn[F] * RestFoot[S]).GetNormalized();
+    return FTransform(Q, At[F] - Q.RotateVector(FVector(-9, 0, Rest[F].Z)));
+}
+
+void FObolonRiderRig::Stand(int32 S, const FVector& Sole, float Soft)
+{
+    const int32 T = Thigh + S * Side, C = T + 1, F = T + 2;
+    Child(T, Pelvis);
+    Child(C, T);
+    Child(F, C);
+    FVector Ankle = Sole + (Turn[F] * RestFoot[S]).RotateVector(FVector(-9, 0, Rest[F].Z)), Bend;
+    if (Soft > 0)
+    {
+        const double Far = FVector::Dist(Ankle, At[T]), Near = (Rest[C] - Rest[T]).Size() + (Rest[F] - Rest[C]).Size() - .5 - Soft;
+        if (Far > Near) Ankle = At[T] + (Ankle - At[T]) * ((Near + Soft * (1 - FMath::Exp((Near - Far) / Soft))) / Far);
+    }
+    const FVector Line = (At[F] - At[T]).GetSafeNormal(), Was = (At[C] - At[T]) + Turn[T].RotateVector(RestBody.GetForwardVector()) * 2, Out = Was - Line * (Was | Line);
+    const FVector Knee = Joint(At[T], Ankle, (Rest[C] - Rest[T]).Size(), (Rest[F] - Rest[C]).Size(), FQuat::FindBetweenNormals(Line, (Ankle - At[T]).GetSafeNormal(UE_SMALL_NUMBER, Line)).RotateVector(Out), Bend);
+    const FVector WasBend = Out.GetSafeNormal(UE_SMALL_NUMBER, Bend);
+    Turn[T] = Align(At[C] - At[T], WasBend, Knee - At[T], Bend) * Turn[T];
+    Turn[C] = Align(At[F] - At[C], WasBend, Ankle - Knee, Bend) * Turn[C];
+    At[C] = Knee;
+    At[F] = Ankle;
 }
 
 FTransform FObolonRiderRig::GetPalm(int32 S) const
@@ -702,46 +751,126 @@ void FObolonRiderRig::Arm(const FObolonRiderPose& P, int32 S, const FVector& Ori
     const FVector Hangs = P.Hand(S) - Origin - (At[C] + Turn[C].RotateVector(Rest[U] - Rest[C]));
     const float Bent = 1 - FMath::SmoothStep(.75f, .93f, float(-Hangs.Z / FMath::Max(1., Hangs.Size())));
     // Локоть висит. У согнутой руки кисть рядом с плечом, и «вниз» от наклонённой груди — уже почти назад: локоть вывернуло бы вверх, к уху.
-    const FVector Pole = FMath::Lerp(Chest.RotateVector(FVector(-.45, Out * P.Elbows, -.8)), FRotator(0, P.Body.Yaw, 0).RotateVector(FVector(-.1, Out * P.Elbows, -1)), double(P.Plumb * FMath::Lerp(1.f, Bent, P.Wrist)));
-    FQuat Given = Asked, Fist;
-    FVector Wrist, Elbow, Bend, Last = FVector::ZeroVector;
-    for (int32 I = 0; ; ++I)
+    const FVector& Own = S ? P.ElbowRight : P.ElbowLeft;
+    const FVector Pole = FMath::Lerp(Chest.RotateVector(FVector(-.45, Out * P.Elbows, -.8)), FRotator(0, P.Body.Yaw, 0).RotateVector(FVector(-.1, Out * P.Elbows, -1)), double(P.Plumb * FMath::Lerp(1.f, Bent, P.Wrist))) * (1 - FMath::Min(1., Own.Size())) + Own;
+    FQuat Given, Fist;
+    FVector Wrist, Elbow, Bend, Raw, Line, Last = FVector::ZeroVector;
+    // Aside — на сколько градусов локоть ещё в стороне от места, куда его тянет отвес.
+    // Подогнать кисть под локоть можно двумя способами, поэтому подгонка начинается с того, как рука лежала в прошлом кадре.
+    FPast& M = Past[S];
+    Given = M.bKnown && P.Wrist > 0 ? Asked * M.Local : Asked;
+    auto Put = [&](float Aside)
     {
-        // Предмет лежит в ладони, а не в запястье.
-        Fist = Given * RestHand[S].Inverse();
-        Hold[S] = Fist.RotateVector(Along[S] * 8.2 + Palm[S] * 2.6);
-        Wrist = P.Hand(S) - Origin - Hold[S];
-
-        // Ключица тянется за рукой.
-        Turn[C] = Turn[Spine3];
-        Child(C, Spine3);
-        const FVector Shoulder = At[C] + Turn[C].RotateVector(Rest[U] - Rest[C]), Reach = Chest.UnrotateVector(Wrist - Shoulder);
-        const double Far = FMath::Clamp(Reach.Size() / (Upper + Lower), 0., 1.2);
-        const float Swing = float(FMath::Clamp(Reach.X / 60, -.4, 1.) * 13 * Far), Shrug = float(FMath::Clamp(Reach.Z / 60 + .15, 0., 1.) * 22);
-        Turn[C] = Chest * FRotator(0, -Out * Swing, -Out * Shrug).Quaternion() * RestBody.Inverse();
-        Child(U, C);
         Elbow = Joint(At[U], Wrist, Upper, Lower, Pole, Bend);
-        if (P.Wrist <= 0 || I == 7) break;
-        // Запястье гнётся до 50° свободно, дальше всё туже и не дальше 72°: ладонь на месте, а кисть доворачивается к предплечью.
-        const FVector Fore = (Wrist - Elbow).GetSafeNormal();
-        // За спиной и на затворе предмет в ладони проворачивается: рука идёт как ей удобно, большим пальцем к плечу.
-        const FQuat Want = S && P.Loose > 0 ? FQuat::Slerp(Asked, FRotationMatrix::MakeFromXZ(Fore, -Bend).ToQuat(), P.Loose) : Asked;
-        const FVector Knuckles = Want.GetForwardVector();
-        double Angle = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(Fore | Knuckles, -1., 1.)));
-        FVector Axis = (Knuckles ^ Fore).GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
-        // Предмет прошёл за спину предплечью: кисть продолжает гнуться в ту же сторону, а не перекидывается в другую.
-        if (Angle > 125 && (Axis | Lean[S]) < 0) { Axis = -Axis; Angle = 360 - Angle; }
-        if (I == 6) Last = Axis;
-        const double Extra = Angle <= 50 ? 0 : Angle - 50 - 22 * (1 - FMath::Exp((50 - Angle) / 22));
-        // По полшага: у руки, сложенной к бедру, локоть ходит вслед за кистью.
-        Given = FQuat::Slerp(Given, FQuat(Axis, FMath::DegreesToRadians(Extra * P.Wrist)) * Want, .6f);
+        Line = (Wrist - At[U]).GetSafeNormal(UE_SMALL_NUMBER, FVector::DownVector);
+        Raw = Bend;
+        if (FMath::Abs(Aside) <= .05f) return;
+        const FQuat By(Line, FMath::DegreesToRadians(double(Aside)));
+        Elbow = At[U] + By.RotateVector(Elbow - At[U]);
+        Bend = By.RotateVector(Bend);
+    };
+    auto Bring = [&](float Aside)
+    {
+        for (int32 I = 0; ; ++I)
+        {
+            // Предмет лежит в ладони, а не в запястье.
+            Fist = Given * RestHand[S].Inverse();
+            Hold[S] = Fist.RotateVector(Along[S] * 8.2 + Palm[S] * 2.6);
+            Wrist = P.Hand(S) - Origin - Hold[S];
+
+            // Ключица тянется за рукой.
+            Turn[C] = Turn[Spine3];
+            Child(C, Spine3);
+            const FVector Shoulder = At[C] + Turn[C].RotateVector(Rest[U] - Rest[C]), Reach = Chest.UnrotateVector(Wrist - Shoulder);
+            const double Far = FMath::Clamp(Reach.Size() / (Upper + Lower), 0., 1.2);
+            const float Swing = float(FMath::Clamp(Reach.X / 60, -.4, 1.) * 13 * Far), Shrug = float(FMath::Clamp(Reach.Z / 60 + .15, 0., 1.) * 22);
+            Turn[C] = Chest * FRotator(0, -Out * Swing, -Out * Shrug).Quaternion() * RestBody.Inverse();
+            Child(U, C);
+            Put(Aside);
+            if (P.Wrist <= 0 || I == 7) break;
+            // Запястье гнётся до 50° свободно, дальше всё туже и не дальше 72°: ладонь на месте, а кисть доворачивается к предплечью.
+            const FVector Fore = (Wrist - Elbow).GetSafeNormal();
+            // За спиной и на затворе предмет в ладони проворачивается: рука идёт как ей удобно, большим пальцем к плечу.
+            const FQuat Want = S && P.Loose > 0 ? FQuat::Slerp(Asked, FRotationMatrix::MakeFromXZ(Fore, -Bend).ToQuat(), P.Loose) : Asked;
+            const FVector Knuckles = Want.GetForwardVector();
+            double Angle = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(Fore | Knuckles, -1., 1.)));
+            FVector Axis = (Knuckles ^ Fore).GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
+            // Предмет прошёл за спину предплечью: кисть продолжает гнуться в ту же сторону, а не перекидывается в другую.
+            if (Angle > 125 && (Axis | Lean[S]) < 0) { Axis = -Axis; Angle = 360 - Angle; }
+            if (I == 6) Last = Axis;
+            const double Extra = Angle <= 50 ? 0 : Angle - 50 - 22 * (1 - FMath::Exp((50 - Angle) / 22));
+            // По полшага: у руки, сложенной к бедру, локоть ходит вслед за кистью.
+            Given = FQuat::Slerp(Given, FQuat(Axis, FMath::DegreesToRadians(Extra * P.Wrist)) * Want, .6f);
+        }
+    };
+    // Кисть прошла мимо отвеса локтя — его сторона меняется сразу на пол-оборота. Локоть обходит руку за несколько кадров, а не перекидывается.
+    const float Rests = M.Off.At, Eased = M.Off.Step(0, Passed, 15), Returns = Eased - Rests;
+    Bring(M.Off.At);
+    if (M.bKnown)
+    {
+        const float Most = 1200 * Passed;
+        auto Turned = [&] { const FVector Here = Chest.UnrotateVector(Line), Now = Chest.UnrotateVector(Raw), Was = FQuat::FindBetweenNormals(M.Line, Here).RotateVector(M.Bend); return FMath::RadiansToDegrees(float(FMath::Atan2((Was ^ Now) | Here, Was | Now))); };
+        float Moved = Turned();
+        if (FMath::Abs(Moved) > Most)
+        {
+            const float Goes = M.Seen * Moved > 0 ? FMath::Clamp(M.Seen * Passed, -Most, Most) : 0;
+            Bring(FRotator3f::NormalizeAxis(Eased + Goes - Moved));
+            // Кисть подстроилась под новый локоть, и отвес тянет его уже иначе: последняя поправка — при той же кисти.
+            M.Off.At = FRotator3f::NormalizeAxis(Eased + Goes - Turned());
+            // Почти пол-оборота можно пройти с любой стороны: та, что дальше от тела.
+            if (FMath::Abs(M.Off.At) > 140 && (FQuat(Chest.UnrotateVector(Line), FMath::DegreesToRadians(M.Off.At * .5)).RotateVector(Chest.UnrotateVector(Raw)) | FVector(-.3, Out, -.4)) < 0) M.Off.At -= FMath::Sign(M.Off.At) * 360;
+            Put(M.Off.At);
+            Moved = Goes;
+        }
+        if (Passed > 0) M.Seen = (Moved + Returns) / Passed;
     }
+    // И кисть, которой за кадр стало удобнее согнуться в другую сторону, доходит туда сама.
+    const FQuat Local = Asked.Inverse() * Given;
+    if (M.bKnown)
+    {
+        const FQuat Jump = M.Local * Local.Inverse();
+        FQuat Late(M.Around, FMath::DegreesToRadians(double(M.Fist.Step(0, Passed, 18))));
+        // Скачок — то, что не продолжает движение прошлого кадра: быстрый, но плавный доворот им не считается.
+        const bool bJumped = FMath::RadiansToDegrees(Jump.AngularDistance(M.Went)) > 1500 * Passed;
+        if (Passed > 0) M.Went = bJumped ? FQuat::Identity : Jump;
+        if (bJumped)
+        {
+            Late = Late * Jump;
+            if (Late.W < 0) Late = Late * -1.;
+            double Left = 0;
+            Late.ToAxisAndAngle(M.Around, Left);
+            M.Fist.Set(float(FMath::RadiansToDegrees(Left)));
+        }
+        if (FMath::Abs(M.Fist.At) > .1f)
+        {
+            auto Lay = [&](float Part)
+            {
+                Given = Asked * FQuat(M.Around, FMath::DegreesToRadians(double(M.Fist.At * Part))) * Local;
+                Fist = Given * RestHand[S].Inverse();
+                Hold[S] = Fist.RotateVector(Along[S] * 8.2 + Palm[S] * 2.6);
+                Wrist = P.Hand(S) - Origin - Hold[S];
+                Put(M.Off.At);
+                return ((Wrist - Elbow).GetSafeNormal() | Given.GetForwardVector()) > .31; // запястье согнуто не больше чем на 72°
+            };
+            // По дороге запястье гнётся не дальше, чем может: что сверх того, проходит сразу.
+            if (!Lay(1) && P.Wrist > 0)
+            {
+                float Fits = 0, Over = 1;
+                for (int32 I = 0; I < 5; ++I) { const float Mid = (Fits + Over) / 2; (Lay(Mid) ? Fits : Over) = Mid; }
+                Lay(Fits);
+                M.Fist.At *= Fits;
+            }
+        }
+    }
+    M.Local = Local;
+    M.Line = Chest.UnrotateVector(Line);
+    M.Bend = Chest.UnrotateVector(Raw);
     Lean[S] = Last;
     Slack[S] = Given.Inverse() * Asked;
-    const FVector Line = (Rest[H] - Rest[U]).GetSafeNormal(), Mid = Rest[L] - Rest[U];
-    const FVector RestBend = (Mid - Line * (Mid | Line)).GetSafeNormal();
-    Turn[U] = Align(Rest[L] - Rest[U], RestBend, Elbow - At[U], Bend);
-    Turn[L] = Align(Rest[H] - Rest[L], RestBend, Wrist - Elbow, Bend);
+    // Кости держатся за ось локтя: она поперёк обеих всегда. Сторона сгиба у сложенной вдвое руки ложится вдоль предплечья, и оно за кадр перевернулось бы.
+    const FVector RestAxis = (Rest[H] - Rest[U]) ^ RestElbow[S], Hinge = Line ^ Bend;
+    Turn[U] = Align(Rest[L] - Rest[U], RestAxis, Elbow - At[U], Hinge);
+    Turn[L] = Align(Rest[H] - Rest[L], RestAxis, Wrist - Elbow, Hinge);
     At[L] = Elbow;
     At[H] = Wrist;
     Turn[H] = Fist;
@@ -752,7 +881,18 @@ void FObolonRiderRig::Arm(const FObolonRiderPose& P, int32 S, const FVector& Ori
     double Angle = 2 * FMath::Atan2(FVector(Off.X, Off.Y, Off.Z) | Axis, Off.W) * Out;
     while (Angle > UE_DOUBLE_PI * 1.55) Angle -= 2 * UE_DOUBLE_PI; // только внутрь, как у живой руки
     while (Angle < -UE_DOUBLE_PI * .45) Angle += 2 * UE_DOUBLE_PI;
-    Angle *= Out;
+    if (M.bKnown)
+    {
+        // Вышел за край этого промежутка — рукав не перекручивается на целый оборот, а идёт дальше, пока рука это терпит. Всё, что быстрее, доходит за несколько кадров.
+        const double Goes = Angle + 2 * UE_DOUBLE_PI * FMath::RoundToDouble((M.Twist - Angle) / (2 * UE_DOUBLE_PI)), Moved = Goes - M.Twist, Most = FMath::DegreesToRadians(1500. * Passed);
+        M.Roll.Step(0, Passed, 18);
+        if (FMath::Abs(Moved) > Most) M.Roll.At -= float(Moved - FMath::Sign(Moved) * Most);
+        if (Goes > -UE_DOUBLE_PI * .9 && Goes < UE_DOUBLE_PI * 2) Angle = Goes;
+        else M.Roll.At += float(Goes - Angle);
+    }
+    M.Twist = Angle;
+    M.bKnown = true;
+    Angle = (Angle + M.Roll.At) * Out;
     Turn[L] = FQuat(Axis, Angle * .62) * Turn[L];
     Turn[U] = FQuat((Elbow - At[U]).GetSafeNormal(), Angle * .22) * Turn[U];
 }
@@ -766,6 +906,11 @@ void FObolonRiderRig::Leg(const FObolonRiderPose& P, int32 S, const FVector& Ori
     // Опора — подошва под подушечкой ступни, 9 см впереди щиколотки.
     FVector Ankle = P.Foot(S) - Origin + P.FootTurn(S).Quaternion().RotateVector(FVector(-9, 0, Rest[F].Z));
     Child(T, Pelvis);
+    if (P.Supple > .1f)
+    {
+        const double Far = FVector::Dist(Ankle, At[T]), Near = (Rest[C] - Rest[T]).Size() + (Rest[F] - Rest[C]).Size() - .3 - P.Supple;
+        if (Far > Near) Ankle = At[T] + (Ankle - At[T]) * ((Near + P.Supple * (1 - FMath::Exp((Near - Far) / P.Supple))) / Far);
+    }
     FVector Bend;
     const FVector& Own = S ? P.KneeRight : P.KneeLeft;
     const FVector Pole = P.Body.Quaternion().RotateVector(FRotator(0, P.Twist, 0).RotateVector(FVector(1, Out * P.Knees, .15))) * (1 - FMath::Min(1., Own.Size())) + Own;

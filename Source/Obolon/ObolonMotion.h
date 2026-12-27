@@ -9,7 +9,7 @@ class UAnimSequence;
 struct FObolonBodyMix;
 
 /** Записанные движения героя: /Game/Obolon/Motion, перенесены из ALS-Refactored 4.15 скриптом Tools/Motion/UE_Retarget.py. */
-enum class EObolonMotion : uint8 { MantleHigh, MantleLowLeft, MantleLowRight, Roll, Idle, Crouch, Walk, Run, Sprint, CrouchWalk, JumpRunLeft, JumpRunRight, JumpWalk, JumpLoop, RunLeft, RunRight, SprintStart, Count };
+enum class EObolonMotion : uint8 { MantleHigh, MantleLowLeft, MantleLowRight, Roll, Idle, Crouch, Walk, Run, Sprint, CrouchWalk, JumpLoop, RunLeft, RunRight, SprintStart, Count };
 
 /**
  * Хранит клипы и подмешивает их к расчётной походке. Стопы, таз и опору по-прежнему ведёт FObolonWalk: у него нет скольжения.

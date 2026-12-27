@@ -31,7 +31,7 @@ produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defenc
 
 ## Анимация
 
-- `Content/Obolon/Motion/A_*` — 17 клипов из [ALS-Refactored 4.15](https://github.com/Sixze/ALS-Refactored): три подъёма, кувырок, покой, присед, шаг, бег, бег влево и вправо, спринт, разгон, прыжки. Перенесены на скелет `SK_Rider` скриптом [UE_Retarget.py](Tools/Motion/UE_Retarget.py), там же исходные имена. Лицензия репозитория — MIT, текст и авторы: [Docs/Licenses/ALS-Refactored.txt](Docs/Licenses/ALS-Refactored.txt). Текст должен идти вместе с игрой
+- `Content/Obolon/Motion/A_*` — 17 клипов из [ALS-Refactored 4.15](https://github.com/Sixze/ALS-Refactored): три подъёма, кувырок, покой, присед, шаг, бег, бег влево и вправо, спринт, разгон, прыжки. Из прыжков игра берёт только долгое падение (`A_Jump_Loop`), остальное в воздухе считает код. Перенесены на скелет `SK_Rider` скриптом [UE_Retarget.py](Tools/Motion/UE_Retarget.py), там же исходные имена. Лицензия репозитория — MIT, текст и авторы: [Docs/Licenses/ALS-Refactored.txt](Docs/Licenses/ALS-Refactored.txt). Текст должен идти вместе с игрой
 
 ## Дополнительные ссылки для версии 0.2
 

@@ -37,10 +37,11 @@
 |---|---|---|
 | `Tools\MeasureJump.ps1` | управление, бег, присед, высота и длина прыжка, оружие, камера и тело от третьего лица | Saved\MovementProbe.txt |
 | `Tools\MeasureJump.ps1 -View -Fps 30` | только камера и ноги пешего героя при 30, 60 или 120 кадрах в секунду | Saved\MovementProbe.txt |
-| `Tools\MeasureJump.ps1 -Mantle -Fps 60` | подъёмы, захват в полёте, отказы и прерывания, кувырок, ранний прыжок, полная связка; `-City -Only Climb` — подъёмы на предметы города | Saved\MantleProbe_60.txt |
+| `Tools\MeasureJump.ps1 -Mantle -Fps 60` | подъёмы, прыжок к краю выше роста, захват в полёте, отказы и прерывания, кувырок, ранний прыжок, стопы после спрыгивания с 50–400 см, полная связка; `-City -Only Climb` — подъёмы на предметы города | Saved\MantleProbe_60.txt |
 | `Tools\MeasureJump.ps1 -Slide -Fps 60` | подкат, C в полёте, двуручное оружие на подъёме, герой в середине кадра, повороты тела | Saved\SlideProbe_60.txt |
 | `Tools\MeasureJump.ps1 -Hands -Fps 60` | руки и пистолеты: прицел, отдача, перезарядка, смена, редкие движения, стена, склон, посадка и смерть посреди перезарядки ([Merge_WeaponsRework.md](Weapons/Merge_WeaponsRework.md)) | Saved\HandsProbe_60.txt |
 | `Tools\WalkFilm.bat` | съёмка: стойка, ход, бег, прыжок, присед, присед с прицелом, шаги вбок, быстрые A и D, развороты, лестница, два падения с лошади. Смотреть глазами | Saved\WalkFilm |
+| `Tools\WalkFilm.ps1 -Trace -Only _game`, затем `python Tools\Motion\Smooth.py Saved\WalkFilm` | плавность: по костям, капсуле и камере каждого кадра находит скачки, изломы скорости и бег с двумя ногами в воздухе рядом, говорит время, действие и сустав. `-b папка` — сравнить с прежней записью. Лошадь и самокат: `-Trace -City -Only fall_` | на экран |
 | `Tools\MeasureCity.bat` (`Tools\MeasureJump.ps1 -City`) | персонаж и машина в городе, самокат и лошадь: посадка, езда, высадка, прерывания, сохранение ([MountSystem.md](Architecture/MountSystem.md)), миникарта и карта на M, реестр мира: регион Оболонь и объекты в ячейках ([WorldRegistry.md](Architecture/WorldRegistry.md#проверка)). Три части идут одновременно, `-Only Horse` запускает одну | Saved\CityProbe.txt |
 | `Tools\CheckDistrict.ps1 -Bots 0` | район: миникарта и карта на M, пути ИИ по NavMesh, подходы к местам боя, помещения, крыши, укрытия стрельбой, ориентиры, проезд машины, граница | Saved\DistrictProbe.txt |
 | `Tools\CheckDistrict.ps1 -Minutes 20 -Bots 2` | то же и 20 минут игры двумя ботами: застревания, падения, обходы, попадания, ориентиры | Saved\DistrictPlay.txt |

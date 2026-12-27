@@ -93,12 +93,18 @@ struct FObolonBodyClip
     /** Точки, куда приходят запястья, в мире, и насколько. */
     FVector Wrist[2] = {FVector::ZeroVector, FVector::ZeroVector};
     float Pull[2] = {0, 0};
-    /** Земля под телом: запястья ниже неё не уходят. */
+    /** Земля под телом: кисти и локти ниже неё не уходят. */
     FPlane Floor = FPlane(FVector::ZeroVector, FVector::ZeroVector);
     /** В правой руке оружие: её пальцы остаются сжатыми. */
     bool bArmed = false;
     /** Насколько правая рука остаётся за расчётом: она ещё убирает оружие за спину. */
     float Busy = 0;
+    /** Клип тает: ноги уже шагают сами, от него — таз, корпус и руки. */
+    bool bSteps = false;
+    /** Ступни держит земля, а не клип: на сколько каждая в стороне от своего места в нём. Ground — ниже этой высоты они не уходят. */
+    bool bFeet = false;
+    FVector Feet[2] = {FVector::ZeroVector, FVector::ZeroVector};
+    double Ground = 0;
 };
 
 /**
@@ -133,8 +139,17 @@ public:
     const FObolonRiderPose& GetPose() const { return Last; }
     /** Где в клипе таз в эту секунду: от начала клипа, в его осях (Y вперёд). */
     FVector GetClipPelvis(const UAnimSequence* Motion, float Time) const;
+    /** Где была бы опора ступни S, если бы клип начинался в At. */
+    FVector GetClipSole(const UAnimSequence* Motion, float Time, const FTransform& At, int32 S) const;
+    /** То же место на груди, но расчётной: клип наклоняет тело после рук, и взятое с экрана место увело бы кисть вдвое. */
+    FTransform ToFigured(const FTransform& Seen) const { return bTwoChests ? Seen.GetRelativeTransform(Shown) * Figured : Seen; }
+    /** И обратно: посчитанное от расчётной груди — на ту, что видна. */
+    FTransform ToShown(const FTransform& Plan) const { return bTwoChests ? Plan.GetRelativeTransform(Figured) * Shown : Plan; }
     /** Кулак S там, где он оказался: место — середина ладони, поворот — как FObolonRiderPose::HandTurn. */
     FTransform GetPalm(int32 S) const;
+    /** Опора ступни S там, где она оказалась, и её скорость, см/с: отсюда шаг продолжается после клипа. */
+    FTransform GetSole(int32 S) const;
+    const FVector& GetSoleSpeed(int32 S) const { return SoleSpeed[S]; }
     /** Кончик пальца в мире: 0 — большой, 1 — указательный. */
     FVector GetTip(int32 S, int32 Finger) const { return GetPalm(S).GetLocation() + Rig.GetTip(S, Finger) - Rig.GetPalm(S).GetLocation(); }
     /** Щепоть: середина между кончиками большого и указательного, в мире. */
@@ -148,7 +163,9 @@ public:
     UPoseableMeshComponent* GetBody() const { return Body; }
     /** Поставить заново в этом же кадре, если поза изменилась. */
     void Refresh() { if (Source && !Rag.IsActive()) Update(0); }
-    void Pose(const FObolonRiderPose& P);
+    void Pose(const FObolonRiderPose& P, float Dt);
+    /** Готовит клип, в котором тело катится по земле: заранее, чтобы не считать посреди движения. */
+    void Learn(const UAnimSequence* Motion);
     /** Клип на этот кадр. Ставят до конца кадра, снимают, когда он кончился. */
     FObolonBodyClip Clip;
     /** Корпус и руки на этот кадр поверх расчётной позы. Таз и ноги остаются расчётными. */
@@ -192,7 +209,24 @@ private:
             return FQuat::SlerpFullPath(FQuat::Identity, By, Part) * From;
         }
     };
-    FTurnPath MixPath, BusyPath;
+    FTurnPath MixPath;
+    /** Насколько рука, убравшая оружие, отстоит от клипа: плечо от груди, дальше кость от кости. Отклонение просто тает, поэтому дорога у руки одна. */
+    FQuat BusyOff[FObolonRiderRig::Count];
+    bool bBusyFresh = true;
+    /** Грудь расчёта и грудь на экране: клип наклоняет тело уже после того, как посчитаны руки. */
+    FTransform Figured, Shown;
+    bool bTwoChests = false;
+    FVector SoleWas[2] = {FVector::ZeroVector, FVector::ZeroVector}, SoleSpeed[2] = {FVector::ZeroVector, FVector::ZeroVector};
+    /** Все кости модели в клипе в эту секунду, от начала клипа. */
+    using FBones = TArray<FTransform, TInlineAllocator<96>>;
+    void Sample(const UAnimSequence* Motion, double Time, FBones& Whole) const;
+    /** То же позой: начало клипа в At, начало компонента в Origin. Остальное в Own не меняется. */
+    void Read(const UAnimSequence* Motion, double Time, const FTransform& At, const FVector& Origin, FObolonRiderRig& Own) const;
+    /**
+     * На сколько поднять кисть [0] и локоть [1] каждой руки, чтобы в клипе они не уходили в землю: см, каждую 1/60 с. Считается один раз на весь клип,
+     * поэтому подъём начинается до касания, спадает после него и ни разу не щёлкает.
+     */
+    struct FLifts { TWeakObjectPtr<const UAnimSequence> Of; TArray<float> By[2][2]; } Lifts;
     /** Rig — из клипа, с его весом. */
     void Play(const FVector& Origin);
     /** Кости модели — по Rig. */

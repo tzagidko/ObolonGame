@@ -22,7 +22,7 @@
 namespace ObolonProbeMantle
 {
     constexpr float Pad = 5000; // верх площадки, как в ObolonProbe.cpp; край стены — X = 0
-    const TCHAR* Kinds[] = {TEXT("не полез"), TEXT("одной рукой"), TEXT("двумя руками"), TEXT("подтянулся")};
+    const TCHAR* Kinds[] = {TEXT("не полез"), TEXT("одной рукой"), TEXT("двумя руками"), TEXT("подтянулся"), TEXT("прыгнул и подтянулся")};
 }
 using namespace ObolonProbeMantle;
 using namespace ObolonProbe;
@@ -53,7 +53,7 @@ void AObolonProbe::ClearProps()
 
 void AObolonProbe::AddMantle(const FString& Name, float Rise, float X, int32 Pace, int32 Kind, TFunction<void()> Ready)
 {
-    struct FSeen { FVector Was[4]; float Miss = 0, Hand = 0, HandAt = 0, Body = 0, BodyAt = 0, Under = 1e6, Took = 0, View = 0, Left = -1, Slow = 1e6, Back = -1, Fore = 0; int32 Kind = 0; bool bWas = false, bPressed = false; };
+    struct FSeen { FVector Was[4]; float Miss = 0, Hand = 0, HandAt = 0, Body = 0, BodyAt = 0, Under = 1e6, Took = 0, View = 0, Left = -1, Slow = 1e6, Back = -1, Fore = 0; int32 Kind = 0; bool bWas = false, bPressed = false, bHeld[2] = {false, false}; };
     const TSharedRef<FSeen> See = MakeShared<FSeen>();
     Wait(.5f, [this, Rise, X, Ready] { ClearProps(); Layout(0, Ready ? 0 : Rise); Place(X); if (Ready) Ready(); });
     Then([this, See, Pace] { *See = FSeen(); See->View = float(Me()->GetViewRotation().Yaw); if (Pace) Key(EKeys::W, true); if (Pace > 1) Key(EKeys::LeftShift, true); }, [this, See, Name, Rise, Pace, Kind](float T)
@@ -67,8 +67,13 @@ void AObolonProbe::AddMantle(const FString& Name, float Rise, float X, int32 Pac
             See->Kind = int32(M->GetKind());
             See->Took += Dt;
             // Проба идёт раньше фигуры: кости — с прошлого кадра, поэтому только там, где руки уже на месте.
+            // В висе — с первого же кадра: на руках всё тело.
             for (int32 S = 0; S < 2; ++S)
-                if (M->GetHold(S) >= 1 && M->GetTime() > .62f) See->Miss = FMath::Max(See->Miss, float(FVector::Dist(Bone(Man, FObolonRiderRig::Hand + S * FObolonRiderRig::Side), M->GetWrist(S))));
+            {
+                const bool bHolds = M->GetHold(S) >= 1;
+                if (bHolds && (M->GetTime() > .62f || See->Kind == 4 && See->bHeld[S])) See->Miss = FMath::Max(See->Miss, float(FVector::Dist(Bone(Man, FObolonRiderRig::Hand + S * FObolonRiderRig::Side), M->GetWrist(S))));
+                See->bHeld[S] = bHolds;
+            }
         }
         else if (See->Kind)
         {
@@ -252,8 +257,8 @@ void AObolonProbe::AddMantleChecks()
     ReportName = FString::Printf(TEXT("MantleProbe_%d.txt"), Fps);
     Wait(1, [this] { Dummy->SetActorLocation(FVector(-600, 1500, Pad)); });
     // Высоты с места и с хода.
-    for (const auto& H : {TPair<float, int32>(60, 1), {90, 1}, {110, 2}, {130, 3}, {160, 3}, {193, 3}, {220, 3}}) AddMantle(FString::Printf(TEXT("Край %.0f см, стоя вплотную"), H.Key), H.Key, -50, 0, H.Value);
-    for (const auto& H : {TPair<float, int32>(75, 1), {110, 2}, {193, 3}}) for (const int32 Pace : {1, 2})
+    for (const auto& H : {TPair<float, int32>(60, 1), {90, 1}, {110, 2}, {130, 3}, {160, 3}, {193, 3}, {215, 4}, {230, 4}, {240, 4}}) AddMantle(FString::Printf(TEXT("Край %.0f см, стоя вплотную"), H.Key), H.Key, -50, 0, H.Value);
+    for (const auto& H : {TPair<float, int32>(75, 1), {110, 2}, {193, 3}, {230, 4}}) for (const int32 Pace : {1, 2})
         AddMantle(FString::Printf(TEXT("Край %.0f см, %s"), H.Key, Pace > 1 ? TEXT("со спринта") : TEXT("с бега")), H.Key, -900, Pace, H.Value);
     AddMantle(TEXT("Край 193 см, стоя в 70 см"), 193, -75, 0, 3);
     // Выше герой лез с автоматом. С пустыми руками опираются и правая, и левая сразу.
@@ -262,6 +267,7 @@ void AObolonProbe::AddMantleChecks()
     AddMantle(TEXT("Пустые руки: край 75 см, со спринта"), 75, -900, 2, 1);
     AddMantle(TEXT("Пустые руки: край 110 см, с бега"), 110, -900, 1, 2);
     AddMantle(TEXT("Пустые руки: край 193 см, с бега"), 193, -900, 1, 3);
+    AddMantle(TEXT("Пустые руки: край 240 см, стоя вплотную"), 240, -50, 0, 4);
     Wait(1.5f, [this] { ObolonArm(Me(), {TEXT("AK47")}, 30); });
     AddMantle(TEXT("Край 90 см, под углом 35°"), 90, -50, 0, 1, [this]
     {
@@ -274,12 +280,13 @@ void AObolonProbe::AddMantleChecks()
     AddMantle(TEXT("Круглая тумба 120 см"), 120, -50, 0, 2, [this] { Prop(TEXT("Cylinder"), FVector(65, 0, 60), FVector(130, 130, 120)); });
     AddMantle(TEXT("Капитель 170 см"), 170, -50, 0, 3, [this] { Prop(TEXT("Cylinder"), FVector(60, 0, 75), FVector(70, 70, 150)); Prop(TEXT("Cube"), FVector(60, 0, 160), FVector(120, 120, 20)); });
     AddMantle(TEXT("Камень 88 см, повёрнут и наклонён"), 88, -75, 0, 1, [this] { Prop(TEXT("Cube"), FVector(75, 0, 45), FVector(150, 170, 90), FRotator(-4, 24, 3)); });
-    // Захват в полёте. Выше 225 см от места прыжка не достать никак.
+    // Захват в полёте. Выше 245 см от места прыжка не достать никак.
     AddCatch(TEXT("В полёте: край 130 см"), 240, 130, 1);
     AddCatch(TEXT("В полёте: край 160 см"), 240, 160, 1);
     AddCatch(TEXT("В полёте: край 210 см"), 240, 210, 2);
     AddCatch(TEXT("В полёте на снижении: край 190 см"), 400, 190, 3);
-    AddCatch(TEXT("В полёте: край 240 см не достать"), 240, 240, 0);
+    AddCatch(TEXT("В полёте: край 240 см"), 240, 240, 3);
+    AddCatch(TEXT("В полёте: край 250 см не достать"), 240, 250, 0);
     AddCatch(TEXT("В полёте: край 30 см перелетает"), 240, 30, 0);
     // Отказы: стоя и с бега.
     for (const bool bRun : {false, true})
@@ -408,18 +415,47 @@ void AObolonProbe::AddMantleChecks()
         ReleaseAll();
         return true;
     });
+    // Спрыгнул с края: обе стопы сразу на той земле, на которую приземлился, а не на высоте прежнего шага.
+    for (const int32 Pace : {0, 1, 2}) for (const float Drop : {50.f, 65.f, 90.f, 130.f, 220.f, 400.f})
+    {
+        struct FSeen { float Down = -1, High = 0, Low = 1e6, Knee = 1e6, Ends[2] = {0, 0}; };
+        const TSharedRef<FSeen> See = MakeShared<FSeen>();
+        static const TCHAR* Paces[] = {TEXT("шагом"), TEXT("с бега"), TEXT("с бега и встал")};
+        Wait(.5f, [this, Drop, Pace] { ClearProps(); Layout(0, -Drop); Place(Pace ? -420 : -200); });
+        Then([this, See, Pace] { *See = FSeen(); bAir = false; Key(EKeys::LeftAlt, !Pace); Key(EKeys::W, true); }, [this, See, Drop, Pace](float T)
+        {
+            AObolonCharacter* Man = Me();
+            const bool bFalls = Man->GetCharacterMovement()->IsFalling();
+            if (bFalls && !bAir) { bAir = true; if (Pace == 2) Key(EKeys::W, false); }
+            if (bAir && !bFalls && See->Down < 0) See->Down = T;
+            // Кости — с прошлого кадра: первый кадр на земле ещё показывает полёт.
+            if (See->Down >= 0 && T > See->Down + .02f) for (int32 S = 0; S < 2; ++S)
+            {
+                const float Ankle = See->Ends[S] = float(Bone(Man, FObolonRiderRig::Foot + S * FObolonRiderRig::Side).Z) - Pad + Drop;
+                if (Man->GetWalk().IsFootDown(S)) See->High = FMath::Max(See->High, Ankle);
+                See->Low = FMath::Min(See->Low, Ankle);
+                See->Knee = FMath::Min(See->Knee, float(Bone(Man, FObolonRiderRig::Calf + S * FObolonRiderRig::Side).Z) - Pad + Drop);
+            }
+            if (T < (See->Down < 0 ? 4 : See->Down + 1.3f)) return false;
+            const bool bStands = Pace != 2 || FMath::Abs(See->Ends[0] - 10.6f) < 2 && FMath::Abs(See->Ends[1] - 10.6f) < 2;
+            Check(FString::Printf(TEXT("Спрыгнул с %.0f см, %s"), Drop, Paces[Pace]), See->Down > 0 && See->High < 32 && See->Low > 5 && See->Knee > 14 && bStands && IsFree(Man),
+                FString::Printf(TEXT("щиколотка опорной ноги не выше %.0f см над землёй, любой — не ниже %.0f, колено не ниже %.0f; в конце %.1f и %.1f"), See->High, See->Low, See->Knee, See->Ends[0], See->Ends[1]));
+            ReleaseAll();
+            return true;
+        });
+    }
     AddChain();
 }
 
 void AObolonProbe::AddCityClimbs()
 {
     struct FSpot { FVector Feet; float Yaw, Rise; FString Name; };
-    struct FSeen { TArray<FSpot> Spots; TSet<FString> Used; TMap<FString, int32> Why; int32 Next = 0, Did = 0, Bad = 0, Tried = 0, Kinds[4] = {}; FVector From, Last; float Began = 0; int32 Stage = 0; FString List, Wrong; };
+    struct FSeen { TArray<FSpot> Spots; TSet<FString> Used; TMap<FString, int32> Why; int32 Next = 0, Did = 0, Bad = 0, Tried = 0, Kinds[5] = {}; FVector From, Last; float Began = 0; int32 Stage = 0; FString List, Wrong; };
     const TSharedRef<FSeen> See = MakeShared<FSeen>();
     for (int32 I = 0; I < 9; ++I)
     {
         Then([this, I] { City->PlaceOnFoot(Me(), City->GetPlaces()[I] - FVector2D(3.5, 0), 0); }, [this](float T) { return (!City->IsHolding() && T > .8f) || Late(T); });
-        // Вокруг места: всё, у чего есть отвесная стенка и верх в 50–225 см над землёй перед ней.
+        // Вокруг места: всё, у чего есть отвесная стенка и верх в 50–245 см над землёй перед ней.
         Then([this, See]
         {
             See->Spots.Reset();
@@ -440,7 +476,7 @@ void AObolonProbe::AddCityClimbs()
                 const FVector Over = Hit.ImpactPoint - Out * 14;
                 if (!W->LineTraceSingleByChannel(Top, FVector(Over.X, Over.Y, Floor.ImpactPoint.Z + 260), FVector(Over.X, Over.Y, Floor.ImpactPoint.Z + 30), ECC_Pawn, Q) || Top.bStartPenetrating) continue;
                 const float Rise = float(Top.ImpactPoint.Z - Floor.ImpactPoint.Z);
-                if (Rise < 50 || Rise > 225 || !City->Allows(FVector2D(By) / 100)) continue;
+                if (Rise < 50 || Rise > 245 || !City->Allows(FVector2D(By) / 100)) continue;
                 if (W->OverlapBlockingTestByChannel(Floor.ImpactPoint + FVector(0, 0, 94), FQuat::Identity, ECC_Pawn, FCollisionShape::MakeCapsule(34, 90), Q)) continue;
                 // Каждый предмет один раз с каждой высоты в 20 см.
                 const FString Name = FString::Printf(TEXT("%s/%s %d"), *GetNameSafe(Hit.GetActor()), *Hit.GetComponent()->GetName(), Hit.Item), Kind = FString::Printf(TEXT("%s %.0f"), *Name, Rise / 20);
@@ -480,14 +516,14 @@ void AObolonProbe::AddCityClimbs()
                 if (Man->Mantle->IsActive()) { See->Stage = 3; ++See->Kinds[int32(Man->Mantle->GetKind())]; }
                 else if (T > See->Began + 1.1f) { ++See->Why.FindOrAdd(Man->Mantle->GetRefusal()); See->Stage = 0; ++See->Next; }
             }
-            else if (See->Stage == 3 && T > See->Began + 2.6f)
+            else if (See->Stage == 3 && T > See->Began + 3)
             {
                 // Стоит наверху, свободен и ни во что не вошёл.
                 const FVector At = Feet(Man);
                 const FCollisionQueryParams Q(TEXT("Climbs"), false, Man);
                 const bool bIn = GetWorld()->OverlapBlockingTestByChannel(Man->GetActorLocation(), FQuat::Identity, ECC_Pawn, FCollisionShape::MakeCapsule(32, 87), Q);
                 const float Rise = float(At.Z - See->From.Z);
-                const bool bOk = Man->GetCharacterMovement()->IsMovingOnGround() && !bIn && Rise > 40 && Rise < 235 && IsFree(Man);
+                const bool bOk = Man->GetCharacterMovement()->IsMovingOnGround() && !bIn && Rise > 40 && Rise < 255 && IsFree(Man);
                 ++See->Did;
                 See->Bad += !bOk;
                 (bOk ? See->List : See->Wrong) += FString::Printf(TEXT("%s %.0f см; "), *S.Name, Rise);
@@ -502,7 +538,7 @@ void AObolonProbe::AddCityClimbs()
     {
         FString Why;
         for (const auto& P : See->Why) Why += FString::Printf(TEXT("%s — %d; "), *P.Key, P.Value);
-        Check(TEXT("Подъёмы на предметы города"), See->Did >= 8 && !See->Bad, FString::Printf(TEXT("попыток %d, залез %d (одной рукой %d, двумя %d, подтянулся %d), ошибок %d %s; отказы: %s"),
-            See->Tried, See->Did, See->Kinds[1], See->Kinds[2], See->Kinds[3], See->Bad, *See->Wrong, *Why));
+        Check(TEXT("Подъёмы на предметы города"), See->Did >= 8 && !See->Bad, FString::Printf(TEXT("попыток %d, залез %d (одной рукой %d, двумя %d, подтянулся %d, прыгнул %d), ошибок %d %s; отказы: %s"),
+            See->Tried, See->Did, See->Kinds[1], See->Kinds[2], See->Kinds[3], See->Kinds[4], See->Bad, *See->Wrong, *Why));
     }, [](float) { return true; });
 }

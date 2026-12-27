@@ -2,6 +2,14 @@
 #include "CoreMinimal.h"
 #include "ObolonMountable.h"
 
+/** Плавная величина: догоняет цель без рывка в начале и без перелёта, одинаково при любой частоте кадров. */
+struct OBOLON_API FObolonEase
+{
+    float At = 0, Speed = 0;
+    void Set(float To) { At = To; Speed = 0; }
+    float Step(float To, float Dt, float Rate);
+};
+
 /**
  * Поза человека без готовых клипов. Первая часть решает, что он делает на лошади, на самокате, при посадке и падении (ходьба — в ObolonWalk.h),
  * вторая ставит скелет: корпус, шея, руки и ноги по IK, пальцы. Только математика: без мира и компонентов, поэтому проверяется отдельно.
@@ -68,7 +76,9 @@ namespace ObolonRider
         bool bPlace = false;
         FTransform Place;
         bool bBack = false;                   // место за спиной: рука идёт через плечо, иначе вдоль бедра
-        bool bSoft = false;                   // меняют на пистолет или с пистолета: рука не перелетает за спину, а доходит
+        bool bSoft = false;                   // меняют на пистолет, с пистолета или убирают совсем: кисть не перелетает за спину, а доходит
+        bool bReaches = false;                // достаёт пустыми руками: кисть сначала поднимается к уху и берёт оружие, когда оно уже над плечом
+        bool bClimbs = false;                 // убирает, чтобы залезть: левая рука ждёт края перед грудью, а не уходит к бедру
         float Away = 0;
         // Ближний бой и бросок
         EBlow Blow = EBlow::None;
@@ -97,7 +107,11 @@ namespace ObolonRider
     OBOLON_API FHeld Carry(FObolonRiderPose& P, const FCarry& C);
     /** То же для пистолета: свои прицеливание, перезарядка и редкие движения (ObolonCarry.cpp). */
     OBOLON_API FHeld Pistol(FObolonRiderPose& P, const FCarry& C);
-    /** Длинное оружие за спину или из-за спины, когда второе в этой смене — пистолет. */
+    /** Куда поднимается правая рука, когда оружие за спиной: к уху. От плеча. */
+    inline FVector AtEar() { return FVector(5, 10, 25); }
+    /** Где на подъёме левая рука ждёт края: перед грудью. */
+    inline FVector EdgeWait(const FObolonRiderPose& P, const FQuat& Way) { return P.Hips + P.Body.Quaternion().RotateVector(FVector(-P.Curl * .35, -17, 44)) + Way.RotateVector(FVector(31, 5, -9)); }
+    /** Длинное оружие за спину или из-за спины, когда второе в этой смене — пистолет; за спину — и когда руки остаются пустыми. */
     OBOLON_API void OverShoulder(FObolonRiderPose& P, FHeld& H, const FCarry& C, const FVector& Shoulder, const FQuat& Way, const FObolonRiderPose& Free);
     /** Когда рука берётся за детали, доля перезарядки: открыл, вынул, вставил, закрыл. По ней же играют звуки. Spill — выпал пустой магазин или гильзы; First и Next — патроны по одному, 0 — не по одному. */
     struct FLoadCues { float Start, Out, In, End, Spill = 0, First = 0, Next = 0; };
@@ -161,16 +175,21 @@ public:
     /** Места суставов в исходной позе. false — скелет не подходит. */
     bool Init(TFunctionRef<bool(FName, FVector&)> Find);
     bool IsReady() const { return bReady; }
-    /** Origin — где в мире начало компонента. */
-    void Solve(const FObolonRiderPose& P, const FVector& Origin);
+    /** Origin — где в мире начало компонента. Dt — сколько прошло с прошлой позы; 0 — та же секунда, поза уточнилась. */
+    void Solve(const FObolonRiderPose& P, const FVector& Origin, float Dt = 0);
+    /** Следующая поза ничего не продолжает: другой хозяин, встал после падения. */
+    void Forget() { Past[0] = Past[1] = FPast(); }
 
     /** Переход к этой позе от From: 0 — From, 1 — своя. Shift — на сколько начало компонента From выше, в мире. */
     void BlendFrom(const FObolonRiderRig& From, const FVector& Shift, float Part);
 
-    /** Ведёт запястье S к To (в пространстве компонента): плечо и локоть подстраиваются, поворот кисти прежний. */
-    /** Рука целиком выше на Rise вдоль Up: локоть и запястье, плечо на месте. */
-    void Raise(int32 S, const FVector& Up, double Rise);
-    void Pull(int32 S, const FVector& To, float Part);
+    /** Ведёт запястье S к To (в пространстве компонента): плечо и локоть подстраиваются, поворот кисти прежний. Nudge — куда при этом отвести локоть, см. */
+    void Pull(int32 S, const FVector& To, float Part, const FVector& Nudge = FVector::ZeroVector);
+
+    /** Ставит ступню S опорой в Sole: бедро и голень подстраиваются, колено смотрит туда же, поворот ступни прежний. Soft — за сколько сантиметров до прямой ноги она начинает отставать от цели: колено не щёлкает. */
+    void Stand(int32 S, const FVector& Sole, float Soft = 0);
+    /** Опора ступни S и её поворот — как FObolonRiderPose::Foot и FootTurn. В пространстве компонента. */
+    FTransform GetSole(int32 S) const;
 
     /** Поворот кости от исходной позы. */
     FQuat Turn[Count];
@@ -199,6 +218,10 @@ private:
     void Leg(const FObolonRiderPose& P, int32 S, const FVector& Origin);
 
     FQuat RestBody = FQuat::Identity, RestHand[2], RestFoot[2];
+    FVector RestElbow[2]; // куда смотрит локоть в исходной позе: туда рука и гнётся
+    /** Рука в прошлом кадре, в осях груди: линия от плеча к кисти, куда отвес тянул локоть, как быстро он шёл вокруг линии, насколько скручен рукав. Off и Roll — сколько от прежнего ещё осталось. */
+    struct FPast { FVector Line = FVector::ZeroVector, Bend = FVector::ZeroVector; FQuat Local = FQuat::Identity, Went = FQuat::Identity; FVector Around = FVector::UpVector; float Seen = 0; double Twist = 0; FObolonEase Off, Roll, Fist; bool bKnown = false; } Past[2];
+    float Passed = 0;
     FVector Palm[2], Along[2], Lean[2] = {FVector::ZeroVector, FVector::ZeroVector}; // куда кисть уже довёрнута
     bool bReady = false;
 };

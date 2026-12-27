@@ -2,6 +2,7 @@
 #include "CoreMinimal.h"
 #include "CollisionQueryParams.h"
 #include "GameFramework/SpringArmComponent.h"
+#include "ObolonWalk.h"
 #include "ObolonWalkCamera.generated.h"
 
 class AObolonCharacter;
@@ -81,20 +82,30 @@ private:
     /** Себя и транспорт, с которого сходит, камера не замечает. */
     FCollisionQueryParams Query() const;
     /** Сколько свободно от From к To. Существо, которое уже накрыло саму точку From, преградой не считается. bBeasts — false: лошадей и людей не замечает и дописывает их в Q. */
-    float Reach(const FVector& From, const FVector& To, ECollisionChannel Channel, FCollisionQueryParams& Q, bool bBeasts = true) const;
+    float Reach(const FVector& From, const FVector& To, ECollisionChannel Channel, FCollisionQueryParams& Q, bool bBeasts = true, float Extra = 0) const;
     /** Назад от опоры: стены останавливают всегда, прочие твёрдые предметы — если закрывают кадр. */
     float Retreat(const FVector& From, const FRotator& Look, float Want, bool bBeasts) const;
     /** На сколько отойти вбок, чтобы вокруг точки было WallGap до стен. Для лежащего: его тело стены не держит капсула. */
     FVector OffWall(const FVector& From, float Higher) const;
     static constexpr float WallGap = 26; // чуть больше шара, которым UObolonMountComponent::SeesFrom ищет свободную сторону
-    /** Укорачивает сразу, удлиняет плавно. */
-    float Ease(float& Cut, float Want, float Free, float Dt, bool bNow, float Soon = 0) const;
+    /** Укорачивает сразу, удлиняет плавно. Soon — сколько понадобится скоро, Haste — как быстро к этому готовиться, 1/с. */
+    float Ease(FObolonEase& Cut, float Want, float Free, float Dt, bool bNow, float Soon = 0, float Haste = 11) const;
 
-    float Shoulder = 1, Hand = 1; // выбранное плечо и где камера сейчас
-    float Level = 0, Low = 0, Aim = 0, UpCut = 0, SideCut = 0, BackCut = 0, Shut = 0;
+    float Shoulder = 1; // выбранное плечо
+    float Aim = 0, Shut = 0;
+    /** Где камера сейчас: у какого плеча, насколько опущена к присевшему, на сколько укорочены отрезки пути к ней. Всё — пружины: скорость камеры рывком не меняется. */
+    FObolonEase Hand{1, 0}, Low, UpCut, SideCut, BackCut;
+    /** Высота ступней, за которой идёт камера, и её скорость. Floor — настоящая в прошлом кадре, Climb — как быстро герой поднимается по ступеням и склону. */
+    float Level = 0, LevelSpeed = 0, Floor = 0, Climb = 0;
+    float Follow = 14; // насколько жёстко камера держится за эту высоту, 1/с: после тяжёлого приземления мягче
+    /** Самое тесное из того, что камера увидела впереди, ещё сколько секунд его ждать и насколько она к нему уже готова, см. */
+    float Worst = 0, WorstFor = 0, Fears = 0;
+    float Crest = 0;      // высота опоры над этой высотой ступней в прошлом кадре
+    bool bStoops = false; // камера ещё за низкой балкой, под которой прошёл герой: опора не поднимается
+    bool bFlew = false;
     float Up = 105, Aside = 0, Back = 400; // от середины капсулы вверх, к плечу, назад
     /** Лошадь вплотную сзади: опора поднимается, и камера смотрит поверх неё, а не упирается герою в затылок. */
-    float Over = 0;
+    FObolonEase Over;
     FVector LastAt = FVector::ZeroVector, Drift = FVector::ZeroVector; // откуда герой переставлен: остаток пути камеры
     FVector Trail = FVector::ZeroVector; // отставание от героя на бегу, только вдоль взгляда
     bool bSnap = true, bSlide = false;

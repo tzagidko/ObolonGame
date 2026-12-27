@@ -77,6 +77,7 @@ void UObolonRollComponent::Release()
     Man->Arsenal->SetBlocked(TEXT("Roll"), false);
     Man->GetCharacterMovement()->bCanWalkOffLedgesWhenCrouching = bOverEdge;
     if (!Man->WantsLow() || Man->GetCharacterMovement()->IsFalling()) Man->UnCrouch(); // под низким потолком CharacterMovement сам встанет позже
+    Man->TakeFeet();
     Man->EndAction();
 }
 
@@ -95,6 +96,7 @@ void UObolonRollComponent::TickComponent(float Dt, ELevelTick Type, FActorCompon
     AObolonCharacter* Man = Me();
     UCharacterMovementComponent* M = Man->GetCharacterMovement();
     if (!Man->Mount->IsOnFoot()) { Stop(); return; }
+    const float Before = Time;
     Time = FMath::Min(Time + Dt * Rate, End);
     if (const FVector Floor = M->CurrentFloor.HitResult.ImpactNormal; M->IsMovingOnGround() && Floor.Z > .5) Slope = FMath::Lerp(Floor, Slope, double(FMath::Exp(-14 * Dt))).GetSafeNormal();
     if (!bActive)
@@ -104,6 +106,10 @@ void UObolonRollComponent::TickComponent(float Dt, ELevelTick Type, FActorCompon
         Pose(FMath::SmoothStep(0.f, 1.f, Fade));
         return;
     }
+    // Спина и плечо касаются земли, потом встают ступни.
+    const FVector Under = Man->GetActorLocation() - FVector(0, 0, Man->GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+    if (Before < .5f && Time >= .5f) Man->PlayStep(.25f, &Under);
+    if (Before < .94f && Time >= .94f) Man->PlayStep(.35f, &Under);
     // Упёрся — не толкается в стену до конца клипа, а поднимается.
     Stuck = Man->GetVelocity().Size2D() < Speed * .3f ? Stuck + Dt : 0;
     if (Time >= Free || !M->IsMovingOnGround() && Time > .05f * Rate || Stuck > .1f)
@@ -133,9 +139,10 @@ void UObolonRollComponent::Pose(float Weight)
     C.Time = Time;
     C.bArmed = Man->HoldsThing();
     C.Weight = Weight;
+    C.bSteps = !bActive;
     const FVector Feet = Man->GetActorLocation() - FVector(0, 0, Half);
     const FQuat Lie = FQuat::FindBetweenNormals(FVector::UpVector, Slope);
     C.At = FTransform(Lie * FRotator(0, Way.Rotation().Yaw - 90, 0).Quaternion(), Feet - Lie.RotateVector(Way * PathAt(Time)));
     C.Pull[0] = C.Pull[1] = 0;
-    C.Floor = Man->GetCharacterMovement()->IsFalling() ? FPlane(FVector::ZeroVector, FVector::ZeroVector) : FPlane(Feet, Slope);
+    C.Floor = FPlane(Feet, Slope);
 }

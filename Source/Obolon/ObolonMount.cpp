@@ -149,6 +149,7 @@ void UObolonRiderFigure::Show(const UObject* Who, FSource InSource, const UObolo
     }
     Driver = Who;
     Source = MoveTemp(InSource);
+    Rig.Forget();
     SetComponentTickEnabled(true);
     if (!Rag.IsActive()) Update(0); // уже в этом кадре: прежняя фигура исчезает одновременно
 }
@@ -168,6 +169,13 @@ FTransform UObolonRiderFigure::GetPalm(int32 S) const
     if (!Body) return FTransform(Last.HandTurn(S), Last.Hand(S));
     const FTransform Palm = Rig.GetPalm(S);
     return FTransform(Palm.GetRotation(), Palm.GetLocation() + Body->GetComponentLocation());
+}
+
+FTransform UObolonRiderFigure::GetSole(int32 S) const
+{
+    if (!Body) return FTransform(Last.FootTurn(S), Last.Foot(S));
+    const FTransform Sole = Rig.GetSole(S);
+    return FTransform(Sole.GetRotation(), Sole.GetLocation() + Body->GetComponentLocation());
 }
 
 bool UObolonRiderFigure::FindBone(FName Name, FTransform& Out) const
@@ -235,7 +243,13 @@ void UObolonRiderFigure::Update(float Dt)
         // Моргает раз в несколько секунд.
         if ((NextBlink -= Dt) < 0) NextBlink = FMath::FRandRange(1.8f, 5.5f);
         P.Blink = FMath::Clamp(1 - FMath::Abs(NextBlink - .09f) / .09f, 0.f, 1.f);
-        Pose(P);
+        Pose(P, Dt);
+        if (Dt > 0) for (int32 S = 0; S < 2; ++S)
+        {
+            const FVector Now = GetSole(S).GetLocation();
+            SoleSpeed[S] = ((Now - SoleWas[S]) / Dt).GetClampedToMaxSize(1500);
+            SoleWas[S] = Now;
+        }
     }
     // Камера вплотную к голове: в начале посадки, в конце высадки и у стены.
     const APlayerController* PC = GetWorld()->GetFirstPlayerController();
@@ -297,6 +311,7 @@ void UObolonRiderFigure::EndFall(float Seconds)
 {
     if (!Rag.IsActive() || !Body) return;
     Rag.Stop();
+    Rig.Forget();
     Before = Rig;
     BeforeAt = Body->GetComponentLocation();
     Anchor = nullptr;
@@ -398,6 +413,26 @@ void UObolonRiderFigure::Dress()
     }
 }
 
+// Записи сняты с шагом в 1/30 секунды и между снимками идут по прямой. Среднее по соседним убирает излом на каждом снимке.
+static void Softly(const UAnimSequence* Motion, FTransform& Local, int32 Bone, double Time)
+{
+    const double Long = Motion->GetPlayLength();
+    FTransform A = Local, B = Local, C = Local;
+    Motion->GetBoneTransform(A, FSkeletonPoseBoneIndex(Bone), FMath::Clamp(Time - 1. / 60, 0., Long), false);
+    Motion->GetBoneTransform(B, FSkeletonPoseBoneIndex(Bone), FMath::Clamp(Time, 0., Long), false);
+    Motion->GetBoneTransform(C, FSkeletonPoseBoneIndex(Bone), FMath::Clamp(Time + 1. / 60, 0., Long), false);
+    const FQuat Q = B.GetRotation();
+    auto Near = [&Q](const FQuat& X) { return (X | Q) < 0 ? X * -1. : X; };
+    Local = FTransform((Near(A.GetRotation()) + Q * 2. + Near(C.GetRotation())).GetNormalized(), (A.GetLocation() + B.GetLocation() * 2 + C.GetLocation()) / 4, B.GetScale3D());
+}
+
+FVector UObolonRiderFigure::GetClipSole(const UAnimSequence* Motion, float Time, const FTransform& At, int32 S) const
+{
+    FObolonRiderRig Own = Rig;
+    Read(Motion, Time, At, FVector::ZeroVector, Own);
+    return Own.GetSole(S).GetLocation();
+}
+
 FVector UObolonRiderFigure::GetClipPelvis(const UAnimSequence* Motion, float Time) const
 {
     const USkeletalMesh* Model = Cast<USkeletalMesh>(Body->GetSkinnedAsset());
@@ -407,75 +442,160 @@ FVector UObolonRiderFigure::GetClipPelvis(const UAnimSequence* Motion, float Tim
     {
         FTransform Local = RestLocal[I];
         const int32 B = Bones->GetReferenceSkeleton().FindBoneIndex(Model->GetRefSkeleton().GetBoneName(I));
-        if (B != INDEX_NONE) Motion->GetBoneTransform(Local, FSkeletonPoseBoneIndex(B), double(Time), false);
+        if (B != INDEX_NONE) Softly(Motion, Local, B, Time);
         At = At * Local;
     }
     return At.GetLocation();
 }
 
-void UObolonRiderFigure::Play(const FVector& Origin)
+void UObolonRiderFigure::Sample(const UAnimSequence* Motion, double Time, FBones& Whole) const
 {
-    using R = FObolonRiderRig;
     const USkeletalMesh* Model = Cast<USkeletalMesh>(Body->GetSkinnedAsset());
     const USkeleton* Bones = Model ? Model->GetSkeleton() : nullptr;
-    if (!Bones) return;
-    R Own = Rig;
-    TArray<FTransform, TInlineAllocator<96>> Whole;
     Whole.SetNum(RestLocal.Num());
     for (int32 I = 0; I < RestLocal.Num(); ++I)
     {
         FTransform Local = RestLocal[I];
-        const int32 B = Bones->GetReferenceSkeleton().FindBoneIndex(Model->GetRefSkeleton().GetBoneName(I));
-        if (B != INDEX_NONE) Clip.Motion->GetBoneTransform(Local, FSkeletonPoseBoneIndex(B), double(Clip.Time), false);
+        const int32 B = Bones ? Bones->GetReferenceSkeleton().FindBoneIndex(Model->GetRefSkeleton().GetBoneName(I)) : INDEX_NONE;
+        if (B != INDEX_NONE) Softly(Motion, Local, B, Time);
         Whole[I] = Parents[I] != INDEX_NONE ? Local * Whole[Parents[I]] : Local;
+    }
+}
+
+void UObolonRiderFigure::Read(const UAnimSequence* Motion, double Time, const FTransform& At, const FVector& Origin, FObolonRiderRig& Own) const
+{
+    using R = FObolonRiderRig;
+    FBones Whole;
+    Sample(Motion, Time, Whole);
+    for (int32 I = 0; I < RestLocal.Num(); ++I)
+    {
         const int32 K = Driven[I];
         if (K == INDEX_NONE) continue;
-        Own.Turn[K] = (Clip.At.GetRotation() * Whole[I].GetRotation() * RestWhole[I].GetRotation().Inverse()).GetNormalized();
-        Own.At[K] = Clip.At.TransformPosition(Whole[I].GetLocation()) - Origin;
+        Own.Turn[K] = (At.GetRotation() * Whole[I].GetRotation() * RestWhole[I].GetRotation().Inverse()).GetNormalized();
+        if (K == R::Pelvis) Own.At[K] = Own.PelvisAt = At.TransformPosition(Whole[I].GetLocation()) - Origin;
     }
-    Own.PelvisAt = Own.At[R::Pelvis];
+    // Суставы — по костям героя: у снятого человека они другой длины, и рука, которую ведут к краю, дёрнулась бы.
+    for (int32 I = R::Spine1; I <= R::Head; ++I) Own.Child(I, I - 1);
+    for (int32 S = 0; S < 2; ++S)
+    {
+        const int32 K = S * R::Side;
+        Own.Child(R::Clavicle + K, R::Spine3);
+        for (const int32 I : {R::UpperArm, R::LowerArm, R::Hand}) Own.Child(I + K, I + K - 1);
+        Own.Child(R::Thigh + K, R::Pelvis);
+        for (const int32 I : {R::Calf, R::Foot}) Own.Child(I + K, I + K - 1);
+    }
+}
+
+void UObolonRiderFigure::Learn(const UAnimSequence* Motion)
+{
+    using R = FObolonRiderRig;
+    if (!Motion || !Body || Lifts.Of == Motion) return;
+    Lifts = FLifts();
+    Lifts.Of = Motion;
+    constexpr float Clear = 5; // от сустава до кожи
+    constexpr int32 Wide = 4;  // за сколько шестидесятых секунды рука начинает подниматься
+    const int32 Count = FMath::CeilToInt(Motion->GetPlayLength() * 60) + 1;
+    TArray<float> Deep[2][2];
+    R Own = Rig;
+    for (int32 I = 0; I < Count; ++I)
+    {
+        Read(Motion, I / 60., FTransform::Identity, FVector::ZeroVector, Own);
+        for (int32 S = 0; S < 2; ++S)
+            for (int32 J = 0; J < 2; ++J) Deep[S][J].Add(FMath::Max(0.f, Clear - float(Own.At[(J ? R::LowerArm : R::Hand) + S * R::Side].Z)));
+    }
+    for (int32 S = 0; S < 2; ++S)
+        for (int32 J = 0; J < 2; ++J)
+        {
+            // Худшее из соседних кадров, потом дважды среднее по вдвое меньшему окну: нигде не меньше нужного и без изломов.
+            auto Pass = [Count](const TArray<float>& From, int32 Half, bool bWorst)
+            {
+                TArray<float> To;
+                for (int32 I = 0; I < Count; ++I)
+                {
+                    float V = 0;
+                    for (int32 K = -Half; K <= Half; ++K) { const float X = From[FMath::Clamp(I + K, 0, Count - 1)]; V = bWorst ? FMath::Max(V, X) : V + X / (2 * Half + 1); }
+                    To.Add(V);
+                }
+                return To;
+            };
+            Lifts.By[S][J] = Pass(Pass(Pass(Deep[S][J], Wide, true), Wide / 2, false), Wide / 2, false);
+        }
+}
+
+void UObolonRiderFigure::Play(const FVector& Origin)
+{
+    using R = FObolonRiderRig;
+    R Own = Rig;
+    Read(Clip.Motion, Clip.Time, Clip.At, Origin, Own);
     // Моргание — расчётное, пальцы на рукояти тоже: оружие остаётся в кулаке.
     auto Keep = [&](int32 First, int32 Count, int32 Parent) { for (int32 K = First; K < First + Count; ++K) Own.Turn[K] = Own.Turn[Parent] * Rig.Turn[Parent].Inverse() * Rig.Turn[K]; };
     Keep(R::LidTop, 4, R::Head);
     if (Clip.bArmed) Keep(R::Fingers + 15, 15, R::HandR);
     if (Clip.Busy > 0)
     {
-        // Рука держится за грудь клипа, а движется как в расчёте.
-        const FQuat Chest = Own.Turn[R::Spine3] * Rig.Turn[R::Spine3].Inverse();
-        auto Ease = [&](int32 K) { Own.Turn[K] = BusyPath.Step(K, Own.Turn[K], Chest * Rig.Turn[K], Clip.Busy); };
-        for (const int32 K : {R::ClavicleR, R::UpperArmR, R::LowerArmR, R::HandR}) { Ease(K); Own.Child(K, K == R::ClavicleR ? R::Spine3 : K - 1); }
-        for (int32 K = R::Fingers + 15; K < R::Fingers + 30; ++K) Ease(K);
-        BusyPath.bFresh = false;
+        // Рука держится за грудь клипа, а движется как в расчёте. Убрала оружие — расчёт уже ведёт её к бедру, а она идёт сразу к клипу.
+        const bool bLeads = Clip.Busy >= 1 || bBusyFresh;
+        const FQuat Trunk = Own.Turn[R::Spine3], Upper = Own.Turn[R::UpperArmR], Lower = Own.Turn[R::LowerArmR], Fist = Own.Turn[R::HandR];
+        auto Ease = [&](int32 K, int32 Of, const FQuat& Was)
+        {
+            const FQuat Local = Was.Inverse() * Own.Turn[K];
+            if (bLeads)
+            {
+                BusyOff[K] = Rig.Turn[Of].Inverse() * Rig.Turn[K] * Local.Inverse();
+                if (BusyOff[K].W < 0) BusyOff[K] = BusyOff[K] * -1.;
+            }
+            Own.Turn[K] = (Own.Turn[Of] * FQuat::Slerp(FQuat::Identity, BusyOff[K], Clip.Busy) * Local).GetNormalized();
+        };
+        Ease(R::ClavicleR, R::Spine3, Trunk);
+        Ease(R::UpperArmR, R::Spine3, Trunk);
+        Ease(R::LowerArmR, R::UpperArmR, Upper);
+        Ease(R::HandR, R::LowerArmR, Lower);
+        for (int32 K = R::Fingers + 15; K < R::Fingers + 30; ++K) Ease(K, R::HandR, Fist);
+        for (const int32 K : {R::ClavicleR, R::UpperArmR, R::LowerArmR, R::HandR}) Own.Child(K, K == R::ClavicleR ? R::Spine3 : K - 1);
     }
-    else BusyPath.bFresh = true;
+    bBusyFresh = Clip.Busy <= 0;
     const FVector Ground = Clip.Floor.GetNormal();
+    if (!Ground.IsZero()) Learn(Clip.Motion);
     for (int32 S = 0; S < 2; ++S)
     {
         Own.Pull(S, Clip.Wrist[S] - Origin, Clip.Pull[S]);
         if (!Ground.IsZero())
         {
-            // Кости не растягиваются, поэтому за один раз рука поднимается не на всё, что нужно.
-            for (int32 Try = 0; Try < 5; ++Try)
-                if (const double Deep = 5 - FMath::Min(Clip.Floor.PlaneDot(Own.At[R::Hand + S * R::Side] + Origin), Clip.Floor.PlaneDot(Own.At[R::LowerArm + S * R::Side] + Origin)); Deep > .3) Own.Raise(S, Ground, Deep);
-                else break;
+            auto Lift = [&](int32 J) { const TArray<float>& By = Lifts.By[S][J]; const float X = FMath::Clamp(Clip.Time * 60, 0.f, float(By.Num() - 1)); const int32 I = FMath::Min(int32(X), By.Num() - 2); return FMath::Lerp(By[I], By[I + 1], X - I); };
+            const float Wrist = Lift(0), Elbow = Lift(1);
+            if (Wrist > 0 || Elbow > 0) Own.Pull(S, Own.At[R::Hand + S * R::Side] + Ground * FMath::Max(Wrist, Elbow * .5f), 1, Ground * (Elbow * 1.5f));
         }
         Own.Slack[S] = FQuat::Slerp(Rig.Slack[S], FQuat::Identity, Clip.Weight);
     }
+    FVector Sole[2];
+    if (Clip.bFeet) for (int32 S = 0; S < 2; ++S)
+    {
+        Sole[S] = Own.GetSole(S).GetLocation() + Clip.Feet[S];
+        const double Low = Clip.Ground - 1.5 - Origin.Z, Over = Sole[S].Z - Low;
+        Sole[S].Z = Low + .5 * (Over + FMath::Sqrt(Over * Over + 2.25));
+    }
     Own.BlendFrom(Rig, FVector::ZeroVector, Clip.Weight);
+    Figured = FTransform(Rig.Turn[R::Spine3], Origin + Rig.At[R::Spine3]);
+    Shown = FTransform(Own.Turn[R::Spine3], Origin + Own.At[R::Spine3]);
+    bTwoChests = true;
+    if (Clip.bFeet) for (int32 S = 0; S < 2; ++S) Own.Stand(S, Sole[S], 3.2f);
+    // Клип тает, а ноги уже идут сами: стопа стоит там, где её держит расчёт, а не скользит между двумя походками.
+    if (Clip.bSteps) for (int32 S = 0; S < 2; ++S) Own.Stand(S, Last.Foot(S) - Origin, 3.2f * Clip.Weight);
     Rig = Own;
     Last.Hips = Origin + Rig.PelvisAt;
 }
 
-void UObolonRiderFigure::Pose(const FObolonRiderPose& P)
+void UObolonRiderFigure::Pose(const FObolonRiderPose& P, float Dt)
 {
     Last = P;
     if (Body)
     {
         const FVector Origin = P.Hips - Rig.Rest[FObolonRiderRig::Pelvis];
         Body->SetWorldLocationAndRotation(Origin, FQuat::Identity);
-        Rig.Solve(P, Origin);
+        Rig.Solve(P, Origin, Dt);
         if (Mix.Part > 0) Dress();
         MixPath.bFresh = Mix.Part <= 0 || Mix.Part >= 1; // до следующего перехода сторона снова ближайшая
+        bTwoChests = false;
         if (Clip.Motion && Clip.Weight > 0) Play(Origin);
         if (Blend < 1) Rig.BlendFrom(Before, BeforeAt - Origin + (Anchor.IsValid() ? Anchor->GetActorLocation() - AnchorAt : FVector::ZeroVector), FMath::SmoothStep(0.f, 1.f, Blend));
         Skin(Origin);
