@@ -52,12 +52,14 @@ bool UObolonMedicineComponent::Helps(FName ItemID, FText* Why) const
 bool UObolonMedicineComponent::Use(FName ItemID)
 {
     AObolonCharacter* P = Who();
-    AObolonPlayer* Player = AObolonPlayer::Get(this);
+    // Лечится и охрана, из своих запасов. Говорит с экрана только герой.
+    UObolonInventory* Bag = P ? P->Arsenal->GetBag() : nullptr;
+    AObolonPlayer* Player = P ? Cast<AObolonPlayer>(P->GetController()) : nullptr;
     const FObolonMedicine* M = Find(ItemID);
-    if (!P || !Player || !M || IsBusy() || !P->Mount->IsOnFoot() || P->Stats->IsDead() || P->Effects->IsStunned()) return false;
-    if (Player->Inventory->Has(ItemID) <= 0) { Player->Say(FText::FromString(TEXT("Нет: ") + ObolonText::Item(ItemID).ToString())); return false; }
+    if (!P || !Bag || !M || IsBusy() || !P->Mount->IsOnFoot() || P->Stats->IsDead() || P->Effects->IsStunned()) return false;
+    if (Bag->Has(ItemID) <= 0) { if (Player) Player->Say(FText::FromString(TEXT("Нет: ") + ObolonText::Item(ItemID).ToString())); return false; }
     FText Why;
-    if (!Helps(ItemID, &Why)) { Player->Say(Why); return false; }
+    if (!Helps(ItemID, &Why)) { if (Player) Player->Say(Why); return false; }
     Current = ItemID;
     Time = 0;
     Full = M->Seconds;
@@ -105,9 +107,9 @@ void UObolonMedicineComponent::Stop(bool bDone)
 void UObolonMedicineComponent::Finish()
 {
     AObolonCharacter* P = Who();
-    AObolonPlayer* Player = AObolonPlayer::Get(this);
+    UObolonInventory* Bag = P ? P->Arsenal->GetBag() : nullptr;
     const FObolonMedicine* M = Find(Current);
-    if (!P || !Player || !M || !Player->Inventory->Remove(Current)) { Stop(false); return; }
+    if (!P || !Bag || !M || !Bag->Remove(Current)) { Stop(false); return; }
     if (M->bStopsBleeding) P->Effects->Remove(ObolonEffect::Bleeding, true);
     if (P->Effects->Has(ObolonEffect::HeavyBleeding) && M->bStopsBleeding)
     {

@@ -497,7 +497,7 @@ void AObolonCharacter::PlayStep(float Volume, const FVector* At)
 void AObolonCharacter::Tick(float Dt)
 {
     Super::Tick(Dt);
-    if (bDying)
+    if (bDying || bLimp)
     {
         // Оружие остаётся в руке: тело падает по физике, кость кисти известна.
         FTransform Hand;
@@ -828,7 +828,14 @@ bool AObolonCharacter::PoseBody(FObolonRiderPose& P)
     else { Held = ObolonRider::FHeld(); Settle.Reset(); }
     if (Medicine->GetWeight() > 0) ObolonRider::Treat(P, Yaw, Medicine->GetTime(), Medicine->GetWeight());
     if (const double Part = (GetWorld()->GetTimeSeconds() - ReachAt) / ReachTime; Part > 0 && Part < 1) ObolonRider::Reach(P, ReachPoint, Yaw, FMath::Sin(float(Part) * PI), bLeftReach);
-    if (const FVector Push = Combat->GetFlinch(); !Push.IsNearlyZero(.01)) ObolonRider::Flinch(P, Push);
+    if (const FVector Push = Combat->GetFlinch(); !Push.IsNearlyZero(.01))
+    {
+        ObolonRider::Flinch(P, Push);
+        // Героя рука и нога не подводят: ему это мешало бы управлять. Остальные отвечают тем местом, куда попали.
+        const EObolonHitZone Z = Combat->GetFlinchZone();
+        const int32 Limb = Z == EObolonHitZone::LeftArm ? 0 : Z == EObolonHitZone::RightArm || Z == EObolonHitZone::Hands ? 1 : Z == EObolonHitZone::LeftLeg ? 2 : Z == EObolonHitZone::RightLeg || Z == EObolonHitZone::Feet ? 3 : Z == EObolonHitZone::Head ? 4 : -1;
+        if (Limb >= 0 && !IsPlayerControlled()) ObolonRider::Wince(P, Limb, Yaw, FMath::Min(1.f, float(Push.Size2D()) * 1.4f));
+    }
 
     // Свободные руки и корпус — из записанных движений. Лечится, тянется к предмету или дерётся — снова расчёт.
     if (!bSamePose && Figure)
@@ -1184,11 +1191,19 @@ void AObolonCharacter::SpillGun()
     const float Now = Arsenal->GetReloadProgress(), Before = LoadWas;
     LoadWas = Now;
     const UObolonWeapon* W = Arsenal->GetWeapon();
-    if (!IsPistol(W) || !bGunShown) return;
-    const float At = ObolonRider::CuesOf(ObolonRider::EReload(W->GetAnim().Reload), ObolonRider::EHold::Pistol).Spill;
+    if (!W || !W->IsGun() || !bGunShown) return;
+    const float At = ObolonRider::CuesOf(ObolonRider::EReload(W->GetAnim().Reload), ObolonRider::EHold(W->GetAnim().Hold)).Spill;
     AObolonFx* Fx = AObolonFx::Get(this);
     if (At <= 0 || Before >= At || Now < At || !Fx) return;
     const FQuat Way = Gun->GetComponentQuat();
+    if (W->GetAnim().Reload == EObolonReloadStyle::Break)
+    {
+        // Стреляные вылетают из открытых стволов назад и вбок.
+        const FVector Rear = Gun->GetComponentTransform().TransformPosition(Gun->GetMagazineHome(1).GetLocation());
+        for (int32 I = Arsenal->GetAmmo(); I < Arsenal->GetRuntime().MagazineSize; ++I)
+            Fx->Shell(Rear + FMath::VRand() * 1.5, Way.RotateVector(FVector(FMath::FRandRange(-170.f, -110.f), FMath::FRandRange(-30.f, 40.f), FMath::FRandRange(60.f, 110.f))) + GetVelocity(), Way.Rotator(), 6.5f, true);
+        return;
+    }
     if (W->GetAnim().Reload != EObolonReloadStyle::Cylinder) { Fx->DropMagazine(Gun->GetMagazine(), Way.GetUpVector() * -70 + GetVelocity()); return; }
     // Высыпаются только стреляные: сколько в барабане пусто, столько и гильз.
     const FVector Drum = Gun->GetComponentTransform().TransformPosition(Gun->GetMagazineHome(1).GetLocation());
@@ -1273,15 +1288,30 @@ void AObolonCharacter::Die()
     Arsenal->CancelReload();
     Arsenal->SetBlocked(TEXT("Dead"), true);
     Effects->Clear();
-    FTransform Hand;
-    if (bGunShown && Figure && Figure->FindBone(TEXT("hand_r"), Hand)) DeadGrip = Gun->GetComponentTransform().GetRelativeTransform(Hand);
     // Падает той же физикой тела, что и с лошади. Камера остаётся на месте.
-    if (Figure) Figure->StartFall(GetVelocity() * .6 - GetActorForwardVector() * 90, GetActorRightVector() * -1.2, GetActorLocation(), this);
+    if (!bLimp) GoLimp(GetVelocity() * .6 - GetActorForwardVector() * 90, GetActorRightVector() * -1.2);
     GetCharacterMovement()->DisableMovement();
     if (APlayerController* PC = Cast<APlayerController>(GetController())) DisableInput(PC);
     FTimerHandle Timer;
     GetWorldTimerManager().SetTimer(Timer, this, &AObolonCharacter::AfterDeath, 2);
 }
+
+bool AObolonCharacter::GoLimp(const FVector& Velocity, const FVector& Spin)
+{
+    FTransform Hand;
+    if (bGunShown && Figure && Figure->FindBone(TEXT("hand_r"), Hand)) DeadGrip = Gun->GetComponentTransform().GetRelativeTransform(Hand);
+    bLimp = Figure && Figure->StartFall(Velocity, Spin, GetActorLocation(), this);
+    return bLimp;
+}
+
+void AObolonCharacter::Recollect(float Seconds)
+{
+    if (!bLimp || bDying) return;
+    bLimp = false;
+    if (Figure) Figure->EndFall(Seconds);
+}
+
+void AObolonCharacter::SetTorch(bool bOn) { if (Torch->IsVisible() != bOn) Torch->SetVisibility(bOn); }
 
 void AObolonCharacter::AfterDeath()
 {

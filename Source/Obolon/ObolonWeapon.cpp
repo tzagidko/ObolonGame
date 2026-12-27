@@ -344,7 +344,10 @@ void UObolonArsenal::Shoot()
             LastRecord = (LastRecord + FMath::RandRange(1, N)) % (N + 1);
             if (LastRecord && Set->MoreShots[LastRecord - 1]) Shot = Set->MoreShots[LastRecord - 1];
         }
-        if (Shot) Fx->Play(Shot, Muzzle, 1);
+        // Дальний и ближний на границе звучат вместе: перехода не слышно.
+        const float Gone = Set->Far && !Runtime.bSuppressed ? Fx->GetListenerOff(Muzzle) : 0;
+        if (Shot && Gone < 7500) Fx->Play(Shot, Muzzle, 1);
+        if (Gone > 3500) Fx->PlayFar(Set->Far, Muzzle, FMath::GetMappedRangeValueClamped(FVector2f(3500, 7000), FVector2f(.15f, 1), Gone));
         if (!Runtime.bSuppressed) if (USoundBase* Tail = Fx->IsInside(Muzzle) ? Set->TailInside.Get() : Set->TailOutside.Get()) Fx->Play(Tail, Muzzle, .8f);
     }
     else if (W->FireSound) Fx->Play(W->FireSound, Muzzle, 1);

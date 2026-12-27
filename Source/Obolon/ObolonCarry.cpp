@@ -403,7 +403,8 @@ void ObolonRider::OverShoulder(FObolonRiderPose& P, FHeld& H, const FCarry& C, c
 
 ObolonRider::FLoadCues ObolonRider::CuesOf(EReload Style, EHold Hold)
 {
-    if (Hold != EHold::Pistol) return {0, .22f, .62f, .86f}; // путь руки — LoadHand в ObolonRider.cpp
+    // Путь руки — LoadHand в ObolonRider.cpp. Магазин падает, когда вышел из гнезда; из обреза — гильзы, когда стволы открыты; пустая обойма — последней.
+    if (Hold != EHold::Pistol) return {Style == EReload::Clip ? .775f : Style == EReload::Break ? .3f : Style == EReload::Cylinder ? 0 : .345f, .22f, .62f, .86f};
     return ObolonCarry::LoadOf(Style).Cues;
 }
 

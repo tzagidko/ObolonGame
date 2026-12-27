@@ -1,6 +1,6 @@
 # Скрытность
 
-Код: `ObolonStealth` (герой), `ObolonGuard` (наблюдатели).
+Код: `ObolonStealth` (герой), `ObolonGuard` (наблюдатели). Как охрана ведёт бой — [Tactics.md](Tactics.md).
 
 ## Заметность героя, 0–100
 

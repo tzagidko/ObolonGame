@@ -242,6 +242,7 @@ void UObolonCombatComponent::Receive(FObolonStrike Strike, AActor* By)
         const FVector Way = Strike.Direction.GetSafeNormal2D();
         Flinch = (GetFlinch() + Way * FMath::Clamp(R.Final / 40 * Strike.Push, .15f, 1.f)).GetClampedToMaxSize(1);
         FlinchAt = Now;
+        FlinchZone = R.Zone;
         Recent.RemoveAll([Now](const FObolonDamageReport& Old) { return Now - Old.Time > 3; });
         if (Recent.Num() >= 8) Recent.RemoveAt(0);
         Recent.Add(R);

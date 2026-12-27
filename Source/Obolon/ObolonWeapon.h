@@ -92,6 +92,8 @@ public:
     /** Отзвук поверх выстрела: в помещении и на улице. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Shot") TObjectPtr<USoundBase> TailInside;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Shot") TObjectPtr<USoundBase> TailOutside;
+    /** Тот же выстрел издалека: глухой удар и раскат вместо треска. Слышен за сотни метров. Пусто — ближний просто затихает. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Shot") TObjectPtr<USoundBase> Far;
     /** С глушителем: вместо выстрела и отзвука. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Shot") TObjectPtr<USoundBase> Quiet;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Shot") TObjectPtr<USoundBase> Empty;

@@ -257,6 +257,7 @@ public:
     void PlayStep(float Volume, const FVector* At = nullptr);
     FName GetStepSurface() const { return StepSurface; }
     bool HasTorchOn() const;
+    void SetTorch(bool bOn);
     /** Пешая раскладка клавиш. Выключение отпускает всё, что было зажато. */
     void SetFootControls(bool bOn);
 
@@ -265,7 +266,14 @@ protected:
     /** Через две секунды после смерти. Игрок возвращается к контрольной точке, NPC остаётся лежать. */
     virtual void AfterDeath();
     UFUNCTION() virtual void Die();
+    /** Поза на этот кадр. */
+    virtual bool PoseBody(FObolonRiderPose& P);
+    /** Тело обмякло и падает по физике, оружие остаётся в кисти. Recollect — тело снова ведёт поза, переход Seconds секунд. */
+    bool GoLimp(const FVector& Velocity, const FVector& Spin);
+    void Recollect(float Seconds);
+    bool IsLimp() const { return bLimp; }
     bool bDying = false;
+    bool bLimp = false;
 
 private:
     void Move(const FInputActionValue& Value);
@@ -303,7 +311,6 @@ private:
     void ShowShot();
     void ShowGun(bool bOn);
     /** Поза пешей фигуры на этот кадр. false — героя не видно. */
-    bool PoseBody(FObolonRiderPose& P);
     /** Кисть уже на месте: оружие ложится в неё. */
     void HoldGun();
     bool GunUp() const;

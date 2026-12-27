@@ -8,6 +8,7 @@
 #include "ObolonExplore.h"
 #include "ObolonGuard.h"
 #include "ObolonInteract.h"
+#include "ObolonMount.h"
 #include "ObolonStats.h"
 #include "ObolonStatusEffects.h"
 #include "ObolonStealth.h"
@@ -225,12 +226,19 @@ void AObolonProbe::AddRaidChecks()
     {
         Mem->A = FMath::Min(Mem->A, Me()->Stats->GetHealth());
         Mem->N = FMath::Max(Mem->N, CountMode(GetWorld(), EObolonGuardMode::Fight));
+        if (const AObolonGuardZone* Z = Zone(GetWorld())) Mem->M = FMath::Max(T < .2f ? 0 : Mem->M, Z->CountShooters());
         if (Me()->Stats->GetHealth() < 60) { Me()->Stats->Refill(); Me()->Effects->Clear(); Mem->B += 40; }
         return T > 14;
     });
     Then([this, Mem]
     {
         Check(TEXT("Бой: стреляют и попадают, но не мгновенно"), Mem->N >= 1 && Mem->A < 100 && Mem->B < 200 * Mem->N, FString::Printf(TEXT("в бою до %d, урон за 14 с около %.0f"), Mem->N, Mem->B + 100 - Me()->Stats->GetHealth()));
+        AObolonGuardBrain::FDeeds All;
+        for (TActorIterator<AObolonGuard> It(GetWorld()); It; ++It)
+            if (const AObolonGuardBrain* B = It->GetBrain()) { const auto& D = B->GetDeeds(); All.Covers += D.Covers; All.Moves += D.Moves; All.Flanks += D.Flanks; All.Hops += D.Hops; All.Rolls += D.Rolls; All.Heals += D.Heals; }
+        const AObolonGuardZone* Z = Zone(GetWorld());
+        Check(TEXT("В бою прячутся и меняют место, стреляют не все сразу"), All.Covers > 0 && All.Moves > 0 && Mem->M <= 3, FString::Printf(TEXT("мест у укрытий %d, низких преград %d; занято укрытий %d, перебежек %d, заходов сбоку %d, перелезли %d, кувырков %d, перевязок %d; одновременно стреляли до %d"),
+            Z ? const_cast<AObolonGuardZone*>(Z)->GetGrid().GetCovers().Num() : 0, Z ? const_cast<AObolonGuardZone*>(Z)->GetGrid().CountHops() : 0, All.Covers, All.Moves, All.Flanks, All.Hops, All.Rolls, All.Heals, Mem->M));
         Me()->Stats->Refill();
         Me()->Effects->Clear();
         City->PlaceOnFoot(Me(), FVector2D(99.4, 24.8), 0);
@@ -246,6 +254,37 @@ void AObolonProbe::AddRaidChecks()
         if (G && W) { Mem->At = G->GetActorLocation(); AObolonThrown::Launch(W, Me(), Mem->At + G->GetActorForwardVector() * 130 + FVector(0, 0, 40), FVector(0, 0, -50)); }
     }, [this, Mem](float T) { Mem->N |= CountMode(GetWorld(), EObolonGuardMode::Evade) > 0; Mem->A = FVector::Dist2D(Guard(GetWorld(), TEXT("South"))->GetActorLocation(), Mem->At); return T > 2.5f; });
     Then([this, Mem] { Check(TEXT("От гранаты убегают"), Mem->N && Mem->A > 250, FString::Printf(TEXT("за 2,5 с — %.1f м"), Mem->A / 100)); Calm(GetWorld()); }, [](float T) { return T > 3; });
+    // Взрыв рядом сбивает с ног: падает, встаёт и снова на ходу.
+    Then([this, Mem]
+    {
+        AObolonGuard* G = Guard(GetWorld(), TEXT("South"));
+        Mem->B = 1e6f;
+        Mem->bOk = false;
+        if (!G) return;
+        FObolonStrike S;
+        S.Damage = 30;
+        S.Kind = EObolonDamageKind::Blast;
+        S.Bleed = 0;
+        S.Direction = FVector(1, 0, 0);
+        ObolonCombat::Deliver(G, S, nullptr);
+    }, [this, Mem](float T)
+    {
+        const AObolonGuard* G = Guard(GetWorld(), TEXT("South"));
+        FTransform Head;
+        if (G && G->IsDown() && G->GetFigure()->FindBone(TEXT("head"), Head)) Mem->B = FMath::Min(Mem->B, float(Head.GetLocation().Z - (G->GetActorLocation().Z - 88)));
+        Mem->bOk |= G && G->IsDown();
+        return (Mem->bOk && G && !G->IsDown()) || T > 8;
+    });
+    Then([] {}, [](float T) { return T > 2; });
+    Then([this, Mem]
+    {
+        const AObolonGuard* G = Guard(GetWorld(), TEXT("South"));
+        FTransform Head;
+        const bool bHead = G && G->GetFigure()->FindBone(TEXT("head"), Head);
+        const double Tall = bHead ? Head.GetLocation().Z - (G->GetActorLocation().Z - 88) : 0;
+        Check(TEXT("Взрыв сбивает с ног, потом охранник встаёт"), Mem->bOk && Mem->B < 90 && G && !G->IsDown() && !G->IsDead() && Tall > 120, FString::Printf(TEXT("голова опускалась до %.0f см, теперь %.0f см, %s"), Mem->B, Tall, G ? ModeName(ModeOf(G)) : TEXT("нет")));
+        Calm(GetWorld());
+    }, [](float T) { return T > 3; });
     // Смерть охранника: оружие одно и то же и лежит на земле, тело находят.
     Then([this, Mem]
     {
@@ -254,7 +293,8 @@ void AObolonProbe::AddRaidChecks()
         Mem->N = 0;
         for (TActorIterator<AObolonPickup> It(GetWorld()); It; ++It) Mem->N += It->bDropped;
         if (!G) return;
-        if (const FObolonWeaponInstance* I = G->Arsenal->GetItem()) Mem->Text = I->InstanceID.ToString();
+        // Спокойный носит его за спиной: в руках может быть пусто.
+        if (G->Arsenal->GetSlots().Num()) Mem->Text = G->Arsenal->GetSlots()[0].Item.InstanceID.ToString();
         FObolonStrike S;
         S.Damage = 500;
         S.Kind = EObolonDamageKind::Bullet;
@@ -267,7 +307,7 @@ void AObolonProbe::AddRaidChecks()
         const AObolonGuard* G = Guard(GetWorld(), TEXT("Lookout"));
         int32 Same = 0, N = 0;
         for (TActorIterator<AObolonPickup> It(GetWorld()); It; ++It) { N += It->bDropped; Same += It->Item.InstanceID.ToString() == Mem->Text; }
-        Check(TEXT("Убитый роняет своё оружие, один экземпляр"), G && G->IsDead() && Same == 1 && N == Mem->N + 1 && !G->Arsenal->GetItem(), FString::Printf(TEXT("на земле %d"), Same));
+        Check(TEXT("Убитый роняет своё оружие, один экземпляр"), G && G->IsDead() && Same == 1 && N == Mem->N + 1 && !G->Arsenal->GetSlots().Num(), FString::Printf(TEXT("на земле %d, всего брошено %d"), Same, N - Mem->N));
         // Уйти далеко, пока ячейка не выгрузится, и вернуться: мёртвый остаётся мёртвым.
         City->PlaceOnFoot(Me(), City->GetPlaces()[1], 0);
     }, [this, Ready](float T) { return (Ready(T) && !Guard(GetWorld(), TEXT("Lookout"))) || Late(T); });

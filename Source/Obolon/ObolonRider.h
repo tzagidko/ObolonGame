@@ -130,6 +130,16 @@ namespace ObolonRider
     OBOLON_API void Treat(FObolonRiderPose& P, float Yaw, float Time, float Weight);
     /** Тело качнуло попаданием: Push — в мире, длина 0–1. */
     OBOLON_API void Flinch(FObolonRiderPose& P, const FVector& Push);
+    /** Реакция по месту попадания: Limb 0 и 1 — левая и правая рука, 2 и 3 — ноги, 4 — голова. Size — сила толчка, 0–1. */
+    OBOLON_API void Wince(FObolonRiderPose& P, int32 Limb, float Yaw, float Size);
+    /** Хромает: на раненую ногу S опирается коротко и мягко. Phase — фаза шага (0 — касание левой), Going — насколько идёт, 0–1. */
+    OBOLON_API void Favour(FObolonRiderPose& P, int32 S, float Yaw, float Phase, float Going, float Weight);
+    /** Жест левой рукой: что показывает и куда. */
+    enum class ESign : uint8 { There, Stop, Come };
+    OBOLON_API void Signal(FObolonRiderPose& P, ESign Sign, const FVector& To, float Yaw, float Time, float Weight);
+    /** Отдых: сидит, спит на спине, греет руки, курит. Ground — земля под ним, Seat — высота сиденья, см. */
+    enum class ERest : uint8 { None, Sit, Sleep, Warm, Smoke };
+    OBOLON_API void Rest(FObolonRiderPose& P, ERest Kind, const FVector& Ground, float Seat, float Yaw, float Time, float Weight);
     /** Кисть правой руки относительно оружия. */
     OBOLON_API FQuat GripTurn();
     OBOLON_API FObolonRiderPose Mix(const FObolonRiderPose& A, const FObolonRiderPose& B, float Part);

@@ -50,12 +50,17 @@ public:
     void Smoke(FVector At, FVector Drift, float Size);
     /** Звук в точке мира. Затихает с расстоянием, высота тона чуть меняется. */
     void Play(USoundBase* Sound, FVector At, float Volume, bool bNear = false);
+    /** Дальний выстрел: доходит со скоростью звука, чем дальше, тем глуше. */
+    void PlayFar(USoundBase* Sound, FVector At, float Volume);
+    /** Сколько до слушателя, см. */
+    float GetListenerOff(FVector At) const;
     /** Затухание звуков от предметов: слышно метров на двадцать. */
     USoundAttenuation* GetNear() const { return Near; }
 
     int32 NumBits() const { return Bits.Num(); }
     int32 NumMarks() const { return Marks.Num(); }
     int32 NumShells() const { return Casings.Num(); }
+    int32 NumFar() const { return Fars; }
     int32 NumPuffs() const { return Puffs.Num(); }
     int32 NumDrops() const { return Fallen.Num(); }
     EObolonSurface GetLastSurface() const { return LastSurface; }
@@ -82,6 +87,7 @@ private:
         FVector Pos, Velocity;
         FRotator Rotation, Spin;
         float Length = 4, Age = 0, Floor = 0;
+        int32 On = 0; // на что упала: ShellSounds
         bool bPlastic = false, bRest = false;
     };
     struct FPuff { FVector Pos; float Size, Age, Life, Phase; FLinearColor Color; float Rise; };
@@ -107,7 +113,8 @@ private:
     UPROPERTY() TObjectPtr<class UPointLightComponent> Glow;
     UPROPERTY() TArray<TObjectPtr<USoundBase>> Knocks;
     UPROPERTY() TObjectPtr<UMaterialInterface> Scorch;
-    UPROPERTY() TObjectPtr<USoundBase> ShellSound;
+    /** Звон гильзы: бетон, металл, дерево, земля; дальше то же для пластиковой гильзы дробовика. */
+    UPROPERTY() TArray<TObjectPtr<USoundBase>> ShellSounds;
     float GlowLeft = 0, GlowFull = 1, GlowPower = 0;
     EObolonSurface LastSurface = EObolonSurface::Concrete;
     UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Mesh;
@@ -115,6 +122,8 @@ private:
     UPROPERTY() TObjectPtr<USoundBase> ImpactSound;
     UPROPERTY() TObjectPtr<USoundAttenuation> Falloff;
     UPROPERTY() TObjectPtr<USoundAttenuation> Near;
+    UPROPERTY() TObjectPtr<USoundAttenuation> Away;
+    int32 Fars = 0;
     TArray<FBit> Bits;
     TArray<TWeakObjectPtr<UDecalComponent>> Marks;
 };

@@ -12,6 +12,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInterface.h"
 #include "Sound/SoundAttenuation.h"
+#include "TimerManager.h"
 #include "Sound/SoundBase.h"
 
 namespace ObolonFx
@@ -86,7 +87,9 @@ void AObolonFx::BeginPlay()
     if (!Balls->GetMaterial(0) || Balls->GetMaterial(0)->GetName() != TEXT("M_Smoke")) Balls->SetMaterial(0, Mesh->GetMaterial(0));
     Hole = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Weapons/M_BulletHole.M_BulletHole"));
     Scorch = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Weapons/Materials/M_Scorch.M_Scorch"), nullptr, LOAD_NoWarn | LOAD_Quiet);
-    ShellSound = LoadObject<USoundBase>(nullptr, TEXT("/Game/Weapons/Sounds/S_Shell.S_Shell"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+    for (const TCHAR* Kind : {TEXT("Shell"), TEXT("Hull")})
+        for (const TCHAR* On : {TEXT("Concrete"), TEXT("Metal"), TEXT("Wood"), TEXT("Ground")})
+            ShellSounds.Add(LoadObject<USoundBase>(nullptr, *FString::Printf(TEXT("/Game/Weapons/Sounds/S_%s%s.S_%s%s"), Kind, On, Kind, On), nullptr, LOAD_NoWarn | LOAD_Quiet));
     for (const TCHAR* Name : ObolonFx::SurfaceNames) Knocks.Add(LoadObject<USoundBase>(nullptr, *FString::Printf(TEXT("/Game/Weapons/Sounds/S_Hit%s.S_Hit%s"), Name, Name), nullptr, LOAD_NoWarn | LOAD_Quiet));
     ImpactSound = LoadObject<USoundBase>(nullptr, TEXT("/Game/Weapons/Sounds/S_Impact.S_Impact"));
     Falloff = NewObject<USoundAttenuation>(this);
@@ -95,6 +98,14 @@ void AObolonFx::BeginPlay()
     Near = NewObject<USoundAttenuation>(this);
     Near->Attenuation.AttenuationShapeExtents = FVector(140, 0, 0);
     Near->Attenuation.FalloffDistance = 2200;
+    Away = NewObject<USoundAttenuation>(this);
+    Away->Attenuation.AttenuationShapeExtents = FVector(6000, 0, 0);
+    Away->Attenuation.FalloffDistance = 42000;
+    Away->Attenuation.bAttenuateWithLPF = true;
+    Away->Attenuation.LPFRadiusMin = 7000;
+    Away->Attenuation.LPFRadiusMax = 40000;
+    Away->Attenuation.LPFFrequencyAtMin = 16000;
+    Away->Attenuation.LPFFrequencyAtMax = 1800;
 
     // Пылинка перед игроком заранее собирает шейдер искр.
     if (const APlayerController* PC = GetWorld()->GetFirstPlayerController())
@@ -219,7 +230,17 @@ void AObolonFx::Shell(FVector At, FVector Velocity, FRotator Turn, float Length,
     C.bPlastic = bPlastic;
     // Пол меряется один раз: дальше гильза считает отскок сама.
     FHitResult Hit;
-    C.Floor = GetWorld()->LineTraceSingleByChannel(Hit, At, At + Velocity * .3f - FVector(0, 0, 500), ECC_Visibility, FCollisionQueryParams(TEXT("ObolonShell"), false)) ? float(Hit.ImpactPoint.Z) : float(At.Z) - 500;
+    FCollisionQueryParams Q(TEXT("ObolonShell"), true); // по треугольникам: иначе покрытия не узнать
+    Q.bReturnPhysicalMaterial = Q.bReturnFaceIndex = true;
+    C.Floor = GetWorld()->LineTraceSingleByChannel(Hit, At, At + Velocity * .3f - FVector(0, 0, 500), ECC_Visibility, Q) ? float(Hit.ImpactPoint.Z) : float(At.Z) - 500;
+    if (Hit.bBlockingHit)
+        switch (SurfaceOf(Hit))
+        {
+        case EObolonSurface::Metal: case EObolonSurface::Armor: C.On = 1; break;
+        case EObolonSurface::Wood: C.On = 2; break;
+        case EObolonSurface::Ground: case EObolonSurface::Sand: case EObolonSurface::Water: case EObolonSurface::Cloth: case EObolonSurface::Flesh: C.On = 3; break;
+        default: break;
+        }
     Casings.Add(C);
 }
 
@@ -317,7 +338,7 @@ void AObolonFx::TickShells(float Dt)
             {
                 C.Pos.Z = Low;
                 const bool bFirst = C.Velocity.Z < -120;
-                if (bFirst && ShellSound) Play(ShellSound, C.Pos, C.bPlastic ? .12f : .22f, true);
+                if (bFirst) if (USoundBase* Ring = ShellSounds[C.On + (C.bPlastic ? 4 : 0)]) Play(Ring, C.Pos, (C.bPlastic ? .16f : .24f) * FMath::Min(1.f, float(-C.Velocity.Z) / 260), true);
                 C.Velocity = FVector(C.Velocity.X * .45, C.Velocity.Y * .45, -C.Velocity.Z * .32);
                 C.Spin = C.Spin * .5f;
                 if (!bFirst) { C.bRest = true; C.Rotation = FRotator(90, C.Rotation.Yaw, 0); }
@@ -480,6 +501,26 @@ void AObolonFx::Smoke(FVector At, FVector Drift, float Size)
 void AObolonFx::Play(USoundBase* Sound, FVector At, float Volume, bool bNear)
 {
     if (Sound) UGameplayStatics::PlaySoundAtLocation(this, Sound, At, Volume, FMath::FRandRange(0.95f, 1.05f), 0, bNear ? Near : Falloff);
+}
+
+float AObolonFx::GetListenerOff(FVector At) const
+{
+    const APlayerController* PC = GetWorld()->GetFirstPlayerController();
+    FVector Ear, Front, Right;
+    if (!PC) return 0;
+    PC->GetAudioListenerPosition(Ear, Front, Right);
+    return float(FVector::Dist(Ear, At));
+}
+
+void AObolonFx::PlayFar(USoundBase* Sound, FVector At, float Volume)
+{
+    if (!Sound) return;
+    ++Fars;
+    FTimerHandle Later;
+    GetWorldTimerManager().SetTimer(Later, FTimerDelegate::CreateWeakLambda(this, [this, Sound = TWeakObjectPtr<USoundBase>(Sound), At, Volume]
+    {
+        if (Sound.IsValid()) UGameplayStatics::PlaySoundAtLocation(this, Sound.Get(), At, Volume, FMath::FRandRange(.96f, 1.04f), 0, Away);
+    }), FMath::Max(.001f, GetListenerOff(At) / 34300), false);
 }
 
 void AObolonFx::Tick(float Dt)
