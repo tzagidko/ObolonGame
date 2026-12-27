@@ -4,6 +4,7 @@
 #include "Obolon.h"
 #include "ObolonCharacter.h"
 #include "ObolonFx.h"
+#include "ObolonGuard.h"
 #include "ObolonInterior.h"
 #include "ObolonStats.h"
 #include "ObolonWorldRegistrySubsystem.h"
@@ -349,7 +350,8 @@ void AObolonDevice::Setup(const FObolonCellObject& O)
     bGlow = O.Number(TEXT("Glow")) != 0;
     bOn = O.Number(TEXT("On")) != 0;
     Noise = O.Number(TEXT("Noise"));
-    const float Bright = O.Number(TEXT("Light"));
+    Bright = O.Number(TEXT("Light"));
+    bFlame = O.Number(TEXT("Flicker")) != 0;
     Light->SetIntensityUnits(ELightUnits::Candelas);
     Light->SetIntensity(Bright);
     Light->SetAttenuationRadius(O.Number(TEXT("Radius"), 700));
@@ -374,6 +376,13 @@ void AObolonDevice::Show()
     if (bGlow) for (UStaticMeshComponent* C : {Body.Get(), Part.Get()}) C->SetOverlayMaterial(bWork ? MaterialOf(TEXT("MI_LampWarm")) : nullptr);
     if (!SoundName.IsEmpty()) Loop(Hum, SoundName, bWork, .5f);
     if (Spin != 0) SetActorTickEnabled(true);
+    if (bFlame)
+    {
+        Part->SetVisibility(bWork);
+        // Дрожит редко и только рядом с игроком: издали этого не видно.
+        PrimaryActorTick.UpdateTickIntervalAndCoolDown(.07f);
+        SetActorTickEnabled(bWork);
+    }
     if (Noise <= 0) return;
     FTimerManager& Timers = GetWorldTimerManager();
     if (!bWork) Timers.ClearTimer(Howl);
@@ -383,6 +392,16 @@ void AObolonDevice::Show()
 void AObolonDevice::Tick(float Dt)
 {
     Super::Tick(Dt);
+    if (bFlame)
+    {
+        const APlayerController* PC = GetWorld()->GetFirstPlayerController();
+        if (!PC || !PC->PlayerCameraManager || FVector::DistSquared(PC->PlayerCameraManager->GetCameraLocation(), GetActorLocation()) > FMath::Square(4500.)) return;
+        const float Now = float(GetWorld()->GetTimeSeconds()) + float(GetUniqueID() % 97), Wave = FMath::PerlinNoise1D(Now * 3.1f);
+        Light->SetIntensity(Bright * (1 + .22f * Wave));
+        Part->SetRelativeScale3D(FVector(1 + .08f * Wave, 1 - .08f * Wave, 1 + .16f * FMath::PerlinNoise1D(Now * 4.3f + 11)));
+        Part->SetRelativeRotation(FRotator(0, 0, 5 * Wave));
+        return;
+    }
     const bool bWork = IsWorking();
     Rate = FMath::FInterpTo(Rate, bWork ? 1.f : 0.f, Dt, bWork ? 1.2f : .7f); // разгон и выбег
     Turn = FMath::Fmod(Turn + Spin * Rate * Dt, 360.f);
@@ -430,6 +449,7 @@ void AObolonTradePoint::Setup(const FObolonCellObject& O)
     Shop = TSoftObjectPtr<UDataAsset>(FSoftObjectPath(O.Param(TEXT("Shop"))));
     Stock = ItemsOf(O.Param(TEXT("Items")));
     bAvailable = O.Number(TEXT("Closed")) == 0;
+    After = FName(*O.Param(TEXT("After")));
 }
 
 void AObolonTradePoint::GetInteractionData(const AActor*, FObolonInteractionData& D) const
@@ -438,12 +458,13 @@ void AObolonTradePoint::GetInteractionData(const AActor*, FObolonInteractionData
     Base(D, PointID, Title, S.PriorityTrade, S.UsualDistance);
     ObolonUse::Fill(D, TEXT("Trade.Open"), EObolonInteractionType::Trade, T(TEXT("Торговать")));
     if (!bAvailable) ObolonUse::Deny(D, T(TEXT("Закрыто")));
+    else if (!AObolonGuardZone::IsFree(this, After)) ObolonUse::Deny(D, T(TEXT("Торговать здесь пока не с кем")));
 }
 
 void AObolonTradePoint::OnUsed_Implementation(AActor* User)
 {
     AObolonPlayer* P = AObolonPlayer::Get(this);
-    if (!bAvailable || !P) { RefuseInteraction(User); return; }
+    if (!bAvailable || !P || !AObolonGuardZone::IsFree(this, After)) { RefuseInteraction(User); return; }
     ObolonState::Play(this, TEXT("Trade"), .7f);
     P->OpenPanel(this);
 }
@@ -526,6 +547,7 @@ void AObolonStorage::Setup(const FObolonCellObject& O)
     Slots = FMath::Max(1, FMath::RoundToInt32(O.Number(TEXT("Slots"), 40)));
     Items = ItemsOf(O.Param(TEXT("Items")));
     bAmmo = O.Number(TEXT("Ammo"), 0) > 0;
+    After = FName(*O.Param(TEXT("After")));
     Lid->SetRelativeLocation(LidAt);
 }
 
@@ -536,12 +558,14 @@ void AObolonStorage::GetInteractionData(const AActor*, FObolonInteractionData& D
     const auto& S = UObolonInteractionSettings::Get();
     Base(D, StorageID, Title, S.PriorityStorage, S.UsualDistance);
     ObolonUse::Fill(D, TEXT("Storage.Open"), EObolonInteractionType::Storage, T(TEXT("Открыть хранилище")));
+    if (!AObolonGuardZone::IsFree(this, After)) ObolonUse::Deny(D, T(TEXT("Сначала зачистить место")));
 }
 
-void AObolonStorage::OnUsed_Implementation(AActor*)
+void AObolonStorage::OnUsed_Implementation(AActor* User)
 {
     AObolonPlayer* P = AObolonPlayer::Get(this);
     if (!P) return;
+    if (!AObolonGuardZone::IsFree(this, After)) { RefuseInteraction(User); return; }
     SetOpen(true);
     ObolonState::Play(this, SoundName, .8f);
     P->OpenPanel(this);
@@ -634,6 +658,7 @@ void AObolonRestPoint::Setup(const FObolonCellObject& O)
     Title = FText::FromString(O.Param(TEXT("Name"), TEXT("Место отдыха")));
     Heal = O.Number(TEXT("Heal"), 12);
     bSafe = O.Number(TEXT("Safe"), 1) != 0;
+    After = FName(*O.Param(TEXT("After")));
     Hold = O.Number(TEXT("Hold"), UObolonInteractionSettings::Get().HoldRest);
 }
 
@@ -642,9 +667,10 @@ void AObolonRestPoint::GetInteractionData(const AActor*, FObolonInteractionData&
     const auto& S = UObolonInteractionSettings::Get();
     Base(D, PointID, Title, S.PriorityRest, S.UsualDistance);
     ObolonUse::Fill(D, TEXT("Rest.Open"), EObolonInteractionType::Rest, T(TEXT("Отдохнуть")), Hold);
+    if (!AObolonGuardZone::IsFree(this, After)) ObolonUse::Deny(D, T(TEXT("Спать здесь опасно: вокруг охрана")));
 }
 
-void AObolonRestPoint::OnUsed_Implementation(AActor*) { if (AObolonPlayer* P = AObolonPlayer::Get(this)) P->OpenPanel(this); }
+void AObolonRestPoint::OnUsed_Implementation(AActor*) { if (AObolonPlayer* P = AObolonPlayer::Get(this); P && AObolonGuardZone::IsFree(this, After)) P->OpenPanel(this); }
 
 void AObolonRestPoint::FillPage(FObolonPanelPage& Page) const
 {

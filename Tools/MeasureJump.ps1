@@ -1,13 +1,13 @@
 ﻿# Проверяет управление и измеряет прыжки без открытия окна. Результат: Saved\MovementProbe.txt
 # С ключом -City проверяет персонажа, машину, самокат, лошадь, коновязи, парковки, рельеф, оружейную, бой, смерть и охрану в городе: части идут одновременно. Результат: Saved\CityProbe.txt
-#   Tools\MeasureJump.ps1 -City -Only Horse   только одна часть: City, Scooter, Horse, Hitching, Parking, Terrain, Climb, Armory, Combat, Death, Stealth, Raid или Pass
+#   Tools\MeasureJump.ps1 -City -Only Horse   только одна часть: City, Scooter, Horse, Hitching, Parking, Terrain, Climb, Armory, Combat, Death, Stealth, Raid, Pass, Outpost, OutpostNight или OutpostDay
 #   Tools\MeasureJump.ps1 -View -Fps 30      только камера и ноги пешего героя при 30, 60 или 120 кадрах в секунду
 #   Tools\MeasureJump.ps1 -Hands -Fps 30     руки с каждым оружием: суставы, хват, скорость кистей, отдача, редкие движения. Результат: Saved\HandsProbe_30.txt
 #                                            -Scene "смена": только сцены с этим словом; -Trace: каждый кадр в Saved\Logs\HandsProbe_30.log
 #   Tools\MeasureJump.ps1 -Mantle -Fps 30    подъёмы, кувырок, ранний прыжок и полная связка. Результат: Saved\MantleProbe_30.txt
 #   Tools\MeasureJump.ps1 -Slide -Fps 30     подкат, двуручное оружие на подъёме, герой в середине кадра, повороты тела. Результат: Saved\SlideProbe_30.txt
 param([switch]$City, [string[]]$Only = @(), [switch]$View, [switch]$Hands, [switch]$Mantle, [switch]$Slide, [int]$Fps = 60, [string]$Scene, [switch]$Trace)
-$parts = 'City', 'Scooter', 'Horse', 'Hitching', 'Parking', 'Terrain', 'Climb', 'Armory', 'Combat', 'Death', 'Stealth', 'Raid', 'Pass'
+$parts = 'City', 'Scooter', 'Horse', 'Hitching', 'Parking', 'Terrain', 'Climb', 'Armory', 'Combat', 'Death', 'Stealth', 'Raid', 'Pass', 'Outpost', 'OutpostNight', 'OutpostDay'
 $Only = @($Only -split ',' | Where-Object { $_ })   # -File передаёт список одной строкой
 if (-not $Only.Count) { $Only = $parts }
 foreach ($o in $Only) { if ($o -notin $parts) { Write-Host "Нет такой части: $o. Есть: $($parts -join ', ')"; exit 1 } }
@@ -26,7 +26,7 @@ foreach ($part in $(if ($City) { $Only } else { '' })) {
     if (Test-Path -LiteralPath $out) { Remove-Item -LiteralPath $out }
     $list = @("`"$(Join-Path $root 'Obolon.uproject')`"", $map,
         '-game', '-ObolonProbe', '-nullrhi', '-nosound', '-unattended', '-benchmark', "-fps=$Fps", "-ObolonSlot=Probe$part$(if ($Hands) { "Hands$Fps" } elseif ($Mantle) { "Mantle$Fps" } elseif ($Slide) { "Slide$Fps" })", "-LOG=$name.log")
-    if ($part) { $list += "-ProbePart=$part" }
+    if ($part) { $list += "-ProbePart=$part"; if ($Trace) { $list += '-LogCmds="LogTemp Verbose"' } }
     if ($View) { $list += '-ProbeView' }
     if ($Mantle) { $list += '-ProbeMantle'; if ($Trace) { $list += '-HandsTrace' } }
     if ($Slide) { $list += '-ProbeSlide' }

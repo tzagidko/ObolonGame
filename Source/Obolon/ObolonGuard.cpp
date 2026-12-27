@@ -1,4 +1,8 @@
 #include "ObolonGuard.h"
+#include "ObolonNpc.h"
+#include "Materials/MaterialInterface.h"
+#include "Engine/SkeletalMesh.h"
+#include "Components/PoseableMeshComponent.h"
 #include "Obolon.h"
 #include "ObolonEquipment.h"
 #include "ObolonExplore.h"
@@ -17,6 +21,7 @@
 #include "ObolonWalkCamera.h"
 #include "ObolonWeapon.h"
 #include "ObolonWeaponWheel.h"
+#include "ObolonWorldRegistrySubsystem.h"
 #include "AbstractNavData.h"
 #include "BehaviorTree/BehaviorTree.h"
 #include "BehaviorTree/BehaviorTreeComponent.h"
@@ -28,6 +33,7 @@
 #include "BehaviorTree/Composites/BTComposite_Sequence.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/SphereComponent.h"
 #include "Engine/OverlapResult.h"
 #include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -120,7 +126,10 @@ bool FObolonWalkGrid::Probe(double X, double Y, double Z, FVector& Out) const
         if (Hit.bStartPenetrating) continue; // низкий потолок или притолока: ещё раз, без запаса на ступеньку
         if (FMath::Max(Hit.Normal.Z, Hit.ImpactNormal.Z) < .64) return false;
         Out = FVector(X, Y, Hit.Location.Z - Half);
-        return true;
+        // Капсула повисла на кромке: под серединой пола нет, значит, это край мешков или обрыв, а не ступенька. Пройти там человек не сможет.
+        // Шариком, а не лучом: луч проваливается ровно в стык двух плит, и порог на таком стыке становился стеной.
+        FHitResult Floor;
+        return W->SweepSingleByChannel(Floor, Out + FVector(0, 0, 20), Out - FVector(0, 0, 26), FQuat::Identity, ECC_Pawn, FCollisionShape::MakeSphere(4), Q);
     }
     return false;
 }
@@ -431,6 +440,17 @@ float AObolonGuardZone::Off(const FVector& P) const
     return float(FMath::Sqrt(Least));
 }
 
+bool AObolonGuardZone::IsFree(const UObject* Context, FName Id)
+{
+    if (Id.IsNone()) return true;
+    const auto* Registry = UObolonWorldRegistrySubsystem::Get(Context);
+    if (!Registry) return true;
+    if (const auto* Z = Cast<AObolonGuardZone>(Registry->GetCellObjectActor(Id))) return Z->bCleared;
+    FObolonCellObjectState Saved;
+    FObolonZoneSaveState S;
+    return const_cast<UObolonWorldRegistrySubsystem*>(Registry)->GetCellObjectState(Id, Saved) && ObolonState::Unpack(Saved, S) && S.bCleared;
+}
+
 bool AObolonGuardZone::Keeps(const FVector& P) const { return Off(P) <= 0; }
 
 // Что изменило бы сетку: двери, помещение. Двери — сами акторы, а не имена: после загрузки сохранения они новые, и старых охрана уже не откроет.
@@ -440,7 +460,7 @@ uint32 AObolonGuardZone::Sign() const
     if (const auto* Rooms = UObolonInteriorSubsystem::Get(this)) H = HashCombine(H, uint32(Interior.IsNone() || Rooms->IsReady(Interior)));
     int32 N = 0;
     for (TActorIterator<AObolonDoor> It(GetWorld()); It; ++It)
-        if (Area.ExpandBy(200).IsInsideXY(It->GetActorLocation())) { ++N; H = HashCombine(H, HashCombine(It->GetUniqueID(), uint32(FObolonWalkGrid::CanPass(**It)))); }
+        if (Area.ExpandBy(200).IsInsideXY(It->GetActorLocation())) { ++N; H = HashCombine(H, HashCombine(It->GetUniqueID(), uint32(FObolonWalkGrid::CanPass(**It)) | (It->GetState() == EObolonDoorState::Broken ? 2u : 0u))); } // выбитая взрывом тоже открывает проход
     return HashCombine(H, N);
 }
 
@@ -492,6 +512,12 @@ AObolonGuard::AObolonGuard()
     AIControllerClass = AObolonGuardBrain::StaticClass();
     AutoPossessAI = EAutoPossessAI::PlacedInWorldOrSpawned;
     GetCapsuleComponent()->InitCapsuleSize(27, 88);
+    Pockets = CreateDefaultSubobject<USphereComponent>(TEXT("Pockets"));
+    Pockets->SetupAttachment(GetCapsuleComponent());
+    Pockets->SetUsingAbsoluteLocation(true);
+    Pockets->InitSphereRadius(48);
+    Pockets->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Pockets->SetCanEverAffectNavigation(false);
     WalkSpeed = 150;
     // Своей камеры, прицела на предметы и кругового меню у него нет.
     Camera->SetAutoActivate(false);
@@ -505,13 +531,24 @@ AObolonGuard::AObolonGuard()
 void AObolonGuard::Setup(const FObolonCellObject& O)
 {
     GuardID = O.ObjectId;
+    Stock = O.Param(TEXT("Items"));
     ZoneID = FName(*O.Param(TEXT("Zone")));
-    WeaponID = FName(*O.Param(TEXT("Weapon"), TEXT("Makarov")));
-    Gear = NamesOf(O.Param(TEXT("Gear")));
-    Title = FText::FromString(O.Param(TEXT("Name"), TEXT("Охранник")));
-    Role = EObolonGuardRole(FMath::Clamp(int32(StaticEnum<EObolonGuardRole>()->GetValueByNameString(O.Param(TEXT("Role"), TEXT("Sentry")))), 0, int32(EObolonGuardRole::Boss)));
-    Grenades = int32(O.Number(TEXT("Grenades")));
-    Heals = int32(O.Number(TEXT("Heals"), 1));
+    Npc = UObolonNpc::Find(FName(*O.Param(TEXT("Npc"))));
+    // Своё у каждого: по имени, если генератор не раздал номера сам.
+    const uint32 Luck = GetTypeHash(GuardID.ToString());
+    TArray<FString> Picks;
+    O.Param(TEXT("Look")).ParseIntoArrayWS(Picks);
+    HeadPick = Picks.Num() > 0 ? FCString::Atoi(*Picks[0]) : int32(Luck % 97);
+    WearPick = Picks.Num() > 1 ? FCString::Atoi(*Picks[1]) : int32(Luck / 97 % 89);
+    WeaponID = FName(*O.Param(TEXT("Weapon"), Npc && Npc->Weapons.Num() ? *Npc->Weapons[Luck % Npc->Weapons.Num()].ToString() : TEXT("Makarov")));
+    Gear = O.Param(TEXT("Gear")).IsEmpty() && Npc ? Npc->Gear : NamesOf(O.Param(TEXT("Gear")));
+    Title = O.Param(TEXT("Name")).IsEmpty() && Npc ? Npc->Title : FText::FromString(O.Param(TEXT("Name"), TEXT("Охранник")));
+    Role = Npc ? Npc->Role : EObolonGuardRole::Sentry;
+    if (const FString R = O.Param(TEXT("Role")); !R.IsEmpty()) Role = EObolonGuardRole(FMath::Clamp(int32(StaticEnum<EObolonGuardRole>()->GetValueByNameString(R)), 0, int32(EObolonGuardRole::Boss)));
+    Grenades = int32(O.Number(TEXT("Grenades"), Npc ? Npc->Grenades : 0));
+    Heals = int32(O.Number(TEXT("Heals"), Npc ? Npc->Heals : 1));
+    if (Npc && Npc->GearDepth > 0) Equipment->Fit(Npc->GearDepth, Npc->GearWidth);
+    if (Npc && Npc->Health > 0) Left = Stats->MaxHealth = Npc->Health;
     bHolds = O.Number(TEXT("Hold")) > 0;
     bReserve = O.Number(TEXT("Reserve")) > 0;
     First = int32(O.Number(TEXT("Start")));
@@ -536,6 +573,26 @@ void AObolonGuard::Setup(const FObolonCellObject& O)
     if (UObolonWeapon* W = UObolonGearLibrary::Get()->FindWeapon(WeaponID)) Arsenal->StartWeapons.Add(W);
 }
 
+TSoftObjectPtr<USkeletalMesh> AObolonGuard::GetModel() const { return Npc && Npc->Heads.Num() && Npc->Heads[HeadPick % Npc->Heads.Num()] ? TSoftObjectPtr<USkeletalMesh>(Npc->Heads[HeadPick % Npc->Heads.Num()].Get()) : Super::GetModel(); }
+float AObolonGuard::GetPace() const { return Npc ? Npc->Pace : 1; }
+
+// Слои модели: Uniform и Pads красит комплект, погоны и нашивку показывают по стороне.
+void AObolonGuard::Dress()
+{
+    UPoseableMeshComponent* Body = GetFigure() ? GetFigure()->GetBody() : nullptr;
+    const USkeletalMesh* Model = Body ? Cast<USkeletalMesh>(Body->GetSkinnedAsset()) : nullptr;
+    if (!Npc || !Model) return;
+    UMaterialInterface* Wear = Npc->Wears.Num() ? Npc->Wears[WearPick % Npc->Wears.Num()].Get() : nullptr;
+    const TArray<FSkeletalMaterial>& Slots = Model->GetMaterials();
+    for (int32 I = 0; I < Slots.Num(); ++I)
+    {
+        const FName Slot = Slots[I].MaterialSlotName;
+        const bool bPads = Slot == TEXT("Pads"), bPatch = Slot == TEXT("Patch");
+        if (Wear && (bPads || Slot == TEXT("Uniform"))) Body->SetMaterial(I, Wear);
+        if (bPads || bPatch) for (int32 L = 0; L < Model->GetLODNum(); ++L) Body->ShowMaterialSection(I, I, bPads ? Npc->bPads : Npc->bPatch, L);
+    }
+}
+
 UObolonInventory* AObolonGuard::Bag() const { return Arsenal->GetBag(); }
 AObolonGuardBrain* AObolonGuard::GetBrain() const { return Cast<AObolonGuardBrain>(GetController()); }
 
@@ -544,6 +601,7 @@ void AObolonGuard::BeginPlay()
     Super::BeginPlay();
     GetCharacterMovement()->DisableMovement(); // земля города достраивается после появления объектов
     Interaction->SetComponentTickEnabled(false);
+    Dress();
     for (const FName Id : Gear) if (const UObolonArmor* A = UObolonGearLibrary::Get()->FindArmor(Id)) Equipment->Wear(FObolonGearItem::Make(A));
     Combat->OnDamaged.AddDynamic(this, &AObolonGuard::Hurt);
     Arsenal->Stow(TEXT("Calm"), true);
@@ -613,6 +671,8 @@ void AObolonGuard::LoadCellState(const FObolonCellObjectState& Saved)
     if (!ObolonState::Unpack(Saved, S)) return;
     Left = S.Health;
     Fallen = S.Feet;
+    bRolled = S.bRolled;
+    Loot = S.Loot;
     bHurt = true;
     if (!HasActorBegunPlay()) { bWasDead = S.bDead; return; }
     if (S.bDead && !bDying)
@@ -639,6 +699,8 @@ void AObolonGuard::SaveCellState(FObolonCellObjectState& Saved) const
     S.Health = Stats->GetHealth();
     S.Feet = GetActorLocation() - FVector(0, 0, GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
     S.Yaw = GetActorRotation().Yaw;
+    S.bRolled = bRolled;
+    S.Loot = Loot;
     ObolonState::Pack(S, Saved);
 }
 
@@ -690,6 +752,47 @@ void AObolonGuard::Die()
     if (auto* All = GetWorld()->GetSubsystem<UObolonStealthSubsystem>()) All->Forget(this);
     // Тело никому не мешает пройти и пулю не ловит капсулой.
     GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Pockets->SetWorldLocation(GetActorLocation() - FVector(0, 0, 60));
+    Pockets->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+    Pockets->SetCollisionResponseToAllChannels(ECR_Ignore);
+    ObolonUse::Mark(Pockets, false);
+}
+
+// ---------------------------------------------------------------- Обыск тела
+
+void AObolonGuard::GetInteractionData(const AActor*, FObolonInteractionData& D) const
+{
+    if (!bDying || IsSearched()) return;
+    const auto& S = UObolonInteractionSettings::Get();
+    Base(D, GuardID, Title, S.PriorityContainer, S.UsualDistance);
+    ObolonUse::Fill(D, TEXT("Container.Search"), EObolonInteractionType::Search, T(TEXT("Обыскать")), S.HoldBox);
+}
+
+// Что в карманах, решается один раз и всегда одинаково: дальше это живёт в сохранении.
+void AObolonGuard::Rummage()
+{
+    if (bRolled) return;
+    bRolled = bHurt = true;
+    const int32 Luck = int32(FCrc::StrCrc32(*GuardID.ToString()));
+    Loot = ItemsOf(Stock);
+    if (const UObolonLootTable* Table = UObolonLootTable::Get(Npc ? Npc->Loot : FName(TEXT("Guard")))) for (const auto& P : Table->Roll(Luck)) Loot.FindOrAdd(P.Key) += P.Value;
+    if (const UObolonWeapon* W = UObolonGearLibrary::Get()->FindWeapon(WeaponID); W && W->IsGun()) Loot.FindOrAdd(W->GetAmmoType()) += FMath::Clamp(W->MagazineSize / 2, 2, 18) + (Luck & 3);
+}
+
+void AObolonGuard::OnUsed_Implementation(AActor*)
+{
+    UObolonInventory* Mine = BagOf(this);
+    if (!bDying || !Mine || IsSearched()) return;
+    Rummage();
+    TMap<FName, int32> Got;
+    for (auto It = Loot.CreateIterator(); It; ++It)
+    {
+        const int32 N = Give(Mine, It->Key, It->Value);
+        if (N > 0) Got.Add(It->Key, N);
+        if ((It->Value -= N) <= 0) It.RemoveCurrent();
+    }
+    ObolonState::Play(this, Got.IsEmpty() ? TEXT("Deny") : TEXT("TakeSoft"), .7f);
+    Say(this, Got.IsEmpty() ? T(TEXT("Нет места")) : FText::FromString(FString(TEXT("Взято: ")) + ListOf(Got).ToString()));
 }
 
 void AObolonGuard::KnockDown(const FVector& Way)
@@ -760,6 +863,7 @@ void AObolonGuard::Swap(AObolonGuard& With)
 void AObolonGuard::Tick(float Dt)
 {
     Super::Tick(Dt);
+    if (bDying) if (FTransform Hips; GetFigure() && GetFigure()->FindBone(TEXT("pelvis"), Hips)) Pockets->SetWorldLocation(Hips.GetLocation());
     if (bDying || !bAwake) return;
     RestPart = FMath::FInterpConstantTo(RestPart, Resting != ObolonRider::ERest::None ? 1.f : 0.f, Dt, RestWas == ObolonRider::ERest::Sleep || RestWas == ObolonRider::ERest::Sit ? .8f : 1.6f);
     if (Down == EDown::No) return;
@@ -791,6 +895,7 @@ bool AObolonGuard::PoseBody(FObolonRiderPose& P)
     if (!Super::PoseBody(P)) return false;
     const float Yaw = GetActorRotation().Yaw;
     const double Now = GetWorld()->GetTimeSeconds();
+    if (Npc && Npc->Stoop != 0 && !bAims) P.Body.Pitch -= Npc->Stoop;
     if (Lame >= 0)
     {
         // Хромает, пока действует замедление, и ещё немного после.
@@ -955,6 +1060,7 @@ void AObolonGuardBrain::SetMode(EObolonGuardMode To)
     if (UBlackboardComponent* B = GetBlackboardComponent()) { B->SetValueAsVector(TEXT("Interest"), Interest); B->SetValueAsInt(TEXT("Mode"), int32(To)); }
     if (!Me) return;
     Me->WalkSpeed = To == EObolonGuardMode::Patrol ? (Wary > 0 ? 200 : 150) : To == EObolonGuardMode::Curious ? 210 : To == EObolonGuardMode::Warn ? 200 : To == EObolonGuardMode::Search ? 300 : Me->GetRole() == EObolonGuardRole::Stormer || Me->GetRole() == EObolonGuardRole::Marauder ? 480 : 430;
+    Me->WalkSpeed *= Me->GetPace();
     // У склада спокойный ходит с убранным оружием, встревоженный достаёт. На аванпосте оружие всегда в руках, стволом вниз.
     if (bArmed) Me->Arsenal->Unstow(TEXT("Calm")); else Me->Arsenal->Stow(TEXT("Calm"));
     if (To != EObolonGuardMode::Fight) { Me->bAims = false; Me->Arsenal->SetAim(false); Me->Arsenal->SetTrigger(false); }
@@ -1370,12 +1476,42 @@ void AObolonGuardBrain::HopOver(float Dt)
     if (Mode == EObolonGuardMode::Fight) SetPlay(EPlay::Open);
 }
 
+// Двое в проходе между столом и мешками стоят лбом друг к другу, пока один не уступит: на пару секунд они друг друга не держат.
+void AObolonGuardBrain::Unjam(float Dt)
+{
+    if (PassFor > 0 && (PassFor -= Dt) <= 0)
+    {
+        AObolonGuard* G = Passing.Get();
+        if (G && FVector::Dist2D(G->GetActorLocation(), Me->GetActorLocation()) < 60 && !G->IsDead()) PassFor = .3f; // ещё не разошлись
+        else { Me->MoveIgnoreActorRemove(G); if (G) G->MoveIgnoreActorRemove(Me); Passing = nullptr; }
+    }
+    if (!Me->IsAwake() || Me->Mantle->IsActive() || GetMoveStatus() != EPathFollowingStatus::Moving || Me->GetVelocity().SizeSquared2D() > 400) { Jam = 0; return; }
+    const float Was = Jam;
+    Jam += Dt;
+    if (Was < .8f && Jam >= .8f && PassFor <= 0)
+        for (TActorIterator<AObolonGuard> It(GetWorld()); It; ++It)
+            if (*It != Me && !It->IsDead() && It->IsAwake() && FMath::Abs(It->GetActorLocation().Z - Me->GetActorLocation().Z) < 100 && FVector::Dist2D(It->GetActorLocation(), Me->GetActorLocation()) < 90)
+            {
+                Passing = *It;
+                PassFor = 2;
+                Me->MoveIgnoreActorAdd(*It);
+                It->MoveIgnoreActorAdd(Me);
+                break;
+            }
+    if (Jam < 4) return;
+    UE_LOG(LogTemp, Verbose, TEXT("ObolonGuard: %s jammed at %s, goal %s"), *Me->GetId().ToString(), *Me->GetActorLocation().ToCompactString(), *Goal.ToCompactString());
+    Jam = 0;
+    if (Mode == EObolonGuardMode::Patrol) Stop = (Stop + 1) % Me->GetRoute().Num();
+    StopMovement();
+}
+
 void AObolonGuardBrain::Tick(float Dt)
 {
     Super::Tick(Dt);
     if (!Me) return;
     if (Me->IsDown()) return;
     HopOver(Dt);
+    Unjam(Dt);
     Since += Dt;
     if (Since >= .12f)
     {
@@ -1422,6 +1558,16 @@ void AObolonGuardBrain::UpdateControlRotation(float Dt, bool bUpdatePawn)
 
 // ---------------------------------------------------------------- Действия
 
+// Стрелок на крыше и начальник в кабинете на шум не сбегаются: обходят свои места и ждут, что придут к ним. Next — которое по близости к шуму.
+FVector AObolonGuardBrain::Post(int32 Next) const
+{
+    TArray<FVector> At;
+    for (const AObolonGuard::FStop& S : Me->GetRoute()) At.Add(S.At);
+    if (At.IsEmpty()) return Me->GetActorLocation();
+    At.Sort([this](const FVector& A, const FVector& B) { return FVector::DistSquared2D(A, Interest) < FVector::DistSquared2D(B, Interest); });
+    return At[Next % At.Num()];
+}
+
 void AObolonGuardBrain::Begin(EAct Act)
 {
     if (!Me) return;
@@ -1441,6 +1587,7 @@ void AObolonGuardBrain::Begin(EAct Act)
     case EAct::Turn: StopMovement(); LookYaw = (Interest - Me->GetActorLocation()).Rotation().Yaw; break;
     case EAct::GoSee:
     {
+        if (Me->HoldsPost()) { SetGoal(Post(0)); break; }
         // За забор аванпоста на каждый шорох не выходят: смотрит с поста.
         if (Zone && Zone->IsOutpost() && Zone->Off(Interest) > 0) { SetGoal(Me->GetActorLocation()); break; }
         // К человеку не вплотную: на его место не встать, и охранник топтался бы рядом без конца.
@@ -1448,12 +1595,13 @@ void AObolonGuardBrain::Begin(EAct Act)
         SetGoal(bSees ? Interest - To.GetSafeNormal() * FMath::Min(To.Size(), 240.) : Interest);
         break;
     }
-    case EAct::LookAround: LookYaw = Me->GetActorRotation().Yaw; break;
+    case EAct::LookAround: LookYaw = Me->HoldsPost() ? (Interest - Me->GetActorLocation()).Rotation().Yaw : Me->GetActorRotation().Yaw; break;
     case EAct::NextPlace:
     {
         // Сначала — где видел или слышал в последний раз, дальше — места вокруг.
         FVector At = Interest;
-        if (Places++ > 0 && Zone) Zone->GetGrid().Around(Interest, 250, 1100, At);
+        if (Me->HoldsPost()) At = Post(Places++);
+        else if (Places++ > 0 && Zone) Zone->GetGrid().Around(Interest, 250, 1100, At);
         SetGoal(At);
         break;
     }

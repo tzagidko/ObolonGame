@@ -10,8 +10,10 @@ for _d in ("..", "../Env", "."):
     _p = str((Path(__file__).resolve().parent / _d).resolve())
     if _p not in sys.path: sys.path.insert(0, _p)
 from kit import *
-import mapbox_earcut
-from shapely.geometry import Polygon
+try: import mapbox_earcut
+except ImportError: import ears as mapbox_earcut
+try: from shapely.geometry import Polygon
+except ImportError: Polygon = None   # Shell needs it, split and Hole do not
 DEEP = .30          # outer skin -> inner skin of a wall
 WAY = dict(chance=0., open=.5 / 8, aside=1.5 / 8, drawn=2.5 / 8, boards=3.5 / 8, broken=4.5 / 8)
 

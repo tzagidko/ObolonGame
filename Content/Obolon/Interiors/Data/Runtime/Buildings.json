@@ -3466,5 +3466,39 @@
    "Z": 642
   },
   "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "OP1",
+  "SourceOSMID": "",
+  "SectionOSMIDs": [],
+  "RegionID": "Outposts",
+  "CellID": {
+   "X": 5,
+   "Y": 9
+  },
+  "DisplayName": "Бетонний будинок біля Богатирської",
+  "AccessType": "Full",
+  "BuildingType": "Industrial",
+  "FloorCount": 2,
+  "AccessibleFloors": [
+   1,
+   2
+  ],
+  "EntranceIDs": [
+   "OP1.Hatch"
+  ],
+  "InteriorData": [
+   "OP1.House"
+  ],
+  "bRoofAccessible": true,
+  "bHasBasement": true,
+  "DamageState": "Fortified",
+  "DiscoveryID": "D.OP1",
+  "Location": {
+   "X": -40500,
+   "Y": 10000,
+   "Z": 664
+  },
+  "DiscoveryRadius": 0.0
  }
 ]

@@ -365,6 +365,79 @@ def backpack(m):   # origin: spine_03, 134 cm
     for s in (1, -1): strap(m, s, 16.4, 20.6, 3.4, 'cloth', '4d3c28', 1.3, -5, -2); x, z = path(.98); m.tube([(-17, s * 10, z + 1), (x, s * 18.4, z)], 1.0, 8, 'cloth', '4d3c28'); m.tube([torso(s * a, 3.6, h) for a, h in ((62, -4.5), (68, -10), (82, -16), (104, -20), (128, -21), (150, -20))], .8, 8, 'cloth', '4d3c28')
 
 
+@model('Gear', 'SM_Gear_BackpackSmall')
+def small_pack(m):   # a town backpack, half the size: the marauder's outline
+    c = '4f6a63'
+    m.loft([(-28.5, -5, 10, 10.5, 4), (-27.4, -5, 11.4, 12.4, 4), (-20, -4.6, 12, 13.2, 4), (-15.2, -4.4, 11, 12, 4), (-14.4, -4.4, 10, 11, 4)], 'cloth', c, n=22)
+    m.box((-28.8, 0, -9), (4.2, 15, 11), 'cloth', '3d534e', b=1.3); m.box((-29.4, 0, -4), (4.0, 15.4, 2.2), 'cloth', '2f403c', b=.7); m.tube([(-19, -3, 8.6), (-19, -2.2, 11.4), (-19, 2.2, 11.4), (-19, 3, 8.6)], .6, 8, 'cloth', '2f403c')
+    m.both(lambda s: m.cyl((-21, s * 13.2, -14.5), (-21, s * 13.2, -2), 2.7, 2.5, 12, 'cloth', '3d534e')); m.cyl((-21, 13.2, -5), (-21, 13.2, 3), 2.3, 1.3, 12, 'paint', '9fb7bd')
+    for s in (1, -1): strap(m, s, 15.4, 19.4, 1.6, 'cloth', '2f403c', 1.1, -5, -2); m.tube([torso(s * a, 1.8, h) for a, h in ((62, -4.5), (72, -10), (90, -15), (112, -17), (138, -15))], .7, 8, 'cloth', '2f403c')
+
+
+# Headwear. The origin is the head joint, 155.3 cm. Measured on the five heads of Tools/NPC with their hair: the crown is 24.8 cm up
+def skull(a, z, k=0.):
+    """Round all the heads at once: a in degrees from the face to the left, z over the joint, k outwards."""
+    w = 1. if z <= 12.5 else max(0., 1 - ((z - 12.5) / (12.9 + k)) ** 2.5) ** .4; b = math.radians(a); return (.2 + (12.6 + k) * w * math.cos(b), (11.0 + k) * w * math.sin(b), z)
+
+
+@model('Gear', 'SM_Gear_CapKnit')
+def knit(m):
+    c = '94783a'; rim = lambda a: 9.4 + 3.4 * math.cos(math.radians(a))   # over the eyebrows, down at the nape
+    def f(u, v): a = 360 * u - 180; z = rim(a) + (25.3 - rim(a)) * math.sin(math.radians(90 * v)); x, y, z = skull(a, min(z, 25.25), .5 + .3 * math.cos(math.radians(a * 26)) * (1 - v)); return (x - 2.2 * v * v, y, z + 2.4 * v ** 6)
+    m.grid(f, 78, 10, 'cloth', c, thick=.5)
+    m.grid(lambda u, v: skull(360 * u - 180, rim(360 * u - 180) - .5 + 4.6 * v, 1.0 + .6 * math.sin(math.pi * v) + .26 * math.cos(math.radians(26 * (360 * u - 180)))), 78, 4, 'cloth', '7a6230', thick=.7)
+
+
+@model('Gear', 'SM_Gear_Kerchief')
+def kerchief(m):   # over the nose, tied at the back, a corner on the chest
+    c = '8a2f2a'; H = [-13., -8., -5., -1.5, 1., 4., 7.4]; A = [14.6, 13.0, 11.6, 11.8, 12.4, 13.4, 13.4]; B = [8.6, 7.9, 7.6, 7.8, 8.6, 9.3, 9.7]
+    def f(u, v):
+        a = -112 + 224 * u; side = abs(a) / 112; low = -13 + 12.5 * side ** .8; top = 7.4 - 2.6 * side; z = low + (top - low) * v; b = math.radians(a); wave = .35 * math.sin(math.radians(a * 7 + z * 20)) * (1 - v)
+        return (.6 + (np.interp(z, H, A) + wave) * math.cos(b), (np.interp(z, H, B) + wave) * math.sin(b), z)
+    m.grid(f, 34, 9, 'cloth', c, thick=.35)
+    m.tube([f(0, .5), (-8.0, -6.8, 1.6), (-11.4, -2.2, 1.0), (-11.4, 2.2, 1.0), (-8.0, 6.8, 1.6), f(1, .5)], 1.0, 8, 'cloth', c); m.box((-12.3, 0, .9), (2.4, 3.4, 2.8), 'cloth', '74241f', b=.8)
+    for s in (1, -1): m.plate([(-12.6, .6), (-12.0, -.6), (-13.4, -7.2), (-15.4, -6.2)], .9, .2, 'cloth', c, y=s * 1.6)
+
+
+@model('Gear', 'SM_Gear_WeldMask')
+def weld(m):   # a welder's shield: the widest head in the yard
+    c = '5a4a3e'; half = lambda z: 1 - .16 * max(0., (z - 14) / 9) ** 2 - .30 * max(0., (2 - z) / 9) ** 1.6
+    def f(u, v): z = -7 + 30 * v; a = math.radians((-84 + 168 * u)); k = half(z); return (.8 + 14.8 * math.cos(a) * (.93 + .07 * k), 13.2 * k * math.sin(a), z)
+    m.grid(f, 26, 10, 'paint', c, thick=.7); m.tube([f(u, 0) for u in np.linspace(0, 1, 27)], .55, 6, 'metal', DARK); m.tube([f(u, 1) for u in np.linspace(0, 1, 27)], .55, 6, 'metal', DARK)
+    m.both(lambda s: m.tube([f(0 if s < 0 else 1, v) for v in np.linspace(0, 1, 11)], .55, 6, 'metal', DARK))
+    m.box((15.9, 0, 9.4), (2.4, 13.6, 7.6), 'metal', '35373d', b=.5); m.box((17.0, 0, 9.4), (.8, 10.8, 4.8), 'paint', '10231c', b=.1); m.both(lambda s: m.cyl((16.9, s * 6.1, 12.4), (17.5, s * 6.1, 12.4), .5, .4, 8, 'metal', BRASS))
+    m.box((15.0, 2.5, -1.6), (1.4, .7, 9), 'rust', '7b4a2e', b=.1, roll=14); m.box((14.7, -4, 19), (1.2, 5.4, 1.0), 'rust', '7b4a2e', b=.1, roll=-9)
+    m.grid(lambda u, v: skull(80 + 200 * u, 15.4 + 2.6 * v - 2.2 * math.sin(math.pi * u), .8), 20, 2, 'cloth', '2b2620', thick=.6); m.both(lambda s: m.cyl((1.6, s * 12.4, 15.6), (1.6, s * 14.0, 15.6), 1.9, 1.6, 12, 'metal', STEEL))
+    m.grid(lambda u, v: (-10.5 + 21 * u, -1.3 + 2.6 * v, 14.6 + 10.0 * math.sqrt(max(0, 1 - (abs(-10.5 + 21 * u) / 13.4) ** 2.6))), 14, 1, 'cloth', '2b2620', thick=.6)
+
+
+@model('Gear', 'SM_Gear_Hood')
+def hood(m):   # moves with the head; SM_Gear_Cape carries the collar under it
+    c = '6d6a52'
+    def f(u, v):
+        t = math.radians(-142 + 284 * u); rim = 9.2 + 4.6 * max(0., math.cos(t)) ** 1.5; q = .86 + .14 * min(1., v / .3) ** .7; s = (1 - (.985 * v) ** 2.4) ** .42; up = math.cos(t); low = s + (1 - s) * min(1., -up * 2.2) * .85 if up < 0 else s
+        return (rim + (-17.5 - rim) * v - 2.5 * v * max(0., -up), 12.5 * q * math.sin(t) * (s if up >= 0 else s + (.35 - .35 * s) * -up), 11.0 + 15.2 * q * up * low + .25 * math.sin(6 * t) * v)
+    m.grid(f, 34, 12, 'cloth', c, thick=.7); m.tube([f(u, 0) for u in np.linspace(0, 1, 35)], .8, 8, 'cloth', '55523e'); m.grid(lambda u, v: tuple(np.array(f(.5 * v, 1)) * (1 - u) + np.array(f(1 - .5 * v, 1)) * u), 3, 14, 'cloth', '615e48', thick=.5)   # the seam at the back
+
+
+@model('Gear', 'SM_Gear_Cape')
+def cape(m):   # origin: spine_03. Short over the arms, long at the back: the arms come out from under it
+    c = '6d6a52'; hem = lambda a: -9 - (5 if math.cos(math.radians(a)) > 0 else 33) * abs(math.cos(math.radians(a))) ** 1.5
+    def f(u, v):
+        a = -180 + 360 * u; b = math.radians(a); z = hem(a) + (15.6 - hem(a)) * v; x, y, z = torso(a, 1.5, z); side = abs(math.sin(b)); r = math.hypot(x, y); low = min(1., max(0., (9 - z) / 14)); r += 6.2 * side ** 5 * low * (3 - 2 * low) * low + (.8 * math.cos(math.radians(a * 11 + 20)) + .5 * math.cos(math.radians(a * 5))) * min(1., (15.6 - z) / 26)
+        return (r * math.cos(b), r * math.sin(b), z)
+    m.grid(f, 66, 16, 'cloth', c, thick=.6); m.tube([f(u, 0) for u in np.linspace(0, 1, 67)], .55, 6, 'cloth', '55523e', caps=False)
+    ring = lambda k, h: [(.4 + (12.6 + k) * math.cos(t), (13.2 + k) * math.sin(t), h - 2.4 * math.cos(t)) for t in np.linspace(0, 2 * math.pi, 41)]
+    m.tube(ring(1.2, 15.6), 2.4, 10, 'cloth', '615e48', caps=False); m.tube(ring(-.2, 18.6), 2.0, 10, 'cloth', c, caps=False); m.box((14.6, 0, 11.4), (1.6, 3.2, 3.2), 'metal', BRASS, b=.4)
+
+
+@model('Gear', 'SM_Gear_Binoculars')
+def binoculars(m):   # hangs on the chest on a strap. Origin: spine_03
+    x0 = torso(0, 0, -13)[0] + 3.0; m.both(lambda s: [m.cyl((x0, s * 3.4, -9.2), (x0, s * 3.4, -17.6), 2.1, 3.1, 14, 'rubber', '2c3129'), m.cyl((x0, s * 3.4, -17.6), (x0, s * 3.4, -18.4), 3.3, 3.3, 14, 'metal', DARK), m.cyl((x0, s * 3.4, -18.4), (x0, s * 3.4, -18.6), 2.7, 2.7, 14, 'paint', '4d6f86'), m.cyl((x0, s * 3.4, -9.2), (x0, s * 3.4, -7.6), 1.8, 2.1, 14, 'rubber', DARK)])
+    m.box((x0, 0, -12.4), (2.4, 5.2, 4.6), 'metal', '3a4036', b=.5); m.cyl((x0, 0, -9.8), (x0, 0, -8.2), .9, .9, 10, 'metal', STEEL)
+    for s in (1, -1): m.tube([(x0 + .2, s * 5.2, -10)] + [torso(s * a, .9, z) for a, z in ((22, -5), (32, 0), (44, 5), (58, 10))] + [(1.0, s * 13.6, 16.8), (-7, s * 10.4, 17.4), (-13.8, s * 4, 17.0), (-14.6, 0, 17.0)], .5, 6, 'cloth', '3a2d20')
+
+
 HAND = (4.2, 51.6, 89.6)
 
 

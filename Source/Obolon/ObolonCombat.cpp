@@ -1,9 +1,11 @@
 #include "ObolonCombat.h"
 #include "ObolonEquipment.h"
+#include "ObolonInteract.h"
 #include "ObolonMount.h"
 #include "ObolonStats.h"
 #include "ObolonStatusEffects.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "GameFramework/Controller.h"
 #include "GameFramework/Pawn.h"
 #include "Kismet/GameplayStatics.h"
@@ -345,6 +347,12 @@ int32 ObolonCombat::Blast(UWorld* World, const FVector& At, float Damage, float 
         S.Hit.ImpactPoint = Middle;
         Deliver(Who, S, By);
         ++N;
+    }
+    // Настоящий взрыв вышибает запертые двери и срывает замки там, где это задумано (Params: Blast).
+    if (Damage >= 60)
+    {
+        for (TActorIterator<AObolonDoor> It(World); It; ++It) It->Blasted(At);
+        for (TActorIterator<AObolonLootContainer> It(World); It; ++It) It->Blasted(At);
     }
     return N;
 }

@@ -89,6 +89,8 @@ namespace ObolonObj
     inline void Say(const AActor* Who, const FText& Text) { if (AObolonPlayer* P = AObolonPlayer::Get(Who)) P->Say(Text); }
     inline UObolonInventory* BagOf(const AActor* Who) { AObolonPlayer* P = AObolonPlayer::Get(Who); return P ? P->Inventory.Get() : nullptr; }
     inline bool Has(const AActor* Who, FName Item) { const UObolonInventory* B = BagOf(Who); return !Item.IsNone() && B && B->Has(Item); }
+    /** Положить в сумку: патроны идут к патронам, остальное занимает места. Возвращает, сколько поместилось. */
+    inline int32 Give(UObolonInventory* Bag, FName Item, int32 Count) { return Item.ToString().StartsWith(TEXT("Ammo")) ? Bag->AddRounds(Item, Count, 999) : Bag->Add(Item, Count); }
     /** «вода ×2, бинт» */
     inline FText ListOf(const TMap<FName, int32>& Items)
     {

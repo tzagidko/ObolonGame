@@ -1,0 +1,79 @@
+﻿Кость в архивах,Кость SK_Rider,Как переносить
+root,root,пара
+pelvis,pelvis,пара
+spine_01,spine_01,пара
+spine_02,spine_02,пара
+chest,spine_03,пара
+neck,neck_01,пара
+neck_02,neck_01,вес отдать этой кости
+head,head,пара
+jaw,jaw,пара
+eye.L,eye_l,пара
+eye.R,eye_r,пара
+pendant.L,head,вес отдать этой кости
+nape.L,head,вес отдать этой кости
+fringe.L,head,вес отдать этой кости
+nape.R,head,вес отдать этой кости
+fringe.R,head,вес отдать этой кости
+clavicle.L,clavicle_l,пара
+upper_arm.L,upperarm_l,пара
+forearm.L,lowerarm_l,пара
+hand.L,hand_l,пара
+index_metacarpal.L,hand_l,вес отдать этой кости
+index_01.L,index_01_l,пара
+index_02.L,index_02_l,пара
+index_03.L,index_03_l,пара
+middle_metacarpal.L,hand_l,вес отдать этой кости
+middle_01.L,middle_01_l,пара
+middle_02.L,middle_02_l,пара
+middle_03.L,middle_03_l,пара
+ring_metacarpal.L,hand_l,вес отдать этой кости
+ring_01.L,ring_01_l,пара
+ring_02.L,ring_02_l,пара
+ring_03.L,ring_03_l,пара
+little_metacarpal.L,hand_l,вес отдать этой кости
+little_01.L,pinky_01_l,пара
+little_02.L,pinky_02_l,пара
+little_03.L,pinky_03_l,пара
+thumb_01.L,thumb_01_l,пара
+thumb_02.L,thumb_02_l,пара
+thumb_03.L,thumb_03_l,пара
+forearm_twist.L,lowerarm_l,вес отдать этой кости
+upper_twist.L,upperarm_l,вес отдать этой кости
+clavicle.R,clavicle_r,пара
+upper_arm.R,upperarm_r,пара
+forearm.R,lowerarm_r,пара
+hand.R,hand_r,пара
+index_metacarpal.R,hand_r,вес отдать этой кости
+index_01.R,index_01_r,пара
+index_02.R,index_02_r,пара
+index_03.R,index_03_r,пара
+middle_metacarpal.R,hand_r,вес отдать этой кости
+middle_01.R,middle_01_r,пара
+middle_02.R,middle_02_r,пара
+middle_03.R,middle_03_r,пара
+ring_metacarpal.R,hand_r,вес отдать этой кости
+ring_01.R,ring_01_r,пара
+ring_02.R,ring_02_r,пара
+ring_03.R,ring_03_r,пара
+little_metacarpal.R,hand_r,вес отдать этой кости
+little_01.R,pinky_01_r,пара
+little_02.R,pinky_02_r,пара
+little_03.R,pinky_03_r,пара
+thumb_01.R,thumb_01_r,пара
+thumb_02.R,thumb_02_r,пара
+thumb_03.R,thumb_03_r,пара
+forearm_twist.R,lowerarm_r,вес отдать этой кости
+upper_twist.R,upperarm_r,вес отдать этой кости
+thigh.L,thigh_l,пара
+shin.L,calf_l,пара
+foot.L,foot_l,пара
+toe.L,ball_l,пара
+thigh.R,thigh_r,пара
+shin.R,calf_r,пара
+foot.R,foot_r,пара
+toe.R,ball_r,пара
+,lid_top_r,пары нет: веки
+,lid_bottom_r,пары нет: веки
+,lid_top_l,пары нет: веки
+,lid_bottom_l,пары нет: веки

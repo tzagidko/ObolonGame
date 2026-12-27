@@ -241,7 +241,7 @@ FText ObolonText::Item(FName Id, int32 Count)
 {
     const UObolonItemSet* Set = UObolonItemSet::Get();
     const FObolonItemDefinition* D = Set ? Set->Find(Id) : nullptr;
-    const FString Name = D ? D->DisplayName.ToString() : Id.ToString();
+    const FString Name = D ? D->DisplayName.ToString() : Id.ToString().StartsWith(TEXT("Ammo")) ? ObolonWeaponText::Ammo(Id).ToString() : Id.ToString();
     return FText::FromString(Count > 1 ? FString::Printf(TEXT("%s ×%d"), *Name, Count) : Name);
 }
 

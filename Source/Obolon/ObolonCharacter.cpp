@@ -137,6 +137,8 @@ AObolonCharacter::AObolonCharacter()
     M->PerchAdditionalHeight = 0;
 }
 
+TSoftObjectPtr<USkeletalMesh> AObolonCharacter::GetModel() const { return GetDefault<UObolonMountSeat>()->RiderMesh; }
+
 void AObolonCharacter::BeginPlay()
 {
     // Вспышка: нарисованная звезда с длинным лучом вдоль ствола.
@@ -167,7 +169,7 @@ void AObolonCharacter::BeginPlay()
     Figure = NewObject<UObolonRiderFigure>(this);
     Figure->SetupAttachment(GetCapsuleComponent());
     Figure->RegisterComponent();
-    Figure->Build(GetDefault<UObolonMountSeat>()->RiderMesh);
+    Figure->Build(GetModel());
     Figure->Learn(Motion->Get(EObolonMotion::Roll)); // клипы и фигура появляются в любом порядке
     Figure->bHideByBody = true;
     Figure->HideNear = 42;

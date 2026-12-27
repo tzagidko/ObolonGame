@@ -239,6 +239,16 @@ void UObolonEquipmentComponent::Dress(UObolonRiderFigure* To)
     ShowWeapons(TArray<FObolonSlot>(LastSlots), LastInHand);
 }
 
+void UObolonEquipmentComponent::Fit(float Depth, float Width)
+{
+    for (auto& P : Points)
+    {
+        if (P.Value.Bone != TEXT("spine_03") && P.Value.Bone != TEXT("pelvis")) continue;
+        P.Value.At.ScaleTranslation(FVector(Depth, Width, 1));
+        if (P.Key == TEXT("Armor_Chest") || P.Key == TEXT("Backpack") || P.Key == TEXT("Belt")) P.Value.At.SetScale3D(FVector(Depth, Width, 1));
+    }
+}
+
 void UObolonEquipmentComponent::Rebuild()
 {
     for (UStaticMeshComponent* C : Models) if (IsValid(C)) C->DestroyComponent();

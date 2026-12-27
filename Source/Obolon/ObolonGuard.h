@@ -169,6 +169,8 @@ public:
     bool IsRoused() const { return Roused > 0; }
     /** Живой охраны не осталось. Само место после этого пустым и остаётся. */
     bool IsCleared() const { return bCleared; }
+    /** Зона с этим ID зачищена, даже если её ячейка сейчас выгружена. Пустой ID — место ничьё, то есть свободно. */
+    static bool IsFree(const UObject* Context, FName ZoneId);
     DECLARE_MULTICAST_DELEGATE_OneParam(FCleared, AObolonGuardZone*);
     static FCleared OnCleared;
     /** Сколько раз менялись посты. */
@@ -219,21 +221,31 @@ struct FObolonGuardSaveState
     UPROPERTY() float Health = 100;
     UPROPERTY() FVector Feet = FVector::ZeroVector;
     UPROPERTY() float Yaw = 0;
+    /** Обыскивали: что осталось, потому что не поместилось. */
+    UPROPERTY() bool bRolled = false;
+    UPROPERTY() TMap<FName, int32> Loot;
 };
 
 /**
  * Охранник: тот же персонаж, что и игрок, — та же модель, тот же урон, броня и оружие, — но ведёт его AObolonGuardBrain.
  * Params: Zone, Route «x y z пауза дело взгляд сиденье;…» (м, с; дело — sit, sleep, warm, smoke; взгляд — градусы, сиденье — см), Weapon, Gear «VestHomemade Mask», Name, Start — номер первой точки.
+ * Npc — описание DA_NPC_*: внешность, оружие, вещи, роль (UObolonNpc); то, что записано в самих Params, важнее. Look «голова комплект» — номера в списках.
  * Role — Sentry, Fighter, Stormer, Marksman, Marauder, Boss; Grenades, Heals — сколько гранат и аптечек; Hold 1 — не уходит с поста (вышка, крыша);
  * Reserve 1 — появляется только по тревоге.
  */
 UCLASS(NotPlaceable)
-class OBOLON_API AObolonGuard : public AObolonCharacter, public IObolonCellActor
+class OBOLON_API AObolonGuard : public AObolonCharacter, public IObolonCellActor, public IObolonUsable
 {
     GENERATED_BODY()
 public:
     AObolonGuard();
     virtual void Setup(const FObolonCellObject& Object) override;
+    /** Обыскать тело: таблица лута типа (UObolonNpc::Loot), горсть патронов к его оружию и Params: Items. */
+    virtual void GetInteractionData(const AActor* User, FObolonInteractionData& Data) const override;
+    virtual void OnUsed_Implementation(AActor* User) override;
+    virtual void GetHighlightParts(TArray<UMeshComponent*>& Parts) const override {}
+    const TMap<FName, int32>& GetLoot() const { return Loot; }
+    bool IsSearched() const { return bRolled && Loot.IsEmpty(); }
     virtual void LoadCellState(const FObolonCellObjectState& State) override;
     virtual void SaveCellState(FObolonCellObjectState& State) const override;
     virtual bool NeedsRespawn(const FObolonCellObjectState& State) const override;
@@ -259,6 +271,9 @@ public:
     bool HoldsPost() const { return bHolds; }
     bool IsReserve() const { return bReserve; }
     const FText& GetTitle() const { return Title; }
+    const class UObolonNpc* GetNpc() const { return Npc; }
+    /** Доля обычной скорости: у каждого типа своя походка. */
+    float GetPace() const;
     int32 Grenades = 0, Heals = 0;
     /** Загрузка игры: забыть всё и вернуться на пост. */
     void Recall();
@@ -287,6 +302,7 @@ protected:
     virtual void AfterDeath() override;
     virtual void Tick(float Dt) override;
     virtual bool PoseBody(FObolonRiderPose& P) override;
+    virtual TSoftObjectPtr<USkeletalMesh> GetModel() const override;
 
 private:
     enum class EDown : uint8 { No, Lies, Rises };
@@ -297,6 +313,16 @@ private:
     TArray<FName> Gear;
     TWeakObjectPtr<AObolonGuardZone> Zone;
     FName GuardID, ZoneID, WeaponID;
+    /** Карманы: точка, за которую берётся обыск. Включается после смерти и лежит у таза. */
+    UPROPERTY() TObjectPtr<class USphereComponent> Pockets;
+    void Rummage();
+    TMap<FName, int32> Loot;
+    FString Stock;
+    bool bRolled = false;
+    UPROPERTY(Transient) TObjectPtr<const class UObolonNpc> Npc;
+    /** Которая из голов и который из комплектов. */
+    int32 HeadPick = 0, WearPick = 0;
+    void Dress();
     FVector Fallen = FVector::ZeroVector;
     FText Title;
     EObolonGuardRole Role = EObolonGuardRole::Sentry;
@@ -376,6 +402,7 @@ private:
     void Dismiss();
     void SetMode(EObolonGuardMode To);
     void SetGoal(const FVector& At);
+    FVector Post(int32 Next) const;
     void Say(EObolonCall Call, const TCHAR* Text);
     /** Рука показывает то же, что голос. */
     void Sign(EObolonCall Call);
@@ -432,6 +459,10 @@ private:
     /** Перелезания на нынешнем пути. */
     mutable TArray<FObolonWalkGrid::FHop> Over;
     void HopOver(float Dt);
+    /** Идёт, а с места не сходит: разойтись со встречным в узком месте или бросить эту дорогу. */
+    void Unjam(float Dt);
+    TWeakObjectPtr<AObolonGuard> Passing;
+    float Jam = 0, PassFor = 0;
     float HopFor = 0;
     double HitAt = -100;
 };

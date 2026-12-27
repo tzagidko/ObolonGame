@@ -6,8 +6,9 @@ import json, math, random
 from contextlib import contextmanager
 from pathlib import Path
 import numpy as np
-import mapbox_earcut
 from scipy.spatial import ConvexHull
+try: import mapbox_earcut
+except ImportError: import ears as mapbox_earcut   # slower, the same result
 HERE = Path(__file__).resolve().parent
 LAYERS = ['paint', 'concrete', 'plaster', 'tile', 'floor', 'stair', 'metal', 'rust', 'corrugated', 'wood', 'brick', 'cloth', 'card', 'rubber', 'bark', 'rubble']
 SIGNS = json.loads((HERE / 'signs.json').read_text(encoding='utf8'))
@@ -15,7 +16,7 @@ ISIGNS = json.loads((HERE.parent / 'Interiors' / 'signs.json').read_text(encodin
 FOLIAGE = ['birch', 'chestnut', 'lime', 'maple', 'poplar', 'shrub', 'grass', 'tallgrass', 'burdock', 'goldenrod', 'flowers', 'reed', 'ivy', 'twigs', 'nettle', 'litter']
 P = dict(concrete='918b7b', plaster='c8b995', amber='eb914b', gold='ffd194', slate='384755', ink='211e25', rust='a24f32', dry='777646', teal='48a99f', deep='1c6660', yellow='efc342',
          white='f1ead9', red='b8452f', steel='7f8790', dark='3b3d44', wood='a5835a', oldwood='8a7357', card='b8905e', green='5f7a4c', blue='4a6d8c', cream='ddd0ae', brown='6d5038', grey='a7a297')
-MATS = ['Env', 'Signs', 'Foliage', 'Glow', 'Int', 'IntWindow', 'IntGlass', 'IntSigns', 'IntShaft', 'Weapon', 'Sticker']
+MATS = ['Env', 'Signs', 'Foliage', 'Glow', 'Int', 'IntWindow', 'IntGlass', 'IntSigns', 'IntShaft', 'Weapon', 'Sticker', 'OutSigns', 'OutFlag', 'OutStencil']
 # Rooms (Tools/Interiors): TA_Int holds the 16 surfaces above and 16 more; a model with base = 'Int' uses them instead of 'Env'.
 ROOMS = LAYERS + ['wallpaper', 'stripes', 'parquet', 'lino', 'rug', 'marble', 'ktile', 'stone', 'ceil', 'veneer', 'fabric', 'books', 'goods', 'curtain', 'print', 'whitewash']
 
@@ -204,7 +205,7 @@ class Model:
         tri = mapbox_earcut.triangulate_float64(flat, np.cumsum([len(r) for r in rings]).astype(np.uint32)).reshape(-1, 3)
         for t in tri:
             a = flat[t]
-            if np.cross(a[1] - a[0], a[2] - a[0]) < 0: a = a[::-1]
+            if (a[1][0] - a[0][0]) * (a[2][1] - a[0][1]) < (a[1][1] - a[0][1]) * (a[2][0] - a[0][0]): a = a[::-1]
             self.face([(*p, z1) for p in a], [(p[0] / 2, p[1] / 2) for p in a], layer, np.clip(col * edge, 0, 1))
             if bottom: self.face([(*p, z0) for p in a[::-1]], [(p[0] / 2, p[1] / 2) for p in a[::-1]], layer, col)
         for r in rings:

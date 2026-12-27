@@ -54,13 +54,14 @@ def objects():
     # the guards. Routes: x y z and the seconds to stand there
     street('WHS.Yard.Zone', 'GuardZone', 116., 38., T(116., 38.), 0, category='Guard', Name='Територія складу', Area='97.6 14.5 143.6 60.4', Keep='103.8 20 128 56.9;134.9 28.8 142.5 45', Low='5.4', High='10.2', Interior='WHS.Hall')
     route = lambda *p: ';'.join('%.2f %.2f %.2f %g' % (x, y, (f if inside else T(x, y)) + up, s) for x, y, s, up, inside in ((*q, *(0, False)[len(q) - 3:]) for q in p)); I = (0, True)
-    for id, at, arms, gear, stops in (
+    # Npc: DA_NPC_Guard has the look and the manner, Look — which head and which clothes from its lists
+    for k, (id, at, arms, gear, stops) in enumerate((
             ('Gate', (127.0, 31.0, 180), 'Makarov', 'VestHomemade', route((126.9, 31.2, 9), (131.6, 30.2, 4), (131.8, 36.8, 5), (126.6, 34.0, 6))),
             ('Yard', (116.0, 26.4, 0), 'AK47', 'VestLight', route((115.2, 26.6, 3), (125.0, 24.6, 4), (121.0, 30.6, 2), (110.2, 29.4, 4), (105.6, 31.4, 5), (106.2, 26.6, 2))),
             ('Hall', (138.0, 31.5, 0), 'Beretta', 'Jacket', route((137.4, 31.4, 6, *I), (140.0, 31.6, 5, *I), (139.4, 35.7, 7, *I), (133.6, 31.4, 5))),
             ('South', (118.0, 49.0, 90), 'SawedOff', 'VestHomemade', route((117.6, 49.2, 4), (125.8, 48.6, 3), (125.4, 55.6, 6), (112.8, 55.4, 3), (109.4, 50.6, 5))),
-            ('Lookout', (110.0, 42.4, 90), 'Beretta', 'Jacket', route((112.6, 45.3, 16, 1.2), (109.0, 42.6, 3), (117.4, 40.0, 5), (110.4, 41.6, 2)))):
-        x, y, yaw = at; street('WHS.Yard.Guard.' + id, 'Guard', x, y, (f if id == 'Hall' else T(x, y)) + .05, yaw, category='Guard', Zone='WHS.Yard.Zone', Route=stops, Weapon=arms, Gear=gear)
+            ('Lookout', (110.0, 42.4, 90), 'Beretta', 'Jacket', route((112.6, 45.3, 16, 1.2), (109.0, 42.6, 3), (117.4, 40.0, 5), (110.4, 41.6, 2))))):
+        x, y, yaw = at; street('WHS.Yard.Guard.' + id, 'Guard', x, y, (f if id == 'Hall' else T(x, y)) + .05, yaw, category='Guard', Zone='WHS.Yard.Zone', Route=stops, Weapon=arms, Gear=gear, Npc='Guard', Look='%d 0' % k)
 
 
 def points():

@@ -103,6 +103,13 @@ GEAR = {
  'Mask': dict(name='Маска с фильтром', slot='FACE', parts=[('SM_Gear_Mask', 'Mask')], durability=0, protection=0., zones=[], mass=.3, visible=.95),
  'Gloves': dict(name='Кожаные перчатки', slot='HANDS', parts=[('SM_Gear_GloveL', 'Glove_L'), ('SM_Gear_GloveR', 'Glove_R')], durability=30, protection=.10, zones=['HANDS'], kinds=dict(SOFT, BLADE=2.), mass=.3),
  'KneePads': dict(name='Наколенники', slot='LEGS', parts=[('SM_Gear_Knee', 'Knee_L'), ('SM_Gear_Knee', 'Knee_R')], durability=50, protection=.15, zones=['LEFT_LEG', 'RIGHT_LEG'], kinds=dict(SOFT, FALL=2.), mass=1.2, stamina=1.02),
+ # Приметы типов врагов: по ним роль видно издалека
+ 'CapKnit': dict(name='Вязаная шапка', slot='HEAD', parts=[('SM_Gear_CapKnit', 'Helmet')], durability=0, protection=0., zones=[], mass=.2),
+ 'Kerchief': dict(name='Платок', slot='FACE', parts=[('SM_Gear_Kerchief', 'Mask')], durability=0, protection=0., zones=[], mass=.1, visible=.97),
+ 'WeldMask': dict(name='Сварочная маска', slot='HEAD', parts=[('SM_Gear_WeldMask', 'Helmet')], durability=55, protection=.22, zones=['HEAD'], kinds=dict(SOFT, BLUNT=1.2, BULLET=1.2), mass=1.1, stamina=1.02),
+ 'CapeHood': dict(name='Плащ с капюшоном', slot='TORSO', parts=[('SM_Gear_Cape', 'Armor_Chest'), ('SM_Gear_Hood', 'Helmet')], durability=0, protection=0., zones=[], mass=1.8, move=.99, visible=.88, thick=2.5),
+ 'Binoculars': dict(name='Бинокль на ремне', slot='FACE', parts=[('SM_Gear_Binoculars', 'Armor_Chest')], durability=0, protection=0., zones=[], mass=.8),
+ 'BackpackSmall': dict(name='Городской рюкзак', slot='BACK', parts=[('SM_Gear_BackpackSmall', 'Backpack')], durability=0, protection=0., zones=[], mass=1.1, extra=6, thick=14),
  'Backpack': dict(name='Походный рюкзак', slot='BACK', parts=[('SM_Gear_Backpack', 'Backpack')], durability=0, protection=0., zones=[], mass=2, move=.99, stamina=1.03, extra=12, thick=17),
 }
 # Rows of DA_Items: id: (name, kind, in one place, mesh, kg, coupons, sound, text)

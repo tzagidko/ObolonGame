@@ -253,7 +253,7 @@ void AObolonProbe::AddRaidChecks()
         Mem->N = 0;
         if (G && W) { Mem->At = G->GetActorLocation(); AObolonThrown::Launch(W, Me(), Mem->At + G->GetActorForwardVector() * 130 + FVector(0, 0, 40), FVector(0, 0, -50)); }
     }, [this, Mem](float T) { Mem->N |= CountMode(GetWorld(), EObolonGuardMode::Evade) > 0; Mem->A = FVector::Dist2D(Guard(GetWorld(), TEXT("South"))->GetActorLocation(), Mem->At); return T > 2.5f; });
-    Then([this, Mem] { Check(TEXT("От гранаты убегают"), Mem->N && Mem->A > 250, FString::Printf(TEXT("за 2,5 с — %.1f м"), Mem->A / 100)); Calm(GetWorld()); }, [](float T) { return T > 3; });
+    Then([this, Mem] { Check(TEXT("От гранаты убегают"), Mem->N && Mem->A > 250, FString::Printf(TEXT("за 2,5 с — %.1f м"), Mem->A / 100)); Calm(GetWorld()); }, [this](float T) { const AObolonGuard* G = Guard(GetWorld(), TEXT("South")); return T > 3 && (!G || !G->IsDown() || T > 9); });
     // Взрыв рядом сбивает с ног: падает, встаёт и снова на ходу.
     Then([this, Mem]
     {
@@ -261,6 +261,7 @@ void AObolonProbe::AddRaidChecks()
         Mem->B = 1e6f;
         Mem->bOk = false;
         if (!G) return;
+        G->Stats->Refill(); // граната из прошлого шага могла его задеть
         FObolonStrike S;
         S.Damage = 30;
         S.Kind = EObolonDamageKind::Blast;
@@ -316,14 +317,14 @@ void AObolonProbe::AddRaidChecks()
     {
         const AObolonGuard* G = Guard(GetWorld(), TEXT("Lookout"));
         int32 N = 0;
-        for (TActorIterator<AObolonGuard> It(GetWorld()); It; ++It) ++N;
+        for (TActorIterator<AObolonGuard> It(GetWorld()); It; ++It) N += It->GetId().ToString().StartsWith(TEXT("WHS."));
         Check(TEXT("После выгрузки и возвращения: мёртвый мёртв, остальные на местах"), G && G->IsDead() && N == 5, Modes(GetWorld()));
         AObolonPlayer::Get(this)->LoadGame();
     }, [this, Ready](float T) { int32 N = 0; for (TActorIterator<AObolonGuard> It(GetWorld()); It; ++It) N += It->IsAwake(); return (Ready(T) && N >= 5) || (T > 20 && Late(T)); });
     Then([this]
     {
         int32 N = 0, Dead = 0, Drops = 0;
-        for (TActorIterator<AObolonGuard> It(GetWorld()); It; ++It) { ++N; Dead += It->IsDead(); }
+        for (TActorIterator<AObolonGuard> It(GetWorld()); It; ++It) if (It->GetId().ToString().StartsWith(TEXT("WHS."))) { ++N; Dead += It->IsDead(); }
         for (TActorIterator<AObolonPickup> It(GetWorld()); It; ++It) Drops += It->bDropped;
         Check(TEXT("Загрузка до боя: все пятеро живы, лишнего оружия нет"), N == 5 && !Dead && !Drops, FString::Printf(TEXT("%s; на земле %d"), *Modes(GetWorld()), Drops));
         for (const FString& S : {AObolonPlayer::GetSlot(), UObolonCheckpointSubsystem::SlotName()}) UGameplayStatics::DeleteGameInSlot(S, 0);

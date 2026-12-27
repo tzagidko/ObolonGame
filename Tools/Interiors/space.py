@@ -7,15 +7,18 @@ import json, math, random, struct, sys, zlib
 from collections import Counter, defaultdict
 from pathlib import Path
 import numpy as np
-from shapely.geometry import Polygon, Point, box as Box
-from shapely import affinity
+try:
+    from shapely.geometry import Polygon, Point, box as Box
+    from shapely import affinity
+except ImportError: Polygon = Point = Box = affinity = None   # the outposts (Tools/Outposts) build rooms without it
 HERE = Path(__file__).resolve().parent; ROOT = HERE.parents[1]
 sys.path[:0] = [str(HERE), str(HERE.parent / 'Env'), str(HERE.parent)]
 from kit import ROOMS as LAYER_NAMES
 from facade import split, Hole
 OUT = ROOT / 'Content' / 'Obolon' / 'Interiors' / 'Data' / 'Runtime'
 INFO = {n: dict(v, path='/Game/Obolon/Interiors/' + v['cat'] + '/' + n) for n, v in json.loads((HERE / 'meshes.json').read_text(encoding='utf8')).items()}
-from layer import INFO as ENV, folder as env_folder, cell_of, CELLS, top
+try: from layer import INFO as ENV, folder as env_folder, cell_of, CELLS, top
+except ImportError: from city import LAYER as ENV, folder as env_folder, cell_of, top; CELLS = None
 for _n, _v in ENV.items(): INFO.setdefault(_n, dict(_v, path=env_folder(_v['cat']) + '/' + _n))
 DETAIL, NOCOL, NOSHADOW = 1, 2, 4
 SURF = dict(concrete=1, wood=2, metal=3, tile=4, glass=5, lino=6, carpet=7, debris=8)

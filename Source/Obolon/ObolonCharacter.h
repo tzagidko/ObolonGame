@@ -267,6 +267,8 @@ protected:
     virtual void AfterDeath();
     UFUNCTION() virtual void Die();
     /** Поза на этот кадр. */
+    /** Чьё это тело: модель на скелете SK_Rider. */
+    virtual TSoftObjectPtr<class USkeletalMesh> GetModel() const;
     virtual bool PoseBody(FObolonRiderPose& P);
     /** Тело обмякло и падает по физике, оружие остаётся в кисти. Recollect — тело снова ведёт поза, переход Seconds секунд. */
     bool GoLimp(const FVector& Velocity, const FVector& Spin);

@@ -126,6 +126,8 @@ public:
 
     /** Фигура, на которой сейчас всё висит: пешая или в седле. На прежней не остаётся ничего. */
     void Dress(UObolonRiderFigure* Figure);
+    /** Вещи и места для оружия сняты с пальто героя. Тело потоньше притягивает их к себе: доли глубины и ширины. Вызывать до первого Dress. */
+    void Fit(float Depth, float Width);
     UObolonRiderFigure* GetFigure() const { return Figure.Get(); }
     /** Убранное оружие по местам. InHand — то, что в руке: на теле его нет. */
     void ShowWeapons(const TArray<FObolonSlot>& Slots, const FGuid& InHand);

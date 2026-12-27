@@ -97,6 +97,7 @@ void AObolonDoor::Setup(const FObolonCellObject& O)
     Hold = O.Number(TEXT("Hold"), Hold);
     Auto = O.Number(TEXT("Auto"));
     Axis = O.Number(TEXT("Axis"), 95);
+    bBreaks = O.Number(TEXT("Blast")) != 0;
     const FString First = O.Param(TEXT("State"));
     if (!First.IsEmpty()) State = EObolonDoorState(FMath::Max<int64>(0, StaticEnum<EObolonDoorState>()->GetValueByNameString(First)));
     if (State == EObolonDoorState::Open) Alpha = 1;
@@ -191,6 +192,14 @@ FTransform AObolonDoor::LeafAt(int32 I, float At) const
 
 void AObolonDoor::Pose() { for (int32 I = 0; I < Leaves.Num(); ++I) Leaves[I]->SetRelativeTransform(LeafAt(I, Alpha)); }
 
+FVector AObolonDoor::GetMiddle(float& OutWidth) const
+{
+    FBox B(ForceInit);
+    for (int32 I = 0; I < Leaves.Num(); ++I) if (Leaves[I] && Leaves[I]->GetStaticMesh()) B += Leaves[I]->GetStaticMesh()->GetBoundingBox().TransformBy(LeafAt(I, 0));
+    OutWidth = Width;
+    return B.IsValid ? GetActorTransform().TransformPosition(FVector(0, B.GetCenter().Y, 0)) : GetActorLocation();
+}
+
 FBox AObolonDoor::GetLeafBounds() const
 {
     FBox B(ForceInit);
@@ -251,6 +260,17 @@ void AObolonDoor::Tick(float Dt)
     Pose();
     if (Alpha >= 1) SetState(EObolonDoorState::Open);
     else if (Alpha <= 0) { SetState(EObolonDoorState::Closed); ObolonState::Play(this, ShutName, .6f); }
+}
+
+void AObolonDoor::Blasted(const FVector& At)
+{
+    if (!bBreaks || (State != EObolonDoorState::Locked && State != EObolonDoorState::Closed) || GetLeafBounds().ComputeSquaredDistanceToPoint(At) > FMath::Square(190.)) return;
+    Side = GetActorTransform().InverseTransformPositionNoScale(At).X < 0 ? 1 : -1; // летит от взрыва
+    if (Kind == TEXT("Swing") || Kind == TEXT("Double")) Side = FixedSide ? FixedSide : Side;
+    SetState(EObolonDoorState::Broken);
+    Alpha = Torn;
+    Pose();
+    ObolonState::Play(this, SoundName, 1);
 }
 
 void AObolonDoor::OpenFor(const AActor* User)
@@ -424,7 +444,7 @@ void AObolonDoor::LoadCellState(const FObolonCellObjectState& Saved)
     if (!ObolonState::Unpack(Saved, S)) return;
     bUnlocked = S.bUnlocked;
     Side = S.Side;
-    if (S.State == EObolonDoorState::Broken || S.State == EObolonDoorState::Blocked) { State = S.State; return; }
+    if (S.State == EObolonDoorState::Broken || S.State == EObolonDoorState::Blocked) { State = S.State; if (State == EObolonDoorState::Broken && Alpha <= 0) { Alpha = Torn; Pose(); } bTouched = true; return; }
     SetState(S.State);
 }
 
@@ -644,6 +664,7 @@ void AObolonLootContainer::Setup(const FObolonCellObject& O)
     SoundName = O.Param(TEXT("Sound"), TEXT("Container"));
     bCache = O.Number(TEXT("Cache")) != 0;
     Fixed = ItemsOf(O.Param(TEXT("Items")));
+    bBreaks = O.Number(TEXT("Blast")) != 0;
     // Обыскать рюкзак быстрее, чем шкаф, а шкаф — быстрее контейнера.
     const auto& S = UObolonInteractionSettings::Get();
     const double Size = Body->GetStaticMesh() ? Body->GetStaticMesh()->GetBounds().SphereRadius * O.Transform.GetScale3D().GetMax() : 0;
@@ -652,6 +673,14 @@ void AObolonLootContainer::Setup(const FObolonCellObject& O)
     if (!First.IsEmpty()) State = EObolonContainerState(FMath::Max<int64>(0, StaticEnum<EObolonContainerState>()->GetValueByNameString(First)));
     if (State == EObolonContainerState::Empty || State == EObolonContainerState::Open) Alpha = 1;
     Pose();
+}
+
+void AObolonLootContainer::Blasted(const FVector& At)
+{
+    if (!bBreaks || State != EObolonContainerState::Locked || FVector::DistSquared(Body->Bounds.Origin, At) > FMath::Square(210.)) return;
+    State = EObolonContainerState::Closed; // замок сорвало, содержимое цело
+    bUnlocked = bTouched = true;
+    ObolonState::Play(this, SoundName, 1);
 }
 
 void AObolonLootContainer::Pose()
@@ -728,7 +757,7 @@ bool AObolonLootContainer::Pick(int32, FName Row, bool bAll, AActor* User)
     UObolonInventory* Bag = BagOf(this);
     int32* Left = Items.Find(Row);
     if (!Bag || !Left) return !Items.IsEmpty();
-    const int32 N = Bag->Add(Row, *Left);
+    const int32 N = Give(Bag, Row, *Left);
     if (!N) { Say(this, T(TEXT("Нет места"))); return true; }
     bTouched = true;
     ObolonState::Play(this, ObolonText::ItemSound(Row), .7f);
@@ -765,7 +794,7 @@ void AObolonLootContainer::OnUsed_Implementation(AActor*)
     int32 Taken = 0;
     for (auto It = Items.CreateIterator(); It; ++It)
     {
-        const int32 N = Bag->Add(It->Key, It->Value);
+        const int32 N = Give(Bag, It->Key, It->Value);
         Taken += N;
         if ((It->Value -= N) <= 0) It.RemoveCurrent();
     }

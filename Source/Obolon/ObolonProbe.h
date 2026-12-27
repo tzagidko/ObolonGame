@@ -113,8 +113,15 @@ private:
     void PassTap(FPass& P, FKey K);
     void PassFrame(FPass& P);
     bool PassGo(FPass& P, const FVector2D& M, bool bRun);
+    /** То же, но цель с высотой (см): другой этаж, крыша, подвал. Reach — насколько близко подойти. */
+    bool PassWalk(FPass& P, const FVector& Goal, bool bRun, float Reach);
+    /** Аванпост тремя способами и его правила (ObolonProbeOutpost.cpp). */
+    void AddOutpostChecks(const TCHAR* Way);
     bool PassUse(FPass& P, AActor* A);
-    bool PassCover(FVector2D& Out);
+    /** Подойти и пустить в дело. Не достать — подойти ещё ближе: вещь может лежать на лестнице или за ящиком. */
+    void PassTake(FPass& P, AActor* A, const FVector& At, float Reach);
+    bool PassCover(FVector& Out);
+    void PassFit(FPass& P);
     bool PassFight(FPass& P, bool bAuto);
     /** Настоящая стойка города: поставить, уйти до выгрузки ячейки, вернуться, сохранить и загрузить, уехать. */
     void AddStandTrip(EObolonMountKind Kind, FName Id);
