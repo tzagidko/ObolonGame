@@ -1,4 +1,5 @@
 ﻿#include "ObolonWeapon.h"
+#include "ObolonHome.h"
 #include "ObolonExplore.h"
 #include "ObolonStatusEffects.h"
 #include "ObolonWeaponDisplay.h"
@@ -12,6 +13,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
@@ -72,6 +74,7 @@ void UObolonArsenal::BeginPlay()
     Effects = GetOwner()->FindComponentByClass<UObolonStatusEffectComponent>();
     Fists.LoadSynchronous();
     Own = NewObject<UObolonInventory>(GetOwner(), NAME_None, RF_Transient);
+    Own->bUnlimited = true; // ячейки считаются только у игрока
     Own->RegisterComponent();
     const APawn* Pawn = GetOwner<APawn>();
     AObolonPlayer* Player = Pawn ? Cast<AObolonPlayer>(Pawn->GetController()) : nullptr;
@@ -97,6 +100,8 @@ void UObolonArsenal::Arm(bool bAgain)
 {
     if (!Bag || (Bag->bArmed && !bAgain)) return;
     Bag->bArmed = true;
+    // Новая игра начинается дома: оружие стоит на стойке, вещи лежат в шкафу. Охраны это не касается.
+    if (Bag->GetOwner() && Bag->GetOwner()->IsA<APlayerController>() && UObolonHomeSettings::StartsHere(this)) return;
     for (const TSoftObjectPtr<UObolonWeapon>& Soft : StartWeapons)
     {
         const UObolonWeapon* W = Soft.LoadSynchronous();
@@ -560,7 +565,8 @@ bool UObolonArsenal::FitAttachment(const FGuid& Id, EObolonAttachmentType Type, 
     if (Extra > 0)
     {
         S->Item.CurrentAmmo = Fits;
-        Bag->AddRounds(S->Weapon->GetAmmoType(), Extra, MAX_int32);
+        const int32 Fit = Bag->AddRounds(S->Weapon->GetAmmoType(), Extra, MAX_int32);
+        if (AObolonPlayer* P = AObolonPlayer::Get(this); P && P->Inventory == Bag) P->Spill(S->Weapon->GetAmmoType(), Extra - Fit);
     }
     Bag->OnArms.Broadcast();
     return true;
@@ -744,18 +750,38 @@ void AObolonPickup::Lay()
     {
         UStaticMesh* Mesh = A->ShelfMesh.LoadSynchronous();
         if (!Mesh && A->Parts.Num()) Mesh = A->Parts[0].Mesh.LoadSynchronous();
-        Thing->SetStaticMesh(Mesh);
-        if (Mesh) Thing->SetRelativeLocation(FVector(-Mesh->GetBoundingBox().GetCenter().X, -Mesh->GetBoundingBox().GetCenter().Y, -Mesh->GetBoundingBox().Min.Z));
+        ShowThing(Mesh);
     }
+    else if (const FObolonItemDefinition* D = UObolonInventory::Define(ItemId)) ShowThing(D->Mesh.LoadSynchronous());
 }
 
-AObolonPickup* AObolonPickup::Lay(UWorld* World, const FTransform& At, const FObolonWeaponInstance& What, FName Gear, float Share)
+void AObolonPickup::ShowThing(UStaticMesh* Mesh)
 {
-    if (!World || (!What.IsValid() && Gear.IsNone())) return nullptr;
+    Thing->SetStaticMesh(Mesh);
+    if (Mesh) Thing->SetRelativeLocation(FVector(-Mesh->GetBoundingBox().GetCenter().X, -Mesh->GetBoundingBox().GetCenter().Y, -Mesh->GetBoundingBox().Min.Z));
+}
+
+FObolonPacked AObolonPickup::Describe() const
+{
+    FObolonPacked P;
+    P.ItemID = ItemId;
+    P.Count = ItemId.IsNone() ? 0 : Count;
+    P.Weapon = Item;
+    if (const UObolonArmor* A = UObolonGearLibrary::Get()->FindArmor(GearID)) { P.GearID = GearID; P.GearInstance = GearInstance; P.Durability = A->MaxDurability * GearShare; }
+    return P;
+}
+
+AObolonPickup* AObolonPickup::Lay(UWorld* World, const FTransform& At, const FObolonPacked& What, const TArray<FObolonPacked>& In)
+{
+    if (!World || (!What.Weapon.IsValid() && What.GearID.IsNone() && What.ItemID.IsNone())) return nullptr;
     AObolonPickup* P = World->SpawnActorDeferred<AObolonPickup>(StaticClass(), At, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
-    P->Item = What;
-    P->GearID = Gear;
-    P->GearShare = Share;
+    P->Item = What.Weapon;
+    P->GearID = What.GearID;
+    P->GearInstance = What.GearInstance.IsValid() ? What.GearInstance : FGuid::NewGuid();
+    if (const UObolonArmor* A = UObolonGearLibrary::Get()->FindArmor(What.GearID)) P->GearShare = A->MaxDurability > 0 ? FMath::Clamp(What.Durability / A->MaxDurability, 0.f, 1.f) : 1;
+    P->ItemId = What.ItemID;
+    P->Count = P->First = FMath::Max(1, What.Count);
+    P->Inside = In;
     P->RespawnTime = 0;
     P->bDropped = true;
     P->FinishSpawning(At, true);
@@ -772,11 +798,36 @@ static FTransform Before(const AActor* Who)
     FVector At = From + Way * 80;
     if (World->LineTraceSingleByChannel(Hit, From, At, ECC_Visibility, Q)) At = Hit.ImpactPoint - Way * 25;
     if (World->LineTraceSingleByChannel(Hit, At + FVector(0, 0, 20), At - FVector(0, 0, 400), ECC_Pawn, Q)) At = Hit.ImpactPoint;
-    return FTransform(FRotator(0, Who->GetActorRotation().Yaw + 70, 0), At);
+    // Второе ложится рядом с первым, а не в него.
+    int32 Here = 0;
+    for (TActorIterator<AObolonPickup> It(Who->GetWorld()); It; ++It) Here += It->bDropped && !It->IsActorBeingDestroyed() && FVector::DistSquared(It->GetActorLocation(), At) < FMath::Square(60);
+    if (Here) At += FRotator(0, Who->GetActorRotation().Yaw + 90 + Here * 137, 0).Vector() * FMath::Min(24.f + Here * 6, 55.f);
+    return FTransform(FRotator(0, Who->GetActorRotation().Yaw + 70 + Here * 40, 0), At);
 }
 
-AObolonPickup* AObolonPickup::Drop(const AActor* Who, const FObolonWeaponInstance& What) { return Who ? Lay(Who->GetWorld(), Before(Who), What, NAME_None, 1) : nullptr; }
-AObolonPickup* AObolonPickup::DropGear(const AActor* Who, FName Gear, float Share) { return Who ? Lay(Who->GetWorld(), Before(Who), FObolonWeaponInstance(), Gear, Share) : nullptr; }
+AObolonPickup* AObolonPickup::Drop(const AActor* Who, const FObolonWeaponInstance& What) 
+{
+    FObolonPacked P;
+    P.Weapon = What;
+    return Who ? Lay(Who->GetWorld(), Before(Who), P, {}) : nullptr;
+}
+
+AObolonPickup* AObolonPickup::DropGear(const AActor* Who, const FObolonGearItem& G)
+{
+    FObolonPacked P;
+    P.GearID = G.GearID;
+    P.GearInstance = G.InstanceID;
+    P.Durability = G.Durability;
+    return Who ? Lay(Who->GetWorld(), Before(Who), P, G.Inside) : nullptr;
+}
+
+AObolonPickup* AObolonPickup::DropItem(const AActor* Who, FName Id, int32 N)
+{
+    FObolonPacked P;
+    P.ItemID = Id;
+    P.Count = N;
+    return Who && N > 0 ? Lay(Who->GetWorld(), Before(Who), P, {}) : nullptr;
+}
 
 void AObolonPickup::GetInteractionData(const AActor*, FObolonInteractionData& D) const
 {
@@ -794,7 +845,7 @@ void AObolonPickup::GetInteractionData(const AActor*, FObolonInteractionData& D)
         if (W && W->IsGun()) Info += FString::Printf(TEXT(" · патроны %d"), Item.CurrentAmmo);
         if (Item.InstalledAttachments.Num()) Info += FString::Printf(TEXT(" · модификаций %d"), Item.InstalledAttachments.Num());
         D.Details = FText::FromString(Info);
-        if (P && !P->Inventory->HasWeaponRoom()) ObolonUse::Deny(D, FText::FromString(TEXT("Нет места")));
+        if (P && !P->Inventory->HasWeaponRoom(W)) ObolonUse::Deny(D, FText::FromString(UObolonInventory::SizeOf(W) ? TEXT("Нет места") : TEXT("Нет свободного крепления")));
         return;
     }
     if (!GearID.IsNone())
@@ -802,7 +853,8 @@ void AObolonPickup::GetInteractionData(const AActor*, FObolonInteractionData& D)
         if (const UObolonArmor* A = UObolonGearLibrary::Get()->FindArmor(GearID))
         {
             D.DisplayName = A->DisplayName;
-            D.Details = FText::FromString(A->MaxDurability > 0 ? FString::Printf(TEXT("Защита %.0f %%, прочность %.0f"), A->Protection * 100, A->MaxDurability * GearShare) : TEXT("Без защиты"));
+            D.Details = FText::FromString(A->MaxDurability > 0 ? FString::Printf(TEXT("Защита %.0f %%, прочность %.0f"), A->Protection * 100, A->MaxDurability * GearShare)
+                : A->ExtraSlots > 0 ? FString::Printf(TEXT("Ячеек %d, внутри вещей %d"), A->ExtraSlots, Inside.Num()) : TEXT("Без защиты"));
         }
         return;
     }
@@ -810,7 +862,7 @@ void AObolonPickup::GetInteractionData(const AActor*, FObolonInteractionData& D)
     const FObolonItemDefinition* Def = Set ? Set->Find(ItemId) : nullptr;
     D.DisplayName = ObolonText::Item(ItemId, Count);
     if (Def) { D.Icon = Def->Icon; D.Details = Def->Description; }
-    if (P && !P->Inventory->Room(ItemId)) ObolonUse::Deny(D, FText::FromString(TEXT("Нет места")));
+    if (P && !P->Inventory->Room(ItemId)) ObolonUse::Deny(D, P->Inventory->WhyNot(ItemId));
 }
 
 void AObolonPickup::GetHighlightParts(TArray<UMeshComponent*>& Parts) const
@@ -839,16 +891,18 @@ void AObolonPickup::OnUsed_Implementation(AActor* Who)
         const UObolonArmor* A = UObolonGearLibrary::Get()->FindArmor(GearID);
         FObolonGearItem G = FObolonGearItem::Make(A);
         G.Durability *= GearShare;
+        G.Inside = Inside;
+        if (GearInstance.IsValid()) G.InstanceID = GearInstance;
         auto* Gear = Who ? Who->FindComponentByClass<UObolonEquipmentComponent>() : nullptr;
         // Пустое место на теле — сразу надеть, занятое — в сумку.
         const bool bPut = A && Gear && !Gear->GetWorn(A->Slot) ? Gear->Wear(G) : P->Inventory->AddGear(G);
-        if (!bPut) { P->Say(FText::FromString(TEXT("Нет места"))); return; }
+        if (!bPut) { P->Say(FText::FromString(Inside.Num() ? TEXT("С вещами внутри в рюкзак не кладётся") : TEXT("Нет места"))); return; }
         ObolonState::Play(this, TEXT("Take"), .7f);
         Destroy();
         return;
     }
     const int32 N = P->Inventory->Add(ItemId, Count); // сначала в сумку, потом с полки
-    if (N <= 0) { P->Say(FText::FromString(TEXT("Нет места"))); return; }
+    if (N <= 0) { P->Say(P->Inventory->WhyNot(ItemId)); return; }
     ObolonState::Play(this, ObolonText::ItemSound(ItemId), .7f);
     if ((Count -= N) <= 0) Destroy(); // реестр запоминает: подобран
 }
@@ -866,7 +920,7 @@ void AObolonPickup::SaveCellState(FObolonCellObjectState& Saved) const
 void AObolonPickup::OnConstruction(const FTransform& Transform)
 {
     Super::OnConstruction(Transform);
-    if (!ItemId.IsNone()) { SetActorTickEnabled(false); return; }
+    if (!ItemId.IsNone()) { SetActorTickEnabled(false); if (bDropped) Lay(); return; }
     if (IsHandTaken()) { Lay(); return; }
     if (Weapon) Model->Show(FObolonWeaponInstance::Make(Weapon));
 }
@@ -874,7 +928,7 @@ void AObolonPickup::OnConstruction(const FTransform& Transform)
 void AObolonPickup::BeginPlay()
 {
     Super::BeginPlay();
-    if (!ItemId.IsNone()) { SetActorTickEnabled(false); return; }
+    if (!ItemId.IsNone()) { SetActorTickEnabled(false); if (bDropped) Lay(); return; }
     if (IsHandTaken()) { Lay(); return; }
     if (Weapon) Model->Show(FObolonWeaponInstance::Make(Weapon));
 }

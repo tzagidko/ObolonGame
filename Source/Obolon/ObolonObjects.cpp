@@ -477,7 +477,7 @@ bool AObolonTradePoint::Buy(FName Item)
     if (!bAvailable || !Bag || !D || D->Price <= 0 || !Left || *Left <= 0) return false;
     if (Bag->Has(Money) < D->Price) { Say(this, T(TEXT("Не хватает талонов"))); ObolonState::Play(this, TEXT("Deny"), .5f); return false; }
     // Сначала товар: если для него нет места, талоны не тратятся.
-    if (!Bag->Add(Item, 1)) { Say(this, T(TEXT("Нет места"))); ObolonState::Play(this, TEXT("Deny"), .5f); return false; }
+    if (!Bag->Add(Item, 1)) { Say(this, Bag->WhyNot(Item)); ObolonState::Play(this, TEXT("Deny"), .5f); return false; }
     verify(Bag->Remove(Money, D->Price));
     if (--*Left <= 0) Stock.Remove(Item);
     bTouched = true;
@@ -562,7 +562,7 @@ void AObolonStorage::FillPage(FObolonPanelPage& Page) const
         for (const auto& P : Items) Page.Rows[1].Add(Line(P));
         return;
     }
-    Page.Heads[0] = FText::FromString(FString::Printf(TEXT("Сумка %d/%d"), Bag ? Bag->GetItems().Num() : 0, Bag ? Bag->Slots : 0));
+    Page.Heads[0] = FText::FromString(FString::Printf(TEXT("С собой: занято %d из %d"), Bag ? Bag->GetSlotsUsed() : 0, Bag ? Bag->GetSlotCount() : 0));
     Page.Heads[1] = FText::FromString(FString::Printf(TEXT("Хранилище %d/%d"), Items.Num(), Slots));
     Page.Verb = T(TEXT("Переложить"));
     Page.AllVerb = T(TEXT("Всю стопку"));
@@ -574,7 +574,7 @@ bool AObolonStorage::Pick(int32 Column, FName Row, bool bAll, AActor*)
 {
     const int32 N = bAll ? MAX_int32 : bAmmo ? 10 : 1;
     if ((Column ? Take(Row, N) : Put(Row, N)) > 0) ObolonState::Play(this, ObolonText::ItemSound(Row), .6f);
-    else { Say(this, T(TEXT("Нет места"))); ObolonState::Play(this, TEXT("Deny"), .5f); }
+    else { Say(this, Column && !bAmmo && BagOf(this) ? BagOf(this)->WhyNot(Row) : T(TEXT("Нет места"))); ObolonState::Play(this, TEXT("Deny"), .5f); }
     return true;
 }
 

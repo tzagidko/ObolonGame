@@ -27,6 +27,18 @@ namespace
         return Parts.IsEmpty() ? Out : Out + TEXT(" · ") + Parts;
     }
 
+    /** Куртка и разгрузка висят на том же манекене, что и бронежилет. */
+    EObolonGearSlot PlaceOf(EObolonGearSlot S) { return S == EObolonGearSlot::Jacket || S == EObolonGearSlot::Rig ? EObolonGearSlot::Torso : S; }
+
+    const FObolonGearItem* WornFor(const AObolonCharacter& Who, EObolonGearSlot S)
+    {
+        const FObolonGearItem* G = Who.Equipment->GetWorn(S);
+        for (const EObolonGearSlot Other : {EObolonGearSlot::Torso, EObolonGearSlot::Rig, EObolonGearSlot::Jacket}) if (!G && PlaceOf(S) == EObolonGearSlot::Torso) G = Who.Equipment->GetWorn(Other);
+        return G;
+    }
+
+    void StowGear(const AActor* From, const FObolonGearItem& G) { if (AObolonPlayer* P = AObolonPlayer::Get(From)) P->Stow(G); }
+
     FString DescribeGear(const FObolonGearItem& I)
     {
         const UObolonArmor* A = I.GetArmor();
@@ -295,8 +307,7 @@ bool AObolonWeaponRack::HasAnything(const AActor* User, int32 I) const
     if (!Bag || !Slots.IsValidIndex(I)) return false;
     if (Slots[I].bGear)
     {
-        const FObolonGearItem* Worn = Who ? Who->Equipment->GetWorn(Slots[I].GearSlot) : nullptr;
-        return Worn || Bag->GetGear().ContainsByPredicate([&](const FObolonGearItem& G) { const UObolonArmor* A = G.GetArmor(); return A && A->Slot == Slots[I].GearSlot; });
+        return (Who && WornFor(*Who, Slots[I].GearSlot)) || Bag->GetGear().ContainsByPredicate([&](const FObolonGearItem& G) { const UObolonArmor* A = G.GetArmor(); return A && PlaceOf(A->Slot) == PlaceOf(Slots[I].GearSlot); });
     }
     return Bag->GetWeapons().ContainsByPredicate([&](const FObolonSlot& S) { return Fits(I, S.Item); });
 }
@@ -383,8 +394,8 @@ void AObolonWeaponRack::FillPage(FObolonPanelPage& Page) const
     {
         const AObolonPlayer* P = AObolonPlayer::Get(this);
         const AObolonCharacter* Who = P ? Cast<AObolonCharacter>(P->GetPawn()) : nullptr;
-        if (const FObolonGearItem* Worn = Who ? Who->Equipment->GetWorn(S.GearSlot) : nullptr) Page.Rows[0].Add({ObolonRow::Of(Worn->InstanceID), FText::FromString(Worn->GetArmor()->DisplayName.ToString() + TEXT(" (надето)")), FText::FromString(DescribeGear(*Worn))});
-        for (const FObolonGearItem& G : Bag->GetGear()) if (const UObolonArmor* A = G.GetArmor()) Page.Rows[0].Add({ObolonRow::Of(G.InstanceID), A->DisplayName, FText::FromString(DescribeGear(G)), A->Slot == S.GearSlot});
+        if (const FObolonGearItem* Worn = Who ? WornFor(*Who, S.GearSlot) : nullptr) Page.Rows[0].Add({ObolonRow::Of(Worn->InstanceID), FText::FromString(Worn->GetArmor()->DisplayName.ToString() + TEXT(" (надето)")), FText::FromString(DescribeGear(*Worn))});
+        for (const FObolonGearItem& G : Bag->GetGear()) if (const UObolonArmor* A = G.GetArmor()) Page.Rows[0].Add({ObolonRow::Of(G.InstanceID), A->DisplayName, FText::FromString(DescribeGear(G)), PlaceOf(A->Slot) == PlaceOf(S.GearSlot)});
         return;
     }
     for (const FObolonSlot& W : Bag->GetWeapons())
@@ -410,15 +421,15 @@ bool AObolonWeaponRack::Put(int32 I, FGuid Id, AActor* User)
     if (S.bGear)
     {
         FObolonGearItem New;
-        const FObolonGearItem* Worn = Who->Equipment->GetWorn(S.GearSlot);
-        if (Worn && Worn->InstanceID == Id) Who->Equipment->TakeOff(S.GearSlot, New);
+        const FObolonGearItem* Worn = WornFor(*Who, S.GearSlot);
+        if (Worn && Worn->InstanceID == Id) { const UObolonArmor* A = Worn->GetArmor(); Who->Equipment->TakeOff(A ? A->Slot : S.GearSlot, New); }
         else
         {
             const FObolonGearItem* G = Bag->GetGear().FindByPredicate([&](const FObolonGearItem& X) { return X.InstanceID == Id; });
-            if (!G || !G->GetArmor() || G->GetArmor()->Slot != S.GearSlot || !Bag->RemoveGear(Id, New)) return false;
+            if (!G || !G->GetArmor() || PlaceOf(G->GetArmor()->Slot) != PlaceOf(S.GearSlot) || !Bag->RemoveGear(Id, New)) return false;
         }
         // Снятое с манекена сразу надевается: руки у игрока уже на нём.
-        if (S.Gear.IsValid()) { FObolonGearItem Old; if (Who->Equipment->Wear(S.Gear, &Old) && Old.IsValid()) Bag->AddGear(Old); }
+        if (S.Gear.IsValid()) { FObolonGearItem Old; if (Who->Equipment->Wear(S.Gear, &Old)) StowGear(this, Old); }
         S.Gear = New;
     }
     else
@@ -448,14 +459,14 @@ bool AObolonWeaponRack::Take(int32 I, AActor* User)
     FObolonWeaponRackSlot& S = Slots[I];
     if (S.Weapon.IsValid())
     {
-        if (!Who->Arsenal->AddInstance(S.Weapon, false)) { Say(this, T(TEXT("Больше оружия не унести"))); return false; }
+        if (!Who->Arsenal->AddInstance(S.Weapon, false)) { Say(this, T(UObolonInventory::SizeOf(S.Weapon.GetWeapon()) ? TEXT("Нет места") : TEXT("Спина занята: второй ремень есть на разгрузке"))); return false; }
         S.Weapon = FObolonWeaponInstance();
     }
     else
     {
         FObolonGearItem Old;
         if (!Who->Equipment->Wear(S.Gear, &Old)) return false;
-        if (Old.IsValid()) Bag->AddGear(Old);
+        StowGear(this, Old);
         S.Gear = FObolonGearItem();
     }
     bTouched = true;

@@ -408,6 +408,7 @@ struct FObolonRooms : public FTickableGameObject
         {
             PC = W->GetFirstPlayerController();
             City = AObolonCity::Get(W);
+            if (auto* Mine = AObolonPlayer::Get(W)) Mine->Inventory->bUnlimited = true; // проверяются комнаты; вместимость проверяют Bag и Pass
             if (!PC.IsValid() || !Me() || !City.IsValid() || City->IsHolding() || W->GetTimeSeconds() < 3) return;
             FString File;
             TArray<FString> Rows;
@@ -462,6 +463,11 @@ struct FObolonRooms : public FTickableGameObject
             const FVector To = FVector(Num(1), Num(2), Num(3)) * 100;
             const FVector2D Dir = FVector2D(To - L);
             const double Left = Dir.Size();
+            // Дальше остановка или крутой поворот: кнопку отпускают на тормозной путь раньше, иначе герой проедет место и встанет под створку двери.
+            const TArray<FString>* Then = Script.IsValidIndex(At + 1) ? &Script[At + 1] : nullptr;
+            const bool bTurn = Then && (*Then)[0] == TEXT("go") && Then->Num() > 2 && ((FVector2D(FCString::Atof(*(*Then)[1]), FCString::Atof(*(*Then)[2])) * 100 - FVector2D(To)).GetSafeNormal() | Dir.GetSafeNormal()) < .5;
+            const bool bHalt = !bHop && Then && (bTurn || (*Then)[0] != TEXT("go")) && Who->GetCharacterMovement()->IsMovingOnGround();
+            if (bHalt && Left < Who->GetHalt() + 8 && Who->GetVelocity().Size2D() > 40 && Clock < 60) { for (const FKey& K : {EKeys::W, EKeys::D, EKeys::LeftShift}) Key(K, false); return; }
             if (Left < (bHop ? 160 : bRun ? 45 : 22)) // в прыжке не свернуть
             {
                 if (bHop && Who->GetCharacterMovement()->IsFalling()) { Next(); return; }
@@ -471,9 +477,9 @@ struct FObolonRooms : public FTickableGameObject
                 Next();
                 return;
             }
-            PC->SetControlRotation(FRotator(0, FMath::RadiansToDegrees(FMath::Atan2(Dir.Y, Dir.X)) - (bSlant ? 45 : 0), 0));
+            PC->SetControlRotation(FRotator(0, FMath::RadiansToDegrees(FMath::Atan2(Dir.Y, Dir.X)) - (bSlant && Left > 90 ? 45 : 0), 0)); // у самой точки прямо: боком вокруг неё можно ходить бесконечно
             Key(EKeys::W, true);
-            if (bSlant) Key(EKeys::D, true);
+            if (bSlant) Key(EKeys::D, Left > 90);
             if (bHop) Key(EKeys::SpaceBar, FMath::Fmod(Clock, 1.f) < .15f);
             if (bRun) Key(EKeys::LeftShift, true);
             if (Left < Best - 2) { Best = Left; Stuck = 0; } else Stuck += Dt;

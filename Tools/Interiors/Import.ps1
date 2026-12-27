@@ -2,7 +2,7 @@
 #   Tools\Interiors\Import.ps1                    всё
 #   Tools\Interiors\Import.ps1 -Step Meshes -Only Sofa,Door
 # Модели идут в четыре процесса: каждый сохраняет свои файлы. Логи: Saved\Logs\Int*.log
-param([ValidateSet('All', 'Materials', 'Meshes', 'Assets')][string]$Step = 'All', [string[]]$Only = @(), [int]$Jobs = 4)
+param([ValidateSet('All', 'Materials', 'Meshes', 'Assets', 'Tables')][string]$Step = 'All', [string[]]$Only = @(), [int]$Jobs = 4)
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
@@ -31,7 +31,8 @@ if ($Step -in 'All', 'Meshes') {
     foreach ($r in $run) { Read-Result $r[0] $r[1] }
     $env:OBOLON_ENV_ONLY = ''; $env:OBOLON_ENV_PART = ''
 }
-if ($Step -in 'All', 'Assets') { Read-Result (Start-Script 'UE_IntAssets.py' 'IntAssets') 'IntAssets' }
+# Tables — только таблицы вещей и добычи, без пересохранения звуков
+if ($Step -in 'All', 'Assets', 'Tables') { $env:OBOLON_TABLES = $(if ($Step -eq 'Tables') { '1' } else { '' }); Read-Result (Start-Script 'UE_IntAssets.py' 'IntAssets') 'IntAssets' }
 if ($fail) { Write-Host 'FAIL  см. Saved\Logs\Int*.log'; exit 1 }
 Write-Host 'OK    помещения импортированы'
 exit 0

@@ -31,6 +31,10 @@ enum class EObolonWeaponCategory : uint8 { Pistol, Automatic, Shotgun, Rifle, Th
 UENUM(BlueprintType)
 enum class EObolonWeaponPlace : uint8 { Pack, Primary, Secondary, HolsterRight, HolsterLeft, Melee };
 
+/** Где лежит вещь. Разгрузка — особые ячейки: только патроны, гранаты и перевязка. None — в отдельном разделе: деньги и ключи. */
+UENUM(BlueprintType)
+enum class EObolonPocket : uint8 { Trousers, Jacket, Pack, Rig, None };
+
 UENUM(BlueprintType)
 enum class EObolonAttachmentType : uint8 { Sight, Muzzle, Magazine, Grip, Barrel, Stock, Device, Look };
 
@@ -162,6 +166,21 @@ struct FObolonSlot
     UPROPERTY(BlueprintReadOnly, Category="Obolon") TObjectPtr<UObolonWeapon> Weapon;
     UPROPERTY(SaveGame, BlueprintReadOnly, Category="Obolon") FObolonWeaponInstance Item;
     UPROPERTY(SaveGame, BlueprintReadOnly, Category="Obolon") EObolonWeaponPlace Place = EObolonWeaponPlace::Pack;
+    /** Где лежит, пока Place — Pack. */
+    UPROPERTY(SaveGame, BlueprintReadOnly, Category="Obolon") EObolonPocket Pocket = EObolonPocket::None;
+};
+
+/** Что-то одно внутри снятого рюкзака, куртки, разгрузки или домашнего шкафа: стопка вещей, оружие или экипировка. */
+USTRUCT(BlueprintType)
+struct FObolonPacked
+{
+    GENERATED_BODY()
+    UPROPERTY(SaveGame, EditAnywhere, BlueprintReadOnly, Category="Obolon") FName ItemID;
+    UPROPERTY(SaveGame, EditAnywhere, BlueprintReadOnly, Category="Obolon") int32 Count = 0;
+    UPROPERTY(SaveGame, EditAnywhere, BlueprintReadOnly, Category="Obolon") FObolonWeaponInstance Weapon;
+    UPROPERTY(SaveGame, EditAnywhere, BlueprintReadOnly, Category="Obolon") FName GearID;
+    UPROPERTY(SaveGame, EditAnywhere, BlueprintReadOnly, Category="Obolon") FGuid GearInstance;
+    UPROPERTY(SaveGame, EditAnywhere, BlueprintReadOnly, Category="Obolon") float Durability = 0;
 };
 
 /** Все файлы оружия, модификаций и брони из /Game/Weapons по их ID. Читает папку сам: новый файл регистрировать не нужно. */

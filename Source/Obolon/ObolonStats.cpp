@@ -110,6 +110,29 @@ void UObolonStats::SetCostScale(FName Source, float Scale)
     for (const auto& P : Costs) CostScale *= P.Value;
 }
 
+void UObolonStats::SetCarryWeight(float Kg)
+{
+    CurrentCarryWeight = FMath::Max(0.f, Kg);
+    CarryStep = INDEX_NONE;
+    EncumbranceMultiplier = CarrySpeed = 1;
+    for (int32 I = 0; I < CarrySteps.Num(); ++I)
+    {
+        const float From = I == 0 ? ComfortableCarryWeight : I == CarrySteps.Num() - 1 ? MaximumCarryWeight : CarrySteps[I].From;
+        if (CurrentCarryWeight <= From) break;
+        CarryStep = I;
+        EncumbranceMultiplier = CarrySteps[I].StaminaCost;
+        CarrySpeed = CarrySteps[I].Speed;
+    }
+    SetCostScale(TEXT("Carry"), EncumbranceMultiplier);
+}
+
+FText UObolonStats::GetCarryText() const
+{
+    if (!CanSprint()) return FText::FromString(TEXT("слишком тяжело, бежать нельзя"));
+    if (CarrySpeed < 1) return FText::FromString(TEXT("тяжело, шаг медленнее"));
+    return FText::FromString(EncumbranceMultiplier > 1.25f ? TEXT("силы уходят быстрее") : EncumbranceMultiplier > 1 ? TEXT("силы уходят чуть быстрее") : TEXT("идти легко"));
+}
+
 void UObolonStats::BlockRegen(float Seconds) { RegenBlock = FMath::Max(RegenBlock, Seconds); }
 
 void UObolonStats::SetState(const FObolonStatsState& S)

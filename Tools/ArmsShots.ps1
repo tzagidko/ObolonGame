@@ -1,5 +1,5 @@
 ﻿# Снимает героя с оружием, экипировкой и меню в окне игры. Результат: Saved\ArmsShots, сводные листы — sheet_<часть>.jpg
-#   Tools\ArmsShots.ps1 -Only Hold,Aim,Reload,Body,Blow,Wear,Screen,Room,Guard,Fx
+#   Tools\ArmsShots.ps1 -Only Hold,Aim,Reload,Body,Blow,Wear,Screen,Room,Guard,Fx,Bag
 param([string[]]$Only = @())
 $ErrorActionPreference = 'Stop'
 $Only = @($Only -split ',' | Where-Object { $_ })   # -File передаёт список одной строкой

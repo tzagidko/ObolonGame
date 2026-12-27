@@ -19,6 +19,13 @@ MORE = dict(Water=(1., 3, 'TakeBottle', 'Пляшка чистої води.'), 
             Metal=(.3, 1, 'TakeMetal', 'Болти, пластини й уламки, з яких ще можна щось зробити.'), Tools=(1.2, 8, 'TakeMetal', 'Молоток, викрутка й плоскогубці.'), Electronics=(.1, 3, 'Take', 'Резистори, конденсатори та інший дріб’язок.'), Watch=(.08, 25, 'TakeKey', 'Кишеньковий годинник, що досі цокає.'), Medkit=(.8, 14, 'TakeSoft', 'Аптечка з повним набором.'), Wires=(.2, 2, 'TakeSoft', 'Моток мідних проводів.'),
             Tape=(.1, 2, 'TakeSoft', 'Сіра клейка стрічка.'), Board=(.05, 4, 'Take', 'Плата з робочими мікросхемами.'), Canister=(8., 15, 'TakeMetal', 'Повна каністра солярки. Вистачить, щоб запустити генератор.'), CanisterEmpty=(1.5, 2, 'TakeMetal', 'Порожня каністра: залишився тільки запах.'), Coupon=(.001, 0, 'Paper', 'Папірці, які беруть за товар на базарі. Перевірочна валюта.'))
 UNIQUE = {'KeyWarehouse', 'KeyTech', 'KeyFlat', 'KeyHome', 'KeyMarket', 'KeyPlaza', 'Watch', 'Flashlight'}
+# Stage 7. id: (cells one stack takes, how many in a stack, only in a backpack, fits the chest rig). 0 cells: money, keys and the hero's own torch lie apart
+CELLS = dict(Water=(2, 1, 0, 0), Canned=(1, 2, 0, 0), Bandage=(1, 3, 0, 1), Medkit=(2, 1, 0, 0), FirstAid=(2, 1, 0, 0), Painkiller=(1, 5, 0, 1), Battery=(1, 4, 0, 1), Flashlight=(0, 1, 0, 0), Coupon=(0, 9999, 0, 0), Watch=(1, 1, 0, 0),
+             Metal=(1, 5, 0, 0), Tools=(4, 1, 1, 0), Electronics=(1, 5, 0, 0), Wires=(1, 3, 0, 0), Tape=(1, 3, 0, 0), Board=(1, 4, 0, 0), Canister=(4, 1, 1, 0), CanisterEmpty=(4, 1, 1, 0), TinCan=(1, 2, 0, 0),
+             GrenadeFrag=(1, 1, 0, 1), GrenadeSmoke=(1, 1, 0, 1), GrenadeFlash=(1, 1, 0, 1), ChargeRemote=(1, 1, 0, 1), **{k: (0, 1, 0, 0) for k in ('KeyTech', 'KeyFlat', 'KeyHome', 'KeyMarket', 'KeyPlaza', 'KeyWarehouse')})
+# Rounds are things now: id: (name, in one cell, kg of one, coupons for one, picture)
+ROUNDS = dict(AmmoPistol=('Пістолетні набої', 30, .010, 1, 'SM_AmmoBox'), AmmoMagnum=('Револьверні набої', 30, .020, 2, 'SM_AmmoBox'), AmmoRifle=('Автоматні набої', 30, .016, 1, 'SM_AmmoBox'), AmmoLight=('Малокаліберні набої', 30, .011, 1, 'SM_AmmoBox'),
+              AmmoShell=('Набої для дробовика', 10, .040, 2, 'SM_AmmoShells'), AmmoHeavy=('Гвинтівкові набої', 20, .026, 2, 'SM_AmmoBox'))
 # (item, weight, from, to); what a place would really hold
 LOOT = dict(Flat=(1, 3, (('Canned', 3, 1, 2), ('Water', 3, 1, 1), ('Bandage', 1, 1, 1), ('Battery', 2, 1, 2), ('Electronics', .6, 1, 1), ('Watch', .06, 1, 1))), Kitchen=(1, 3, (('Canned', 5, 1, 3), ('Water', 4, 1, 2), ('Battery', .5, 1, 1))), Pharmacy=(1, 3, (('Bandage', 6, 1, 3), ('Water', 2, 1, 1), ('Battery', .5, 1, 1))),
             Grocery=(1, 3, (('Canned', 6, 1, 3), ('Water', 5, 1, 2), ('Battery', 1, 1, 2))), Electro=(1, 3, (('Electronics', 5, 1, 3), ('Battery', 4, 1, 3), ('Metal', 1, 1, 1))), Hardware=(1, 3, (('Metal', 5, 1, 4), ('Tools', 3, 1, 1), ('Battery', 2, 1, 2), ('Electronics', 1, 1, 1))), Office=(1, 2, (('Battery', 3, 1, 2), ('Electronics', 2, 1, 1), ('Water', 2, 1, 1))),
@@ -27,6 +34,9 @@ LOOT = dict(Flat=(1, 3, (('Canned', 3, 1, 2), ('Water', 3, 1, 1), ('Bandage', 1,
 # Stage 3: what the new things add to the tables
 EXTRA = dict(Flat=(('Coupon', 1.5, 1, 5), ('Tape', .7, 1, 1)), Kitchen=(('Coupon', 1, 2, 6),), Pharmacy=(('Medkit', 1.5, 1, 1),), Electro=(('Wires', 3, 1, 3), ('Board', 2.5, 1, 2)), Hardware=(('Tape', 2, 1, 2), ('Wires', 2, 1, 3), ('CanisterEmpty', .7, 1, 1)), Office=(('Coupon', 2, 2, 8), ('Tape', 1, 1, 1)),
              Workshop=(('Wires', 2, 1, 3), ('Tape', 1.5, 1, 1), ('CanisterEmpty', .8, 1, 1)), Guard=(('Coupon', 1.5, 2, 8),), Cache=(('Medkit', 1.5, 1, 1), ('Coupon', 3, 5, 15)))
+
+
+TABLES = os.environ.get('OBOLON_TABLES') == '1'   # only the item and loot tables: the sounds stay as they are
 
 
 def asset(name, where, cls, factory):
@@ -53,10 +63,10 @@ def sounds():
 
 
 def main():
-    n = sounds()
-    for k, name in enumerate(('Concrete', 'Wood', 'Metal', 'Tile', 'Glass', 'Linoleum', 'Carpet', 'Debris')):
+    n = 0 if TABLES else sounds()
+    for k, name in enumerate(() if TABLES else ('Concrete', 'Wood', 'Metal', 'Tile', 'Glass', 'Linoleum', 'Carpet', 'Debris')):
         p, _ = asset('PM_' + name, AUDIO, u.PhysicalMaterial, u.PhysicalMaterialFactoryNew()); p.set_editor_property('surface_type', getattr(u.PhysicalSurface, 'SURFACE_TYPE%d' % (k + 1))); E.save_loaded_asset(p, False)
-    for name, v in dict(Room=dict(density=.9, diffusion=.9, gain=.22, decay_time=.45, late_gain=.5, reflections_gain=.3), Hall=dict(density=1., diffusion=1., gain=.3, decay_time=1.9, late_gain=1., reflections_gain=.12), Stairwell=dict(density=1., diffusion=.75, gain=.34, decay_time=2.6, late_gain=1.3, reflections_gain=.2), Basement=dict(density=1., diffusion=.6, gain=.32, decay_time=1.6, late_gain=1.1, reflections_gain=.3, gain_hf=.6)).items():
+    for name, v in ({} if TABLES else dict(Room=dict(density=.9, diffusion=.9, gain=.22, decay_time=.45, late_gain=.5, reflections_gain=.3), Hall=dict(density=1., diffusion=1., gain=.3, decay_time=1.9, late_gain=1., reflections_gain=.12), Stairwell=dict(density=1., diffusion=.75, gain=.34, decay_time=2.6, late_gain=1.3, reflections_gain=.2), Basement=dict(density=1., diffusion=.6, gain=.32, decay_time=1.6, late_gain=1.1, reflections_gain=.3, gain_hf=.6))).items():
         r, _ = asset('RV_' + name, AUDIO, u.ReverbEffect, u.ReverbEffectFactory())
         for a, b in v.items(): r.set_editor_property(a, b)
         E.save_loaded_asset(r, False)
@@ -71,6 +81,17 @@ def main():
         w, price, sound, text = MORE.get(str(q.get_editor_property('item_id')), (None,) * 4)
         if w is None or str(q.get_editor_property('description')): continue
         [q.set_editor_property(a, b) for a, b in dict(weight=w, price=price, sound=sound, description=text).items()]; changed = True
+    if 'AmmoPistol' not in have:   # Stage 7: sizes are written once, later they are tuned in the editor
+        for i, (title, stack, kg, price, mesh) in ROUNDS.items():
+            m = E.load_asset('/Game/Weapons/Meshes/Gear/' + mesh)
+            if not m: raise RuntimeError('no mesh ' + mesh)
+            q = u.ObolonItemDefinition(); [q.set_editor_property(a, b) for a, b in dict(item_id=i, display_name=title, category='Набої', max_stack=stack, mesh=m, weight=kg, price=price, sound='TakeMetal', description='', item_size=1, rig=True).items()]; rows.append(q)
+        for q in rows:
+            i = str(q.get_editor_property('item_id'))
+            if i in ROUNDS: continue
+            size, stack, bulky, rig = CELLS.get(i, (1, 1, 0, 0))   # everything else is a weapon part
+            [q.set_editor_property(a, b) for a, b in dict(item_size=size, max_stack=stack, bulky=bool(bulky), rig=bool(rig)).items()]
+        changed = True
     if changed: d.set_editor_property('items', rows); E.save_loaded_asset(d, False)
     for name, (lo, hi, rows) in LOOT.items():
         t, new = data('LT_' + name, u.ObolonLootTable); rows = rows + EXTRA.get(name, ())

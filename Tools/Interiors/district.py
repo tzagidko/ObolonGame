@@ -3,7 +3,7 @@
 House(...) prepares openings; insides.py makes some of them real before build() turns the shell into models. Coordinates are plan metres (x east, y south).
 """
 from styles import *
-AROUND = {k: Polygon(v['pts']).buffer(0) for k, v in OUT_.items()}
+AROUND = {k: Polygon(v['pts']).buffer(0) for k, v in OUT_.items() if not v.get('home')}
 SIGNS = dict(food=('Grocery', 'Meat', 'Vegetables', 'Cafe'), mixed=('Grocery', 'Pharmacy', 'Repair', 'Salon', 'Cafe', 'Bank', 'Shoes', 'Books'), work=('Tools', 'Hardware', 'Repair', 'Electro', 'House'), office=('Office', 'Bank', 'Cafe', 'Pharmacy'))
 SOOT = '2b2624'
 

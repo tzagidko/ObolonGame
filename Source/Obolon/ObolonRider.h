@@ -128,6 +128,8 @@ namespace ObolonRider
     OBOLON_API void Reach(FObolonRiderPose& P, const FVector& Point, float Yaw, float Weight, bool bLeft = false);
     /** Перевязка и укол: левое предплечье перед грудью, правая рука работает над ним. */
     OBOLON_API void Treat(FObolonRiderPose& P, float Yaw, float Time, float Weight);
+    /** Облокотился на край: Edge — верх подоконника, X наружу. Ступни стоят, таз отходит назад, предплечья ложатся на край. */
+    OBOLON_API void LeanOver(FObolonRiderPose& P, const FTransform& Edge, float Time, float Weight);
     /** Тело качнуло попаданием: Push — в мире, длина 0–1. */
     OBOLON_API void Flinch(FObolonRiderPose& P, const FVector& Push);
     /** Кисть правой руки относительно оружия. */

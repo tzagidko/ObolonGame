@@ -95,7 +95,7 @@ TORSO = ['CHEST', 'ABDOMEN']
 SOFT = dict(BLADE=1.1, BLUNT=1.2, BLAST=.6, BULLET=1., PELLET=1.)
 GEAR = {
  'Clothes': dict(name='Обычная одежда', slot='TORSO', parts=[], durability=0, protection=0., zones=[], mass=0),
- 'Jacket': dict(name='Усиленная куртка', slot='TORSO', parts=[('SM_Gear_JacketPlates', 'Armor_Chest'), ('SM_Gear_ShoulderL', 'Shoulder_L'), ('SM_Gear_ShoulderR', 'Shoulder_R')], durability=40, protection=.10, zones=[*TORSO, 'LEFT_ARM', 'RIGHT_ARM'], kinds=dict(SOFT, BLADE=2.2, BLUNT=2.), mass=2.5, move=.99, stamina=1.03, thick=1),
+ 'Jacket': dict(name='Усиленная куртка', slot='JACKET', extra=2, parts=[('SM_Gear_JacketPlates', 'Armor_Chest'), ('SM_Gear_ShoulderL', 'Shoulder_L'), ('SM_Gear_ShoulderR', 'Shoulder_R')], durability=40, protection=.10, zones=[*TORSO, 'LEFT_ARM', 'RIGHT_ARM'], kinds=dict(SOFT, BLADE=2.2, BLUNT=2.), mass=2.5, move=.99, stamina=1.03, thick=1),
  'VestHomemade': dict(name='Самодельная защита', slot='TORSO', parts=[('SM_Gear_VestHomemade', 'Armor_Chest'), ('SM_Gear_ShoulderL', 'Shoulder_L')], durability=60, protection=.20, zones=TORSO, kinds=dict(SOFT, BULLET=.8), mass=6.5, move=.95, stamina=1.14, thick=3.5),
  'VestLight': dict(name='Лёгкий бронежилет', slot='TORSO', parts=[('SM_Gear_VestLight', 'Armor_Chest')], durability=80, protection=.30, zones=TORSO, kinds=dict(SOFT, BLUNT=.8), mass=5, move=.97, stamina=1.08, thick=3),
  'VestHeavy': dict(name='Тяжёлый бронежилет', slot='TORSO', parts=[('SM_Gear_VestHeavy', 'Armor_Chest')], durability=120, protection=.50, zones=[*TORSO, 'PELVIS', 'NECK'], kinds=dict(SOFT, BLUNT=.8), mass=12, move=.88, stamina=1.3, thick=5),
@@ -103,8 +103,13 @@ GEAR = {
  'Mask': dict(name='Маска с фильтром', slot='FACE', parts=[('SM_Gear_Mask', 'Mask')], durability=0, protection=0., zones=[], mass=.3, visible=.95),
  'Gloves': dict(name='Кожаные перчатки', slot='HANDS', parts=[('SM_Gear_GloveL', 'Glove_L'), ('SM_Gear_GloveR', 'Glove_R')], durability=30, protection=.10, zones=['HANDS'], kinds=dict(SOFT, BLADE=2.), mass=.3),
  'KneePads': dict(name='Наколенники', slot='LEGS', parts=[('SM_Gear_Knee', 'Knee_L'), ('SM_Gear_Knee', 'Knee_R')], durability=50, protection=.15, zones=['LEFT_LEG', 'RIGHT_LEG'], kinds=dict(SOFT, FALL=2.), mass=1.2, stamina=1.02),
- 'Backpack': dict(name='Походный рюкзак', slot='BACK', parts=[('SM_Gear_Backpack', 'Backpack')], durability=0, protection=0., zones=[], mass=2, move=.99, stamina=1.03, extra=12, thick=17),
+ 'BackpackSmall': dict(name='Маленький рюкзак', slot='BACK', parts=[('SM_Gear_BackpackSmall', 'Backpack')], durability=0, protection=0., zones=[], mass=.8, extra=6, thick=13),
+ 'BackpackLarge': dict(name='Большой рюкзак', slot='BACK', parts=[('SM_Gear_BackpackLarge', 'Backpack')], durability=0, protection=0., zones=[], mass=3.2, move=.98, stamina=1.05, extra=14, thick=24),
+ 'Rig': dict(name='Разгрузочный жилет', slot='RIG', parts=[('SM_Gear_Rig', 'Armor_Chest')], durability=0, protection=0., zones=[], mass=1.1, extra=4, thick=1),
+ 'Backpack': dict(name='Обычный рюкзак', slot='BACK', parts=[('SM_Gear_Backpack', 'Backpack')], durability=0, protection=0., zones=[], mass=2, move=.99, stamina=1.03, extra=10, thick=17),
 }
+# Cells an empty piece takes in a bag, and its usual price in coupons
+GEAR_BAG = {'Clothes': (2, 0), 'Jacket': (3, 60), 'VestHomemade': (6, 55), 'VestLight': (6, 140), 'VestHeavy': (6, 280), 'Helmet': (3, 90), 'Mask': (1, 25), 'Gloves': (1, 12), 'KneePads': (2, 24), 'BackpackSmall': (2, 45), 'Backpack': (3, 110), 'BackpackLarge': (4, 220), 'Rig': (3, 95)}
 # Rows of DA_Items: id: (name, kind, in one place, mesh, kg, coupons, sound, text)
 MED, KIT, AMMO = 'Медицина', 'Спорядження', 'Набої'
 ITEMS = {

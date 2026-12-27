@@ -84,6 +84,10 @@ protected:
 private:
     struct FSpot { FBox2D Box; int32 Column, Row; };
     mutable TArray<FSpot> Spots;
+    /** Столбец с разделами: сетка ячеек или строки. Возвращает высоту; без пера только меряет. */
+    float PaintGroups(struct FObolonPanelPen* Pen, int32 Side, FVector2f At, float Wide) const;
+    /** Картинка вещи. Снимается заранее, по одной за кадр, а не во время рисования. */
+    const FSlateBrush* FindIcon(const FObolonPanelRow& Item, bool bMake) const;
     FObolonPanelPage Page;
     int32 Column = 0, Row = 0;
     float Fade = 0;

@@ -3466,5 +3466,47 @@
    "Z": 642
   },
   "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "PRY.w31135959",
+  "SourceOSMID": "w31135959",
+  "SectionOSMIDs": [],
+  "RegionID": "Pryrichna",
+  "CellID": {
+   "X": 12,
+   "Y": 5
+  },
+  "DisplayName": "Прирічна, 19",
+  "AccessType": "Partial",
+  "BuildingType": "Residential",
+  "FloorCount": 9,
+  "AccessibleFloors": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8,
+   9
+  ],
+  "EntranceIDs": [
+   "PRY.Entry"
+  ],
+  "InteriorData": [
+   "PRY.Stairs",
+   "PRY.Home"
+  ],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Abandoned",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": 78463,
+   "Y": -43936,
+   "Z": 531
+  },
+  "DiscoveryRadius": 0.0
  }
 ]

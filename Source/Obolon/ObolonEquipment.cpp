@@ -1,4 +1,5 @@
 #include "ObolonEquipment.h"
+#include "ObolonInventory.h"
 #include "ObolonMount.h"
 #include "ObolonStats.h"
 #include "ObolonWeapon.h"
@@ -93,12 +94,61 @@ void UObolonEquipmentComponent::Strip()
 
 // ---------------------------------------------------------------- Экипировка
 
+TConstArrayView<EObolonGearSlot> UObolonEquipmentComponent::Wearable()
+{
+    using S = EObolonGearSlot;
+    static const S All[] = {S::Head, S::Face, S::Jacket, S::Torso, S::Rig, S::Back, S::Hands, S::Legs};
+    return All;
+}
+
+EObolonPocket UObolonEquipmentComponent::PocketOf(EObolonGearSlot S)
+{
+    return S == EObolonGearSlot::Back ? EObolonPocket::Pack : S == EObolonGearSlot::Jacket ? EObolonPocket::Jacket : S == EObolonGearSlot::Rig ? EObolonPocket::Rig : EObolonPocket::None;
+}
+
+void UObolonEquipmentComponent::UseBag(UObolonInventory* To)
+{
+    if (Bag == To) return;
+    Bag = To;
+    if (Bag) for (const auto& P : Worn) if (const UObolonArmor* A = P.Value.GetArmor()) Bag->SetCells(PocketOf(P.Key), A->ExtraSlots);
+}
+
+void UObolonEquipmentComponent::Empty(EObolonGearSlot Slot, FObolonGearItem& Item)
+{
+    const EObolonPocket P = PocketOf(Slot);
+    if (!Bag || P == EObolonPocket::None) return;
+    Bag->PackUp(P, Item.Inside);
+    Bag->SetCells(P, 0);
+}
+
+void UObolonEquipmentComponent::DropLoose()
+{
+    if (!Bag) return;
+    TArray<FGuid> Loose;
+    for (const FObolonSlot& S : Bag->GetWeapons()) if (S.Place != EObolonWeaponPlace::Pack && !Bag->HasMount(S.Place)) Loose.Add(S.Item.InstanceID);
+    FObolonWeaponInstance Item;
+    for (const FGuid& Id : Loose) if (Bag->RemoveWeapon(Id, Item)) AObolonPickup::Drop(GetOwner(), Item);
+}
+
 bool UObolonEquipmentComponent::Wear(const FObolonGearItem& Item, FObolonGearItem* Old)
 {
     const UObolonArmor* A = Item.GetArmor();
     if (!A || !Item.IsValid()) return false;
-    if (const FObolonGearItem* Was = Worn.Find(A->Slot); Was && Old) *Old = *Was;
-    Worn.Add(A->Slot, Item);
+    const EObolonPocket P = PocketOf(A->Slot);
+    if (FObolonGearItem* Was = Worn.Find(A->Slot))
+    {
+        Empty(A->Slot, *Was);
+        if (Old) *Old = *Was;
+    }
+    FObolonGearItem& New = Worn.Add(A->Slot, Item);
+    New.Pocket = EObolonPocket::None;
+    if (Bag && P != EObolonPocket::None)
+    {
+        Bag->SetCells(P, A->ExtraSlots);
+        Bag->Unpack(P, New.Inside);
+        New.Inside.Reset();
+        DropLoose();
+    }
     Recount();
     Rebuild();
     OnChanged.Broadcast();
@@ -108,6 +158,8 @@ bool UObolonEquipmentComponent::Wear(const FObolonGearItem& Item, FObolonGearIte
 bool UObolonEquipmentComponent::TakeOff(EObolonGearSlot Slot, FObolonGearItem& Out)
 {
     if (!Worn.RemoveAndCopyValue(Slot, Out)) return false;
+    Empty(Slot, Out);
+    DropLoose();
     Recount();
     Rebuild();
     OnChanged.Broadcast();
@@ -130,8 +182,16 @@ bool UObolonEquipmentComponent::Repair(const FGuid& Id, float Amount)
 
 void UObolonEquipmentComponent::SetItems(const TArray<FObolonGearItem>& In)
 {
+    // Содержимое карманов здесь не трогается: при загрузке его тут же кладёт сумка.
     Worn.Reset();
     for (const FObolonGearItem& I : In) if (const UObolonArmor* A = I.GetArmor()) Worn.Add(A->Slot, I);
+    if (Bag) for (const EObolonGearSlot S : {EObolonGearSlot::Back, EObolonGearSlot::Jacket, EObolonGearSlot::Rig})
+    {
+        FObolonGearItem* G = Worn.Find(S);
+        const UObolonArmor* A = G ? G->GetArmor() : nullptr;
+        Bag->SetCells(PocketOf(S), A ? A->ExtraSlots : 0);
+        if (G && G->Inside.Num()) { Bag->Unpack(PocketOf(S), G->Inside); G->Inside.Reset(); }
+    }
     Recount();
     Rebuild();
     OnChanged.Broadcast();
@@ -141,7 +201,6 @@ void UObolonEquipmentComponent::Recount()
 {
     MoveScale = VisibilityScale = 1;
     Mass = Thickness = 0;
-    ExtraSlots = 0;
     float Cost = 1;
     for (const auto& P : Worn)
     {
@@ -152,7 +211,6 @@ void UObolonEquipmentComponent::Recount()
         Cost *= A->StaminaScale;
         Mass += A->Mass;
         Thickness += A->Thickness;
-        ExtraSlots += A->ExtraSlots;
     }
     if (Stats) Stats->SetCostScale(TEXT("Gear"), Cost);
 }
@@ -249,12 +307,18 @@ void UObolonEquipmentComponent::Rebuild()
     {
         const UObolonArmor* A = P.Value.GetArmor();
         if (!A) continue;
+        const UObolonArmor* Vest = Worn.Contains(EObolonGearSlot::Torso) ? Worn[EObolonGearSlot::Torso].GetArmor() : nullptr;
+        const bool bOver = Vest && Vest->Parts.Num();
         for (const FObolonGearPart& Part : A->Parts)
         {
+            // Под бронежилетом вставок куртки не видно, а разгрузка надета поверх него.
+            if (bOver && P.Key == EObolonGearSlot::Jacket && Part.Point == TEXT("Armor_Chest")) continue;
+            FTransform Extra = FTransform::Identity;
+            if (bOver && P.Key == EObolonGearSlot::Rig) Extra.SetScale3D(FVector(1 + Vest->Thickness / 17, 1 + Vest->Thickness / 26, 1));
             UStaticMesh* Mesh = Part.Mesh.LoadSynchronous();
             if (!Mesh) continue;
             UStaticMeshComponent* C = MakePart(Mesh);
-            if (!Attach(C, Part.Point)) { C->DestroyComponent(); continue; }
+            if (!Attach(C, Part.Point, Extra)) { C->DestroyComponent(); continue; }
             C->RegisterComponent();
             Models.Add(C);
             ModelSlot.Add(P.Key);
@@ -368,8 +432,8 @@ int32 UObolonEquipmentComponent::CountShown(const FGuid& Id) const
 
 FText ObolonGearText::Slot(EObolonGearSlot S)
 {
-    static const TCHAR* Names[] = {TEXT("Голова"), TEXT("Лицо"), TEXT("Туловище"), TEXT("Спина"), TEXT("Руки"), TEXT("Ноги"), TEXT("Основное оружие"), TEXT("Второе оружие"), TEXT("Кобура"), TEXT("Нож")};
-    return FText::FromString(Names[FMath::Min(int32(S), 9)]);
+    static const TCHAR* Names[] = {TEXT("Голова"), TEXT("Лицо"), TEXT("Туловище"), TEXT("Спина"), TEXT("Руки"), TEXT("Ноги"), TEXT("Основное оружие"), TEXT("Второе оружие"), TEXT("Кобура"), TEXT("Нож"), TEXT("Куртка"), TEXT("Разгрузка")};
+    return FText::FromString(Names[FMath::Min(int32(S), 11)]);
 }
 
 FText ObolonGearText::Wear(EObolonWearLevel W)

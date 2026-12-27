@@ -14541,6 +14541,935 @@
   }
  },
  {
+  "ObjectId": "PRY.Stairs.Hatch",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonNotice",
+  "InteriorId": "PRY.Stairs",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Locations/Pryrichna19/SM_Pryrichna19_Hatch",
+   "Name": "Люк на дах",
+   "Type": "Use",
+   "Verb": "Штовхнути",
+   "Text": "Люк заварено зсередини двома швами. Без різака його не відкрити."
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.708278,
+    "W": 0.705933
+   },
+   "Translation": {
+    "X": 78692.4,
+    "Y": -45097.4,
+    "Z": 3076.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "PRY.Stairs.Note.Door",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonNotice",
+  "InteriorId": "PRY.Stairs",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Locations/Pryrichna19/SM_Pryrichna19_Note_Door",
+   "Name": "Аркуш на дверях",
+   "Type": "Read",
+   "Text": "Зачиняйте двері!|Протяг виносить тепло, а відчинені двері запрошують гостей."
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.999999,
+    "W": -0.001658
+   },
+   "Translation": {
+    "X": 78711.4,
+    "Y": -45255.3,
+    "Z": 747.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "PRY.Stairs.Note.Meet",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonNotice",
+  "InteriorId": "PRY.Stairs",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Locations/Pryrichna19/SM_Pryrichna19_Note_Meet",
+   "Name": "Оголошення",
+   "Type": "Read",
+   "Text": "Збори мешканців у суботу, о 18:00, біля першого під’їзду.|Порядок денний: ліфт, підвал, чергування."
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.705933,
+    "W": -0.708278
+   },
+   "Translation": {
+    "X": 78482.2,
+    "Y": -45058.6,
+    "Z": 764.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "PRY.Stairs.Note.Water",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonNotice",
+  "InteriorId": "PRY.Stairs",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Locations/Pryrichna19/SM_Pryrichna19_Note_Water",
+   "Name": "Оголошення про воду",
+   "Type": "Read",
+   "Text": "Вода є в бюветі у другому дворі.|Беріть свою тару. Не більше двох відер на квартиру."
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.705933,
+    "W": -0.708278
+   },
+   "Translation": {
+    "X": 78440.2,
+    "Y": -45058.7,
+    "Z": 752.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "PRY.Stairs.Note.Buy",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonNotice",
+  "InteriorId": "PRY.Stairs",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Locations/Pryrichna19/SM_Pryrichna19_Note_Buy",
+   "Name": "Приватне оголошення",
+   "Type": "Read",
+   "Text": "Куплю радіо, квитки, стару техніку.|Мінський ринок, питати біля входу."
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.001658,
+    "W": 0.999999
+   },
+   "Translation": {
+    "X": 78567.0,
+    "Y": -45456.8,
+    "Z": 1307.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "PRY.Stairs.Note.Lost",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonNotice",
+  "InteriorId": "PRY.Stairs",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Locations/Pryrichna19/SM_Pryrichna19_Note_Lost",
+   "Name": "Загубився кіт",
+   "Type": "Read",
+   "Text": "Загубився рудий кіт, відгукується на Мурчика.|Хто бачив — квартира на восьмому поверсі."
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.001658,
+    "W": 0.999999
+   },
+   "Translation": {
+    "X": 78566.6,
+    "Y": -45324.8,
+    "Z": 2702.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "PRY.Stairs.Door.Entry",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonDoor",
+  "InteriorId": "None",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Architecture/Doors/SM_Door_Entry",
+   "Kind": "Swing",
+   "Width": "104",
+   "Height": "212",
+   "Name": "Перший під’їзд",
+   "Sound": "DoorMetal",
+   "Entrance": "PRY.Entry"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.999999,
+    "W": -0.001658
+   },
+   "Translation": {
+    "X": 78733.1,
+    "Y": -45337.2,
+    "Z": 592.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "PRY.Entry",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonInteriorEntrance",
+  "InteriorId": "None",
+  "Params": {
+   "Building": "PRY.w31135959",
+   "Interior": "PRY.Stairs",
+   "Name": "Під’їзд",
+   "In": "78633 -45338 592",
+   "Out": "78833 -45337 592",
+   "InYaw": "180.19",
+   "OutYaw": "0.18999999999999773"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.999999,
+    "W": -0.001658
+   },
+   "Translation": {
+    "X": 78733.1,
+    "Y": -45337.2,
+    "Z": 592.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "PRY.Home.Door.Entry",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonDoor",
+  "InteriorId": "PRY.Stairs",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Locations/Pryrichna19/SM_Pryrichna19_HomeDoor",
+   "Kind": "Swing",
+   "Width": "90",
+   "Height": "210",
+   "Name": "Рідна квартира",
+   "Sound": "DoorMetal",
+   "Entrance": "PRY.Home.Entry"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.708278,
+    "W": 0.705933
+   },
+   "Translation": {
+    "X": 78639.6,
+    "Y": -45483.5,
+    "Z": 1992.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "PRY.Home.Entry",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonInteriorEntrance",
+  "InteriorId": "None",
+  "Params": {
+   "Building": "PRY.w31135959",
+   "Interior": "PRY.Home",
+   "Name": "Рідна квартира"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.705933,
+    "W": -0.708278
+   },
+   "Translation": {
+    "X": 78639.6,
+    "Y": -45483.5,
+    "Z": 1992.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "PRY.Home.Door.Living",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonDoor",
+  "InteriorId": "PRY.Home",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Architecture/Doors/SM_Door_Veneer",
+   "Kind": "Swing",
+   "Width": "80",
+   "Height": "205",
+   "Name": "Кімната",
+   "Sound": "DoorWood",
+   "Swing": "-1"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.708278,
+    "W": 0.705933
+   },
+   "Translation": {
+    "X": 78684.2,
+    "Y": -45641.4,
+    "Z": 1992.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "PRY.Home.Door.Bedroom",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonDoor",
+  "InteriorId": "PRY.Home",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Architecture/Doors/SM_Door_Veneer",
+   "Kind": "Swing",
+   "Width": "80",
+   "Height": "205",
+   "Name": "Спальня",
+   "Sound": "DoorWood"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.999999,
+    "W": -0.001658
+   },
+   "Translation": {
+    "X": 78449.5,
+    "Y": -46036.2,
+    "Z": 1992.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "PRY.Home.Door.Kitchen",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonDoor",
+  "InteriorId": "PRY.Home",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Architecture/Doors/SM_Door_Veneer",
+   "Kind": "Swing",
+   "Width": "80",
+   "Height": "205",
+   "Name": "Кухня",
+   "Sound": "DoorWood",
+   "Swing": "-1"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.708278,
+    "W": 0.705933
+   },
+   "Translation": {
+    "X": 78390.2,
+    "Y": -45642.4,
+    "Z": 1992.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "PRY.Home.Door.Bath",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonDoor",
+  "InteriorId": "PRY.Home",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Architecture/Doors/SM_Door_Veneer",
+   "Kind": "Swing",
+   "Width": "80",
+   "Height": "205",
+   "Name": "Ванна",
+   "Sound": "DoorWood",
+   "Swing": "-1"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.999999,
+    "W": -0.001658
+   },
+   "Translation": {
+    "X": 78334.8,
+    "Y": -45540.6,
+    "Z": 1992.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "PRY.Home.Door.Loggia",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonDoor",
+  "InteriorId": "PRY.Home",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Locations/Pryrichna19/SM_Pryrichna19_BalconyDoor",
+   "Kind": "Swing",
+   "Width": "80",
+   "Height": "205",
+   "Name": "Балкон",
+   "Sound": "DoorWood",
+   "Swing": "1"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.708278,
+    "W": 0.705933
+   },
+   "Translation": {
+    "X": 78606.0,
+    "Y": -46185.7,
+    "Z": 1992.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "PRY.Home.Window.1",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonDoor",
+  "InteriorId": "PRY.Home",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Locations/Pryrichna19/SM_Pryrichna19_Sash",
+   "Kind": "Swing",
+   "Width": "42",
+   "Height": "123",
+   "Name": "Вікно балкона",
+   "Sound": "DoorGlass",
+   "State": "Open",
+   "Swing": "1",
+   "Angle": "100"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.999916,
+    "W": 0.012948
+   },
+   "Translation": {
+    "X": 78677.6,
+    "Y": -46445.5,
+    "Z": 2098.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "PRY.Home.Window.3",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonDoor",
+  "InteriorId": "PRY.Home",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Locations/Pryrichna19/SM_Pryrichna19_Sash",
+   "Kind": "Swing",
+   "Width": "42",
+   "Height": "123",
+   "Name": "Вікно балкона",
+   "Sound": "DoorGlass",
+   "State": "Closed",
+   "Swing": "1",
+   "Angle": "100"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.999916,
+    "W": 0.012948
+   },
+   "Translation": {
+    "X": 78680.0,
+    "Y": -46351.9,
+    "Z": 2098.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "PRY.Home.Rail",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonRail",
+  "InteriorId": "PRY.Home",
+  "Params": {
+   "Name": "Балкон",
+   "Stand": "44",
+   "SizeX": "14",
+   "SizeY": "21",
+   "SizeZ": "7"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.012948,
+    "W": -0.999916
+   },
+   "Translation": {
+    "X": 78658.8,
+    "Y": -46398.2,
+    "Z": 2095.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "PRY.Home.Rack",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonWeaponRack",
+  "InteriorId": "PRY.Home",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Furniture/Armoury/SM_Arms_HomeStand",
+   "Name": "Саморобна стійка",
+   "Slots": "30 -36 13 80 0 0|Stand|ASR;30 -12 13 80 0 0|Stand|ASR;30 12 13 80 0 0|Stand|ASR;30 36 13 80 0 0|Stand|ASR",
+   "Mark": "90 5 16",
+   "Items": "0=AK47:86:30;2=Kar98k:58:5"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.705933,
+    "W": -0.708278
+   },
+   "Translation": {
+    "X": 78562.2,
+    "Y": -45655.8,
+    "Z": 1992.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "PRY.Home.DeskLamp",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonDevice",
+  "InteriorId": "PRY.Home",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Furniture/Armoury/SM_Arms_DeskLamp",
+   "Name": "Настільна лампа",
+   "Use": "1",
+   "On": "1",
+   "Glow": "1",
+   "LightAt": "14 0 40",
+   "Light": "2.2",
+   "Radius": "420",
+   "Color": "ffd9a0"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.966354,
+    "W": 0.257217
+   },
+   "Translation": {
+    "X": 78755.7,
+    "Y": -46102.2,
+    "Z": 2066.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "PRY.Home.Books",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonNotice",
+  "InteriorId": "PRY.Home",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Decorations/SM_Deco_Books",
+   "Name": "Книжкова полиця",
+   "Type": "Use",
+   "Verb": "Погортати",
+   "Text": "Техніка, рибальство, старі журнали «Дніпро».|Між сторінками закладка: квиток на метро."
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.001658,
+    "W": 0.999999
+   },
+   "Translation": {
+    "X": 78491.4,
+    "Y": -45718.0,
+    "Z": 2112.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "PRY.Home.Bed",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonRestPoint",
+  "InteriorId": "PRY.Home",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Furniture/Residential/SM_Furn_Bed_Single",
+   "Name": "Ліжко",
+   "Heal": "60",
+   "Safe": "1"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.708278,
+    "W": 0.705933
+   },
+   "Translation": {
+    "X": 78463.5,
+    "Y": -46490.1,
+    "Z": 1992.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "PRY.Home.Box.Night",
+  "Category": "Loot",
+  "ActorClass": "/Script/Obolon.ObolonLootContainer",
+  "InteriorId": "PRY.Home",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Furniture/Residential/SM_Furn_NightstandBox",
+   "Lid": "/Game/Obolon/Interiors/Furniture/Residential/SM_Furn_NightstandBox_Lid",
+   "LidAt": "0 0 26",
+   "LidMove": "22 0 0",
+   "Table": "Flat",
+   "Name": "Тумбочка",
+   "Sound": "Slide"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.708278,
+    "W": 0.705933
+   },
+   "Translation": {
+    "X": 78381.5,
+    "Y": -46490.4,
+    "Z": 1992.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "PRY.Home.Box.Safe",
+  "Category": "Loot",
+  "ActorClass": "/Script/Obolon.ObolonLootContainer",
+  "InteriorId": "PRY.Home",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Furniture/Office/SM_Off_Safe",
+   "Lid": "/Game/Obolon/Interiors/Furniture/Office/SM_Off_Safe_Lid",
+   "LidAt": "50 25 0",
+   "LidTurn": "0 105 0",
+   "Name": "Сейф",
+   "Sound": "DoorMetal",
+   "Items": "Watch:1 Battery:2"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.708278,
+    "W": 0.705933
+   },
+   "Translation": {
+    "X": 78329.5,
+    "Y": -46490.6,
+    "Z": 1992.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "PRY.Home.NightLamp",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonDevice",
+  "InteriorId": "PRY.Home",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Furniture/Armoury/SM_Arms_DeskLamp",
+   "Name": "Нічник",
+   "Use": "1",
+   "On": "0",
+   "Glow": "1",
+   "LightAt": "14 0 40",
+   "Light": "1.6",
+   "Radius": "320",
+   "Color": "ffc98a"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.574934,
+    "W": 0.8182
+   },
+   "Translation": {
+    "X": 78369.9,
+    "Y": -46476.4,
+    "Z": 2042.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "PRY.Home.Stash",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonStash",
+  "InteriorId": "PRY.Home",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Furniture/Residential/SM_Furn_WardrobeBox",
+   "Lid": "/Game/Obolon/Interiors/Furniture/Residential/SM_Furn_WardrobeBox_Lid",
+   "LidAt": "55 47 0",
+   "LidMove": "0 0 0",
+   "LidTurn": "0 105 0",
+   "Sound": "DoorWood",
+   "Name": "Домашня шафа",
+   "Slots": "160",
+   "Items": "AmmoRifle:60 Bandage:2 Canned:2 Water:2",
+   "Gear": "Jacket BackpackSmall"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.705933,
+    "W": -0.708278
+   },
+   "Translation": {
+    "X": 78350.1,
+    "Y": -45916.5,
+    "Z": 1992.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "PRY.Home.Box.Fridge",
+  "Category": "Loot",
+  "ActorClass": "/Script/Obolon.ObolonLootContainer",
+  "InteriorId": "PRY.Home",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Appliances/SM_App_FridgeBox",
+   "Lid": "/Game/Obolon/Interiors/Appliances/SM_App_FridgeBox_Lid",
+   "LidAt": "58 30 0",
+   "LidTurn": "0 108 0",
+   "Name": "Холодильник",
+   "Sound": "Container",
+   "Items": "Canned:2 Water:2"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.708278,
+    "W": 0.705933
+   },
+   "Translation": {
+    "X": 78405.0,
+    "Y": -45888.3,
+    "Z": 1992.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "PRY.Home.Item.Water",
+  "Category": "Loot",
+  "ActorClass": "/Script/Obolon.ObolonPickup",
+  "InteriorId": "PRY.Home",
+  "Params": {
+   "Item": "Water",
+   "Count": "2",
+   "Mesh": "/Game/Obolon/Interiors/Decorations/SM_Item_Water"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.394126,
+    "W": 0.919056
+   },
+   "Translation": {
+    "X": 78320.2,
+    "Y": -45666.6,
+    "Z": 1992.5
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "PRY.Home.Item.Can",
+  "Category": "Loot",
+  "ActorClass": "/Script/Obolon.ObolonPickup",
+  "InteriorId": "PRY.Home",
+  "Params": {
+   "Item": "Canned",
+   "Count": "2",
+   "Mesh": "/Game/Obolon/Interiors/Decorations/SM_Item_Can"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.721228,
+    "W": 0.692697
+   },
+   "Translation": {
+    "X": 78224.3,
+    "Y": -45672.9,
+    "Z": 2066.5
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
   "ObjectId": "WHS.Gate.Barrier",
   "Category": "Interactable",
   "ActorClass": "/Script/Obolon.ObolonGate",
@@ -15542,6 +16471,36 @@
     "X": -4893.0,
     "Y": 4550.0,
     "Z": 792.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "PRY.Note.Meet",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonNotice",
+  "InteriorId": "None",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Locations/Pryrichna19/SM_Pryrichna19_Note_Meet",
+   "Name": "Оголошення",
+   "Type": "Read",
+   "Text": "Збори мешканців у суботу, о 18:00, біля першого під’їзду.|Порядок денний: ліфт, підвал, чергування."
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": -0.001658,
+    "W": -0.999999
+   },
+   "Translation": {
+    "X": 78829.9,
+    "Y": -45261.9,
+    "Z": 754.0
    },
    "Scale3D": {
     "X": 1,

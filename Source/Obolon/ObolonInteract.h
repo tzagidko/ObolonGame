@@ -3,6 +3,7 @@
 #include "GameFramework/Actor.h"
 #include "ObolonDummy.h"
 #include "ObolonInteriorTypes.h"
+#include "ObolonWeaponInstance.h"
 #include "ObolonWorldTypes.h"
 #include "ObolonInteract.generated.h"
 
@@ -55,9 +56,23 @@ public:
 };
 
 /** Строка окна: предмет, товар, срок отдыха. */
-struct FObolonPanelRow { FName Id; FText Name, Note; bool bEnabled = true; };
+struct FObolonPanelRow
+{
+    FName Id;
+    FText Name, Note;
+    bool bEnabled = true;
+    /** Для столбца с разделами: номер раздела, сколько ячеек занято и сколько штук. */
+    int32 Group = 0, Cells = 1, Count = 0;
+    /** Подпись внизу окна, пока строка выбрана. */
+    FText Info;
+    /** Картинка в ячейке: модель вещи или вид оружия. */
+    TSoftObjectPtr<UStaticMesh> Mesh;
+    FObolonWeaponInstance Look;
+};
+/** Раздел столбца. Cells > 0 — сетка ячеек, 0 — вещи без ячеек (деньги, ключи), −1 — обычные строки. */
+struct FObolonPanelGroup { FText Title, Note; int32 Cells = -1; };
 /** Что показать в окне (ObolonInteractionUI.h). Окно о хранилищах и торговле ничего не знает. */
-struct FObolonPanelPage { FText Title, Text, Foot, Verb, AllVerb; FText Heads[2]; TArray<FObolonPanelRow> Rows[2]; };
+struct FObolonPanelPage { FText Title, Text, Foot, Verb, AllVerb; FText Heads[2]; TArray<FObolonPanelRow> Rows[2]; TArray<FObolonPanelGroup> Groups[2]; FText MoveVerb; };
 
 UINTERFACE(meta=(CannotImplementInterfaceInBlueprint))
 class UObolonPanelSource : public UInterface { GENERATED_BODY() };
@@ -69,6 +84,8 @@ public:
     virtual void FillPage(FObolonPanelPage& Page) const {}
     /** Выбрана строка. bAll — вся стопка. false — окно закрывается. */
     virtual bool Pick(int32 Column, FName Row, bool bAll, AActor* User) { return false; }
+    /** Клавиша F: переложить в другое место. */
+    virtual void Shift(int32 Column, FName Row, AActor* User) {}
     virtual void PanelClosed() {}
 };
 

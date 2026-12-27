@@ -10,6 +10,7 @@
 #include "ObolonWeapon.generated.h"
 
 class UObolonInventory;
+struct FObolonGearItem;
 class UObolonStatusEffectComponent;
 class UObolonWeaponDisplayComponent;
 class UStaticMeshComponent;
@@ -464,13 +465,18 @@ public:
     /** Предмет экипировки: GearID из /Game/Weapons/Gear. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon") FName GearID;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon") float GearShare = 1;
+    /** Содержимое брошенного рюкзака, куртки или разгрузки: подбирается вместе с ними. */
+    UPROPERTY(Transient) TArray<FObolonPacked> Inside;
     /** Выброшен игроком: сохраняется вместе с игрой, а не с ячейкой. */
     bool bDropped = false;
     /** Кладёт экземпляр на землю перед Who. */
     static AObolonPickup* Drop(const AActor* Who, const FObolonWeaponInstance& Item);
-    static AObolonPickup* DropGear(const AActor* Who, FName Gear, float Share);
+    static AObolonPickup* DropGear(const AActor* Who, const FObolonGearItem& Gear);
+    static AObolonPickup* DropItem(const AActor* Who, FName ItemID, int32 Count);
     /** Кладёт точно сюда: загрузка игры. */
-    static AObolonPickup* Lay(UWorld* World, const FTransform& At, const FObolonWeaponInstance& Item, FName Gear, float Share);
+    static AObolonPickup* Lay(UWorld* World, const FTransform& At, const FObolonPacked& What, const TArray<FObolonPacked>& Inside);
+    /** Что здесь лежит, для сохранения. */
+    FObolonPacked Describe() const;
     /** Предмет из DA_Items вместо оружия: лежит на месте, берётся кнопкой E, больше не появляется. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon") FName ItemId;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon", meta=(ClampMin=1)) int32 Count = 1;
@@ -492,6 +498,8 @@ protected:
 private:
     void Return();
     void Lay();
+    void ShowThing(UStaticMesh* Mesh);
+    FGuid GearInstance;
     bool IsHandTaken() const { return !ItemId.IsNone() || Item.IsValid() || !GearID.IsNone(); }
     UPROPERTY() TObjectPtr<USphereComponent> Trigger;
     UPROPERTY() TObjectPtr<UObolonWeaponDisplayComponent> Model;

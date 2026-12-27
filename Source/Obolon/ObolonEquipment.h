@@ -6,6 +6,7 @@
 #include "ObolonWeaponInstance.h"
 #include "ObolonEquipment.generated.h"
 
+class UObolonInventory;
 class UObolonRiderFigure;
 class UObolonStats;
 class UObolonWeaponDisplayComponent;
@@ -15,7 +16,7 @@ class UTexture2D;
 
 /** Места экипировки. Четыре последних занимает оружие: их ведёт UObolonInventory (EObolonWeaponPlace), здесь они нужны только для показа и проверки. */
 UENUM(BlueprintType)
-enum class EObolonGearSlot : uint8 { Head, Face, Torso, Back, Hands, Legs, PrimaryWeapon, SecondaryWeapon, Sidearm, Melee };
+enum class EObolonGearSlot : uint8 { Head, Face, Torso, Back, Hands, Legs, PrimaryWeapon, SecondaryWeapon, Sidearm, Melee, Jacket, Rig };
 
 /** Деталь модели на теле. У перчаток и наколенников их две. */
 USTRUCT(BlueprintType)
@@ -55,8 +56,12 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Load") float Mass = 3;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Load", meta=(ClampMin=0.3, ClampMax=1)) float MoveScale = 1;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Load", meta=(ClampMin=1)) float StaminaScale = 1;
-    /** Рюкзак: сколько мест для вещей и оружия добавляет. */
+    /** Рюкзак, куртка, разгрузка: сколько ячеек внутри. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Load") int32 ExtraSlots = 0;
+    /** Сколько ячеек занимает снятая и пустая. С вещами внутри в другой рюкзак не кладётся. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Load", meta=(ClampMin=1)) int32 ItemSize = 2;
+    /** Цена у торговца, талоны. 0 — не продаётся. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Load", meta=(ClampMin=0)) int32 Price = 0;
     /** Насколько оружие на спине отодвигается от тела, см. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Load") float Thickness = 0;
     /** Насколько труднее заметить в темноте: маскировка. 1 — без разницы. */
@@ -71,6 +76,10 @@ struct OBOLON_API FObolonGearItem
     UPROPERTY(SaveGame, EditAnywhere, BlueprintReadOnly, Category="Obolon") FGuid InstanceID;
     UPROPERTY(SaveGame, EditAnywhere, BlueprintReadOnly, Category="Obolon") FName GearID;
     UPROPERTY(SaveGame, EditAnywhere, BlueprintReadOnly, Category="Obolon") float Durability = 0;
+    /** Что лежит внутри снятой вещи. У надетой пусто: её содержимым распоряжается UObolonInventory. */
+    UPROPERTY(SaveGame, EditAnywhere, BlueprintReadOnly, Category="Obolon") TArray<FObolonPacked> Inside;
+    /** Где лежит сама вещь, пока она снята. */
+    UPROPERTY(SaveGame, EditAnywhere, BlueprintReadOnly, Category="Obolon") EObolonPocket Pocket = EObolonPocket::None;
     static FObolonGearItem Make(const UObolonArmor* Armor);
     UObolonArmor* GetArmor() const;
     bool IsValid() const { return InstanceID.IsValid() && !GearID.IsNone(); }
@@ -106,7 +115,13 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon") TSoftObjectPtr<UStaticMesh> SheathMesh = TSoftObjectPtr<UStaticMesh>(FSoftObjectPath(TEXT("/Game/Weapons/Meshes/Gear/SM_Gear_Sheath.SM_Gear_Sheath")));
     UPROPERTY(BlueprintAssignable, Category="Obolon") FObolonGearChanged OnChanged;
 
-    /** Надевает. Что было в этом месте, возвращает в Old. */
+    /** Что можно надеть, в том порядке, в каком это показывают. */
+    static TConstArrayView<EObolonGearSlot> Wearable();
+    /** Чьи это ячейки: рюкзак, куртка, разгрузка. None — у вещи карманов нет. */
+    static EObolonPocket PocketOf(EObolonGearSlot Slot);
+    /** Сумка хозяина: ячейки надетого и его содержимое живут в ней. У охранников её нет. */
+    void UseBag(UObolonInventory* To);
+    /** Надевает. Что было в этом месте, возвращает в Old вместе с содержимым. */
     bool Wear(const FObolonGearItem& Item, FObolonGearItem* Old = nullptr);
     bool TakeOff(EObolonGearSlot Slot, FObolonGearItem& Out);
     const FObolonGearItem* GetWorn(EObolonGearSlot Slot) const { return Worn.Find(Slot); }
@@ -122,7 +137,6 @@ public:
     float GetMoveScale() const { return MoveScale; }
     float GetMass() const { return Mass; }
     float GetVisibilityScale() const { return VisibilityScale; }
-    int32 GetExtraSlots() const { return ExtraSlots; }
 
     /** Фигура, на которой сейчас всё висит: пешая или в седле. На прежней не остаётся ничего. */
     void Dress(UObolonRiderFigure* Figure);
@@ -170,7 +184,11 @@ private:
     UStaticMeshComponent* MakePart(UStaticMesh* Mesh) const;
     UPROPERTY(Transient) TObjectPtr<UObolonStats> Stats;
     float MoveScale = 1, Mass = 0, VisibilityScale = 1, Thickness = 0;
-    int32 ExtraSlots = 0;
+    UPROPERTY(Transient) TObjectPtr<UObolonInventory> Bag;
+    /** Снимает содержимое вещи в неё саму и убирает её ячейки. */
+    void Empty(EObolonGearSlot Slot, FObolonGearItem& Item);
+    /** Второй автомат или пистолет, для которого больше нет крепления, остаётся на земле. */
+    void DropLoose();
 };
 
 namespace ObolonGearText

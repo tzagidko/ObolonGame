@@ -11,14 +11,14 @@
 
 namespace
 {
-constexpr float Free = 1.f, End = 1.5f; // секунды клипа: ноги снова на земле, можно бежать; клип кончился
+constexpr float RollFree = 1.f, RollEnd = 1.5f; // секунды клипа: ноги снова на земле, можно бежать; клип кончился
 /** На сколько таз в клипе уходит вперёд от начала, см, каждые 0,1 с. Капсула едет вместе с ним. */
-constexpr float Path[] = {-11, -2, 20, 63, 106, 141, 164, 175, 190, 208, 225, 239, 248, 252, 254, 255};
-float PathAt(float T)
+constexpr float RollPath[] = {-11, -2, 20, 63, 106, 141, 164, 175, 190, 208, 225, 239, 248, 252, 254, 255};
+float RollPathAt(float T)
 {
     const float X = FMath::Clamp(T, 0.f, 1.499f) * 10;
     const int32 I = FMath::FloorToInt(X);
-    return FMath::CubicInterp(Path[I], (Path[I + 1] - Path[FMath::Max(0, I - 1)]) / 2, Path[I + 1], (Path[FMath::Min(15, I + 2)] - Path[I]) / 2, X - I);
+    return FMath::CubicInterp(RollPath[I], (RollPath[I + 1] - RollPath[FMath::Max(0, I - 1)]) / 2, RollPath[I + 1], (RollPath[FMath::Min(15, I + 2)] - RollPath[I]) / 2, X - I);
 }
 }
 
@@ -97,7 +97,7 @@ void UObolonRollComponent::TickComponent(float Dt, ELevelTick Type, FActorCompon
     UCharacterMovementComponent* M = Man->GetCharacterMovement();
     if (!Man->Mount->IsOnFoot()) { Stop(); return; }
     const float Before = Time;
-    Time = FMath::Min(Time + Dt * Rate, End);
+    Time = FMath::Min(Time + Dt * Rate, RollEnd);
     if (const FVector Floor = M->CurrentFloor.HitResult.ImpactNormal; M->IsMovingOnGround() && Floor.Z > .5) Slope = FMath::Lerp(Floor, Slope, double(FMath::Exp(-14 * Dt))).GetSafeNormal();
     if (!bActive)
     {
@@ -112,7 +112,7 @@ void UObolonRollComponent::TickComponent(float Dt, ELevelTick Type, FActorCompon
     if (Before < .94f && Time >= .94f) Man->PlayStep(.35f, &Under);
     // Упёрся — не толкается в стену до конца клипа, а поднимается.
     Stuck = Man->GetVelocity().Size2D() < Speed * .3f ? Stuck + Dt : 0;
-    if (Time >= Free || !M->IsMovingOnGround() && Time > .05f * Rate || Stuck > .1f)
+    if (Time >= RollFree || !M->IsMovingOnGround() && Time > .05f * Rate || Stuck > .1f)
     {
         if (Stuck > .1f) Refusal = TEXT("упёрся");
         else if (!M->IsMovingOnGround()) Refusal = TEXT("земля кончилась"); // дальше летит с той же скоростью
@@ -122,7 +122,7 @@ void UObolonRollComponent::TickComponent(float Dt, ELevelTick Type, FActorCompon
         return;
     }
     // На спине чуть медленнее, к выходу скорость возвращается: импульс один, от приземления.
-    Speed = Entry * (1 - .34f * FMath::Square(FMath::Sin(UE_PI * FMath::Clamp(Time / Free, 0.f, 1.f))));
+    Speed = Entry * (1 - .34f * FMath::Square(FMath::Sin(UE_PI * FMath::Clamp(Time / RollFree, 0.f, 1.f))));
     M->MaxWalkSpeed = M->MaxWalkSpeedCrouched = Speed;
     M->Velocity = FVector(Way.X * Speed, Way.Y * Speed, M->Velocity.Z);
     Man->AddMovementInput(Way, 1, true);
@@ -142,7 +142,7 @@ void UObolonRollComponent::Pose(float Weight)
     C.bSteps = !bActive;
     const FVector Feet = Man->GetActorLocation() - FVector(0, 0, Half);
     const FQuat Lie = FQuat::FindBetweenNormals(FVector::UpVector, Slope);
-    C.At = FTransform(Lie * FRotator(0, Way.Rotation().Yaw - 90, 0).Quaternion(), Feet - Lie.RotateVector(Way * PathAt(Time)));
+    C.At = FTransform(Lie * FRotator(0, Way.Rotation().Yaw - 90, 0).Quaternion(), Feet - Lie.RotateVector(Way * RollPathAt(Time)));
     C.Pull[0] = C.Pull[1] = 0;
     C.Floor = FPlane(Feet, Slope);
 }

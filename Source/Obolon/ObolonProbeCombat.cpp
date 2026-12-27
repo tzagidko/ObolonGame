@@ -89,6 +89,7 @@ namespace ObolonProbeArms
     }
     static AObolonCharacter* TheMan(UWorld* W) { for (TActorIterator<AObolonCharacter> It(W); It; ++It) if (It->ActorHasTag(TEXT("ProbeMan")) && !It->IsActorBeingDestroyed()) return *It; return nullptr; }
     static FVector BoneAt(const AObolonCharacter* M, const TCHAR* Bone) { FTransform T; return M && M->GetFigure() && M->GetFigure()->FindBone(Bone, T) ? T.GetLocation() : FVector::ZeroVector; }
+    static FObolonGearItem Wearable(const TCHAR* Id) { return FObolonGearItem::Make(UObolonGearLibrary::Get()->FindArmor(Id)); }
     struct FArmsMem { FString Text, Other; TMap<FGuid, int32> All; float A = 0, B = 0, C = 0; int32 N = 0, M = 0; FGuid Id; FVector At = FVector::ZeroVector; };
 }
 using namespace ObolonProbeArms;
@@ -101,6 +102,8 @@ void AObolonProbe::AddArmoryChecks()
     auto Ready = [this](float T) { return (!City->IsHolding() && T > .8f) || Late(T); };
     auto Go = [this, Ready](FVector Feet, float Yaw) { Then([this, Feet, Yaw] { City->PlaceAt(Me(), Feet, FRotator(0, Yaw, 0)); }, Ready); };
     Go(ArmoryAt, 180);
+    // Второй ремень — на разгрузке: без неё второе ружьё с места не взять.
+    Then([this] { Me()->Equipment->SetItems({Wearable(TEXT("Rig")), Wearable(TEXT("BackpackLarge"))}); }, [](float) { return true; });
     Then([this, Mem]
     {
         int32 Racks = 0, Slots = 0, Full = 0, Shown = 0, Ticks = 0, Live = 0;
@@ -278,8 +281,8 @@ void AObolonProbe::AddCombatChecks()
 {
     TSharedRef<FArmsMem> Mem = MakeShared<FArmsMem>();
     auto Ready = [this](float T) { return (!City->IsHolding() && T > .5f) || Late(T); };
-    // Пустая улица у места 1: стрелять можно, мимо никто не ходит.
-    Then([this] { City->PlaceOnFoot(Me(), City->GetPlaces()[0] - FVector2D(3.5, 0), -89); }, Ready);
+    // Пустая улица у места 1: стрелять можно, мимо никто не ходит. Рюкзак — чтобы хватило места лекарствам и гранатам.
+    Then([this] { Me()->Equipment->SetItems({Wearable(TEXT("BackpackLarge"))}); City->PlaceOnFoot(Me(), City->GetPlaces()[0] - FVector2D(3.5, 0), -89); }, Ready);
     auto Fresh = [this](float Metres)
     {
         if (AObolonCharacter* Old = TheMan(GetWorld())) Old->Destroy();
@@ -609,7 +612,8 @@ void AObolonProbe::AddCombatChecks()
     Then([this]
     {
         auto* P = AObolonPlayer::Get(this);
-        Me()->Equipment->SetItems({FObolonGearItem::Make(UObolonGearLibrary::Get()->FindArmor(TEXT("VestLight")))});
+        P->Inventory->SetItems({});
+        Me()->Equipment->SetItems({Wearable(TEXT("VestLight")), Wearable(TEXT("BackpackLarge"))});
         P->Inventory->AddGear(FObolonGearItem::Make(UObolonGearLibrary::Get()->FindArmor(TEXT("Helmet"))));
         P->Inventory->Add(TEXT("Bandage"), 1);
         Me()->Stats->Refill();
@@ -661,10 +665,11 @@ void AObolonProbe::AddDeathChecks()
     Then([this, Mem]
     {
         AObolonPlayer* P = AObolonPlayer::Get(this);
+        Me()->Equipment->SetItems({Wearable(TEXT("BackpackLarge"))});
         P->Inventory->SetItems({{TEXT("Bandage"), 3}, {TEXT("GrenadeFrag"), 2}});
         P->Inventory->AddWeapon(FObolonWeaponInstance::Make(UObolonGearLibrary::Get()->FindWeapon(TEXT("Revolver")), 61));
         P->Inventory->AddRounds(TEXT("AmmoMagnum"), 17, 200);
-        Me()->Equipment->Wear(FObolonGearItem::Make(UObolonGearLibrary::Get()->FindArmor(TEXT("VestLight"))));
+        Me()->Equipment->Wear(Wearable(TEXT("VestLight")));
         Me()->Stats->Refill();
         Me()->Stats->Damage(25);
         Me()->Effects->Add(ObolonEffect::Painkiller, TEXT("Probe"));

@@ -729,7 +729,7 @@ bool AObolonLootContainer::Pick(int32, FName Row, bool bAll, AActor* User)
     int32* Left = Items.Find(Row);
     if (!Bag || !Left) return !Items.IsEmpty();
     const int32 N = Bag->Add(Row, *Left);
-    if (!N) { Say(this, T(TEXT("Нет места"))); return true; }
+    if (!N) { Say(this, Bag->WhyNot(Row)); return true; }
     bTouched = true;
     ObolonState::Play(this, ObolonText::ItemSound(Row), .7f);
     if ((*Left -= N) <= 0) Items.Remove(Row);
@@ -769,7 +769,7 @@ void AObolonLootContainer::OnUsed_Implementation(AActor*)
         Taken += N;
         if ((It->Value -= N) <= 0) It.RemoveCurrent();
     }
-    if (!Taken) { Say(this, T(TEXT("Нет места"))); return; }
+    if (!Taken) { Say(this, Bag->WhyNot(Items.CreateConstIterator().Key())); return; }
     ObolonState::Play(this, TEXT("Take"), .7f);
     if (Items.IsEmpty()) State = EObolonContainerState::Searched;
 }

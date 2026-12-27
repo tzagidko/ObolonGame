@@ -24,6 +24,16 @@ struct FObolonStatsState
     UPROPERTY(SaveGame) float MaxStamina = 100;
 };
 
+/** Ступень нагрузки. */
+USTRUCT(BlueprintType)
+struct FObolonCarryStep
+{
+    GENERATED_BODY()
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Carry") float From = 0;
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Carry") float StaminaCost = 1;
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Carry") float Speed = 1;
+};
+
 /**
  * Здоровье и выносливость. Вешается на любого актора: игрок, мишень, враг.
  * Урон считает UObolonCombatComponent и присылает сюда итог. Если его на акторе нет, принимает обычный ApplyDamage сам.
@@ -72,6 +82,22 @@ public:
     /** Множитель расхода выносливости от одного источника (броня, эффекты). 1 убирает его. Источники перемножаются. */
     UFUNCTION(BlueprintCallable, Category="Obolon") void SetCostScale(FName Source, float Scale);
     UFUNCTION(BlueprintPure, Category="Obolon") float GetCostScale() const { return CostScale; }
+    // ---- Вес: сколько герой несёт. Считает UObolonInventory вместе с надетым, здесь — что из этого следует.
+    /** До этого веса, кг, движение обычное. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Carry") float ComfortableCarryWeight = 10;
+    /** Тяжелее — бежать нельзя. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Carry") float MaximumCarryWeight = 30;
+    /** Ступени по порядку: с какого веса, во сколько раз больше расход выносливости и насколько медленнее шаг. Первая начинается с ComfortableCarryWeight, последняя — с MaximumCarryWeight. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Carry") TArray<FObolonCarryStep> CarrySteps = {{0, 1.12f, 1}, {18, 1.35f, 1}, {25, 1.5f, .86f}, {0, 1.7f, .72f}};
+    UFUNCTION(BlueprintCallable, Category="Obolon") void SetCarryWeight(float Kilograms);
+    /** CurrentCarryWeight. */
+    UFUNCTION(BlueprintPure, Category="Obolon") float GetCarryWeight() const { return CurrentCarryWeight; }
+    /** Во сколько раз больше тратится выносливость из-за веса. */
+    UFUNCTION(BlueprintPure, Category="Obolon") float GetEncumbranceMultiplier() const { return EncumbranceMultiplier; }
+    UFUNCTION(BlueprintPure, Category="Obolon") float GetCarrySpeed() const { return CarrySpeed; }
+    UFUNCTION(BlueprintPure, Category="Obolon") bool CanSprint() const { return CurrentCarryWeight <= MaximumCarryWeight; }
+    FText GetCarryText() const;
+
     /** Ни выносливость, ни здоровье столько секунд сами не растут. */
     UFUNCTION(BlueprintCallable, Category="Obolon") void BlockRegen(float Seconds);
     UFUNCTION(BlueprintPure, Category="Obolon") bool IsRegenBlocked() const { return RegenBlock > 0; }
@@ -94,5 +120,7 @@ private:
     UPROPERTY(VisibleInstanceOnly, Category="Obolon") float Health = 100;
     UPROPERTY(VisibleInstanceOnly, Category="Obolon") float Stamina = 100;
     float SinceSpent = 0, RegenBlock = 0, StaminaShare = 1, CostScale = 1;
+    float CurrentCarryWeight = 0, EncumbranceMultiplier = 1, CarrySpeed = 1;
+    int32 CarryStep = INDEX_NONE;
     TMap<FName, float> Costs;
 };

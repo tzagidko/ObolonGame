@@ -233,7 +233,7 @@ def arms():
     # The two first guns keep their numbers; they only get the new models
     for name, i in (('DA_Rifle', 'AK47'), ('DA_Shotgun', 'Saiga')):
         w = E.load_asset(DST + '/' + name); s = E.load_asset(DST + '/DA_' + i)
-        if w.get_editor_property('weapon_mesh') and not RESET: continue
+        if w.get_editor_property('weapon_mesh') and not (RESET and wanted(name)): continue
         fill(w, weapon_category=cat(A.WEAPONS[i]['cat']), **{k: s.get_editor_property(k) for k in ('weapon_mesh', 'magazine_mesh', 'action_mesh', 'action_travel', 'animation_set', 'sound_set', 'standard_parts', 'body_offset', 'muzzle')}); E.save_loaded_asset(w, False)
     for i, d in A.ATTACHMENTS.items():
         a, new = data('AT_' + i, DST + '/Attachments', u.ObolonWeaponAttachment)
@@ -243,7 +243,8 @@ def arms():
         if 'paint' in d: c, k = d['paint']; r, g, b = (((int(c[q:q + 2], 16) / 255 + .055) / 1.055) ** 2.4 for q in (0, 2, 4)); fill(a, paint=u.LinearColor(r, g, b, k))
         E.save_loaded_asset(a, False)
     for i, d in A.GEAR.items():
-        a, new = data('AR_' + i, DST + '/Gear', u.ObolonArmor)
+        a, new = data('AR_' + i, DST + '/Gear', u.ObolonArmor); size, price = A.GEAR_BAG[i]
+        if new or not a.get_editor_property('price') and price: fill(a, item_size=size, price=price); E.save_loaded_asset(a, False)   # Stage 7, filled in once
         if not new: continue
         fill(a, gear_id=i, display_name=d['name'], slot=getattr(u.ObolonGearSlot, d['slot']), parts=[fill(u.ObolonGearPart(), mesh=mesh(m), point=p) for m, p in d['parts']], max_durability=d['durability'], protection=d['protection'], zones=[getattr(u.ObolonHitZone, z) for z in d['zones']],
              kind_scale={getattr(u.ObolonDamageKind, k): v for k, v in d.get('kinds', {}).items()}, mass=d['mass'], move_scale=d.get('move'), stamina_scale=d.get('stamina'), extra_slots=d.get('extra'), thickness=d.get('thick'), visibility_scale=d.get('visible')); E.save_loaded_asset(a, False)

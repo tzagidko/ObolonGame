@@ -65,6 +65,7 @@ struct FObolonPerfArms : public FTickableGameObject
     void Hold(const TCHAR* Id) const
     {
         UObolonArsenal* A = Me()->Arsenal;
+        AObolonPlayer::Get(Me())->Inventory->bUnlimited = true; // меряется скорость, а не вместимость
         TArray<FGuid> All;
         for (const FObolonSlot& S : A->GetSlots()) All.Add(S.Item.InstanceID);
         FObolonWeaponInstance Old;

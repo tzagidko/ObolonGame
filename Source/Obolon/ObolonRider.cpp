@@ -463,6 +463,28 @@ void ObolonRider::Treat(FObolonRiderPose& P, float Yaw, float Time, float Weight
     P.Elbows = FMath::Lerp(P.Elbows, .4f, float(W));
 }
 
+void ObolonRider::LeanOver(FObolonRiderPose& P, const FTransform& Edge, float Time, float Weight)
+{
+    if (Weight <= 0) return;
+    const double W = Smooth(0, 1, Weight);
+    const FQuat Way = FRotator(0, Edge.Rotator().Yaw, 0).Quaternion();
+    const float Breath = FMath::Sin(Time * 1.5f), Shift = FMath::Sin(Time * .31f); // дышит и изредка переносит вес
+    P.Hips += Way.RotateVector(FVector(-9, 2.2 * Shift, -3 + .25 * Breath)) * W;
+    P.Body.Pitch -= (27 + .5f * Breath) * float(W);
+    P.Body.Roll += 1.6f * Shift * float(W);
+    P.Curl += 13 * float(W);
+    P.Head.Pitch += 9 * float(W); // смотрит вперёд, а не в подоконник
+    const FVector At = Edge.GetLocation();
+    P.HandLeft = FMath::Lerp(P.HandLeft, At + Way.RotateVector(FVector(15, -3, 7.5)), W);
+    P.HandRight = FMath::Lerp(P.HandRight, At + Way.RotateVector(FVector(11, 7, 5)), W);
+    P.HandTurnLeft = FQuat::Slerp(P.HandTurnLeft.Quaternion(), Way * Frame(FVector(.62, .78, .05), FVector(.1, 0, 1)), float(W)).Rotator();
+    P.HandTurnRight = FQuat::Slerp(P.HandTurnRight.Quaternion(), Way * Frame(FVector(.66, -.75, 0), FVector(.1, 0, 1)), float(W)).Rotator();
+    for (int32 S = 0; S < 2; ++S) Loosen(P, S, .35f, float(W));
+    P.Index *= 1 - float(W);
+    P.Wrist *= 1 - float(W);
+    P.Elbows = FMath::Lerp(P.Elbows, .9f, float(W));
+}
+
 void ObolonRider::Flinch(FObolonRiderPose& P, const FVector& Push)
 {
     const double Size = Push.Size2D();

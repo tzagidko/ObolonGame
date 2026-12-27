@@ -99,7 +99,8 @@ struct FObolonArmsShots : public FTickableGameObject
         const FVector Front(210, 120, 165), Body(10, 0, 118), Side(40, 250, 140), Back(-235, 105, 165), LeftBack(-215, -130, 165);
         static const TCHAR* Guns[] = {TEXT("AK47"), TEXT("VulkanM"), TEXT("Saiga"), TEXT("SawedOff"), TEXT("Hopak"), TEXT("Kar98k"), TEXT("Makarov"), TEXT("Beretta"), TEXT("Revolver"), TEXT("C96")};
         static const TCHAR* Rest[] = {TEXT("ArmyKnife"), TEXT("KitchenKnife"), TEXT("CardKnife"), TEXT("Fists"), TEXT("GrenadeFrag"), TEXT("ChargeRemote")};
-        Add(FString(), Front, Body, 2.5f, [this] { Wear({}); });
+        // Снимается оружие, а не сумка: места не считаются. Свою вместимость показывает часть Bag.
+        Add(FString(), Front, Body, 2.5f, [this] { Wear({}); AObolonPlayer::Get(Me())->Inventory->bUnlimited = !Part(TEXT("Bag")); });
         if (Part(TEXT("Hold")))
             for (int32 I = 0; I < 16; ++I)
             {
@@ -280,6 +281,34 @@ struct FObolonArmsShots : public FTickableGameObject
                 P->ToggleInventory();
             }, true);
             Add(FString(), Front, Body, .3f, [this] { AObolonPlayer::Get(Me())->ClosePanel(); }, true);
+        }
+        if (Part(TEXT("Bag")))
+        {
+            // Рюкзаки и разгрузка на герое, окно снаряжения с ячейками.
+            for (const TCHAR* Id : {TEXT("BackpackSmall"), TEXT("Backpack"), TEXT("BackpackLarge")})
+            {
+                Add(FString(TEXT("Bag_")) + Id, Back, Body, .8f, [this, Id] { Wear({Id, TEXT("Rig")}); });
+                Add(FString(TEXT("BagS_")) + Id, Side, Body, .1f);
+            }
+            Add(TEXT("Bag_Rig"), Front, Body, .3f);
+            Add(TEXT("Bag_RigVest"), Front, Body, .6f, [this] { Wear({TEXT("VestLight"), TEXT("Rig"), TEXT("BackpackSmall")}); });
+            Add(TEXT("BagWindow_1"), Front, Body, 1.5f, [this]
+            {
+                Wear({TEXT("Jacket"), TEXT("BackpackLarge"), TEXT("Rig")});
+                UObolonInventory* Bag = AObolonPlayer::Get(Me())->Inventory;
+                Bag->Clear();
+                Bag->AddWeapon(Make(TEXT("AK47"), 92));
+                Bag->AddWeapon(Make(TEXT("Beretta"), 85));
+                Bag->AddWeapon(Make(TEXT("ArmyKnife"), 100));
+                Bag->AddWeapon(Make(TEXT("Makarov"), 60));
+                Bag->AddWeapon(Make(TEXT("C96"), 60));
+                Bag->AddRounds(TEXT("AmmoRifle"), 75);
+                Bag->AddRounds(TEXT("AmmoPistol"), 24);
+                for (const auto& P : {TPair<const TCHAR*, int32>(TEXT("Water"), 2), {TEXT("Canned"), 3}, {TEXT("Medkit"), 1}, {TEXT("Bandage"), 4}, {TEXT("Painkiller"), 3}, {TEXT("GrenadeFrag"), 2}, {TEXT("Coupon"), 140}, {TEXT("KeyMarket"), 1}}) Bag->Add(P.Key, P.Value);
+                AObolonPlayer::Get(Me())->ToggleInventory();
+            }, true);
+            Add(TEXT("BagWindow_2"), Front, Body, .5f, [this] { Key(EKeys::Right, true); }, true);
+            Add(FString(), Front, Body, .3f, [this] { Key(EKeys::Right, false); AObolonPlayer::Get(Me())->ClosePanel(); }, true);
         }
         if (Part(TEXT("Room")))
         {

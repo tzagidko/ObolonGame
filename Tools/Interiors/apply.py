@@ -11,6 +11,7 @@ from layer import CELLS, cell_of, X0, Y0, TILE, PITCH, NEAR, NOCOL, LARGE
 from space import Space, INFO, OUT
 import world2
 C = world2.CITY
+PARTS = tuple('SM_Pryrichna19_' + n for n in ('Facade', 'Building', 'Balcony', 'Arch', 'Entrance', 'Wing', 'Yard'))      # shells of stage 7 have names of their own
 
 
 def replaced():
@@ -68,7 +69,7 @@ def apply(L, raster=None):
             keep = []
             for it in L.items[c]:
                 n, fl, p, r, s = it
-                hit = not n.startswith(('SM_Under', 'SM_Fac')) and not fl & ENV.UNDER and len(T.query(L.footprint(n, p[0], p[1], r[1], s), 'intersects')) > 0; stat['taken away'] += hit
+                hit = not n.startswith(('SM_Under', 'SM_Fac', *PARTS)) and not fl & ENV.UNDER and len(T.query(L.footprint(n, p[0], p[1], r[1], s), 'intersects')) > 0; stat['taken away'] += hit
                 if not hit: keep.append(it)
             L.items[c] = keep; dec = [d for d in L.decals[c] if not len(T.query(Point(d[0][0], d[0][1]), 'intersects'))]; stat['decals away'] += len(L.decals[c]) - len(dec); L.decals[c] = dec
     street_things(L, stat)

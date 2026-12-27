@@ -11,6 +11,7 @@
 class UCameraComponent;
 class UInputAction;
 class UInputMappingContext;
+class AObolonRail;
 class UObolonInteractionComponent;
 class UObolonMantleComponent;
 class UObolonMotionComponent;
@@ -172,6 +173,12 @@ public:
     void TurnBody(float Degrees);
     /** Стоит или присел, без прицела и огня: мышь обходит героя и тело не поворачивает. */
     bool IsFreeLook() const;
+    /** Облокотиться на подоконник или перила. Оружие уходит на место; шаг, прыжок, прицел или оружие возвращают обратно. */
+    void LeanOn(const AObolonRail* Rail);
+    void StopLean();
+    bool IsLeaning() const { return bLeaning; }
+    /** 0 — стоит прямо, 1 — локти на подоконнике. */
+    float GetLean() const { return LeanIn; }
     /** Камера минус тело, градусы. */
     float GetLookOffset() const { return Look.Offset; }
 
@@ -183,6 +190,8 @@ public:
     bool WantsLow() const { return bWantsLow; }
     /** В правой руке что-то есть: оружие, а не пустой кулак. */
     bool HoldsThing() const;
+    /** Сколько герой ещё проедет по земле, если направление отпустили, см. */
+    float GetHalt() const;
     /** Идёт подъём или кувырок. */
     bool IsActing() const;
     /** Подъём или кувырок отдал управление: поздно нажатый прыжок ещё считается. */
@@ -308,11 +317,11 @@ private:
     void HoldGun();
     bool GunUp() const;
     FVector GetFeet() const;
-    /** Сколько герой ещё проедет по земле, если направление отпустили, см. */
-    float GetHalt() const;
     UFUNCTION() void Used(AActor* Target, FName ObjectID);
     void ShowSlots();
     UFUNCTION() void ShowThrowables();
+    friend class AObolonProbe;
+    UFUNCTION() void WeighLoad();
     void WheelOn();
     void WheelOff();
     void ToggleBag();
@@ -371,6 +380,11 @@ private:
     FQuat HandTurn = FQuat::Identity;
     FVector ReachPoint = FVector::ZeroVector;
     double ReachAt = -10;
+    void UpdateLean(float Dt);
+    FTransform LeanEdge;
+    FVector LeanSpot = FVector::ZeroVector;
+    float LeanIn = 0;
+    bool bLeaning = false, bLeanHeld = false; // шаг был зажат ещё до подоконника
     float ReachTime = .5f;
     /** Что высыпается при перезарядке: пустой магазин пистолета, гильзы револьвера. */
     void SpillGun();

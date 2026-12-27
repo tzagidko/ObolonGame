@@ -159,6 +159,7 @@ void ObolonArm(AObolonCharacter* Who, const TArray<FString>& Ids, int32 Ammo)
 {
     UObolonArsenal* A = Who->Arsenal;
     AObolonPlayer* Player = AObolonPlayer::Get(Who);
+    if (Player) Player->Inventory->bUnlimited = true; // меряются руки, а не вместимость
     TArray<FGuid> All;
     for (const FObolonSlot& S : A->GetSlots()) All.Add(S.Item.InstanceID);
     FObolonWeaponInstance Out;

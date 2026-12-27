@@ -2,6 +2,7 @@
 #include "ObolonCharacter.h"
 #include "ObolonEnvironment.h"
 #include "ObolonExplore.h"
+#include "ObolonHome.h"
 #include "ObolonInterior.h"
 #include "ObolonLandmarks.h"
 #include "ObolonMount.h"
@@ -559,6 +560,7 @@ void AObolonMode::InitGame(const FString& MapName, const FString& Options, FStri
 void AObolonMode::StartPlay()
 {
     Super::StartPlay();
+    WakeAtHome(GetWorld()->GetFirstPlayerController());
     if (FParse::Param(FCommandLine::Get(), TEXT("ObolonProbe"))) GetWorld()->SpawnActor<AObolonProbe>();
 }
 
@@ -567,6 +569,18 @@ void AObolonMode::RestartPlayer(AController* NewPlayer)
     if (!City || !City->IsLoaded()) { Super::RestartPlayer(NewPlayer); return; }
     RestartPlayerAtTransform(NewPlayer, FTransform(FRotator(0, -89, 0), FVector(483.5, 55175.5, 810)));
     City->ResetRun();
+    if (GetWorld()->HasBegunPlay()) WakeAtHome(NewPlayer); // в самом начале список помещений ещё не прочитан: домой отправит StartPlay
+}
+
+void AObolonMode::WakeAtHome(AController* NewPlayer)
+{
+    const auto& Home = UObolonHomeSettings::Get();
+    AObolonCharacter* Who = NewPlayer ? Cast<AObolonCharacter>(NewPlayer->GetPawn()) : nullptr;
+    if (!Who || !City || !UObolonHomeSettings::StartsHere(this)) return;
+    // Дом: герой просыпается у своей кровати, машина стоит во дворе.
+    if (AObolonPawn* Car = City->GetCar()) Car->SetAt(Home.CarAt, Home.CarYaw);
+    City->PlaceAt(Who, Home.Feet, FRotator(-4, Home.Yaw, 0));
+    if (const APlayerController* PC = Cast<APlayerController>(NewPlayer); PC && PC->PlayerCameraManager) PC->PlayerCameraManager->StartCameraFade(1, 0, Home.WakeTime, FLinearColor::Black, false, false);
 }
 
 // ---------------------------------------------------------------- Город

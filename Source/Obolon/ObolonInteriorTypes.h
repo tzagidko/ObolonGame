@@ -135,12 +135,18 @@ struct OBOLON_API FObolonItemDefinition
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon", meta=(ClampMin=1)) int32 MaxStack = 99;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon") TSoftObjectPtr<UStaticMesh> Mesh;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon", meta=(MultiLine=true)) FText Description;
-    /** Килограммы одной штуки: для будущей системы веса. */
-    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon", meta=(ClampMin=0)) float Weight = .1f;
+    /** ItemWeight: килограммы одной штуки. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon", meta=(ClampMin=0, DisplayName="Item Weight")) float Weight = .1f;
+    /** Сколько ячеек занимает одна стопка. 0 — лежит в отдельном разделе и места не занимает: деньги, ключи. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon", meta=(ClampMin=0)) int32 ItemSize = 1;
+    /** В карман не лезет, только в рюкзак. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon") bool bBulky = false;
+    /** Подходит в особые ячейки разгрузки: патроны, гранаты, перевязка. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon") bool bRig = false;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon") TSoftObjectPtr<UTexture2D> Icon;
     /** Имя звука подбора: Take, TakeBottle, TakeMetal, TakeKey, TakeSoft. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon") FName Sound = TEXT("Take");
-    /** Цена в пробной торговле, в талонах. 0 — не продаётся. */
+    /** Обычная цена в талонах: от неё торговец считает свою. 0 — не продаётся. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon", meta=(ClampMin=0)) int32 Price = 0;
     /** Редкий предмет: подбор считается находкой. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon") bool bUnique = false;

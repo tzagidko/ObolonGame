@@ -143,7 +143,7 @@ def outside(x0, y0, x1, y1, st):
         if i1 > i0 and j1 > j0: hard[j0:j1, i0:i1] |= contains_xy(p, X[j0:j1, i0:i1], Y[j0:j1, i0:i1])
     for c, rows in items.items():
         for n, fl, p, r, s in rows:
-            if fl & 2 or n.startswith('SM_Fac') or not (x0 < p[0] < x1 and y0 < p[1] < y1): continue
+            if fl & 2 or n.startswith(('SM_Fac', 'SM_Pryrichna19_Facade', 'SM_Pryrichna19_Building', 'SM_Pryrichna19_Wing', 'SM_Pryrichna19_Arch', 'SM_Pryrichna19_Balcony_', 'SM_Pryrichna19_Yard')) or not (x0 < p[0] < x1 and y0 < p[1] < y1): continue
             d = ENV.INFO.get(n) or INFO[n]
             if not d['hulls']: continue
             g = top(p[0], p[1]); lo, hi = p[2] + d['min'][2] * s[2] - g, p[2] + d['max'][2] * s[2] - g

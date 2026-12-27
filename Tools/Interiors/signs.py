@@ -59,7 +59,41 @@ def main():
         s.slot(n, w, 130); s.text(t, 0, 30, 70, c, .17, 2.4, center=w / 2)
     s.slot('tally', 300, 130)
     for k in range(17): x = 18 + (k // 5) * 74 + (k % 5) * 13; s.line([(x, 24 + r.uniform(-4, 4)), (x + r.uniform(-3, 3), 104 + r.uniform(-4, 4))] if k % 5 < 4 else [(x - 58, 92), (x + 4, 34)], 'white', 6)
+    stage7(s, board)
     finish(s, OUT / 'T_IntSigns.png', HERE / 'signs.json')
+
+
+def stage7(s, board):
+    """House 19 on Pririchna: plates, notices of the entrance hall, paint on the walls, the hero's map, three brands of cigarettes (invented). Added last: the older signs keep their places."""
+    r = s.r
+    s.slot('home_19', 104, 84); s.board('2f5d8c', 4, 'white'); s.text('19', 0, 20, 44, 'white', .2, center=52)
+    s.slot('home_street', 236, 56); s.board('2f5d8c', 4, 'white'); s.text('ПРИРІЧНА ВУЛ.', 0, 18, 20, 'white', .18, center=118)
+    for n, c, f, lines in (('note_door', 'white', 'red', ('ЗАЧИНЯЙТЕ', 'ДВЕРІ!')), ('note_water', 'sky', 'ink', ('ВОДА', 'З БЮВЕТУ', '2-Й ДВІР')), ('note_meet', 'white', 'ink', ('ЗБОРИ', 'МЕШКАНЦІВ', 'У СУБОТУ')), ('note_buy', 'gold', 'ink', ('КУПЛЮ', 'РАДІО', 'КВ.')), ('note_lost', 'white', 'ink', ('ЗНИК', 'КІТ', 'СІРИЙ'))):
+        s.slot(n, 116, 84); s.board(c, 3); k = 22 if len(lines) < 3 else 16
+        for j, t in enumerate(lines): h = min(k, 100 / s.width(t, 1)); s.text(t, 0, 12 + j * (k + 8), h, f, .2, center=58)
+    for n, t, c, f, trim in (('cig_obrii', 'ОБРІЙ', 'red', 'white', 'gold'), ('cig_kashtan', 'КАШТАН', 'green', 'gold', 'white'), ('cig_tuman', 'ТУМАН', 'slate', 'white', 'sky')):
+        s.slot(n, 70, 90); s.board(c, 3); s.box(3, 44, 67, 58, trim); s.text(t, 0, 20, min(18, 58 / s.width(t, 1)), f, .2, center=35); s.box(12, 66, 58, 82, 'white', 2)
+    city_map(s)
+    for n, t, c, w in (('graf_ob', 'ОБОЛОНЬ', 'teal', 300), ('graf_we', 'МИ ТУТ', 'red', 230), ('graf_six', '6 ПОВЕРХ', 'yellow', 300)): s.slot(n, w, 62); s.text(t, 0, 10, 42, c, .2, 2.2, center=w / 2)
+
+
+def city_map(s):
+    """The hero's map of the district: roads and houses of the game, the river, a circle round the house."""
+    from layer import city, parts
+    w, h = 180, 240; s.slot('home_map', w, h); s.box(0, 0, w, h, 'sand', 3); x0, x1, y0 = -330., 1120., -1130.; k = w / (x1 - x0); f = lambda x, y: ((x - x0) * k, (y - y0) * k); inside = lambda q: all(3 < a < w - 3 and 3 < b < h - 3 for a, b in q)
+    for t, g in city():
+        for p in parts(g):
+            if p.is_empty: continue
+            if t['group'] in ('water',) and p.geom_type == 'Polygon': q = [(min(w - 3, max(3, a)), min(h - 3, max(3, b))) for a, b in (f(*c) for c in p.simplify(4).exterior.coords)]; s.d.polygon(s.P(q), fill=(*env.rgb('sky'), 255))
+    for t, g in city():
+        if t['group'] == 'building':
+            for p in parts(g):
+                if p.geom_type == 'Polygon' and p.area > 250:
+                    q = [f(*c) for c in p.simplify(3).exterior.coords]
+                    if inside(q): s.d.polygon(s.P(q), fill=(*env.rgb('brown'), 255))
+    a, b = f(785, -440); e = 9
+    for z, c in ((e, 'red'), (e - 3, 'sand')): s.d.ellipse([(s.o[0] + a - z) * 2, (s.o[1] + b - z) * 2, (s.o[0] + a + z) * 2, (s.o[1] + b + z) * 2], fill=(*env.rgb(c), 255))
+    s.text('ОБОЛОНЬ', 8, 8, 12, 'ink', .2)
 
 
 if __name__ == '__main__': main()

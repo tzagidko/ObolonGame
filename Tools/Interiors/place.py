@@ -8,23 +8,33 @@ from space import Space, INFO, windows, WARM, COLD, AMBER, top, ROOT, HERE
 import furnish as F
 from furnish import furnish, Fit
 LARGE, NEAR = 16, 1
-CACHE = HERE / 'outlines.json'
+CACHE, CACHE_HOME = HERE / 'outlines.json', HERE / 'outlines_home.json'      # round «Мінська»; round the hero's house (stage 7)
 
 
 def outlines():
     """Buildings near «Мінська» from the city data; a small file so that the model builder does not read the whole map."""
     if CACHE.exists(): return json.loads(CACHE.read_text(encoding='utf8'))
+    return read(CACHE, Point(0, 0), 620)   # zone C ends at 600 m
+
+
+def outlines_home():
+    """The same for the hero's house and what stands within 230 m of it. Marked 'home': the generators of stage 2 do not touch them."""
+    if CACHE_HOME.exists(): return json.loads(CACHE_HOME.read_text(encoding='utf8'))
+    return read(CACHE_HOME, Point(785, -440), 230, home=1)
+
+
+def read(cache, middle, reach, **mark):
     from layer import city, parts
     out = {}
     for t, g in city():
         if t['group'] not in ('building', 'part') and not str(t.get('levels', '')): continue
         p = g if g.geom_type == 'Polygon' else max(parts(g), key=lambda p: p.area, default=None)
-        if p is None or p.centroid.distance(Point(0, 0)) > 620: continue   # zone C ends at 600 m
-        q = p.simplify(.05); h = [top(*c) for c in q.exterior.coords]; out[t['osm']] = dict(pts=[[round(a, 3), round(b, 3)] for a, b in q.exterior.coords[:-1]], lo=round(min(h), 2), hi=round(max(h), 2), levels=t.get('levels'), h=t.get('h'), group=t['group'], cls=t.get('class', ''))
-    CACHE.write_text(json.dumps(out, ensure_ascii=False, indent=0), encoding='utf8'); return out
+        if p is None or p.centroid.distance(middle) > reach: continue
+        q = p.simplify(.05); h = [top(*c) for c in q.exterior.coords]; out[t['osm']] = dict(pts=[[round(a, 3), round(b, 3)] for a, b in q.exterior.coords[:-1]], lo=round(min(h), 2), hi=round(max(h), 2), levels=t.get('levels'), h=t.get('h'), group=t['group'], cls=t.get('class', ''), **mark)
+    cache.write_text(json.dumps(out, ensure_ascii=False, indent=0), encoding='utf8'); return out
 
 
-OUT_ = outlines()
+OUT_ = {**outlines_home(), **outlines()}
 
 
 class City2:
@@ -35,7 +45,7 @@ class City2:
 
     def part(self, S, name, cat, z, f, base='Env'):
         """A mesh of a shell. f(model) builds it with z = 0 at the height z above the floor of storey 0."""
-        full = 'SM_Fac_' + name
+        full = name if name.startswith('SM_') else 'SM_Fac_' + name
         def g(m): S.r = random.Random(full); f(m)   # the same draw for every level of detail
         self.parts.setdefault(full, (cat, g, base)); S.parts.append((full, z)); return full
 

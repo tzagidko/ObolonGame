@@ -8,7 +8,7 @@ import place as PLACES
 def store(R, id, *puts): R.add('use', id); R.add('panel', 1); [R.add(*q) for q in puts]; R.add('close'); R.add('panel', 0)
 
 
-GROUPS = dict(P9=('P9.',), RES=('RES.',), PLZ=('PLZ.',), MKT=('MKT.',), OLD=('BRK.', 'BRN.'), WRK=('OFC.', 'COM.', 'WRK.', 'WHS.')); lost = []; SHUT = {}; MAPS = {}
+GROUPS = dict(PRY=('PRY.Home',), P9=('P9.',), RES=('RES.',), PLZ=('PLZ.',), MKT=('MKT.',), OLD=('BRK.', 'BRN.'), WRK=('OFC.', 'COM.', 'WRK.', 'WHS.')); lost = []; SHUT = {}; MAPS = {}
 kind = lambda o: o['ActorClass'].split('Obolon')[-1]
 
 
@@ -100,7 +100,7 @@ def doors(names, side):
         if not S.id.startswith(names): continue
         house(R, S)
         for o in S.objects:
-            if kind(o) != 'Door': continue
+            if kind(o) != 'Door' or '.Window.' in o['ObjectId']: continue
             p, id, t = o['Params'], o['ObjectId'], o['Transform']['Translation']; q = o['Transform']['Rotation']; yaw = 2 * math.atan2(q['Z'], q['W']); c, s = math.cos(yaw), math.sin(yaw); x, y, z = (t[k] / 100 for k in 'XYZ'); first = p.get('State', 'Closed')
             def spot_(k):   # free floor in front of the door on one side, indoors or on the ground
                 for d in (1.15, 1.35, .95, 1.6):

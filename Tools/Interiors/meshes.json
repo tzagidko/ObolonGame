@@ -919,6 +919,177 @@
 ],
 "lods": 0
 },
+"SM_Cig_Butt": {
+"cat": "Smoking",
+"size": [
+0.044,
+0.008,
+0.009
+],
+"min": [
+0.0,
+-0.004,
+0.0
+],
+"max": [
+0.044,
+0.004,
+0.009
+],
+"tris": 84,
+"hulls": 0,
+"mats": [
+"Int"
+],
+"lods": 0
+},
+"SM_Cig_Ember": {
+"cat": "Smoking",
+"size": [
+0.004,
+0.007,
+0.007
+],
+"min": [
+-0.002,
+-0.004,
+-0.004
+],
+"max": [
+0.002,
+0.004,
+0.004
+],
+"tris": 12,
+"hulls": 0,
+"mats": [
+"Glow"
+],
+"lods": 0
+},
+"SM_Cig_Pack_Kashtan": {
+"cat": "Smoking",
+"size": [
+0.023,
+0.055,
+0.088
+],
+"min": [
+-0.011,
+-0.027,
+0.0
+],
+"max": [
+0.011,
+0.027,
+0.088
+],
+"tris": 48,
+"hulls": 0,
+"mats": [
+"Int",
+"IntSigns"
+],
+"lods": 0
+},
+"SM_Cig_Pack_Obrii": {
+"cat": "Smoking",
+"size": [
+0.023,
+0.055,
+0.088
+],
+"min": [
+-0.011,
+-0.027,
+0.0
+],
+"max": [
+0.011,
+0.027,
+0.088
+],
+"tris": 48,
+"hulls": 0,
+"mats": [
+"Int",
+"IntSigns"
+],
+"lods": 0
+},
+"SM_Cig_Pack_Open": {
+"cat": "Smoking",
+"size": [
+0.042,
+0.055,
+0.094
+],
+"min": [
+-0.031,
+-0.027,
+0.0
+],
+"max": [
+0.011,
+0.027,
+0.094
+],
+"tris": 228,
+"hulls": 0,
+"mats": [
+"Int"
+],
+"lods": 0
+},
+"SM_Cig_Pack_Tuman": {
+"cat": "Smoking",
+"size": [
+0.023,
+0.055,
+0.088
+],
+"min": [
+-0.011,
+-0.027,
+0.0
+],
+"max": [
+0.011,
+0.027,
+0.088
+],
+"tris": 48,
+"hulls": 0,
+"mats": [
+"Int",
+"IntSigns"
+],
+"lods": 0
+},
+"SM_Cigarette": {
+"cat": "Smoking",
+"size": [
+0.083,
+0.008,
+0.008
+],
+"min": [
+0.0,
+-0.004,
+-0.004
+],
+"max": [
+0.083,
+0.004,
+0.004
+],
+"tris": 84,
+"hulls": 0,
+"mats": [
+"Int"
+],
+"lods": 0
+},
 "SM_Deco_Backpack": {
 "cat": "Decorations",
 "size": [
@@ -24075,6 +24246,54 @@
 ],
 "lods": 0
 },
+"SM_Lighter": {
+"cat": "Smoking",
+"size": [
+0.014,
+0.036,
+0.056
+],
+"min": [
+-0.007,
+-0.018,
+0.0
+],
+"max": [
+0.007,
+0.018,
+0.056
+],
+"tris": 100,
+"hulls": 0,
+"mats": [
+"Int"
+],
+"lods": 0
+},
+"SM_Lighter_Open": {
+"cat": "Smoking",
+"size": [
+0.013,
+0.06,
+0.053
+],
+"min": [
+-0.007,
+-0.018,
+0.0
+],
+"max": [
+0.007,
+0.042,
+0.053
+],
+"tris": 160,
+"hulls": 0,
+"mats": [
+"Int"
+],
+"lods": 0
+},
 "SM_Mkt_Awning_A": {
 "cat": "Locations/MinskaMarket",
 "size": [
@@ -26658,6 +26877,2235 @@
 "Int"
 ],
 "lods": 0
+},
+"SM_Pryrichna19_ArchSouth": {
+"cat": "Locations/Pryrichna19",
+"size": [
+4.134,
+4.375,
+1.07
+],
+"min": [
+-0.119,
+-4.375,
+4.55
+],
+"max": [
+4.015,
+0.001,
+5.62
+],
+"tris": 242,
+"hulls": 4,
+"mats": [
+"Env"
+],
+"lods": 1
+},
+"SM_Pryrichna19_ArchSouth_2": {
+"cat": "Locations/Pryrichna19",
+"size": [
+4.457,
+4.37,
+2.8
+],
+"min": [
+-0.122,
+-4.37,
+0.0
+],
+"max": [
+4.335,
+0.0,
+2.8
+],
+"tris": 376,
+"hulls": 2,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Pryrichna19_ArchSouth_3": {
+"cat": "Locations/Pryrichna19",
+"size": [
+4.18,
+4.37,
+2.8
+],
+"min": [
+-0.122,
+-4.37,
+0.0
+],
+"max": [
+4.058,
+0.0,
+2.8
+],
+"tris": 240,
+"hulls": 2,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Pryrichna19_ArchSouth_4": {
+"cat": "Locations/Pryrichna19",
+"size": [
+4.18,
+4.37,
+2.8
+],
+"min": [
+-0.122,
+-4.37,
+0.0
+],
+"max": [
+4.058,
+0.0,
+2.8
+],
+"tris": 276,
+"hulls": 2,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Pryrichna19_ArchSouth_5": {
+"cat": "Locations/Pryrichna19",
+"size": [
+4.18,
+4.37,
+2.8
+],
+"min": [
+-0.122,
+-4.37,
+0.0
+],
+"max": [
+4.058,
+0.0,
+2.8
+],
+"tris": 258,
+"hulls": 2,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Pryrichna19_ArchSouth_6": {
+"cat": "Locations/Pryrichna19",
+"size": [
+4.18,
+4.37,
+2.8
+],
+"min": [
+-0.122,
+-4.37,
+0.0
+],
+"max": [
+4.058,
+0.0,
+2.8
+],
+"tris": 242,
+"hulls": 2,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Pryrichna19_ArchSouth_7": {
+"cat": "Locations/Pryrichna19",
+"size": [
+4.18,
+4.37,
+2.8
+],
+"min": [
+-0.122,
+-4.37,
+0.0
+],
+"max": [
+4.058,
+0.0,
+2.8
+],
+"tris": 276,
+"hulls": 2,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Pryrichna19_ArchSouth_8": {
+"cat": "Locations/Pryrichna19",
+"size": [
+4.18,
+4.37,
+2.8
+],
+"min": [
+-0.122,
+-4.37,
+0.0
+],
+"max": [
+4.058,
+0.0,
+2.8
+],
+"tris": 276,
+"hulls": 2,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Pryrichna19_ArchSouth_Roof": {
+"cat": "Locations/Pryrichna19",
+"size": [
+4.164,
+4.375,
+0.83
+],
+"min": [
+-0.134,
+-4.374,
+-0.24
+],
+"max": [
+4.03,
+0.001,
+0.59
+],
+"tris": 36,
+"hulls": 4,
+"mats": [
+"Env"
+],
+"lods": 1
+},
+"SM_Pryrichna19_Ashtray": {
+"cat": "Locations/Pryrichna19",
+"size": [
+0.15,
+0.146,
+0.037
+],
+"min": [
+-0.075,
+-0.073,
+0.0
+],
+"max": [
+0.075,
+0.073,
+0.037
+],
+"tris": 202,
+"hulls": 0,
+"mats": [
+"Int"
+],
+"lods": 0
+},
+"SM_Pryrichna19_Balcony": {
+"cat": "Locations/Pryrichna19",
+"size": [
+4.418,
+3.732,
+1.07
+],
+"min": [
+-4.393,
+-0.006,
+4.55
+],
+"max": [
+0.025,
+3.726,
+5.62
+],
+"tris": 242,
+"hulls": 4,
+"mats": [
+"Env"
+],
+"lods": 1
+},
+"SM_Pryrichna19_BalconyDoor": {
+"cat": "Locations/Pryrichna19",
+"size": [
+0.152,
+0.8,
+2.04
+],
+"min": [
+-0.076,
+0.0,
+0.005
+],
+"max": [
+0.076,
+0.8,
+2.045
+],
+"tris": 396,
+"hulls": 1,
+"mats": [
+"Int",
+"IntGlass"
+],
+"lods": 0
+},
+"SM_Pryrichna19_Balcony_2": {
+"cat": "Locations/Pryrichna19",
+"size": [
+4.801,
+3.725,
+2.8
+],
+"min": [
+-4.421,
+0.0,
+0.0
+],
+"max": [
+0.379,
+3.725,
+2.8
+],
+"tris": 394,
+"hulls": 2,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Pryrichna19_Balcony_3": {
+"cat": "Locations/Pryrichna19",
+"size": [
+4.494,
+3.725,
+2.8
+],
+"min": [
+-4.421,
+0.0,
+0.0
+],
+"max": [
+0.072,
+3.725,
+2.8
+],
+"tris": 270,
+"hulls": 2,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Pryrichna19_Balcony_4": {
+"cat": "Locations/Pryrichna19",
+"size": [
+4.498,
+3.725,
+2.8
+],
+"min": [
+-4.421,
+0.0,
+0.0
+],
+"max": [
+0.077,
+3.725,
+2.8
+],
+"tris": 276,
+"hulls": 2,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Pryrichna19_Balcony_5": {
+"cat": "Locations/Pryrichna19",
+"size": [
+4.44,
+3.725,
+2.8
+],
+"min": [
+-4.368,
+0.0,
+0.0
+],
+"max": [
+0.072,
+3.725,
+2.8
+],
+"tris": 44,
+"hulls": 8,
+"mats": [
+"Env"
+],
+"lods": 1
+},
+"SM_Pryrichna19_Balcony_6": {
+"cat": "Locations/Pryrichna19",
+"size": [
+4.494,
+3.725,
+2.8
+],
+"min": [
+-4.421,
+0.0,
+0.0
+],
+"max": [
+0.072,
+3.725,
+2.8
+],
+"tris": 262,
+"hulls": 2,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Pryrichna19_Balcony_7": {
+"cat": "Locations/Pryrichna19",
+"size": [
+4.498,
+3.725,
+2.8
+],
+"min": [
+-4.421,
+0.0,
+0.0
+],
+"max": [
+0.077,
+3.725,
+2.8
+],
+"tris": 276,
+"hulls": 2,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Pryrichna19_Balcony_8": {
+"cat": "Locations/Pryrichna19",
+"size": [
+4.494,
+3.725,
+2.8
+],
+"min": [
+-4.421,
+0.0,
+0.0
+],
+"max": [
+0.072,
+3.725,
+2.8
+],
+"tris": 246,
+"hulls": 2,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Pryrichna19_Balcony_Roof": {
+"cat": "Locations/Pryrichna19",
+"size": [
+4.448,
+3.731,
+0.83
+],
+"min": [
+-4.408,
+-0.005,
+-0.24
+],
+"max": [
+0.04,
+3.726,
+0.59
+],
+"tris": 36,
+"hulls": 4,
+"mats": [
+"Env"
+],
+"lods": 1
+},
+"SM_Pryrichna19_Bell": {
+"cat": "Locations/Pryrichna19",
+"size": [
+0.03,
+0.131,
+0.462
+],
+"min": [
+0.0,
+-0.027,
+-0.04
+],
+"max": [
+0.03,
+0.103,
+0.422
+],
+"tris": 100,
+"hulls": 0,
+"mats": [
+"Int"
+],
+"lods": 0
+},
+"SM_Pryrichna19_Bench": {
+"cat": "Locations/Pryrichna19",
+"size": [
+0.362,
+1.9,
+0.481
+],
+"min": [
+-0.181,
+-0.95,
+-0.02
+],
+"max": [
+0.181,
+0.95,
+0.461
+],
+"tris": 220,
+"hulls": 3,
+"mats": [
+"Int"
+],
+"lods": 0
+},
+"SM_Pryrichna19_Bicycle": {
+"cat": "Locations/Pryrichna19",
+"size": [
+1.075,
+1.744,
+0.528
+],
+"min": [
+-1.072,
+-0.857,
+-0.055
+],
+"max": [
+0.003,
+0.887,
+0.473
+],
+"tris": 716,
+"hulls": 1,
+"mats": [
+"Int"
+],
+"lods": 0
+},
+"SM_Pryrichna19_Building_0": {
+"cat": "Locations/Pryrichna19",
+"size": [
+7.234,
+30.113,
+2.8
+],
+"min": [
+-0.188,
+-30.113,
+0.0
+],
+"max": [
+7.046,
+0.0,
+2.8
+],
+"tris": 5060,
+"hulls": 19,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Pryrichna19_Building_1": {
+"cat": "Locations/Pryrichna19",
+"size": [
+8.035,
+30.118,
+2.94
+],
+"min": [
+-0.977,
+-30.118,
+-0.14
+],
+"max": [
+7.057,
+0.0,
+2.8
+],
+"tris": 2738,
+"hulls": 19,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Pryrichna19_Building_2": {
+"cat": "Locations/Pryrichna19",
+"size": [
+8.095,
+30.102,
+2.94
+],
+"min": [
+-0.995,
+-30.102,
+-0.14
+],
+"max": [
+7.1,
+0.0,
+2.8
+],
+"tris": 3320,
+"hulls": 20,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Pryrichna19_Building_3": {
+"cat": "Locations/Pryrichna19",
+"size": [
+8.077,
+30.102,
+2.94
+],
+"min": [
+-0.977,
+-30.102,
+-0.14
+],
+"max": [
+7.1,
+0.0,
+2.8
+],
+"tris": 2720,
+"hulls": 20,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Pryrichna19_Building_Base": {
+"cat": "Locations/Pryrichna19",
+"size": [
+7.326,
+30.132,
+26.52
+],
+"min": [
+-0.269,
+-30.132,
+-1.32
+],
+"max": [
+7.057,
+0.0,
+25.2
+],
+"tris": 2004,
+"hulls": 17,
+"mats": [
+"Env"
+],
+"lods": 1
+},
+"SM_Pryrichna19_Building_Roof": {
+"cat": "Locations/Pryrichna19",
+"size": [
+7.236,
+30.142,
+2.867
+],
+"min": [
+-0.17,
+-30.142,
+-0.24
+],
+"max": [
+7.067,
+0.0,
+2.627
+],
+"tris": 1122,
+"hulls": 55,
+"mats": [
+"Env"
+],
+"lods": 1
+},
+"SM_Pryrichna19_Cellar": {
+"cat": "Locations/Pryrichna19",
+"size": [
+1.535,
+3.06,
+1.949
+],
+"min": [
+-0.122,
+-1.53,
+-0.095
+],
+"max": [
+1.412,
+1.53,
+1.854
+],
+"tris": 480,
+"hulls": 6,
+"mats": [
+"Int"
+],
+"lods": 0
+},
+"SM_Pryrichna19_Doormat": {
+"cat": "Locations/Pryrichna19",
+"size": [
+0.42,
+0.68,
+0.021
+],
+"min": [
+-0.21,
+-0.34,
+0.0
+],
+"max": [
+0.21,
+0.34,
+0.021
+],
+"tris": 176,
+"hulls": 0,
+"mats": [
+"Int"
+],
+"lods": 0
+},
+"SM_Pryrichna19_Entrance": {
+"cat": "Locations/Pryrichna19",
+"size": [
+2.237,
+2.526,
+3.696
+],
+"min": [
+6.077,
+-9.886,
+-0.916
+],
+"max": [
+8.315,
+-7.36,
+2.78
+],
+"tris": 594,
+"hulls": 6,
+"mats": [
+"Env"
+],
+"lods": 1
+},
+"SM_Pryrichna19_Entrance_1": {
+"cat": "Locations/Pryrichna19",
+"size": [
+2.237,
+2.526,
+3.665
+],
+"min": [
+6.097,
+-9.886,
+-0.885
+],
+"max": [
+8.335,
+-7.36,
+2.78
+],
+"tris": 594,
+"hulls": 6,
+"mats": [
+"Env"
+],
+"lods": 1
+},
+"SM_Pryrichna19_Entrance_2": {
+"cat": "Locations/Pryrichna19",
+"size": [
+2.237,
+2.526,
+3.652
+],
+"min": [
+6.047,
+-24.926,
+-0.872
+],
+"max": [
+8.285,
+-22.4,
+2.78
+],
+"tris": 594,
+"hulls": 6,
+"mats": [
+"Env"
+],
+"lods": 1
+},
+"SM_Pryrichna19_Facade_0": {
+"cat": "Locations/Pryrichna19",
+"size": [
+7.155,
+15.062,
+2.8
+],
+"min": [
+-0.128,
+-15.062,
+0.0
+],
+"max": [
+7.027,
+0.0,
+2.8
+],
+"tris": 2246,
+"hulls": 16,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Pryrichna19_Facade_1": {
+"cat": "Locations/Pryrichna19",
+"size": [
+8.027,
+15.066,
+2.94
+],
+"min": [
+-0.947,
+-15.062,
+-0.14
+],
+"max": [
+7.08,
+0.004,
+2.8
+],
+"tris": 1296,
+"hulls": 17,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Pryrichna19_Facade_2": {
+"cat": "Locations/Pryrichna19",
+"size": [
+7.979,
+15.062,
+2.94
+],
+"min": [
+-0.917,
+-15.062,
+-0.14
+],
+"max": [
+7.062,
+0.0,
+2.8
+],
+"tris": 1166,
+"hulls": 18,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Pryrichna19_Facade_3": {
+"cat": "Locations/Pryrichna19",
+"size": [
+7.934,
+15.062,
+2.94
+],
+"min": [
+-0.917,
+-15.062,
+-0.14
+],
+"max": [
+7.017,
+0.0,
+2.8
+],
+"tris": 1084,
+"hulls": 18,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Pryrichna19_Facade_4": {
+"cat": "Locations/Pryrichna19",
+"size": [
+7.974,
+15.062,
+2.94
+],
+"min": [
+-0.947,
+-15.062,
+-0.14
+],
+"max": [
+7.027,
+0.0,
+2.8
+],
+"tris": 1122,
+"hulls": 18,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Pryrichna19_Facade_5": {
+"cat": "Locations/Pryrichna19",
+"size": [
+7.943,
+15.062,
+2.94
+],
+"min": [
+-0.917,
+-15.062,
+-0.14
+],
+"max": [
+7.026,
+0.0,
+2.8
+],
+"tris": 666,
+"hulls": 30,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Pryrichna19_Facade_6": {
+"cat": "Locations/Pryrichna19",
+"size": [
+7.943,
+15.062,
+2.94
+],
+"min": [
+-0.917,
+-15.062,
+-0.14
+],
+"max": [
+7.026,
+0.0,
+2.8
+],
+"tris": 964,
+"hulls": 18,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Pryrichna19_Facade_7": {
+"cat": "Locations/Pryrichna19",
+"size": [
+7.954,
+15.062,
+2.94
+],
+"min": [
+-0.947,
+-15.062,
+-0.14
+],
+"max": [
+7.007,
+0.0,
+2.8
+],
+"tris": 1034,
+"hulls": 18,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Pryrichna19_Facade_8": {
+"cat": "Locations/Pryrichna19",
+"size": [
+7.964,
+15.062,
+2.94
+],
+"min": [
+-0.947,
+-15.062,
+-0.14
+],
+"max": [
+7.017,
+0.0,
+2.8
+],
+"tris": 962,
+"hulls": 15,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Pryrichna19_Facade_Base": {
+"cat": "Locations/Pryrichna19",
+"size": [
+7.246,
+15.092,
+26.52
+],
+"min": [
+-0.21,
+-15.062,
+-1.32
+],
+"max": [
+7.037,
+0.03,
+25.2
+],
+"tris": 2265,
+"hulls": 10,
+"mats": [
+"Env"
+],
+"lods": 1
+},
+"SM_Pryrichna19_Facade_Roof": {
+"cat": "Locations/Pryrichna19",
+"size": [
+7.157,
+15.102,
+2.668
+],
+"min": [
+-0.11,
+-15.062,
+-0.24
+],
+"max": [
+7.047,
+0.04,
+2.428
+],
+"tris": 748,
+"hulls": 31,
+"mats": [
+"Env"
+],
+"lods": 1
+},
+"SM_Pryrichna19_Fence_Bent": {
+"cat": "Locations/Pryrichna19",
+"size": [
+0.356,
+2.085,
+0.81
+],
+"min": [
+-0.043,
+-1.043,
+-0.06
+],
+"max": [
+0.314,
+1.043,
+0.75
+],
+"tris": 848,
+"hulls": 1,
+"mats": [
+"Int"
+],
+"lods": 0
+},
+"SM_Pryrichna19_Fence_Blue": {
+"cat": "Locations/Pryrichna19",
+"size": [
+0.085,
+2.085,
+0.805
+],
+"min": [
+-0.043,
+-1.043,
+-0.06
+],
+"max": [
+0.043,
+1.043,
+0.745
+],
+"tris": 288,
+"hulls": 1,
+"mats": [
+"Int"
+],
+"lods": 0
+},
+"SM_Pryrichna19_Fence_Yellow": {
+"cat": "Locations/Pryrichna19",
+"size": [
+0.085,
+2.085,
+0.805
+],
+"min": [
+-0.043,
+-1.043,
+-0.06
+],
+"max": [
+0.043,
+1.043,
+0.745
+],
+"tris": 288,
+"hulls": 1,
+"mats": [
+"Int"
+],
+"lods": 0
+},
+"SM_Pryrichna19_FlowerPots": {
+"cat": "Locations/Pryrichna19",
+"size": [
+0.347,
+0.893,
+0.479
+],
+"min": [
+-0.17,
+-0.403,
+0.0
+],
+"max": [
+0.177,
+0.49,
+0.479
+],
+"tris": 534,
+"hulls": 0,
+"mats": [
+"Foliage",
+"Int"
+],
+"lods": 0
+},
+"SM_Pryrichna19_Graffiti_Obolon": {
+"cat": "Locations/Pryrichna19",
+"size": [
+0.0,
+3.0,
+0.62
+],
+"min": [
+0.004,
+-1.5,
+-0.31
+],
+"max": [
+0.004,
+1.5,
+0.31
+],
+"tris": 2,
+"hulls": 0,
+"mats": [
+"IntSigns"
+],
+"lods": 0
+},
+"SM_Pryrichna19_Graffiti_Six": {
+"cat": "Locations/Pryrichna19",
+"size": [
+0.0,
+1.936,
+0.4
+],
+"min": [
+0.004,
+-0.968,
+-0.2
+],
+"max": [
+0.004,
+0.968,
+0.2
+],
+"tris": 2,
+"hulls": 0,
+"mats": [
+"IntSigns"
+],
+"lods": 0
+},
+"SM_Pryrichna19_Graffiti_We": {
+"cat": "Locations/Pryrichna19",
+"size": [
+0.0,
+1.855,
+0.5
+],
+"min": [
+0.004,
+-0.927,
+-0.25
+],
+"max": [
+0.004,
+0.927,
+0.25
+],
+"tris": 2,
+"hulls": 0,
+"mats": [
+"IntSigns"
+],
+"lods": 0
+},
+"SM_Pryrichna19_Hatch": {
+"cat": "Locations/Pryrichna19",
+"size": [
+0.96,
+0.96,
+0.145
+],
+"min": [
+-0.48,
+-0.48,
+-0.14
+],
+"max": [
+0.48,
+0.48,
+0.005
+],
+"tris": 300,
+"hulls": 1,
+"mats": [
+"Int"
+],
+"lods": 0
+},
+"SM_Pryrichna19_HomeDoor": {
+"cat": "Locations/Pryrichna19",
+"size": [
+0.152,
+0.888,
+2.088
+],
+"min": [
+-0.076,
+0.006,
+0.01
+],
+"max": [
+0.076,
+0.894,
+2.098
+],
+"tris": 5552,
+"hulls": 1,
+"mats": [
+"Int"
+],
+"lods": 0
+},
+"SM_Pryrichna19_Intercom": {
+"cat": "Locations/Pryrichna19",
+"size": [
+0.036,
+0.13,
+0.3
+],
+"min": [
+0.0,
+-0.065,
+-0.15
+],
+"max": [
+0.036,
+0.065,
+0.15
+],
+"tris": 624,
+"hulls": 0,
+"mats": [
+"Int"
+],
+"lods": 0
+},
+"SM_Pryrichna19_Iris": {
+"cat": "Locations/Pryrichna19",
+"size": [
+0.726,
+0.85,
+1.001
+],
+"min": [
+-0.345,
+-0.491,
+-0.03
+],
+"max": [
+0.381,
+0.359,
+0.971
+],
+"tris": 986,
+"hulls": 0,
+"mats": [
+"Int"
+],
+"lods": 0
+},
+"SM_Pryrichna19_Iris_Dry": {
+"cat": "Locations/Pryrichna19",
+"size": [
+0.827,
+0.675,
+0.93
+],
+"min": [
+-0.414,
+-0.268,
+-0.03
+],
+"max": [
+0.413,
+0.406,
+0.9
+],
+"tris": 440,
+"hulls": 0,
+"mats": [
+"Int"
+],
+"lods": 0
+},
+"SM_Pryrichna19_Landing": {
+"cat": "Locations/Pryrichna19",
+"size": [
+1.615,
+4.3,
+0.2
+],
+"min": [
+0.0,
+-2.15,
+-0.2
+],
+"max": [
+1.615,
+2.15,
+0.0
+],
+"tris": 48,
+"hulls": 1,
+"mats": [
+"Int"
+],
+"lods": 0
+},
+"SM_Pryrichna19_LiftDoor": {
+"cat": "Locations/Pryrichna19",
+"size": [
+0.091,
+1.245,
+2.16
+],
+"min": [
+-0.025,
+-0.54,
+0.0
+],
+"max": [
+0.066,
+0.705,
+2.16
+],
+"tris": 402,
+"hulls": 1,
+"mats": [
+"Int",
+"IntSigns"
+],
+"lods": 0
+},
+"SM_Pryrichna19_LiftDoor_Ajar": {
+"cat": "Locations/Pryrichna19",
+"size": [
+0.091,
+1.245,
+2.16
+],
+"min": [
+-0.025,
+-0.54,
+0.0
+],
+"max": [
+0.066,
+0.705,
+2.16
+],
+"tris": 402,
+"hulls": 1,
+"mats": [
+"Int",
+"IntSigns"
+],
+"lods": 0
+},
+"SM_Pryrichna19_LoggiaFrame": {
+"cat": "Locations/Pryrichna19",
+"size": [
+0.48,
+2.5,
+1.38
+],
+"min": [
+-0.22,
+-1.25,
+-0.03
+],
+"max": [
+0.26,
+1.25,
+1.35
+],
+"tris": 568,
+"hulls": 6,
+"mats": [
+"Int",
+"IntGlass"
+],
+"lods": 0
+},
+"SM_Pryrichna19_Map": {
+"cat": "Locations/Pryrichna19",
+"size": [
+0.026,
+0.87,
+1.15
+],
+"min": [
+0.0,
+-0.435,
+-0.575
+],
+"max": [
+0.026,
+0.435,
+0.575
+],
+"tris": 162,
+"hulls": 0,
+"mats": [
+"Int",
+"IntSigns"
+],
+"lods": 0
+},
+"SM_Pryrichna19_Note_Buy": {
+"cat": "Locations/Pryrichna19",
+"size": [
+0.0,
+0.29,
+0.21
+],
+"min": [
+0.004,
+-0.145,
+-0.105
+],
+"max": [
+0.004,
+0.145,
+0.105
+],
+"tris": 2,
+"hulls": 1,
+"mats": [
+"IntSigns"
+],
+"lods": 0
+},
+"SM_Pryrichna19_Note_Door": {
+"cat": "Locations/Pryrichna19",
+"size": [
+0.0,
+0.29,
+0.21
+],
+"min": [
+0.004,
+-0.145,
+-0.105
+],
+"max": [
+0.004,
+0.145,
+0.105
+],
+"tris": 2,
+"hulls": 1,
+"mats": [
+"IntSigns"
+],
+"lods": 0
+},
+"SM_Pryrichna19_Note_Lost": {
+"cat": "Locations/Pryrichna19",
+"size": [
+0.0,
+0.29,
+0.21
+],
+"min": [
+0.004,
+-0.145,
+-0.105
+],
+"max": [
+0.004,
+0.145,
+0.105
+],
+"tris": 2,
+"hulls": 1,
+"mats": [
+"IntSigns"
+],
+"lods": 0
+},
+"SM_Pryrichna19_Note_Meet": {
+"cat": "Locations/Pryrichna19",
+"size": [
+0.0,
+0.29,
+0.21
+],
+"min": [
+0.004,
+-0.145,
+-0.105
+],
+"max": [
+0.004,
+0.145,
+0.105
+],
+"tris": 2,
+"hulls": 1,
+"mats": [
+"IntSigns"
+],
+"lods": 0
+},
+"SM_Pryrichna19_Note_Water": {
+"cat": "Locations/Pryrichna19",
+"size": [
+0.0,
+0.29,
+0.21
+],
+"min": [
+0.004,
+-0.145,
+-0.105
+],
+"max": [
+0.004,
+0.145,
+0.105
+],
+"tris": 2,
+"hulls": 1,
+"mats": [
+"IntSigns"
+],
+"lods": 0
+},
+"SM_Pryrichna19_Plate": {
+"cat": "Locations/Pryrichna19",
+"size": [
+0.014,
+0.433,
+0.352
+],
+"min": [
+0.0,
+-0.216,
+-0.176
+],
+"max": [
+0.014,
+0.216,
+0.176
+],
+"tris": 46,
+"hulls": 0,
+"mats": [
+"Int",
+"IntSigns"
+],
+"lods": 0
+},
+"SM_Pryrichna19_PlateStreet": {
+"cat": "Locations/Pryrichna19",
+"size": [
+0.014,
+1.024,
+0.252
+],
+"min": [
+0.0,
+-0.512,
+-0.126
+],
+"max": [
+0.014,
+0.512,
+0.126
+],
+"tris": 46,
+"hulls": 0,
+"mats": [
+"Int",
+"IntSigns"
+],
+"lods": 0
+},
+"SM_Pryrichna19_Sash": {
+"cat": "Locations/Pryrichna19",
+"size": [
+0.073,
+0.42,
+1.23
+],
+"min": [
+-0.023,
+0.0,
+0.0
+],
+"max": [
+0.05,
+0.42,
+1.23
+],
+"tris": 224,
+"hulls": 1,
+"mats": [
+"Int",
+"IntGlass"
+],
+"lods": 0
+},
+"SM_Pryrichna19_Staircase": {
+"cat": "Locations/Pryrichna19",
+"size": [
+4.035,
+2.6,
+3.87
+],
+"min": [
+-0.015,
+-1.3,
+-0.2
+],
+"max": [
+4.02,
+1.3,
+3.67
+],
+"tris": 1788,
+"hulls": 5,
+"mats": [
+"Int"
+],
+"lods": 0
+},
+"SM_Pryrichna19_Staircase_Damaged": {
+"cat": "Locations/Pryrichna19",
+"size": [
+4.035,
+2.6,
+3.87
+],
+"min": [
+-0.015,
+-1.3,
+-0.2
+],
+"max": [
+4.02,
+1.3,
+3.67
+],
+"tris": 1808,
+"hulls": 6,
+"mats": [
+"Int"
+],
+"lods": 0
+},
+"SM_Pryrichna19_ToyTruck": {
+"cat": "Locations/Pryrichna19",
+"size": [
+0.18,
+0.397,
+0.201
+],
+"min": [
+-0.09,
+-0.205,
+0.002
+],
+"max": [
+0.09,
+0.192,
+0.203
+],
+"tris": 428,
+"hulls": 0,
+"mats": [
+"Int"
+],
+"lods": 0
+},
+"SM_Pryrichna19_Tree_A": {
+"cat": "Locations/Pryrichna19",
+"size": [
+14.691,
+12.251,
+11.762
+],
+"min": [
+-7.263,
+-6.779,
+-0.15
+],
+"max": [
+7.428,
+5.472,
+11.612
+],
+"tris": 1030,
+"hulls": 1,
+"mats": [
+"Env",
+"Foliage"
+],
+"lods": 1
+},
+"SM_Pryrichna19_Tree_B": {
+"cat": "Locations/Pryrichna19",
+"size": [
+12.139,
+11.251,
+11.485
+],
+"min": [
+-5.59,
+-6.829,
+-0.15
+],
+"max": [
+6.549,
+4.422,
+11.335
+],
+"tris": 950,
+"hulls": 1,
+"mats": [
+"Env",
+"Foliage"
+],
+"lods": 1
+},
+"SM_Pryrichna19_Tyre": {
+"cat": "Locations/Pryrichna19",
+"size": [
+0.194,
+0.822,
+0.508
+],
+"min": [
+-0.097,
+-0.411,
+-0.077
+],
+"max": [
+0.097,
+0.411,
+0.431
+],
+"tris": 392,
+"hulls": 1,
+"mats": [
+"Int"
+],
+"lods": 0
+},
+"SM_Pryrichna19_Tyre_Leaning": {
+"cat": "Locations/Pryrichna19",
+"size": [
+0.29,
+0.822,
+0.519
+],
+"min": [
+-0.176,
+-0.411,
+-0.085
+],
+"max": [
+0.114,
+0.411,
+0.434
+],
+"tris": 392,
+"hulls": 1,
+"mats": [
+"Int"
+],
+"lods": 0
+},
+"SM_Pryrichna19_WindowGrille": {
+"cat": "Locations/Pryrichna19",
+"size": [
+0.02,
+1.0,
+0.03
+],
+"min": [
+-0.01,
+-0.5,
+0.485
+],
+"max": [
+0.01,
+0.5,
+0.515
+],
+"tris": 12,
+"hulls": 0,
+"mats": [
+"Int"
+],
+"lods": 0
+},
+"SM_Pryrichna19_WingN_0": {
+"cat": "Locations/Pryrichna19",
+"size": [
+48.886,
+32.594,
+2.8
+],
+"min": [
+-47.212,
+-0.838,
+0.0
+],
+"max": [
+1.674,
+31.756,
+2.8
+],
+"tris": 9446,
+"hulls": 14,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Pryrichna19_WingN_1": {
+"cat": "Locations/Pryrichna19",
+"size": [
+48.886,
+32.732,
+2.94
+],
+"min": [
+-47.212,
+-0.838,
+-0.14
+],
+"max": [
+1.674,
+31.895,
+2.8
+],
+"tris": 5494,
+"hulls": 14,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Pryrichna19_WingN_2": {
+"cat": "Locations/Pryrichna19",
+"size": [
+48.886,
+32.732,
+2.94
+],
+"min": [
+-47.212,
+-0.838,
+-0.14
+],
+"max": [
+1.674,
+31.895,
+2.8
+],
+"tris": 5348,
+"hulls": 13,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Pryrichna19_WingN_3": {
+"cat": "Locations/Pryrichna19",
+"size": [
+48.886,
+32.732,
+2.94
+],
+"min": [
+-47.212,
+-0.838,
+-0.14
+],
+"max": [
+1.674,
+31.895,
+2.8
+],
+"tris": 5296,
+"hulls": 13,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Pryrichna19_WingN_Base": {
+"cat": "Locations/Pryrichna19",
+"size": [
+48.937,
+32.646,
+26.52
+],
+"min": [
+-47.237,
+-0.863,
+-1.32
+],
+"max": [
+1.699,
+31.782,
+25.2
+],
+"tris": 1770,
+"hulls": 14,
+"mats": [
+"Env"
+],
+"lods": 1
+},
+"SM_Pryrichna19_WingN_Roof": {
+"cat": "Locations/Pryrichna19",
+"size": [
+48.954,
+32.663,
+3.02
+],
+"min": [
+-47.246,
+-0.872,
+-0.24
+],
+"max": [
+1.708,
+31.791,
+2.78
+],
+"tris": 1412,
+"hulls": 60,
+"mats": [
+"Env"
+],
+"lods": 1
+},
+"SM_Pryrichna19_WingS_0": {
+"cat": "Locations/Pryrichna19",
+"size": [
+68.215,
+42.42,
+2.8
+],
+"min": [
+0.0,
+-5.71,
+0.0
+],
+"max": [
+68.215,
+36.709,
+2.8
+],
+"tris": 12874,
+"hulls": 14,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Pryrichna19_WingS_1": {
+"cat": "Locations/Pryrichna19",
+"size": [
+68.215,
+42.42,
+2.94
+],
+"min": [
+0.0,
+-5.71,
+-0.14
+],
+"max": [
+68.215,
+36.709,
+2.8
+],
+"tris": 7042,
+"hulls": 14,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Pryrichna19_WingS_2": {
+"cat": "Locations/Pryrichna19",
+"size": [
+68.215,
+42.42,
+2.94
+],
+"min": [
+0.0,
+-5.71,
+-0.14
+],
+"max": [
+68.215,
+36.709,
+2.8
+],
+"tris": 7030,
+"hulls": 13,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Pryrichna19_WingS_3": {
+"cat": "Locations/Pryrichna19",
+"size": [
+68.215,
+42.42,
+2.94
+],
+"min": [
+0.0,
+-5.71,
+-0.14
+],
+"max": [
+68.215,
+36.709,
+2.8
+],
+"tris": 8096,
+"hulls": 13,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Pryrichna19_WingS_Base": {
+"cat": "Locations/Pryrichna19",
+"size": [
+68.267,
+42.468,
+26.52
+],
+"min": [
+-0.026,
+-5.736,
+-1.32
+],
+"max": [
+68.24,
+36.732,
+25.2
+],
+"tris": 2322,
+"hulls": 14,
+"mats": [
+"Env"
+],
+"lods": 1
+},
+"SM_Pryrichna19_WingS_Roof": {
+"cat": "Locations/Pryrichna19",
+"size": [
+68.284,
+42.484,
+2.905
+],
+"min": [
+-0.035,
+-5.745,
+-0.24
+],
+"max": [
+68.249,
+36.739,
+2.665
+],
+"tris": 1636,
+"hulls": 74,
+"mats": [
+"Env"
+],
+"lods": 1
+},
+"SM_Pryrichna19_Yard": {
+"cat": "Locations/Pryrichna19",
+"size": [
+24.019,
+33.385,
+0.529
+],
+"min": [
+0.467,
+-34.243,
+-0.234
+],
+"max": [
+24.486,
+-0.858,
+0.295
+],
+"tris": 4335,
+"hulls": 0,
+"mats": [
+"Env"
+],
+"lods": 1
 },
 "SM_Shop_ATM": {
 "cat": "Furniture/Commercial",

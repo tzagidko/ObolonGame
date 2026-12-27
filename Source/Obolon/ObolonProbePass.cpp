@@ -250,13 +250,14 @@ void AObolonProbe::AddPassChecks()
     {
         UObolonWeapon* W = UObolonGearLibrary::Get()->FindWeapon(FName(Id));
         UObolonInventory* Bag = AObolonPlayer::Get(this)->Inventory;
+        // Сначала рюкзак и разгрузка: без них всё это нести негде.
+        TArray<FObolonGearItem> Items;
+        for (const TCHAR* G : {TEXT("BackpackLarge"), TEXT("Rig"), TEXT("VestLight"), TEXT("Helmet")}) if (const UObolonArmor* Armor = UObolonGearLibrary::Get()->FindArmor(FName(G))) Items.Add(FObolonGearItem::Make(Armor));
+        Me()->Equipment->SetItems(Items);
         Me()->Arsenal->AddInstance(FObolonWeaponInstance::Make(W, 95), true);
         Bag->AddRounds(W->AmmoType, 150, 200);
         Bag->Add(TEXT("Bandage"), 4);
         Bag->Add(TEXT("Medkit"), 3);
-        TArray<FObolonGearItem> Items;
-        for (const TCHAR* G : {TEXT("VestLight"), TEXT("Helmet")}) if (const UObolonArmor* Armor = UObolonGearLibrary::Get()->FindArmor(FName(G))) Items.Add(FObolonGearItem::Make(Armor));
-        Me()->Equipment->SetItems(Items);
     };
     auto Again = [this, Ready] { Then([this] { ReleaseAll(); AObolonPlayer::Get(this)->LoadGame(); }, Ready); };
     auto Off = [](const FVector2D& M) { return M.X < 102.8 || M.X > 129 || M.Y > 57.8 || M.Y < 19.1; };

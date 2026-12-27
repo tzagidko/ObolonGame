@@ -1,6 +1,7 @@
 ﻿#include "ObolonInteractionUI.h"
 #include "ObolonExplore.h"
 #include "ObolonPen.h"
+#include "ObolonWeaponIcon.h"
 #include "GameFramework/PlayerController.h"
 
 using namespace ObolonPen;
@@ -207,6 +208,24 @@ void UObolonPanelWidget::SetPage(const FObolonPanelPage& InPage)
 
 void UObolonPanelWidget::Move(int32 DX, int32 DY)
 {
+    // Сетка: выбирается ближайшая ячейка в нужную сторону, в том числе в соседнем столбце.
+    const FSpot* Now = (DX || DY) && (Page.Groups[0].Num() || Page.Groups[1].Num()) ? Spots.FindByPredicate([this](const FSpot& S) { return S.Column == Column && S.Row == Row; }) : nullptr;
+    if (Now && (DX || Page.Groups[Column].Num()))
+    {
+        const FVector2D From = Now->Box.GetCenter();
+        const FSpot* Best = nullptr;
+        double Least = MAX_dbl;
+        for (const FSpot& S : Spots)
+        {
+            const FVector2D D = S.Box.GetCenter() - From;
+            const double Along = DX ? D.X * DX : D.Y * DY, Aside = FMath::Abs(DX ? D.Y : D.X);
+            if (&S == Now || Along < 6 || (S.Column == Column && S.Row == Row) || (DY && S.Column != Column)) continue;
+            const double Far = Along + Aside * 2.5;
+            if (Far < Least) { Least = Far; Best = &S; }
+        }
+        if (Best) { Row = Best->Row; Column = Best->Column; }
+        return;
+    }
     if (DX && Page.Rows[FMath::Clamp(Column + DX, 0, 1)].Num()) Column = FMath::Clamp(Column + DX, 0, 1);
     const int32 N = Page.Rows[Column].Num();
     Row = N ? ((FMath::Min(Row, N - 1) + DY) % N + N) % N : 0;
@@ -218,7 +237,142 @@ bool UObolonPanelWidget::Point(const FVector2D& At)
     return false;
 }
 
-void UObolonPanelWidget::NativeTick(const FGeometry& G, float Dt) { Super::NativeTick(G, Dt); Fade = FMath::FInterpConstantTo(Fade, bShow ? 1.f : 0.f, Dt, 8); }
+void UObolonPanelWidget::NativeTick(const FGeometry& G, float Dt)
+{
+    Super::NativeTick(G, Dt);
+    Fade = FMath::FInterpConstantTo(Fade, bShow ? 1.f : 0.f, Dt, 8);
+    if (!bShow) return;
+    // По снимку за кадр: окно открывается сразу, картинки появляются следом.
+    const auto* Icons = UObolonWeaponIcons::Get(this);
+    const int32 Was = Icons ? Icons->GetShots() : 0;
+    for (int32 I = 0; I < 2 && Icons; ++I)
+        if (Page.Groups[I].Num()) for (const FObolonPanelRow& R : Page.Rows[I]) if (Page.Groups[I][R.Group].Cells >= 0 && !FindIcon(R, false)) { FindIcon(R, true); if (Icons->GetShots() != Was || Icons->IsWaiting()) return; }
+}
+
+const FSlateBrush* UObolonPanelWidget::FindIcon(const FObolonPanelRow& R, bool bMake) const
+{
+    auto* Icons = UObolonWeaponIcons::Get(this);
+    if (!Icons) return nullptr;
+    if (R.Look.IsValid()) return bMake || Icons->Has(R.Look) ? Icons->Find(R.Look) : nullptr;
+    return R.Mesh.IsNull() ? nullptr : Icons->FindModel(R.Mesh, R.Cells > 1, bMake);
+}
+
+struct FObolonPanelPen { FPen& P; const FSlateFontInfo &Line, &Small, &Tiny; const UObolonInteractionWidget* C; };
+
+float UObolonPanelWidget::PaintGroups(FObolonPanelPen* Pen, int32 Side, FPoint At, float Wide) const
+{
+    constexpr float Cell = 58, Gap = 5, Step = Cell + Gap;
+    const int32 Across = FMath::Max(1, FMath::FloorToInt32((Wide + Gap) / Step));
+    float Y = At.Y;
+    for (int32 G = 0; G < Page.Groups[Side].Num(); ++G)
+    {
+        const FObolonPanelGroup& Group = Page.Groups[Side][G];
+        TArray<int32> Mine;
+        for (int32 R = 0; R < Page.Rows[Side].Num(); ++R) if (Page.Rows[Side][R].Group == G) Mine.Add(R);
+        if (Pen)
+        {
+            Pen->P.Text(Group.Title.ToString(), FPoint(At.X + 4, Y), Pen->Small, Pen->C->Ready);
+            const FString Note = Group.Note.ToString();
+            if (!Note.IsEmpty()) Pen->P.Text(Note, FPoint(At.X + Wide - 4 - FPen::Measure(Note, Pen->Small).X, Y), Pen->Small, Pen->C->Quiet);
+        }
+        Y += 24;
+        if (Group.Cells < 0)
+        {
+            for (const int32 R : Mine)
+            {
+                const FObolonPanelRow& Item = Page.Rows[Side][R];
+                const FPoint Q(At.X, Y), Size(Wide, 30);
+                Y += 33;
+                if (!Pen) continue;
+                const bool bSel = Side == Column && R == Row;
+                if (bSel) Pen->P.Fill(Shard(Q, Size, 6), Item.bEnabled ? Pen->C->Ready : Pen->C->Quiet);
+                else Pen->P.Box(Q, Size, Pen->C->Quiet, .15f);
+                const FColor Paint = bSel ? Pen->C->Ink : Item.bEnabled ? Pen->C->Text : Pen->C->Quiet;
+                ++Pen->P.Layer;
+                const FString Name = Item.Name.ToString(), Note = Item.Note.ToString();
+                Pen->P.Text(Name, Q + FPoint(12, 5), Pen->Line, Paint);
+                Pen->P.Text(Note, Q + FPoint(Wide - 12 - FPen::Measure(Note, Pen->Small).X, 7), Pen->Small, Paint);
+                --Pen->P.Layer;
+                Spots.Add({FBox2D(FVector2D(Q), FVector2D(Q + Size)), Side, R});
+            }
+            Y += 10;
+            continue;
+        }
+        // Сетка. Вещь на несколько ячеек занимает соседние; если подряд столько нет — продолжается в следующем ряду.
+        const bool bFree = Group.Cells == 0;
+        int32 Need = 0;
+        for (const int32 R : Mine) Need += FMath::Max(1, Page.Rows[Side][R].Cells);
+        const int32 Total = FMath::Max3(1, Group.Cells, Need);
+        TArray<int32> Owner;
+        Owner.Init(INDEX_NONE, Total);
+        Mine.StableSort([&](int32 A, int32 B) { return Page.Rows[Side][A].Cells > Page.Rows[Side][B].Cells; });
+        for (const int32 R : Mine)
+        {
+            const int32 N = FMath::Max(1, Page.Rows[Side][R].Cells);
+            int32 Put = INDEX_NONE;
+            for (int32 I = 0; I + N <= Total && Put == INDEX_NONE; ++I)
+            {
+                bool bOk = N > Across ? I % Across == 0 : I / Across == (I + N - 1) / Across;
+                for (int32 K = 0; K < N && bOk; ++K) bOk = Owner[I + K] == INDEX_NONE;
+                if (bOk) Put = I;
+            }
+            int32 Left = N;
+            for (int32 I = FMath::Max(0, Put); I < Total && Left > 0; ++I) if (Owner[I] == INDEX_NONE) { Owner[I] = R; --Left; }
+        }
+        const float Top = Y;
+        Y += ((Total + Across - 1) / Across) * Step + 10;
+        if (!Pen) continue;
+        auto Place = [&](int32 I) { return FPoint(At.X + (I % Across) * Step, Top + (I / Across) * Step); };
+        for (int32 I = 0; I < Total; ++I)
+        {
+            if (Owner[I] != INDEX_NONE) continue;
+            if (bFree) { if (Mine.IsEmpty()) Pen->P.Text(TEXT("Пусто"), FPoint(At.X + 8, Top + 16), Pen->Line, Pen->C->Quiet); continue; }
+            const FPoint Q = Place(I);
+            Pen->P.Box(Q, FPoint(Cell, Cell), Pen->C->Quiet, .10f);
+            Pen->P.Line({Q, Q + FPoint(Cell, 0), Q + FPoint(Cell, Cell), Q + FPoint(0, Cell)}, Pen->C->Quiet, 1.5f, true, .45f);
+        }
+        TSet<int32> Named;
+        for (int32 I = 0; I < Total; ++I)
+        {
+            const int32 R = Owner[I];
+            if (R == INDEX_NONE || (I % Across && Owner[I - 1] == R)) continue;
+            int32 N = 1;
+            while ((I + N) % Across && I + N < Total && Owner[I + N] == R) ++N;
+            const FObolonPanelRow& Item = Page.Rows[Side][R];
+            const FPoint Q = Place(I), Size(N * Step - Gap, Cell);
+            const bool bSel = Side == Column && R == Row, bOver = !bFree && I + N > Group.Cells;
+            const FColor Edge = bSel ? Pen->C->Ready : Pen->C->Text;
+            Pen->P.Fill(Shard(Q, Size, 5), bSel ? Pen->C->Ready : bOver ? FColor(0x8A, 0x3A, 0x2A) : FColor(0x6E, 0x66, 0x58), bSel ? .5f : .42f);
+            Pen->P.Line(Shard(Q, Size, 5), Edge, bSel ? 3.4f : 1.6f, true, bSel ? 1 : .55f);
+            Spots.Add({FBox2D(FVector2D(Q), FVector2D(Q + Size)), Side, R});
+            bool bAgain = false;
+            Named.Add(R, &bAgain);
+            if (bAgain) continue;
+            ++Pen->P.Layer;
+            if (const FSlateBrush* Icon = FindIcon(Item, false))
+            {
+                const float Ratio = float(Icon->ImageSize.X / FMath::Max(1., Icon->ImageSize.Y)), H = FMath::Min(Cell - 6, (Size.X - 6) / Ratio);
+                const FPoint Box(H * Ratio, H);
+                FSlateDrawElement::MakeBox(Pen->P.Out, Pen->P.Layer, Pen->P.G.ToPaintGeometry(Box, FSlateLayoutTransform(Q + (Size - Box) / 2)), Icon, ESlateDrawEffect::None, FLinearColor(1, 1, 1, Pen->P.Alpha * (Item.bEnabled ? 1 : .55f)));
+            }
+            else
+            {
+                // Картинки ещё нет: первые буквы названия.
+                const FString Short = Item.Name.ToString().Left(N > 1 ? 12 : 5);
+                Pen->P.Text(Short, Q + (Size - FPen::Measure(Short, Pen->Tiny)) / 2, Pen->Tiny, Pen->C->Text);
+            }
+            if (Item.Count > 1)
+            {
+                const FString Many = FString::FromInt(Item.Count);
+                ++Pen->P.Layer;
+                Pen->P.Text(Many, Q + Size - FPen::Measure(Many, Pen->Small) - FPoint(5, 2), Pen->Small, Pen->C->Text);
+                --Pen->P.Layer;
+            }
+            --Pen->P.Layer;
+        }
+    }
+    return Y - At.Y;
+}
 
 int32 UObolonPanelWidget::NativePaint(const FPaintArgs& Args, const FGeometry& G, const FSlateRect& Cull, FSlateWindowElementList& Out, int32 Layer, const FWidgetStyle& Style, bool bEnabled) const
 {
@@ -236,8 +390,15 @@ int32 UObolonPanelWidget::NativePaint(const FPaintArgs& Args, const FGeometry& G
     float TextWide = 0;
     for (const FString& S : Lines) TextWide = FMath::Max(TextWide, FPen::Measure(S, Line).X);
     const int32 Most = FMath::Min(Shown, FMath::Max(Page.Rows[0].Num(), Page.Rows[1].Num()));
-    const bool bList = !Page.Heads[0].IsEmpty();
-    const FPoint Full(FMath::Max(bTwo ? 820.f : 520.f, TextWide + 72), 104 + Lines.Num() * 25 + (bList ? 46 + FMath::Max(1, Most) * 36 : 0) + 34);
+    const bool bList = !Page.Heads[0].IsEmpty(), bCells = Page.Groups[0].Num() || Page.Groups[1].Num();
+    float Tall = bList ? 46 + FMath::Max(1, Most) * 36 : 0;
+    if (bCells)
+    {
+        Tall = 0;
+        for (int32 I = 0; I < 2; ++I) Tall = FMath::Max(Tall, Page.Groups[I].Num() ? PaintGroups(nullptr, I, FPoint(0), 436) + 40 : 46.f + FMath::Clamp(Page.Rows[I].Num(), 1, Shown) * 36);
+        Tall = FMath::Max(Tall, 330.f) + 30;
+    }
+    const FPoint Full(bCells ? 960.f : FMath::Max(bTwo ? 820.f : 520.f, TextWide + 72), 104 + Lines.Num() * 25 + Tall + 34);
     const FPoint At((Size.X - Full.X) / 2, FMath::Max(24.f, (Size.Y - Full.Y) / 2 + (1 - Fade) * 14));
     P.Box(FPoint(0), Size, C->Ink, .38f);
     P.Layer = Layer + 2;
@@ -255,6 +416,13 @@ int32 UObolonPanelWidget::NativePaint(const FPaintArgs& Args, const FGeometry& G
     {
         const float X = At.X + 32 + I * (Wide + 24);
         P.Text(Page.Heads[I].ToString(), FPoint(X + 4, Y), Small, C->Ready);
+        if (Page.Groups[I].Num())
+        {
+            const FSlateFontInfo Tiny = P.Font(TEXT("Bold"), 10, C->Ink, 1);
+            FObolonPanelPen Pen{P, Line, Small, Tiny, C};
+            PaintGroups(&Pen, I, FPoint(X, Y + 30), Wide);
+            continue;
+        }
         const auto& Rows = Page.Rows[I];
         if (Rows.IsEmpty()) P.Text(TEXT("Пусто"), FPoint(X + 14, Y + 34), Line, C->Quiet);
         // Длинный список едет вместе с выбранной строкой.
@@ -274,12 +442,21 @@ int32 UObolonPanelWidget::NativePaint(const FPaintArgs& Args, const FGeometry& G
             Spots.Add({FBox2D(FVector2D(Q), FVector2D(Q + FPoint(Wide, 32))), I, R});
         }
     }
+    // Что выбрано: в ячейке помещается только картинка.
+    if (bCells && Page.Rows[Column].IsValidIndex(Row))
+    {
+        const FObolonPanelRow& R = Page.Rows[Column][Row];
+        FString Info = R.Info.IsEmpty() ? R.Name.ToString() : R.Info.ToString();
+        while (Info.Len() > 8 && FPen::Measure(Info, Line).X > Full.X - 80) Info = Info.LeftChop(5).TrimEnd() + TEXT("…");
+        P.Text(Info, FPoint(At.X + 36, At.Y + Full.Y - 74), Line, C->Text);
+    }
     // Клавиши, у геймпада — его кнопки.
     const auto& Set = UObolonInteractionSettings::Get();
     const bool bPad = IsPad(this);
     FString Keys;
     if (bList && !Page.Verb.IsEmpty()) Keys = FString::Printf(TEXT("[%s] %s     "), *UObolonInteractionSettings::KeyText(Set.InteractKeys, bPad).ToString(), *Page.Verb.ToString());
     if (bList && !Page.AllVerb.IsEmpty()) Keys += FString::Printf(TEXT("[%s] %s     "), *UObolonInteractionSettings::KeyText(Set.AlternateKeys, bPad).ToString(), *Page.AllVerb.ToString());
+    if (bList && !Page.MoveVerb.IsEmpty()) Keys += FString::Printf(TEXT("[%s] %s     "), bPad ? TEXT("RB") : TEXT("F"), *Page.MoveVerb.ToString());
     Keys += FString::Printf(TEXT("[%s] Закрыть"), *UObolonInteractionSettings::KeyText(Set.CancelKeys, bPad).ToString());
     P.Text(Keys, FPoint(At.X + 34, At.Y + Full.Y - 42), Small, FColor(0xC9, 0xBF, 0xA9));
     const FString Foot = Page.Foot.ToString();

@@ -365,6 +365,49 @@ def backpack(m):   # origin: spine_03, 134 cm
     for s in (1, -1): strap(m, s, 16.4, 20.6, 3.4, 'cloth', '4d3c28', 1.3, -5, -2); x, z = path(.98); m.tube([(-17, s * 10, z + 1), (x, s * 18.4, z)], 1.0, 8, 'cloth', '4d3c28'); m.tube([torso(s * a, 3.6, h) for a, h in ((62, -4.5), (68, -10), (82, -16), (104, -20), (128, -21), (150, -20))], .8, 8, 'cloth', '4d3c28')
 
 
+def carry_straps(m, col, lower=(104, 122), low=-20, depth=-17, wide=(16.4, 20.6)):
+    """Shoulder straps of a backpack: over the shoulders to the bag, below under the arms back to it."""
+    path = over_shoulder(3.4, -5, -2)
+    for s in (1, -1):
+        strap(m, s, *wide, 3.4, 'cloth', col, 1.3, -5, -2); x, z = path(.98); m.tube([(depth, s * 9, z + 1), (x, s * 18.4, z)], 1.0, 8, 'cloth', col)
+        m.tube([torso(s * a, 3.6, h) for a, h in ((62, -4.5), (68, -10), (82, -16), (lower[0], low), (lower[1], low - 1))] + [(depth, s * 9.5, low)], .8, 7, 'cloth', col)
+
+
+@model('Gear', 'SM_Gear_BackpackSmall')
+def backpack_small(m):   # a town backpack, 28 x 40 cm, faded teal with a patch
+    c = '3f7f7d'
+    m.loft([(-24.6, -4, 9.4, 13.4, 5), (-23.8, -4, 10.8, 15, 5), (-17.6, -4, 11.4, 15.8, 5), (-14.2, -4, 10.2, 14.6, 5), (-13.6, -4, 9.0, 13, 5)], 'cloth', c, n=24)
+    m.loft([(-27.4, -9.5, 6.6, 11, 4), (-26.4, -9.5, 7.6, 12, 4), (-23.6, -9.5, 7.8, 12.4, 4)], 'cloth', '356b6a', n=20)
+    m.tube([(-25.0, y, 8.4 - .0045 * y * y * 8) for y in np.linspace(-12, 12, 13)], .32, 6, 'metal', BRASS, caps=False); m.tube([(-27.7, y, -3.4) for y in np.linspace(-9, 9, 7)], .28, 6, 'metal', BRASS, caps=False)
+    m.box((-27.9, 5.4, -10.4), (.4, 6, 4.6), 'paint', 'd9b23f', b=.15, roll=6); m.box((-28.05, 5.4, -9.4), (.3, 6, 2.2), 'paint', '4f86b8', b=.1, roll=6)
+    m.tube([(-17, -3.4, 11.6), (-17.6, -2.4, 14.4), (-17.6, 2.4, 14.4), (-17, 3.4, 11.6)], .55, 7, 'cloth', '26474a')
+    m.both(lambda s: m.box((-19, s * 12.0, -11), (7, 3.0, 11), 'cloth', '356b6a', b=1.0)); carry_straps(m, '26474a', wide=(16.6, 20.2), low=-17, depth=-15)
+
+
+@model('Gear', 'SM_Gear_BackpackLarge')
+def backpack_large(m):   # a hiking pack on a frame: 36 x 74 cm with the mat under it
+    c = '59653b'
+    m.loft([(-34.5, 0, 15.0, 25, 5), (-33, 0, 17.0, 27.4, 5), (-21, .4, 18.0, 28.4, 5), (-15.2, .4, 16.8, 26.6, 5), (-14.2, .4, 15.2, 24.6, 5)], 'cloth', c, n=28)
+    m.loft([(-34.8, 27, 14.4, 4, 3), (-33, 28, 16.8, 5.6, 3), (-20, 28.4, 17.2, 5.8, 3), (-15, 27.6, 14.6, 4, 3)], 'cloth', '49532f', n=22)
+    m.box((-36.2, 0, -12), (5, 21, 20), 'cloth', '4f5a34', b=1.6); m.box((-37, 0, -3), (5, 21.8, 5.4), 'cloth', '49532f', b=1.1); m.box((-35.6, 0, 12), (3.4, 18, 15), 'cloth', '4f5a34', b=1.3)
+    m.both(lambda s: m.box((-24, s * 19.4, -10), (13, 5.4, 22), 'cloth', '4f5a34', b=1.7)); m.both(lambda s: m.cyl((-24, s * 20.4, -4), (-24, s * 20.4, 13), 3.4, 3.2, 14, 'metal', '8fa3ad') if s > 0 else m.tube([(-24, -21.6, z) for z in np.linspace(-20, 22, 9)], .7, 7, 'cloth', '7b4a2f'))
+    m.both(lambda s: [m.box((-35.8, s * 8.2, 2), (1.0, 2.0, 46), 'cloth', '2f3324', b=.2), m.box((-38.6, s * 8.2, -4), (.9, 2.8, 2.4), 'metal', BRASS, b=.2)])
+    m.cyl((-26, -21, -32.4), (-26, 21, -32.4), 6.2, 6.2, 18, 'cloth', '6f7f8a'); m.both(lambda s: m.cyl((-26, s * 11, -32.4), (-26, s * 12.8, -32.4), 6.5, 6.5, 18, 'cloth', '2f3324'))
+    m.tube([(-13.6, s * 15, z) for s, z in ((-1, -28), (-1, 30))] , .9, 8, 'metal', STEEL); m.tube([(-13.6, 15, -28), (-13.6, 15, 30)], .9, 8, 'metal', STEEL); m.tube([(-13.6, -15, 30), (-14, 0, 33), (-13.6, 15, 30)], .9, 8, 'metal', STEEL)
+    carry_straps(m, '3a4028', low=-24, depth=-16, wide=(15.8, 21))
+
+
+@model('Gear', 'SM_Gear_Rig')
+def chest_rig(m):   # four pouches across the chest on two straps: magazines, a grenade, bandages
+    k = 2.0; c = '7a6a45'
+    m.grid(lambda u, v: torso(-74 + 148 * u, k, -20 + 12.5 * v), 24, 3, 'cloth', c, thick=1.0)
+    for a in (-46, -16, 16, 46): pouch(m, a, -13.6, 8.2, 13, 3.4, k + .9, '655637' if abs(a) < 30 else '6f5f3d')
+    for z in (-19, -9): m.tube([torso(a, k + .1, z) for a in np.linspace(74, 286, 25)], .75, 6, 'cloth', '3f3826', caps=False)
+    for s in (1, -1): strap(m, s, 12.4, 16.0, k + .2, 'cloth', '3f3826', 1.0, -8, -8)
+    m.box((torso(180, k + 1, -14)[0], 0, -14), (.8, 7, 11), 'cloth', '3f3826', b=.3)
+    x, y, z = torso(-38, k + 1.5, -4.8); m.box((x, y, z), (2.4, 3.6, 5.8), 'rubber', '26282f', b=.5); m.tube([(x, y, z + 2.6), (x + .2, y - .3, z + 8)], .3, 6, 'rubber', '1b1c20')
+
+
 HAND = (4.2, 51.6, 89.6)
 
 

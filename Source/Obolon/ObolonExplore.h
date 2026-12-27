@@ -5,6 +5,7 @@
 #include "GameFramework/SaveGame.h"
 #include "ObolonEquipment.h"
 #include "ObolonInteract.h"
+#include "ObolonInventory.h"
 #include "ObolonStatusEffects.h"
 #include "ObolonWeaponInstance.h"
 #include "ObolonInteriorTypes.h"
@@ -34,75 +35,16 @@ private:
     TMap<FName, FObolonDiscoverySaveState> Known;
 };
 
-DECLARE_DYNAMIC_MULTICAST_DELEGATE(FObolonInventoryChanged);
-
-/**
- * Инвентарь: предметы стопками, оружие и снятая экипировка — поштучно, патроны — запасом по типам.
- * Оружие лежит только здесь: UObolonArsenal, интерфейс и модели на теле читают этот список, второго нет.
- */
-UCLASS(ClassGroup=(Obolon), meta=(BlueprintSpawnableComponent))
-class OBOLON_API UObolonInventory : public UActorComponent
-{
-    GENERATED_BODY()
-public:
-    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon", meta=(ClampMin=1)) int32 Slots = 24;
-    UPROPERTY(BlueprintAssignable, Category="Obolon") FObolonInventoryChanged OnChanged;
-    /** Сколько ещё поместится. */
-    UFUNCTION(BlueprintPure, Category="Obolon") int32 Room(FName ItemID) const;
-    /** Сколько поместилось. */
-    UFUNCTION(BlueprintCallable, Category="Obolon") int32 Add(FName ItemID, int32 Count = 1);
-    UFUNCTION(BlueprintCallable, Category="Obolon") bool Remove(FName ItemID, int32 Count = 1);
-    UFUNCTION(BlueprintPure, Category="Obolon") int32 Has(FName ItemID) const { return Items.FindRef(ItemID); }
-    const TMap<FName, int32>& GetItems() const { return Items; }
-    void SetItems(const TMap<FName, int32>& In) { Items = In; OnChanged.Broadcast(); }
-
-    // ---- Оружие. Два одинаковых АК-47 — две записи со своими патронами, износом и модификациями.
-    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon", meta=(ClampMin=1)) int32 MaxWeapons = 12;
-    /** Добавляет надетый рюкзак: места и для вещей, и для оружия (по одному на каждые четыре). */
-    int32 ExtraSlots = 0;
-    const TArray<FObolonSlot>& GetWeapons() const { return Weapons; }
-    int32 IndexOf(const FGuid& Id) const { return Weapons.IndexOfByPredicate([&](const FObolonSlot& S) { return S.Item.InstanceID == Id; }); }
-    FObolonSlot* FindWeapon(const FGuid& Id) { const int32 I = Id.IsValid() ? IndexOf(Id) : INDEX_NONE; return I == INDEX_NONE ? nullptr : &Weapons[I]; }
-    const FObolonSlot* FindAt(EObolonWeaponPlace Place) const { return Weapons.FindByPredicate([=](const FObolonSlot& S) { return S.Place == Place; }); }
-    bool HasWeaponRoom() const { return Weapons.Num() < MaxWeapons + ExtraSlots / 4; }
-    int32 GetSlotCount() const { return Slots + ExtraSlots; }
-    /** Номер ячейки или INDEX_NONE: нет места, нет такой модели или этот экземпляр уже здесь. */
-    int32 AddWeapon(const FObolonWeaponInstance& Item);
-    bool RemoveWeapon(const FGuid& Id, FObolonWeaponInstance& Out);
-    /** Из рюкзака на тело: свободное подходящее место, а если его нет — меняется с тем, что там висит. */
-    void PlaceWeapon(const FGuid& Id);
-    /** Где носят такое оружие. Пусто — нигде: гранаты и кулаки. */
-    static TArray<EObolonWeaponPlace> PlacesFor(const UObolonWeapon* Weapon);
-
-    /** Запас патронов по типу. */
-    int32 GetRounds(FName Type) const { return Rounds.FindRef(Type); }
-    int32 AddRounds(FName Type, int32 Count, int32 Max);
-    int32 TakeRounds(FName Type, int32 Count);
-    const TMap<FName, int32>& GetAllRounds() const { return Rounds; }
-
-    /** Снятая экипировка. Надетая — в UObolonEquipmentComponent. */
-    const TArray<FObolonGearItem>& GetGear() const { return Gear; }
-    bool AddGear(const FObolonGearItem& Item);
-    bool RemoveGear(const FGuid& Id, FObolonGearItem& Out);
-
-    void SetArms(const TArray<FObolonSlot>& InWeapons, const TMap<FName, int32>& InRounds, const TArray<FObolonGearItem>& InGear);
-    /** Стартовое оружие выдано: второй раз после смерти его не дают. */
-    bool bArmed = false;
-    /** Список оружия, патроны или место на теле изменились. */
-    FSimpleMulticastDelegate OnArms;
-private:
-    TMap<FName, int32> Items;
-    UPROPERTY(Transient) TArray<FObolonSlot> Weapons;
-    UPROPERTY(Transient) TArray<FObolonGearItem> Gear;
-    TMap<FName, int32> Rounds;
-};
-
 /** Выброшенное: оружие или броня на земле. */
 USTRUCT()
 struct FObolonDropSave
 {
     GENERATED_BODY()
     UPROPERTY(SaveGame) FTransform At;
+    UPROPERTY(SaveGame) FObolonPacked What;
+    /** Что лежит внутри брошенного рюкзака, куртки или разгрузки. */
+    UPROPERTY(SaveGame) TArray<FObolonPacked> Inside;
+    /** Записи до этапа 7. */
     UPROPERTY(SaveGame) FObolonWeaponInstance Weapon;
     UPROPERTY(SaveGame) FName GearID;
     UPROPERTY(SaveGame) float GearShare = 1;
@@ -149,6 +91,12 @@ public:
     UPROPERTY(SaveGame) float Stamina = 100;
     UPROPERTY(SaveGame) TArray<FObolonStatusEffect> Effects;
     UPROPERTY(SaveGame) TArray<FObolonDropSave> Dropped;
+
+    // ---- Этап 7. Вещи и патроны лежат по ячейкам; Items и Rounds выше остались ради старых записей.
+    /** false — запись старше этапа 7: она раскладывается заново, лишнее уходит в домашний шкаф. */
+    UPROPERTY(SaveGame) bool bCells = false;
+    UPROPERTY(SaveGame) TArray<FObolonStack> Stacks;
+
     /** Контрольная точка, если это она. */
     UPROPERTY(SaveGame) FName Checkpoint;
     UPROPERTY(SaveGame) FString CheckpointName;
@@ -190,6 +138,10 @@ public:
     bool SaveTo(const FString& Slot, FName Checkpoint = NAME_None, const FText& Name = FText(), bool bQuiet = false);
     bool LoadFrom(const FString& Slot);
     static FString GetSlot();
+    /** Снятая вещь: в сумку, а если она полная или места нет — на землю перед героем, со всем содержимым. */
+    void Stow(const FObolonGearItem& Gear);
+    /** То, что не поместилось: ложится на землю. */
+    void Spill(FName ItemID, int32 Count);
     /** Новый персонаж вместо погибшего, со всем, что на нём было. */
     void Revive();
 
@@ -209,6 +161,7 @@ public:
     /** Окно «Сумка и снаряжение» (ObolonBag.cpp). */
     virtual void FillPage(FObolonPanelPage& Page) const override;
     virtual bool Pick(int32 Column, FName Row, bool bAll, AActor* User) override;
+    virtual void Shift(int32 Column, FName Row, AActor* User) override;
     /** В седле и за рулём вместо окна — список вещей. */
     bool ShowsInventory() const { return bInventory; }
     void ToggleInventory();

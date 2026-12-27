@@ -397,7 +397,7 @@ void AObolonGuard::BeginPlay()
     // Погиб в прошлый раз: лежит там, где упал. Оружие он выронил тогда же.
     SetActorLocation(Fallen + FVector(0, 0, 90));
     bWasDead = false;
-    Bag()->SetArms({}, {}, {});
+    Bag()->Clear();
     Stats->Damage(Stats->MaxHealth * 10);
 }
 
@@ -442,7 +442,7 @@ void AObolonGuard::LoadCellState(const FObolonCellObjectState& Saved)
     if (S.bDead && !bDying)
     {
         SetActorLocation(S.Feet + FVector(0, 0, 90));
-        Bag()->SetArms({}, {}, {});
+        Bag()->Clear();
         Stats->Damage(Stats->MaxHealth * 10);
     }
     else if (!S.bDead && !bDying) { FObolonStatsState Now = Stats->GetState(); Now.Health = FMath::Max(1.f, S.Health); Stats->SetState(Now); }

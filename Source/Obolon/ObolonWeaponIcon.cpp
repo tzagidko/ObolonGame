@@ -80,23 +80,84 @@ UTextureRenderTarget2D* UObolonWeaponIcons::Shoot(const FObolonWeaponInstance& I
     Model->Show(Item);
     const FBox Box = Model->GetBox();
     if (!Box.IsValid) return nullptr;
+    // Мелкие части и подробные текстуры нужны сейчас, а не когда подгрузятся.
+    for (UStaticMeshComponent* C : Model->GetParts()) if (C) { C->bForceMipStreaming = true; C->SetForcedLodModel(1); C->SetCullDistance(0); }
+    return Capture(Box, FRotator(-9, -78, 0), Width, Height);
+}
+
+UTextureRenderTarget2D* UObolonWeaponIcons::Capture(const FBox& Box, const FRotator& Look, int32 W, int32 H)
+{
     // Модель занимает кадр целиком: длинная — по ширине, высокая — по высоте. Чуть повёрнута, чтобы читался объём.
-    const FVector Size = Box.GetSize(), Middle = Box.GetCenter();
-    Eye->OrthoWidth = float(FMath::Max(Size.X, Size.Z * double(Width) / double(Height)) * 1.14);
-    const FRotator Look(-9, -78, 0);
-    Eye->SetRelativeLocationAndRotation(Middle - Look.Vector() * 300, Look);
+    double Wide = 0, Tall = 0;
+    const FRotationMatrix Axes(Look);
+    if (Look.Pitch > -10) { Wide = Box.GetSize().X; Tall = Box.GetSize().Z; }
+    else
+    {
+        const FVector E = Box.GetExtent(), Y = Axes.GetUnitAxis(EAxis::Y).GetAbs(), Z = Axes.GetUnitAxis(EAxis::Z).GetAbs();
+        Wide = 2 * (E | Y);
+        Tall = 2 * (E | Z);
+    }
+    Eye->OrthoWidth = float(FMath::Max(Wide, Tall * double(W) / double(H)) * 1.14);
+    Eye->SetRelativeLocationAndRotation(Box.GetCenter() - Look.Vector() * 300, Look);
     UTextureRenderTarget2D* Out = NewObject<UTextureRenderTarget2D>(this);
     Out->ClearColor = FLinearColor(0, 0, 0, 1);
     Out->bAutoGenerateMips = false;
-    Out->InitCustomFormat(Width, Height, PF_FloatRGBA, true);
+    Out->InitCustomFormat(W, H, PF_FloatRGBA, true);
     Out->UpdateResourceImmediate(true);
     Eye->TextureTarget = Out;
-    // Мелкие части и подробные текстуры нужны сейчас, а не когда подгрузятся.
-    for (UStaticMeshComponent* C : Model->GetParts()) if (C) { C->bForceMipStreaming = true; C->SetForcedLodModel(1); C->SetCullDistance(0); }
     Eye->CaptureScene();
     ++Shots;
     Studio->SetActorHiddenInGame(true);
     return Out;
+}
+
+UObject* UObolonWeaponIcons::Ink(UTextureRenderTarget2D* Shot)
+{
+    static const TSoftObjectPtr<UMaterialInterface> Paper(FSoftObjectPath(TEXT("/Game/Weapons/UI/M_UI_WeaponIcon.M_UI_WeaponIcon")));
+    UMaterialInterface* Base = Shot ? Paper.LoadSynchronous() : nullptr;
+    if (!Base) return nullptr;
+    UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(Base, this);
+    M->SetTextureParameterValue(TEXT("Shot"), Shot);
+    Keep.Add(Shot);
+    return M;
+}
+
+const FSlateBrush* UObolonWeaponIcons::FindModel(const TSoftObjectPtr<UStaticMesh>& Soft, bool bWide, bool bMake)
+{
+    const FString Key = (bWide ? TEXT("W:") : TEXT("M:")) + Soft.ToString();
+    if (FIcon* Have = Icons.Find(Key)) { Have->Used = FApp::GetCurrentTime(); return Have->Brush.Get(); }
+    if (!bMake || !Prepare()) return nullptr;
+    UStaticMesh* Mesh = Soft.LoadSynchronous();
+    if (!Mesh) { Icons.Add(Key); return nullptr; } // снимать нечего и второй раз пробовать незачем
+    if (!Thing)
+    {
+        Thing = NewObject<UStaticMeshComponent>(Studio);
+        Thing->SetupAttachment(Studio->GetRootComponent());
+        Thing->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Thing->bForceMipStreaming = true;
+        Thing->RegisterComponent();
+    }
+    // Только что загруженная модель появляется на сцене не сразу: движок сперва готовит её шейдеры. Снимок раньше времени — пустой.
+    if (Waiting != Key)
+    {
+        Studio->SetActorHiddenInGame(false);
+        Model->SetVisibility(false, true);
+        Thing->SetStaticMesh(Mesh);
+        Thing->SetForcedLodModel(1);
+        Thing->SetVisibility(true);
+        Waiting = Key;
+        WaitFrom = GFrameCounter;
+        return nullptr;
+    }
+    const uint64 Passed = GFrameCounter - WaitFrom;
+    if (Passed < 3 || (!Thing->SceneProxy && Passed < 120)) return nullptr;
+    Waiting.Reset();
+    const FVector Size = Mesh->GetBoundingBox().GetSize();
+    // Широкая сторона — поперёк взгляда.
+    UTextureRenderTarget2D* Shot = Capture(Mesh->GetBoundingBox(), FRotator(-24, Size.X > Size.Y ? -66 : 156, 0), bWide ? Width : Height, Height);
+    Thing->SetVisibility(false);
+    Model->SetVisibility(true, true);
+    return Store(Key, Ink(Shot), FVector2D(bWide ? Width : Height, Height));
 }
 
 const FSlateBrush* UObolonWeaponIcons::Find(const FObolonWeaponInstance& Item)
@@ -111,18 +172,14 @@ const FSlateBrush* UObolonWeaponIcons::Find(const FObolonWeaponInstance& Item)
     if (bPlain) Picture = W->WeaponIcon.LoadSynchronous();
     if (!Picture)
     {
-        static const TSoftObjectPtr<UMaterialInterface> Ink(FSoftObjectPath(TEXT("/Game/Weapons/UI/M_UI_WeaponIcon.M_UI_WeaponIcon")));
-        UTextureRenderTarget2D* Shot = Shoot(Item);
-        UMaterialInterface* Base = Shot ? Ink.LoadSynchronous() : nullptr;
-        if (Base)
-        {
-            UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(Base, this);
-            M->SetTextureParameterValue(TEXT("Shot"), Shot);
-            Keep.Add(Shot);
-            Picture = M;
-        }
-        else Picture = W->WeaponIcon.LoadSynchronous(); // снять нечем: лучше картинка без модификаций, чем пустое место
+        Picture = Ink(Shoot(Item));
+        if (!Picture) Picture = W->WeaponIcon.LoadSynchronous(); // снять нечем: лучше картинка без модификаций, чем пустое место
     }
+    return Store(Key, Picture, FVector2D(Width, Height));
+}
+
+const FSlateBrush* UObolonWeaponIcons::Store(const FString& Key, UObject* Picture, FVector2D Size)
+{
     if (Icons.Num() >= Limit)
     {
         FString Oldest;
@@ -142,7 +199,7 @@ const FSlateBrush* UObolonWeaponIcons::Find(const FObolonWeaponInstance& Item)
     Keep.Add(Picture);
     New.Brush = MakeShared<FSlateBrush>();
     New.Brush->SetResourceObject(Picture);
-    New.Brush->ImageSize = FVector2D(Width, Height);
+    New.Brush->ImageSize = Size;
     New.Brush->DrawAs = ESlateBrushDrawType::Image;
     return New.Brush.Get();
 }

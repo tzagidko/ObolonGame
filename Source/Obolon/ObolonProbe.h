@@ -78,6 +78,8 @@ private:
     // Этап 5 (ObolonProbeCombat.cpp): оружейная, бой, смерть и контрольные точки, охрана (ObolonProbeStealth.cpp).
     void AddArmoryChecks();
     void AddCombatChecks();
+    // Этап 7 (ObolonProbeBag.cpp): ячейки, рюкзаки, вес, старые записи.
+    void AddBagChecks();
     // Руки и оружие: суставы, хват, скорость кистей, отдача, редкие движения (ObolonProbeHands.cpp).
     void AddHandChecks();
     // Подъёмы, кувырок, ранний прыжок и связка (ObolonProbeMantle.cpp).
