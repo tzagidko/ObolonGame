@@ -1,6 +1,7 @@
 #include "ObolonCombat.h"
 #include "ObolonEquipment.h"
 #include "ObolonMount.h"
+#include "ObolonSmoking.h"
 #include "ObolonStats.h"
 #include "ObolonStatusEffects.h"
 #include "Engine/World.h"
@@ -185,11 +186,12 @@ float UObolonCombatComponent::TakeExpected()
 }
 
 // Сюда приходит любой урон движка: и свой удар с подробностями (Expected), и посторонний ApplyDamage из блюпринта.
-void UObolonCombatComponent::HandleDamage(AActor*, float Amount, const UDamageType*, AController* By, AActor* Causer)
+void UObolonCombatComponent::HandleDamage(AActor*, float Amount, const UDamageType* Type, AController* By, AActor* Causer)
 {
     FObolonStrike Strike;
     if (Expected.IsSet()) { Strike = Expected.GetValue(); Expected.Reset(); }
     else Strike.Damage = Amount;
+    if (Cast<UDamageType_Cigarette>(Type)) Strike.Kind = EObolonDamageKind::Fixed;
     Receive(MoveTemp(Strike), Causer ? Causer : By ? By->GetPawn() : nullptr);
 }
 
@@ -206,15 +208,16 @@ void UObolonCombatComponent::Receive(FObolonStrike Strike, AActor* By)
     R.Time = Now;
     // 1. Блок.
     float Scale = 1;
-    R.bBlocked = Guard && Guard(Strike, Scale);
+    const bool bFixed = Strike.Kind == EObolonDamageKind::Fixed; // ровно столько, сколько задано
+    R.bBlocked = !bFixed && Guard && Guard(Strike, Scale);
     // 2. Зона и множитель. Взрыв, падение и кровь бьют по всему телу.
     const UObolonHitZones* Table = GetZones();
     const bool bZoned = Strike.Kind != EObolonDamageKind::Blast && Strike.Kind != EObolonDamageKind::Fall && Strike.Kind != EObolonDamageKind::Bleeding;
     R.Zone = Strike.Zone != EObolonHitZone::Unknown || !bZoned ? Strike.Zone : Table->Find(Strike.Hit);
-    R.Multiplier = !bZoned ? 1 : R.Zone == EObolonHitZone::Head && Strike.HeadMultiplier > 0 ? Strike.HeadMultiplier : Table->GetMultiplier(R.Zone);
+    R.Multiplier = !bZoned || bFixed ? 1 : R.Zone == EObolonHitZone::Head && Strike.HeadMultiplier > 0 ? Strike.HeadMultiplier : Table->GetMultiplier(R.Zone);
     const float Full = Strike.Damage * R.Multiplier * Scale;
     // 3. Броня: только на своей зоне. Она же изнашивается.
-    R.Final = Gear && Strike.Kind != EObolonDamageKind::Bleeding ? Gear->Absorb(R.Zone, Strike.Kind, Full) : Full;
+    R.Final = Gear && !bFixed && Strike.Kind != EObolonDamageKind::Bleeding ? Gear->Absorb(R.Zone, Strike.Kind, Full) : Full;
     R.Absorbed = Full - R.Final;
     ++Hits;
     // 4. Здоровье.
@@ -223,7 +226,7 @@ void UObolonCombatComponent::Receive(FObolonStrike Strike, AActor* By)
     Dealt = Before - Stats->GetHealth();
     R.bKill = Stats->IsDead();
     // 5. Последствия.
-    if (bEffects && Effects && !R.bKill && R.Final > 0)
+    if (bEffects && Effects && !bFixed && !R.bKill && R.Final > 0)
     {
         const float* Usual = BleedChance.Find(Strike.Kind);
         const float Chance = Strike.Bleed >= 0 ? Strike.Bleed : Usual ? *Usual : 0.f;
@@ -293,7 +296,7 @@ float ObolonCombat::Deliver(AActor* Target, const FObolonStrike& Strike, AActor*
     if (UObolonCombatComponent* C = UObolonCombatComponent::Of(Target))
     {
         C->Expect(Strike, By);
-        UGameplayStatics::ApplyPointDamage(Target, Strike.Damage, Strike.Direction, Strike.Hit, Who, By, nullptr);
+        UGameplayStatics::ApplyPointDamage(Target, Strike.Damage, Strike.Direction, Strike.Hit, Who, By, Strike.Kind == EObolonDamageKind::Fixed ? UDamageType_Cigarette::StaticClass() : nullptr);
         return C->TakeExpected();
     }
     // Только статы или совсем посторонний актор: множитель головы больше считать некому.

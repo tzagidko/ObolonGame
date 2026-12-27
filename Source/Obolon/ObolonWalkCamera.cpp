@@ -1,6 +1,7 @@
 ﻿#include "ObolonWalkCamera.h"
 #include "ObolonCharacter.h"
 #include "ObolonMountComponent.h"
+#include "ObolonSmoking.h"
 #include "ObolonWeapon.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/PrimitiveComponent.h"
@@ -180,7 +181,8 @@ void UObolonWalkArm::Update(float Dt)
     bFlew = bFlies;
     if (bNow) Low.Set(P->bIsCrouched ? 1 : 0);
     else Low.Step(P->bIsCrouched || bStoops ? 1 : 0, Dt, StepSpeed * 1.2f);
-    const float Want = FMath::SmoothStep(0.f, 1.f, P->Arsenal->GetAimAlpha());
+    // Прицельный бросок сигареты смотрит из-за того же плеча: сзади дугу закрывала бы голова.
+    const float Want = P->Smoking->bIsAimingCigaretteThrow ? 1 : FMath::SmoothStep(0.f, 1.f, P->Arsenal->GetAimAlpha());
     Aim = bNow ? Want : Glide(Aim, Want, Dt, BlendSpeed);
     if (FMath::Abs(Aim - Want) < .002f) Aim = Want;
 

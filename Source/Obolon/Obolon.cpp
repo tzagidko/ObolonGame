@@ -580,6 +580,10 @@ void AObolonMode::WakeAtHome(AController* NewPlayer)
     // Дом: герой просыпается у своей кровати, машина стоит во дворе.
     if (AObolonPawn* Car = City->GetCar()) Car->SetAt(Home.CarAt, Home.CarYaw);
     City->PlaceAt(Who, Home.Feet, FRotator(-4, Home.Yaw, 0));
+    // Зажигалка и початая пачка — только в новой игре: после смерти карманы остаются какими были.
+    if (AObolonPlayer* Player = Cast<AObolonPlayer>(NewPlayer); Player && !bWoke)
+        for (const auto& Pair : Home.Pockets) Player->Inventory->Add(Pair.Key, Pair.Value);
+    bWoke = true;
     if (const APlayerController* PC = Cast<APlayerController>(NewPlayer); PC && PC->PlayerCameraManager) PC->PlayerCameraManager->StartCameraFade(1, 0, Home.WakeTime, FLinearColor::Black, false, false);
 }
 
@@ -985,7 +989,7 @@ void AObolonCity::HandleKeys(APlayerController* PC)
         if (PC->WasInputKeyJustPressed(Pad[I]) || ((bMounted || PC->GetPawn() == Car) && PC->WasInputKeyJustPressed(Keys[I]))) Arrive(Places[I], Yaws[I]);
     }
     if (PC->WasInputKeyJustPressed(EKeys::B) && Ink) Ink->bEnabled = !Ink->bEnabled;
-    if (PC->WasInputKeyJustPressed(EKeys::H) && PC->GetPawn() == Foot && Foot->Mount->IsOnFoot() && !bHolding && Houses.Num() == 14)
+    if (PC->WasInputKeyJustPressed(EKeys::K) && PC->GetPawn() == Foot && Foot->Mount->IsOnFoot() && !bHolding && Houses.Num() == 14)
     {
         // Пары точек: где стоять и куда смотреть. Семь типов домов по кругу.
         House = (House + 1) % 7;
@@ -1009,7 +1013,7 @@ FString AObolonCity::GetStatus() const
     if (Mount) return Text + (bHorse ? TEXT("     E спешиться   W идти   Shift быстрее   S медленнее   Пробел прыжок   Ctrl стоп") : TEXT("     E сойти   W газ   S тормоз   Shift быстрее   Пробел прыжок   Ctrl экстренный тормоз"))
         + TEXT("   R маршрут заново   1-9 места");
     if (bDriving) return Text + TEXT("     E выйти   R маршрут заново   1-9 места   T Y солнце   G дождь   B тушь");
-    return Text + TEXT("     E действие   Tab держать: оружие   1-5 быстрый выбор   Q прежнее   V лечение   F фонарик   F6 сохранить   F7 загрузить   G дождь");
+    return Text + TEXT("     E действие   Tab держать: оружие   1-5 быстрый выбор   Q прежнее   H лечение   X затяжка   V бросить окурок   F фонарик   F6 сохранить   F7 загрузить   G дождь");
 }
 void AObolonCity::RefreshCells(FVector Pos)
 {

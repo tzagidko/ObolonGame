@@ -19,6 +19,7 @@
 #include "ObolonExplore.h"
 #include "ObolonMedicine.h"
 #include "ObolonMelee.h"
+#include "ObolonSmoking.h"
 #include "ObolonStats.h"
 #include "ObolonStatusEffects.h"
 #include "ObolonStealth.h"
@@ -30,6 +31,9 @@
 #include "EngineUtils.h"
 #include "ObolonFx.h"
 #include "ObolonGuard.h"
+#include "ObolonHome.h"
+#include "ObolonInteract.h"
+#include "NiagaraSystem.h"
 #include "PhysicalMaterials/PhysicalMaterial.h"
 #include "Tickable.h"
 #include "UnrealClient.h"
@@ -87,6 +91,7 @@ struct FObolonArmsShots : public FTickableGameObject
         else if (W->IsThrown()) { AObolonPlayer::Get(Me())->Inventory->Add(FName(Id), 2); Me()->Arsenal->EquipSpecial(W); }
         else { Me()->Arsenal->AddInstance(Make(Id, 92, Parts), true); AObolonPlayer::Get(Me())->Inventory->AddRounds(W->AmmoType, 200, 200); }
     }
+    void ReleaseSmoke() const { for (const FKey& K : {EKeys::X, EKeys::V, EKeys::RightMouseButton, EKeys::LeftMouseButton}) Key(K, false); }
     void Wear(const TArray<FName>& Ids, float Share = 1) const
     {
         TArray<FObolonGearItem> Items;
@@ -309,6 +314,153 @@ struct FObolonArmsShots : public FTickableGameObject
             }, true);
             Add(TEXT("BagWindow_2"), Front, Body, .5f, [this] { Key(EKeys::Right, true); }, true);
             Add(FString(), Front, Body, .3f, [this] { Key(EKeys::Right, false); AObolonPlayer::Get(Me())->ClosePanel(); }, true);
+        }
+        if (Part(TEXT("Smoke")))
+        {
+            // Курение: закуривает, держит, затягивается, бросает — с пустыми руками, с автоматом и с пистолетом.
+            const FVector Close(118, 62, 162), Face(8, 4, 148), Prof(35, -135, 155), Low(30, 0, 125);
+            auto Lit = [this](float Burnt) { Me()->Smoking->Restore(TEXT("CigKashtan"), Burnt); };
+            auto Tidy = [this] { ReleaseSmoke(); };
+            Add(FString(), Close, Face, 1.5f, [this]
+            {
+                Empty();
+                Wear({TEXT("Jacket"), TEXT("BackpackSmall")});
+                UObolonInventory* Bag = AObolonPlayer::Get(Me())->Inventory;
+                for (const TCHAR* Id : {TEXT("CigObrii"), TEXT("CigKashtan"), TEXT("CigTuman")}) Bag->Add(Id, 12);
+                Bag->Add(TEXT("Lighter"), 1);
+                City->PlaceOnFoot(Me(), City->GetPlaces()[0], 180);
+            });
+            Add(TEXT("Smoke_a0"), Close, Face, .45f, [this] { Me()->Smoking->LightUp(TEXT("CigKashtan")); });
+            for (int32 I = 1; I < 7; ++I) Add(FString::Printf(TEXT("Smoke_a%d"), I), Close, Face, I == 3 ? .3f : .42f);
+            Add(TEXT("Smoke_b1hand"), Close, Face, 1.2f);
+            Add(TEXT("Smoke_b2front"), FVector(210, 60, 150), Body, .1f);
+            Add(TEXT("Smoke_b3side"), FVector(40, 170, 150), Low, .1f);
+            Add(FString(), Close, Face, .45f, [this] { Key(EKeys::X, true); });
+            Add(TEXT("Smoke_c1puff"), Close, Face, .8f);
+            Add(TEXT("Smoke_c2puff"), FVector(60, 120, 158), Face, .1f);
+            Add(TEXT("Smoke_c3breath"), Close, Face, .45f, [this] { Key(EKeys::X, false); });
+            Add(TEXT("Smoke_c4breath"), FVector(60, 130, 158), FVector(25, 0, 150), .3f);
+            for (const TCHAR* Id : {TEXT("AK47"), TEXT("Beretta")})
+            {
+                const FString N = Id;
+                Add(FString(), Close, Face, 2.2f, [this, Id, Lit] { Hold(Id); Lit(.1f); });
+                Add(TEXT("Smoke_d1") + N, Close, Face, .1f);
+                Add(TEXT("Smoke_d2") + N, Front, Body, .1f);
+                Add(FString(), Close, Face, .5f, [this] { Key(EKeys::RightMouseButton, true); Key(EKeys::X, true); });
+                Add(TEXT("Smoke_d3") + N, FVector(105, 85, 160), Face, .6f);
+                Add(FString(), Close, Face, .8f, [this, Tidy] { Tidy(); });
+                Add(TEXT("Smoke_e1") + N, FVector(210, -90, 150), Low, .1f, [this] { Key(EKeys::V, true); });
+                Add(TEXT("Smoke_e2") + N, FVector(210, -90, 150), Low, .1f, [this] { Key(EKeys::V, false); });
+                Add(TEXT("Smoke_e3") + N, FVector(210, -90, 150), Low, .12f);
+                Add(TEXT("Smoke_e4") + N, FVector(210, -90, 150), Low, .12f);
+                Add(FString(), Close, Face, 1.f, [this, Lit] { Lit(.1f); });
+                Add(TEXT("Smoke_f1") + N, FVector(210, -90, 150), Low, .8f, [this] { Key(EKeys::V, true); });
+                Add(FString(), Close, Face, .8f, [this] { Key(EKeys::V, false); });
+            }
+            Add(FString(), Close, Face, 2.2f, [this, Lit] { Empty(); Lit(.1f); });
+            Add(TEXT("Smoke_g0"), FVector(210, 90, 150), Low, .1f, [this] { Key(EKeys::V, true); });
+            Add(TEXT("Smoke_g1"), FVector(210, 90, 150), Low, .1f, [this] { Key(EKeys::V, false); });
+            Add(TEXT("Smoke_g2"), FVector(210, 90, 150), Low, .1f);
+            Add(TEXT("Smoke_g3"), FVector(210, 90, 150), Low, .1f);
+            Add(TEXT("Smoke_h1butt"), Close, Face, 1.f, [this]
+            {
+                // Окурок у ног, крупно.
+                const FTransform T(FRotator(0, Me()->GetActorRotation().Yaw, 0), Me()->GetActorLocation());
+                AObolonCigaretteProjectile::Launch(Me(), FTransform(T.TransformPosition(FVector(60, 45, -40))), FVector(0, 0, -30), .3f, true);
+            });
+            Add(TEXT("Smoke_h2butt"), FVector(88, 72, 22), FVector(60, 45, 4), 1.4f);
+        }
+        if (Part(TEXT("Pinch")))
+        {
+            // Кисти крупно: пачка, зажигалка, сигарета между пальцев.
+            const FVector Eye(92, 20, 128), Mid(20, 6, 112), Up(80, 34, 156), Lips(12, 2, 152);
+            Add(FString(), Eye, Mid, 1.5f, [this]
+            {
+                Empty();
+                Wear({});
+                UObolonInventory* Bag = AObolonPlayer::Get(Me())->Inventory;
+                Bag->Add(TEXT("CigKashtan"), 12);
+                Bag->Add(TEXT("Lighter"), 1);
+                City->PlaceOnFoot(Me(), City->GetPlaces()[0], 180);
+            });
+            Add(TEXT("Pinch_a0pack"), Eye, Mid, .42f, [this] { Me()->Smoking->LightUp(TEXT("CigKashtan")); });
+            Add(TEXT("Pinch_a1pull"), Eye, Mid, .25f);
+            Add(TEXT("Pinch_a2lips"), Up, Lips, .4f);
+            Add(TEXT("Pinch_a3fire"), Up, Lips, .6f);
+            Add(TEXT("Pinch_a4fire"), FVector(70, -70, 150), FVector(16, 0, 146), .2f);
+            Add(TEXT("Pinch_b1hold"), Eye, Mid, 3.f);
+            Add(TEXT("Pinch_b2hold"), FVector(45, 85, 128), FVector(26, 16, 110), .1f);
+            Add(TEXT("Pinch_b3hold"), FVector(24, 40, 150), FVector(27, 17, 106), .1f);
+            Add(FString(), Up, Lips, .4f, [this] { Key(EKeys::X, true); });
+            Add(TEXT("Pinch_c1puff"), Up, Lips, .6f);
+            Add(TEXT("Pinch_c2puff"), FVector(30, 90, 152), Lips, .1f);
+            Add(FString(), Up, Lips, 1.6f, [this] { Key(EKeys::X, false); });
+            Add(TEXT("Pinch_d1ready"), FVector(110, 60, 150), FVector(20, 15, 140), .7f, [this] { Key(EKeys::V, true); });
+            Add(FString(), Up, Lips, .5f, [this] { Key(EKeys::V, false); });
+        }
+        if (Part(TEXT("Ring")))
+        {
+            // Интерфейс: сигареты в нижней ячейке, значок с остатком, прицеливание броска.
+            Add(FString(), Front, Body, 1.5f, [this]
+            {
+                Hold(TEXT("AK47"));
+                Me()->Arsenal->AddInstance(Make(TEXT("Beretta"), 80), false);
+                UObolonInventory* Bag = AObolonPlayer::Get(Me())->Inventory;
+                for (const TCHAR* Id : {TEXT("CigObrii"), TEXT("CigKashtan"), TEXT("CigTuman")}) Bag->Add(Id, 12);
+                Bag->Add(TEXT("Lighter"), 1);
+            }, true);
+            Add(FString(), Front, Body, .4f, [this] { Key(EKeys::Tab, true); }, true);
+            Add(TEXT("Ring_1cigs"), Front, Body, .4f, [this] { Me()->Wheel->SetSector(UObolonWeaponWheelComponent::SmokeSector); }, true);
+            Add(FString(), Front, Body, .4f, [this] { Me()->Wheel->SetSector(1); Key(EKeys::Tab, false); }, true);
+            Add(TEXT("Ring_2mark"), Front, Body, 1.5f, [this] { Me()->Smoking->Restore(TEXT("CigKashtan"), .35f); }, true);
+            Add(TEXT("Ring_3aim"), Front, Body, 1.f, [this] { Me()->GetController()->SetControlRotation(FRotator(-8, Me()->GetActorRotation().Yaw, 0)); Key(EKeys::V, true); }, true);
+            Add(FString(), Front, Body, .5f, [this] { Key(EKeys::V, false); }, true);
+            Add(FString(), Front, Body, 1.8f, [this] { Empty(); Me()->Smoking->Restore(TEXT("CigKashtan"), .1f); }, true);
+            Add(TEXT("Ring_4hand"), Front, Body, .4f, [this] { Key(EKeys::X, true); }, true);
+            Add(FString(), Front, Body, 1.f, [this] { Key(EKeys::X, false); }, true);
+            Add(TEXT("Ring_5aim"), Front, Body, 1.f, [this] { Key(EKeys::V, true); }, true);
+            Add(FString(), Front, Body, .5f, [this] { Key(EKeys::V, false); }, true);
+            Add(FString(), Front, Body, .4f, [this] { Me()->Smoking->Restore(TEXT("CigKashtan"), .1f); Key(EKeys::Tab, true); }, true);
+            Add(TEXT("Ring_6out"), Front, Body, .4f, [this] { Me()->Wheel->SetSector(UObolonWeaponWheelComponent::SmokeSector); }, true);
+            Add(FString(), Front, Body, .4f, [this] { Me()->Wheel->SetSector(1); Key(EKeys::Tab, false); }, true);
+        }
+        if (Part(TEXT("Seat")))
+        {
+            // Перила лоджии, лавка у подъезда, стена: герой пользуется ими сам.
+            auto Go = [this](FVector Feet, float Yaw) { return [this, Feet, Yaw] { Empty(); City->PlaceAt(Me(), Feet, FRotator(0, Yaw, 0)); }; };
+            auto Lit = [this] { Me()->Smoking->Restore(TEXT("CigKashtan"), .1f); };
+            const auto& Home = UObolonHomeSettings::Get();
+            // Сразу к краю и за дело: дорога до него проверяется в помещениях.
+            auto Use = [this](bool bSeat)
+            {
+                return [this, bSeat]
+                {
+                    for (TActorIterator<AObolonRail> It(GetTickableGameObjectWorld()); It; ++It)
+                    {
+                        if (It->IsSeat() != bSeat) continue;
+                        const FTransform Edge = It->GetEdge();
+                        const FVector At = Edge.GetLocation() - Edge.GetUnitAxis(EAxis::X) * (It->GetStand() + (bSeat ? -10 : 8));
+                        Me()->SetActorLocation(FVector(At.X, At.Y, Edge.GetLocation().Z + (bSeat ? 48 : -12)), false, nullptr, ETeleportType::TeleportPhysics);
+                        IObolonUsable::Execute_OnUsed(*It, Me());
+                        return;
+                    }
+                    UE_LOG(LogTemp, Error, TEXT("ArmsShots: no rail"));
+                };
+            };
+            Add(FString(), Front, Body, 8.f, Go(Home.Feet, Home.Yaw));
+            Add(FString(), Front, Body, 1.2f, Lit);
+            Add(FString(), Front, Body, 2.4f, Use(false));
+            Add(TEXT("Seat_1rail"), FVector(-150, 120, 165), FVector(10, 0, 110), .1f);
+            Add(TEXT("Seat_2rail"), FVector(160, 90, 150), FVector(10, 0, 118), .1f);
+            Add(TEXT("Seat_3own"), Front, Body, .3f, [] {}, true);
+            Add(FString(), Front, Body, 1.4f, [this] { Key(EKeys::S, true); });
+            Add(FString(), Front, Body, 7.f, [this, Go] { Key(EKeys::S, false); Go(FVector(79140, -45106, 531), 180)(); });
+            Add(FString(), Front, Body, 1.f, Lit);
+            Add(FString(), Front, Body, 2.8f, Use(true));
+            Add(TEXT("Seat_4bench"), FVector(190, 110, 120), FVector(0, 0, 75), .1f);
+            Add(TEXT("Seat_5bench"), FVector(20, 210, 110), FVector(0, 0, 75), .9f, [this] { Key(EKeys::X, true); });
+            Add(FString(), Front, Body, 1.4f, [this] { Key(EKeys::X, false); Key(EKeys::W, true); });
+            Add(FString(), Front, Body, .5f, [this] { Key(EKeys::W, false); });
         }
         if (Part(TEXT("Room")))
         {

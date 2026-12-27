@@ -369,6 +369,8 @@ public:
     /** Убирает оружие на тело, пока руки нужны другому: лечение, седло, меню стойки. Unstow возвращает то же самое. bNow — без движения руки. */
     void Stow(FName Why, bool bNow = false, float Within = 0);
     void Unstow(FName Why);
+    /** Рука ещё занята (несёт сигарету к губам): доставание начнётся через Seconds. */
+    void DelayDraw(float Seconds) { if (EquipLeft > 0) EquipWait = FMath::Max(EquipWait, Seconds); }
     bool IsStowed() const { return Stows.Num() > 0; }
     bool IsBlocked() const { return Blocks.Num() > 0; }
     bool IsReloading() const { return ReloadLeft > 0; }
@@ -437,7 +439,7 @@ private:
     UPROPERTY() TObjectPtr<UObolonWeapon> StowedSpecial;
     int32 Current = INDEX_NONE, ShotCount = 0, LastRecord = 0;
     bool bTrigger = false, bAim = false, bInBag = false;
-    float ReloadLeft = 0, ReloadFull = 1, EquipLeft = 0, EquipFull = 1, DrawFull = 1, AimAlpha = 0, ShotSpread = 0, BodySpread = 0;
+    float ReloadLeft = 0, ReloadFull = 1, EquipLeft = 0, EquipFull = 1, DrawFull = 1, EquipWait = 0, AimAlpha = 0, ShotSpread = 0, BodySpread = 0;
     float RaiseWait = -1; // сколько выстрел ждёт поднятый ствол, меньше нуля — не ждёт
     float KickUp = 0, KickSide = 0, KickDebt = 0, LastPitch = 0;
     double NextShot = 0, LastShot = -100;

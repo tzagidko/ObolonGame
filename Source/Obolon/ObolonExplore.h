@@ -97,6 +97,10 @@ public:
     UPROPERTY(SaveGame) bool bCells = false;
     UPROPERTY(SaveGame) TArray<FObolonStack> Stacks;
 
+    /** Сигарета, с которой игрок сохранился, и сколько её сгорело. Меньше нуля — ещё не зажжена: вернётся в пачку. */
+    UPROPERTY(SaveGame) FName Cigarette;
+    UPROPERTY(SaveGame) float CigaretteBurnt = 0;
+
     /** Контрольная точка, если это она. */
     UPROPERTY(SaveGame) FName Checkpoint;
     UPROPERTY(SaveGame) FString CheckpointName;

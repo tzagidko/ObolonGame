@@ -14660,6 +14660,68 @@
   }
  },
  {
+  "ObjectId": "PRY.Bench.1",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonRail",
+  "InteriorId": "None",
+  "Params": {
+   "Name": "Лавка біля під’їзду",
+   "Seat": "1",
+   "SizeX": "20",
+   "SizeY": "82",
+   "SizeZ": "8"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.001658,
+    "W": 0.999999
+   },
+   "Translation": {
+    "X": 79082.9,
+    "Y": -45106.1,
+    "Z": 576.8
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "PRY.Bench.2",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonRail",
+  "InteriorId": "None",
+  "Params": {
+   "Name": "Лавка біля під’їзду",
+   "Seat": "1",
+   "SizeX": "20",
+   "SizeY": "82",
+   "SizeZ": "8"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.015795,
+    "W": -0.999875
+   },
+   "Translation": {
+    "X": 79082.2,
+    "Y": -44896.7,
+    "Z": 578.8
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
   "ObjectId": "PRY.Entry",
   "Category": "Interactable",
   "ActorClass": "/Script/Obolon.ObolonInteriorEntrance",
@@ -15029,7 +15091,7 @@
    "Name": "Саморобна стійка",
    "Slots": "30 -36 13 80 0 0|Stand|ASR;30 -12 13 80 0 0|Stand|ASR;30 12 13 80 0 0|Stand|ASR;30 36 13 80 0 0|Stand|ASR",
    "Mark": "90 5 16",
-   "Items": "0=AK47:86:30;2=Kar98k:58:5"
+   "Items": "1=AK47:86:30;3=Kar98k:58:5"
   },
   "Transform": {
    "Rotation": {
@@ -15261,7 +15323,7 @@
    "Sound": "DoorWood",
    "Name": "Домашня шафа",
    "Slots": "160",
-   "Items": "AmmoRifle:60 Bandage:2 Canned:2 Water:2",
+   "Items": "AmmoRifle:60 Bandage:2 Canned:2 Water:2 CigObrii:20 Lighter:1",
    "Gear": "Jacket BackpackSmall"
   },
   "Transform": {

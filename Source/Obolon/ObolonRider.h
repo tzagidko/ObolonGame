@@ -130,6 +130,12 @@ namespace ObolonRider
     OBOLON_API void Treat(FObolonRiderPose& P, float Yaw, float Time, float Weight);
     /** Облокотился на край: Edge — верх подоконника, X наружу. Ступни стоят, таз отходит назад, предплечья ложатся на край. */
     OBOLON_API void LeanOver(FObolonRiderPose& P, const FTransform& Edge, float Time, float Weight);
+    /** Сидит на краю лавки: Edge — передний верхний край сиденья, X — куда смотрит сидящий. */
+    OBOLON_API void SitDown(FObolonRiderPose& P, const FTransform& Edge, float Time, float Weight);
+    /** Прислонился спиной: Room — сколько от спины до стены, см. */
+    OBOLON_API void LeanBack(FObolonRiderPose& P, float Yaw, float Room, float Time, float Weight);
+    /** Одна рука в заданное место мира: кулак, его поворот и насколько сжаты пальцы. */
+    OBOLON_API void Take(FObolonRiderPose& P, int32 S, const FVector& At, const FQuat& Turn, float Grip, float Weight);
     /** Тело качнуло попаданием: Push — в мире, длина 0–1. */
     OBOLON_API void Flinch(FObolonRiderPose& P, const FVector& Push);
     /** Кисть правой руки относительно оружия. */

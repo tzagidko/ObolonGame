@@ -5,6 +5,7 @@
 #include "ObolonMelee.h"
 #include "ObolonMountComponent.h"
 #include "ObolonPen.h"
+#include "ObolonSmoking.h"
 #include "ObolonStats.h"
 #include "ObolonStatusEffects.h"
 #include "ObolonThrow.h"
@@ -29,7 +30,7 @@ namespace
     constexpr float SectorStep = 360.f / UObolonWeaponWheelComponent::Sectors;
     /** Направление сектора: 0 — вверх, дальше по часовой. */
     FPoint Dir(float Degrees) { const float A = FMath::DegreesToRadians(Degrees); return FPoint(FMath::Sin(A), -FMath::Cos(A)); }
-    const FColor Paper(0xF2, 0xE7, 0xCE), InkColor(0x14, 0x15, 0x19);
+    const FColor Paper(0xF2, 0xE7, 0xCE), InkColor(0x14, 0x15, 0x19), SmokeTone(0x8C, 0x5E, 0x3C);
 
     /** Знак категории в квадрате 24×24. */
     void Sign(FPen& P, EObolonWeaponCategory Kind, FPoint C, float S, FColor Col, float A)
@@ -49,6 +50,40 @@ namespace
         }
     }
 
+    /** Сигарета с дымком — знак нижней ячейки. */
+    void SmokeSign(FPen& P, FPoint C, float S, FColor Col, float A)
+    {
+        P.Fill({C + FPoint(-12, 3) * S, C + FPoint(5, 3) * S, C + FPoint(5, 7) * S, C + FPoint(-12, 7) * S}, Col, A);
+        P.Fill({C + FPoint(7, 3) * S, C + FPoint(11, 3) * S, C + FPoint(11, 7) * S, C + FPoint(7, 7) * S}, Col, A);
+        TArray<FPoint> Wisp;
+        for (int32 K = 0; K <= 8; ++K) Wisp.Add(C + FPoint(9 + 3 * FMath::Sin(K * .8f), -K * 1.6f) * S);
+        P.Line(Wisp, Col, 2 * S, false, A);
+    }
+
+    /** Пачка: три сигареты торчат из-под крышки, полоса и круг цвета марки. S — точек на условную единицу, высота 64. */
+    void DrawPack(FPen& P, FPoint C, float S, FColor Tone)
+    {
+        const FColor Dark = (FLinearColor(Tone) * .45f).ToFColor(true);
+        for (int32 K = 0; K < 3; ++K)
+        {
+            const FPoint At = C + FPoint(-13.f + 10 * K, -40.f + 3 * K) * S;
+            P.Box(At - FPoint(1.5f, 1.5f) * S, FPoint(10, 20) * S, InkColor);
+            P.Box(At, FPoint(7, 18) * S, FColor(0xD9, 0x9A, 0x55));
+            P.Box(At + FPoint(0, 9) * S, FPoint(7, 9) * S, Paper);
+        }
+        ++P.Layer;
+        P.Box(C + FPoint(-22.5f, -26.5f) * S, FPoint(45, 63) * S, InkColor);
+        ++P.Layer;
+        P.Box(C + FPoint(-19, -23) * S, FPoint(38, 56) * S, Paper);
+        P.Box(C + FPoint(-19, -23) * S, FPoint(38, 15) * S, Tone);
+        P.Box(C + FPoint(-19, 20) * S, FPoint(38, 13) * S, Tone);
+        ++P.Layer;
+        TArray<FPoint> Seal;
+        for (int32 K = 0; K < 14; ++K) Seal.Add(C + FPoint(0, 6) * S + Dir(K * 360.f / 14) * 9.5f * S);
+        P.Fill(Seal, Dark);
+        ++P.Layer;
+    }
+
     float Out(float T) { return 1 - FMath::Cube(1 - FMath::Clamp(T, 0.f, 1.f)); }
 }
 
@@ -59,6 +94,24 @@ UObolonWeaponWheelComponent::UObolonWeaponWheelComponent()
     PrimaryComponentTick.bCanEverTick = true;
     PrimaryComponentTick.bStartWithTickEnabled = false;
     PrimaryComponentTick.bTickEvenWhenPaused = true;
+}
+
+int32 UObolonWeaponWheelComponent::SectorFor(EObolonWeaponCategory Kind)
+{
+    switch (Kind)
+    {
+    case EObolonWeaponCategory::Throwable: return 5;
+    case EObolonWeaponCategory::Melee: case EObolonWeaponCategory::Fists: return 6;
+    case EObolonWeaponCategory::Device: return 7;
+    default: return FMath::Clamp(int32(Kind), 0, 3);
+    }
+}
+
+EObolonWeaponCategory UObolonWeaponWheelComponent::KindOf(int32 Index)
+{
+    static const EObolonWeaponCategory Kinds[Sectors] = {EObolonWeaponCategory::Pistol, EObolonWeaponCategory::Automatic, EObolonWeaponCategory::Shotgun, EObolonWeaponCategory::Rifle,
+        EObolonWeaponCategory::Fists, EObolonWeaponCategory::Throwable, EObolonWeaponCategory::Melee, EObolonWeaponCategory::Device};
+    return Kinds[FMath::Clamp(Index, 0, Sectors - 1)];
 }
 
 AObolonCharacter* UObolonWeaponWheelComponent::Who() const { return Cast<AObolonCharacter>(GetOwner()); }
@@ -109,7 +162,7 @@ void UObolonWeaponWheelComponent::Warm()
     for (const auto& Group : Entries)
         for (const FObolonWheelEntry& E : Group)
         {
-            if (Icons->Has(E.Item)) continue;
+            if (!E.Weapon || Icons->Has(E.Item)) continue;
             const FSoftObjectPath Path = E.Weapon->WeaponIcon.ToSoftObjectPath();
             if (Path.IsValid() && Path != Asked && !E.Weapon->WeaponIcon.Get()) { Asked = Path; Picture = Loader.RequestAsyncLoad(Path); if (Picture) return; }
             Icons->Find(E.Item);
@@ -174,7 +227,10 @@ void UObolonWeaponWheelComponent::Close(bool bConfirm)
     if (!P) return;
     P->Arsenal->SetBlocked(TEXT("Wheel"), false);
     const FObolonWheelEntry* E = bConfirm ? GetPick() : nullptr;
-    if (!E || !E->Weapon) return;
+    if (!E) return;
+    if (!E->Pack.IsNone()) { if (E->bPutOut) P->Smoking->ExtinguishCigarette(); else P->Smoking->LightUp(E->Pack); return; }
+    if (!E->Weapon) return;
+    P->Smoking->Interrupt(); // выбрал оружие — прикурит потом
     if (E->Item.InstanceID.IsValid()) P->Arsenal->EquipInstance(E->Item.InstanceID);
     else if (E->Weapon->WeaponCategory == EObolonWeaponCategory::Fists) P->Arsenal->Equip(INDEX_NONE);
     else P->Arsenal->EquipSpecial(E->Weapon);
@@ -195,7 +251,7 @@ void UObolonWeaponWheelComponent::Gather()
     Held.Reset();
     auto Put = [this](UObolonWeapon* W, const FObolonWeaponInstance* Item, int32 Count)
     {
-        FObolonWheelEntry& E = Entries[FMath::Clamp(int32(W->WeaponCategory), 0, Sectors - 1)].AddDefaulted_GetRef();
+        FObolonWheelEntry& E = Entries[SectorFor(W->WeaponCategory)].AddDefaulted_GetRef();
         E.Weapon = W;
         if (Item) E.Item = *Item;
         else E.Item.WeaponID = W->GetWeaponID();
@@ -207,13 +263,25 @@ void UObolonWeaponWheelComponent::Gather()
         if (UObolonWeapon* W = Pair.Value; W && W->IsThrown())
             if (const int32 N = P->Throwing->GetCount(W); N > 0 || (W->Throw.Effect == EObolonThrowEffect::Remote && P->Throwing->CountCharges())) Put(W, nullptr, N);
     if (UObolonWeapon* F = P->Arsenal->Fists.LoadSynchronous()) Put(F, nullptr, -1);
+    // Снизу — сигареты: горит — потушить, нет — пачки, что лежат в карманах.
+    const AObolonPlayer* Player = Cast<AObolonPlayer>(P->GetController());
+    for (const FObolonCigaretteBrand& B : P->Smoking->Brands)
+    {
+        const bool bLit = P->Smoking->HasCigarette();
+        const int32 N = Player ? Player->Inventory->Has(B.ItemID) : 0;
+        if (bLit ? P->Smoking->GetBrand() != B.ItemID : N <= 0) continue;
+        FObolonWheelEntry& E = Entries[SmokeSector].AddDefaulted_GetRef();
+        E.Pack = B.ItemID;
+        E.Count = N;
+        E.bPutOut = bLit;
+    }
     // Открывается на том, что в руках.
     const UObolonWeapon* Now = P->Arsenal->GetWeapon();
     const FGuid Id = P->Arsenal->GetItemId();
     for (int32 I = 0; I < Sectors; ++I)
     {
         Chosen[I] = FMath::Clamp(Chosen[I], 0, FMath::Max(0, Entries[I].Num() - 1));
-        const int32 K = Entries[I].IndexOfByPredicate([&](const FObolonWheelEntry& E) { return Id.IsValid() ? E.Item.InstanceID == Id : E.Weapon == Now; });
+        const int32 K = Entries[I].IndexOfByPredicate([&](const FObolonWheelEntry& E) { return E.Weapon && (Id.IsValid() ? E.Item.InstanceID == Id : E.Weapon == Now); });
         if (K != INDEX_NONE) { Chosen[I] = K; Sector = I; }
     }
 }
@@ -242,7 +310,7 @@ UObolonWeapon* UObolonWeaponWheelComponent::GetThrowable() const
     const AObolonCharacter* P = Who();
     UObolonWeapon* First = nullptr;
     // Последнее выбранное в меню, если оно ещё есть, иначе первое, что найдётся.
-    for (const int32 I : {int32(EObolonWeaponCategory::Throwable), int32(EObolonWeaponCategory::Device)})
+    for (const int32 I : {SectorFor(EObolonWeaponCategory::Throwable), SectorFor(EObolonWeaponCategory::Device)})
         if (Entries[I].IsValidIndex(Chosen[I]) && P->Throwing->GetCount(Entries[I][Chosen[I]].Weapon) > 0) return Entries[I][Chosen[I]].Weapon;
     for (const auto& Pair : UObolonGearLibrary::Get()->GetWeapons()) if (UObolonWeapon* W = Pair.Value; W && W->IsThrown() && P->Throwing->GetCount(W) > 0 && (!First || W->WeaponCategory < First->WeaponCategory)) First = W;
     return First;
@@ -362,11 +430,14 @@ int32 UObolonWheelSegmentWidget::NativePaint(const FPaintArgs& Args, const FGeom
     const float S = UObolonWeaponWheelWidget::ScaleOf(Size), Fade = W->GetFade(), Grow = .82f + .18f * Out(Fade);
     const auto& List = From->GetEntries(Index);
     const bool bActive = From->GetSector() == Index, bEmpty = List.IsEmpty();
-    const EObolonWeaponCategory Kind = EObolonWeaponCategory(Index);
-    const FLinearColor Base = ObolonWeaponText::CategoryColor(Kind);
+    const EObolonWeaponCategory Kind = UObolonWeaponWheelComponent::KindOf(Index);
+    const bool bSmoke = Index == UObolonWeaponWheelComponent::SmokeSector;
+    const FLinearColor Base = bSmoke ? FLinearColor(SmokeTone) : ObolonWeaponText::CategoryColor(Kind);
     const FPoint Axis = Dir(Index * SectorStep), C = Size * .5f + Axis * (13 * S * Lift);
     const float R0 = W->Inner * S * Grow, R1 = (W->Outer + 10 * Lift) * S * Grow, Half = SectorStep / 2 - 1.15f;
     FPen P{Out_, G, Layer, Fade};
+
+    auto Mark = [&](FPoint At, float Big, FColor Col, float A) { if (bSmoke) SmokeSign(P, At, Big, Col, A); else Sign(P, Kind, At, Big, Col, A); };
 
     // Дуга чуть дрожит, как обведённая рукой; дрожь у каждого сектора своя и не меняется.
     FRandomStream Hand(Index * 71 + 5);
@@ -410,25 +481,28 @@ int32 UObolonWheelSegmentWidget::NativePaint(const FPaintArgs& Args, const FGeom
     const float Mid = (R0 + R1) / 2;
     const FPoint At = C + Axis * Mid;
     // Знак категории — у внешнего края.
-    Sign(P, Kind, C + Axis * (R1 - 27 * S), (bEmpty ? 1.1f : .82f) * S, bActive && !bEmpty ? InkColor : Paper, bEmpty ? .45f : .85f);
+    Mark(C + Axis * (R1 - 27 * S), (bEmpty ? 1.1f : .82f) * S, bActive && !bEmpty ? InkColor : Paper, bEmpty ? .45f : .85f);
     if (bEmpty) return P.Layer;
 
     const int32 Pick = FMath::Clamp(From->GetChosen(Index), 0, List.Num() - 1);
     const FObolonWheelEntry& E = List[Pick];
     const FPoint Picture = FPoint(172, 86) * S * (1 + .14f * Lift);
     auto* Icons = UObolonWeaponIcons::Get(From);
-    if (const FSlateBrush* Icon = Icons ? Icons->Find(E.Item) : nullptr)
+    const FObolonCigaretteBrand* Brand = E.Pack.IsNone() ? nullptr : From->Who()->Smoking->FindBrand(E.Pack);
+    if (Brand) DrawPack(P, At - FPoint(0, 12) * S, S * (1.06f + .16f * Lift), Brand->Color);
+    else if (const FSlateBrush* Icon = Icons ? Icons->Find(E.Item) : nullptr)
         FSlateDrawElement::MakeBox(Out_, P.Layer, G.ToPaintGeometry(Picture, FSlateLayoutTransform(At - Picture / 2 - FPoint(0, 10) * S)), Icon, ESlateDrawEffect::None, FLinearColor(1, 1, 1, Fade));
-    else Sign(P, Kind, At - FPoint(0, 10) * S, 3 * S, Paper, .9f);
+    else Mark(At - FPoint(0, 10) * S, 3 * S, Paper, .9f);
     ++P.Layer;
 
     // Под картинкой: патроны или количество, полоска состояния, точки экземпляров.
     auto Centered = [&](const FString& Text, FPoint Where, const FSlateFontInfo& F, FColor Color) { const FPoint M = FPen::Measure(Text, F); P.Text(Text, Where - FPoint(M.X / 2, 0), F, Color); };
     FString Line;
     const AObolonCharacter* Man = From->Who();
-    if (E.Weapon->IsGun()) Line = FString::Printf(TEXT("%d / %d"), E.Item.CurrentAmmo, Man->Arsenal->GetReserveOf(E.Weapon));
+    if (E.bPutOut) Line = TEXT("Потушить");
+    else if (E.Weapon && E.Weapon->IsGun()) Line = FString::Printf(TEXT("%d / %d"), E.Item.CurrentAmmo, Man->Arsenal->GetReserveOf(E.Weapon));
     else if (E.Count >= 0) Line = FString::Printf(TEXT("×%d"), E.Count);
-    const FPoint Under = At + FPoint(0, 30) * S;
+    const FPoint Under = At + FPoint(0, Brand ? 33 : 30) * S;
     if (!Line.IsEmpty()) Centered(Line, Under, P.Font(TEXT("Bold"), 15 * S, InkColor, FMath::RoundToInt(2 * S)), Paper);
     if (E.Item.InstanceID.IsValid())
     {
@@ -440,7 +514,7 @@ int32 UObolonWheelSegmentWidget::NativePaint(const FPaintArgs& Args, const FGeom
     if (List.Num() > 1)
         for (int32 K = 0; K < List.Num(); ++K)
         {
-            const FPoint Dot = Under + FPoint((K - (List.Num() - 1) / 2.f) * 13, 41) * S;
+            const FPoint Dot = Under + FPoint((K - (List.Num() - 1) / 2.f) * 13, Brand ? 28 : 41) * S;
             P.Box(Dot - FPoint(5, 4) * S, FPoint(10, 8) * S, InkColor);
             P.Box(Dot - FPoint(3, 2) * S, FPoint(6, 4) * S, K == Pick ? Paper : FColor(0x77, 0x74, 0x6B));
         }
@@ -461,7 +535,9 @@ int32 UObolonWheelCenterWidget::NativePaint(const FPaintArgs& Args, const FGeome
     for (int32 K = 0; K < 30; ++K) Disc.Add(C + Dir(K * 12) * (R + Hand.FRandRange(-1.6f, 1.6f) * S));
     P.Fill(Disc, InkColor, .93f);
     ++P.Layer;
-    const FColor Tint = ObolonWeaponText::CategoryColor(EObolonWeaponCategory(From->GetSector())).ToFColor(true);
+    const EObolonWeaponCategory Kind = UObolonWeaponWheelComponent::KindOf(From->GetSector());
+    const bool bSmoke = From->GetSector() == UObolonWeaponWheelComponent::SmokeSector;
+    const FColor Tint = bSmoke ? SmokeTone : ObolonWeaponText::CategoryColor(Kind).ToFColor(true);
     P.Line(Disc, Tint, 5 * S, true);
     // Куда показывает мышь.
     const FVector2D& At = From->GetPointer();
@@ -479,8 +555,29 @@ int32 UObolonWheelCenterWidget::NativePaint(const FPaintArgs& Args, const FGeome
         P.Text(Text, C + FPoint(-M.X / 2, Y * S), F, Color);
     };
     const FColor Quiet(0xA6, 0xA0, 0x90);
-    Centered(ObolonWeaponText::Category(EObolonWeaponCategory(From->GetSector())).ToString().ToUpper(), -103, TEXT("Bold"), 11, Tint, 190);
+    Centered((bSmoke ? FString(TEXT("Сигареты")) : ObolonWeaponText::Category(Kind).ToString()).ToUpper(), -103, TEXT("Bold"), 11, Tint, 190);
     const FObolonWheelEntry* E = From->GetPick();
+    if (E && !E->Pack.IsNone())
+    {
+        const AObolonCharacter* Man = From->Who();
+        const AObolonPlayer* Player = Cast<AObolonPlayer>(Man->GetController());
+        Centered(ObolonText::Item(E->Pack).ToString(), -80, TEXT("Bold"), 20, Paper, 236);
+        const int32 Brands = From->GetEntries(From->GetSector()).Num();
+        if (E->bPutOut)
+        {
+            Centered(FString::Printf(TEXT("%d%%"), FMath::RoundToInt(100 * (1 - Man->Smoking->CigaretteBurnProgress))), -26, TEXT("Bold"), 30, Paper, 200);
+            Centered(TEXT("осталось"), 14, TEXT("Regular"), 13, Quiet, 200);
+            Centered(TEXT("отпустить — потушить"), 45, TEXT("Regular"), 13, Quiet, 230);
+            return P.Layer;
+        }
+        if (Brands > 1) Centered(FString::Printf(TEXT("%d из %d"), From->GetChosen(From->GetSector()) + 1, Brands), -44, TEXT("Regular"), 13, Quiet, 200);
+        Centered(TEXT("В пачке"), -20, TEXT("Regular"), 12, Quiet, 200);
+        Centered(FString::FromInt(E->Count), -4, TEXT("Bold"), 30, Paper, 200);
+        const bool bFire = Player && Player->Inventory->Has(TEXT("Lighter")) > 0;
+        Centered(bFire ? TEXT("отпустить — закурить") : TEXT("Нужна зажигалка"), 45, TEXT("Regular"), 13, bFire ? Quiet : FColor(0xE8, 0x9A, 0x4A), 230);
+        if (Brands > 1) Centered(TEXT("колесо — другая марка"), 72, TEXT("Regular"), 10, Quiet, 180);
+        return P.Layer;
+    }
     if (!E || !E->Weapon) { Centered(TEXT("Пусто"), -16, TEXT("Bold"), 22, Quiet, 220); return P.Layer; }
     Centered(E->Weapon->DisplayName.ToString(), -80, TEXT("Bold"), 23, Paper, 236);
     const int32 Many = From->GetEntries(From->GetSector()).Num();

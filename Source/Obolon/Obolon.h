@@ -267,5 +267,6 @@ public:
     /** Новая игра и возвращение после смерти: своя квартира, если она включена (UObolonHomeSettings). */
     void WakeAtHome(AController* NewPlayer);
 private:
+    bool bWoke = false; // карманы новой игры уже розданы
     UPROPERTY() TObjectPtr<AObolonCity> City;
 };

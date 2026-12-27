@@ -29,6 +29,7 @@
 //   wait с | jump | look yaw pitch | shot имя yaw pitch | torch
 #include "CoreMinimal.h"
 #include "ProceduralMeshComponent.h"
+#include "NiagaraSystem.h"
 #include "Components/CapsuleComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
@@ -46,6 +47,7 @@
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "Obolon.h"
+#include "ObolonArmory.h"
 #include "ObolonCharacter.h"
 #include "ObolonCheckpoint.h"
 #include "ObolonExplore.h"
@@ -59,8 +61,11 @@
 #include "ObolonMountComponent.h"
 #include "ObolonMountSubsystem.h"
 #include "ObolonScooter.h"
+#include "ObolonEquipment.h"
+#include "ObolonSmoking.h"
 #include "ObolonStats.h"
 #include "ObolonWeapon.h"
+#include "ObolonWeaponWheel.h"
 #include "ObolonWorldRegistrySubsystem.h"
 #include "RHI.h"
 #include "ShaderCompiler.h"
@@ -399,6 +404,33 @@ struct FObolonRooms : public FTickableGameObject
         return S && S->bRemoved ? TEXT("Taken") : TEXT("Absent");
     }
 
+    /** Всё, что должно пережить перезапуск: место, вещи, оружие, одежда и каждое изменение мира. Строка на вещь. */
+    static FString Everything(const AObolonCharacter& Who, const AObolonPlayer& Player)
+    {
+        TArray<FString> Out;
+        auto Gun = [](const FObolonWeaponInstance& I) { return FString::Printf(TEXT("%s %s %.1f %d"), *I.WeaponID.ToString(), *I.InstanceID.ToString(), I.Durability, I.CurrentAmmo); };
+        for (const auto& S : Player.Inventory->GetWeapons()) Out.Add(TEXT("gun ") + Gun(S.Item));
+        for (const auto& S : Player.Inventory->GetStacks()) Out.Add(FString::Printf(TEXT("cell %s %d"), *S.ItemID.ToString(), S.Count));
+        for (const auto& G : Player.Inventory->GetGear()) Out.Add(TEXT("gear ") + G.GearID.ToString() + G.InstanceID.ToString());
+        for (const auto& G : Who.Equipment->GetItems()) Out.Add(TEXT("worn ") + G.GearID.ToString() + G.InstanceID.ToString());
+        Out.Add(TEXT("hand ") + Who.Arsenal->GetItemId().ToString());
+        Out.Add(FString::Printf(TEXT("health %.1f"), Who.Stats->GetHealth()));
+        Out.Add(FString::Printf(TEXT("feet %d %d %d"), FMath::RoundToInt(Who.GetActorLocation().X / 50), FMath::RoundToInt(Who.GetActorLocation().Y / 50), FMath::RoundToInt(Who.GetActorLocation().Z / 100)));
+        Out.Add(TEXT("cigarette ") + Who.Smoking->GetBrand().ToString());
+        TArray<FObolonCellObjectState> All;
+        UObolonWorldRegistrySubsystem::Get(&Who)->GetAllStates(All);
+        for (const auto& S : All)
+        {
+            if (!S.bRemoved && !S.bMoved && S.Values.IsEmpty()) continue;
+            TArray<FString> Values;
+            for (const auto& V : S.Values) Values.Add(V.Key.ToString() + TEXT("=") + V.Value.Left(160));
+            Values.Sort();
+            Out.Add(FString::Printf(TEXT("world %s %d %s"), *S.ObjectId.ToString(), S.bRemoved, *FString::Join(Values, TEXT("|"))));
+        }
+        Out.Sort();
+        return FString::Join(Out, TEXT("\n"));
+    }
+
     virtual void Tick(float Dt) override
     {
         UWorld* W = GetTickableGameObjectWorld();
@@ -556,14 +588,19 @@ struct FObolonRooms : public FTickableGameObject
             if (!Window) { if (Clock > 2) { Bad(TEXT("окна нет")); Next(); } return; }
             const int32 Side = int32(Num(1));
             const FName Want(*P[2]);
-            const bool bThere = Window->GetPage().Rows[Side].ContainsByPredicate([&](const auto& R) { return R.Id == Want; });
+            // У оружия и одежды строка названа номером экземпляра: ищем по имени вещи.
+            FText Named;
+            if (const auto* A = UObolonGearLibrary::Get()->FindArmor(Want)) Named = A->DisplayName; else if (const auto* G = UObolonGearLibrary::Get()->FindWeapon(Want)) Named = G->DisplayName;
+            const auto* Found = Window->GetPage().Rows[Side].FindByPredicate([&](const auto& R) { return R.Id == Want || (!Named.IsEmpty() && R.Name.EqualTo(Named)); });
+            const bool bThere = Found != nullptr;
+            const FName There = Found ? Found->Id : Want;
             if (Do == TEXT("row")) { if (bThere != (Num(3) > 0)) Bad(bThere ? TEXT("строка есть") : TEXT("строки нет")); Next(); return; }
             if (!bThere) { Bad(TEXT("строки нет")); Next(); return; }
             // По одной клавише за раз, как пальцем: сначала столбец, затем строка, затем выбор.
             if (Clock < .05f) return;
             if (++Held > 60) { Bad(TEXT("до строки не дойти")); Next(); return; }
             if (Window->GetColumn() != Side) Key(Side ? EKeys::Right : EKeys::Left, true);
-            else if (Window->GetRow() != Want) Key(EKeys::Down, true);
+            else if (Window->GetRow() != There) Key(EKeys::Down, true);
             else Key(P.IsValidIndex(3) ? EKeys::X : Hand(), true);
             Clock = 0;
         }
@@ -744,6 +781,116 @@ struct FObolonRooms : public FTickableGameObject
         }
         else if (Do == TEXT("map")) { if (Phase == 0) { Key(EKeys::M, true); Phase = 1; Clock = 0; return; } Key(EKeys::M, false); if (Clock > .4f) Next(); }
         else if (Do == TEXT("wait")) { if (Clock > Num(1)) Next(); }
+        else if (Do == TEXT("press")) // press X 1.5: клавиша нажата столько секунд
+        {
+            const FKey K(*P[1]);
+            if (Phase == 0) { Key(K, true); Phase = 1; Clock = 0; return; }
+            if (Phase == 1 && Clock >= FMath::Max(.08, Num(2))) { Key(K, false); Phase = 2; Clock = 0; return; }
+            if (Phase == 2 && Clock > .25f) Next();
+        }
+        else if (Do == TEXT("down") || Do == TEXT("up")) { Key(FKey(*P[1]), Do == TEXT("down")); Next(); }
+        else if (Do == TEXT("limits")) { if (auto* Mine = AObolonPlayer::Get(W)) Mine->Inventory->bUnlimited = false; Next(); }
+        else if (Do == TEXT("wheel")) // wheel 4 CigObrii: Tab, сектор, колесом до нужного, отпустить
+        {
+            auto* Ring = Who->Wheel.Get();
+            if (Phase == 0) { Key(EKeys::Tab, true); Phase = 1; Clock = 0; return; }
+            if (Phase == 1)
+            {
+                if (Clock < .35f) return;
+                if (!Ring->IsOpen()) { Key(EKeys::Tab, false); Bad(TEXT("меню не открылось")); Next(); return; }
+                Ring->SetSector(int32(Num(1)));
+                const FName Want = P.IsValidIndex(2) ? FName(*P[2]) : NAME_None;
+                auto Is = [&] { const auto* E = Ring->GetPick(); return Want.IsNone() || (E && (E->Pack == Want || (E->Weapon && E->Weapon->WeaponID == Want))); };
+                for (int32 I = 0; I < 12 && !Is(); ++I) Ring->Scroll(1);
+                if (!Is()) Bad(TEXT("в ячейке этого нет"));
+                Key(EKeys::Tab, false);
+                Phase = 2; Clock = 0;
+                return;
+            }
+            if (Clock > .4f) Next();
+        }
+        else if (Do == TEXT("cig")) // cig Lit|Teeth|Hand|None|Puffs N|Rests: ждёт до восьми секунд
+        {
+            const auto* Smoke = Who->Smoking.Get();
+            const FString& Want = P[1];
+            const bool bOk = Want == TEXT("Lit") ? Smoke->bIsSmoking && !Smoke->IsLighting() : Want == TEXT("Teeth") ? Smoke->bIsSmoking && Smoke->bCigaretteInMouth : Want == TEXT("Hand") ? Smoke->bIsSmoking && Smoke->bCigaretteInHand
+                : Want == TEXT("None") ? !Smoke->HasCigarette() : Want == TEXT("Puffs") ? Smoke->GetPuffs() >= int32(Num(2)) : Smoke->GetLast() && Smoke->GetLast()->IsResting();
+            if (bOk) Next();
+            else if (Clock > 8) { Bad(StaticEnum<EObolonCigaretteLocation>()->GetNameStringByValue(int64(Smoke->GetLocation())) + FString::Printf(TEXT(", затяжек %d"), Smoke->GetPuffs())); Next(); }
+        }
+        else if (Do == TEXT("low")) // low 8: последний окурок упал ниже героя хотя бы на столько метров
+        {
+            const auto* Butt = Who->Smoking->GetLast();
+            const double Off = Butt ? (L.Z - 88 - Butt->GetActorLocation().Z) / 100 : 0;
+            if (Off >= Num(1)) Next(); else if (Clock > 8) { Bad(FString::Printf(TEXT("ниже на %.1f м"), Off)); Next(); }
+        }
+        else if (Do == TEXT("foe")) // foe here 4.5 | foe aim spine_04 | foe lost 1 | foe gone
+        {
+            const FName Tag(TEXT("RoomsFoe"));
+            AObolonCharacter* Foe = nullptr;
+            for (TActorIterator<AObolonCharacter> It(W); It; ++It) if (It->ActorHasTag(Tag) && !It->IsActorBeingDestroyed()) Foe = *It;
+            if (P[1] == TEXT("here"))
+            {
+                FActorSpawnParameters How;
+                How.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
+                const FVector Ahead = FRotator(0, Num(3), 0).Vector();
+                Foe = W->SpawnActor<AObolonCharacter>(L + Ahead * Num(2) * 100 + FVector(0, 0, 10), (-Ahead).Rotation(), How);
+                if (Foe) Foe->Tags.Add(Tag); else Bad(TEXT("не появился"));
+                Next();
+                return;
+            }
+            if (!Foe) { Bad(TEXT("противника нет")); Next(); return; }
+            if (P[1] == TEXT("aim")) { FTransform Bone; if (Foe->GetFigure()->FindBone(FName(*P[2]), Bone)) Who->LookAt(Bone.GetLocation()); if (Clock > .5f) Next(); }
+            else if (P[1] == TEXT("full")) { Foe->Stats->Refill(); Next(); }
+            else if (P[1] == TEXT("gone")) { Foe->Destroy(); Next(); }
+            else
+            {
+                const float Lost = Foe->Stats->MaxHealth - Foe->Stats->GetHealth();
+                const bool bOk = P[1] == TEXT("hurt") ? Lost > 1 : FMath::IsNearlyEqual(Lost, Num(2), .001);
+                if (bOk) Next(); else if (Clock > 3) { Bad(FString::Printf(TEXT("потерял %.3f"), Lost)); Next(); }
+            }
+        }
+        else if (Do == TEXT("gun")) // gun AK47: в руках это; gun -: руки пустые; gun AK47 12: в магазине не меньше
+        {
+            const auto* Item = Who->Arsenal->GetItem();
+            const bool bOk = P[1] == TEXT("-") ? !Item || Who->Arsenal->IsBlocked() || !Who->Arsenal->IsGun() : Item && Item->WeaponID == FName(*P[1]) && Item->CurrentAmmo >= int32(Num(2)) && Who->Arsenal->GetEquipLeft() <= 0;
+            if (bOk) Next(); else if (Clock > 5) { Bad(Item ? Item->WeaponID.ToString() + FString::Printf(TEXT(", патронов %d"), Item->CurrentAmmo) : TEXT("пусто")); Next(); }
+        }
+        else if (Do == TEXT("slot")) // slot стойка AK47: посмотреть на это оружие на стойке и взять кнопкой
+        {
+            AObolonWeaponRack* Rack = Cast<AObolonWeaponRack>(Registry->GetCellObjectActor(FName(*P[1])));
+            const int32 I = Rack ? Rack->GetSlots().IndexOfByPredicate([&](const auto& One) { return One.Weapon.WeaponID == FName(*P[2]); }) : INDEX_NONE;
+            if (Phase == 0)
+            {
+                if (I == INDEX_NONE) { Bad(TEXT("на стойке этого нет")); Next(); return; }
+                // Водит прицелом по высоте оружия, пока под ним не окажется нужное место.
+                Who->LookAt(Rack->GetActorTransform().TransformPosition(Rack->GetSlots()[I].At.GetLocation()) + FVector(0, 0, 45 + 30 * FMath::Sin(Clock * 4)));
+                if (Clock < .3f) return;
+                if (Who->FindUsable() == Rack && Rack->FindSlot(Who) == I) { Key(Hand(), true); Phase = 1; Clock = 0; }
+                else if (Clock > 4) { Bad(TEXT("место под прицел не попадает")); Next(); }
+                return;
+            }
+            if (Clock > .15f) Key(Hand(), false);
+            if (Clock > 1.2f) { if (I != INDEX_NONE) Bad(TEXT("осталось на стойке")); Next(); }
+        }
+        else if (Do == TEXT("rounds")) { const int32 N = Player ? Player->Inventory->GetRounds(FName(*P[1])) : 0; if (N < int32(Num(2))) Bad(FString::Printf(TEXT("патронов %d"), N)); Next(); }
+        else if (Do == TEXT("worn")) { bool bOn = false; for (const auto& G : Who->Equipment->GetItems()) bOn |= G.GearID == FName(*P[1]); if (!bOn) Bad(TEXT("не надето")); Next(); }
+        else if (Do == TEXT("note") || Do == TEXT("same")) // note имя: записать всё своё и изменения мира; same имя: сравнить после перезапуска
+        {
+            const FString Now = Everything(*Who, *Player), Sheet = FPaths::GetPath(OutFile) / P[1] + TEXT(".note");
+            FString Was;
+            if (Do == TEXT("note")) FFileHelper::SaveStringToFile(Now, *Sheet, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
+            else if (!FFileHelper::LoadFileToString(Was, *Sheet) || Was != Now)
+            {
+                TArray<FString> A, B;
+                Was.ParseIntoArrayLines(A); Now.ParseIntoArrayLines(B);
+                FString Diff;
+                for (const FString& R : A) if (!B.Contains(R)) Diff += TEXT(" -") + R;
+                for (const FString& R : B) if (!A.Contains(R)) Diff += TEXT(" +") + R;
+                Bad(TEXT("изменилось:") + Diff);
+            }
+            Next();
+        }
         else if (Do == TEXT("jump")) { if (Phase == 0) { Key(EKeys::SpaceBar, true); Phase = 1; } else if (Clock > .2f) { Key(EKeys::SpaceBar, false); if (Clock > 1) Next(); } }
         else if (Do == TEXT("torch")) { if (Phase == 0) { Key(EKeys::F, true); Phase = 1; } else { Key(EKeys::F, false); if (Clock > .3f) Next(); } }
         else if (Do == TEXT("look")) { PC->SetControlRotation(FRotator(Num(2), Num(1), 0)); if (Clock > .3f) Next(); }

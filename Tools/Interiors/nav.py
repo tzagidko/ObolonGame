@@ -164,7 +164,7 @@ def outside(x0, y0, x1, y1, st):
             skip = ()
             for k, r in enumerate(c[0][1]):
                 x, y, z, l, w, h, yaw = map(float, r['tr'])
-                if not (x0 < x < x1 and y0 < y < y1) or h < .4 or z - top(x, y) > 2.2 or r['kind'] in (2,): continue
+                if not (x0 < x < x1 and y0 < y < y1) or h < .4 or z - h / 2 - top(x, y) > 2.2 or r['kind'] in (2,): continue
                 q = math.radians(yaw) if abs(yaw) > 6.3 else yaw; a, b = math.cos(q), math.sin(q); fill(Polygon([(x + u * l / 2 * a - v * w / 2 * b, y + u * l / 2 * b + v * w / 2 * a) for u, v in ((-1, -1), (1, -1), (1, 1), (-1, 1))]))
     for x, y, r in ((-3.2, -758.2, 1.6),): fill(Point(x, y).buffer(r))   # a sharp notch of the old pavement: one has to jump there
     n = int(.42 / st + .8); ok = ~binary_dilation(hard, np.hypot(*np.mgrid[-n:n + 1, -n:n + 1]) <= n); return ok, distance_transform_edt(ok), x0, y0, st, (x0, y0, x1, y1, st)

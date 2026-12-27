@@ -17,6 +17,7 @@ class UObolonMantleComponent;
 class UObolonMotionComponent;
 class UObolonRollComponent;
 class UObolonSlideComponent;
+class UObolonSmokingComponent;
 class UObolonCombatHudWidget;
 class UObolonInteractionWidget;
 class UObolonArsenal;
@@ -76,6 +77,8 @@ public:
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Obolon") TObjectPtr<UObolonMeleeComponent> Melee;
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Obolon") TObjectPtr<UObolonThrowComponent> Throwing;
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Obolon") TObjectPtr<UObolonMedicineComponent> Medicine;
+    /** Сигарета: в руке, в зубах, затяжка и бросок. Не мешает ни оружию, ни движению. */
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Obolon") TObjectPtr<UObolonSmokingComponent> Smoking;
     /** Насколько героя видно и слышно. */
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Obolon") TObjectPtr<UObolonStealthComponent> Stealth;
     /** Круговое меню оружия: Tab. */
@@ -177,6 +180,12 @@ public:
     void LeanOn(const AObolonRail* Rail);
     void StopLean();
     bool IsLeaning() const { return bLeaning; }
+    /** Сидит на лавке, а не стоит у перил. */
+    bool IsSitting() const { return bSitting; }
+    /** Рука тянется к предмету. */
+    bool IsReaching() const;
+    /** Бросок сигареты: поддерживающая рука уходит с оружия. Зажатый огонь продолжится, когда она вернётся. */
+    void HoldFireForThrow(bool bLongGun);
     /** 0 — стоит прямо, 1 — локти на подоконнике. */
     float GetLean() const { return LeanIn; }
     /** Камера минус тело, градусы. */
@@ -299,6 +308,12 @@ private:
     void Pick(int32 Index);
     void SwapLast();
     void Heal();
+    /** V: горящую сигарету бросает, без неё — лечение. */
+    void ThrowOn();
+    void ThrowOff();
+    void PuffOff();
+    /** Тело обращено туда же, куда камера: прицел, огонь, бросок. */
+    bool TurnsWithLook() const;
     void SwitchShoulder();
     void ToggleDevice();
     void DropWeapon();
@@ -384,7 +399,8 @@ private:
     FTransform LeanEdge;
     FVector LeanSpot = FVector::ZeroVector;
     float LeanIn = 0;
-    bool bLeaning = false, bLeanHeld = false; // шаг был зажат ещё до подоконника
+    bool bMeleeOff = false; // удар отпущен, но рука ещё несёт сигарету к губам
+    bool bLeaning = false, bSitting = false, bLeanHeld = false; // шаг был зажат ещё до подоконника
     float ReachTime = .5f;
     /** Что высыпается при перезарядке: пустой магазин пистолета, гильзы револьвера. */
     void SpillGun();

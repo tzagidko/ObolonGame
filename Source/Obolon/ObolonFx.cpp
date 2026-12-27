@@ -146,7 +146,7 @@ EObolonSurface AObolonFx::SurfaceOf(const FHitResult& Hit)
     if (const S* Old = Cache.Find(Key)) return *Old;
     const FString Name = M->GetName() + TEXT(" ") + M->GetBaseMaterial()->GetName();
     static const TPair<const TCHAR*, S> Words[] = {
-        {TEXT("Asphalt"), S::Asphalt}, {TEXT("Road"), S::Asphalt}, {TEXT("Glass"), S::Glass}, {TEXT("Window"), S::Glass}, {TEXT("Water"), S::Water}, {TEXT("Sand"), S::Sand}, {TEXT("Beach"), S::Sand},
+        {TEXT("Asphalt"), S::Asphalt}, {TEXT("Road"), S::Asphalt}, {TEXT("Glass"), S::Glass}, {TEXT("Window"), S::Glass}, {TEXT("Water"), S::Water}, {TEXT("River"), S::Water}, {TEXT("Sand"), S::Sand}, {TEXT("Beach"), S::Sand},
         {TEXT("Grass"), S::Ground}, {TEXT("Ground"), S::Ground}, {TEXT("Soil"), S::Ground}, {TEXT("Dirt"), S::Ground}, {TEXT("Terrain"), S::Ground}, {TEXT("Leaf"), S::Ground}, {TEXT("Bark"), S::Wood}, {TEXT("Tree"), S::Wood}, {TEXT("Wood"), S::Wood},
         {TEXT("Metal"), S::Metal}, {TEXT("Rust"), S::Metal}, {TEXT("Steel"), S::Metal}, {TEXT("Car"), S::Metal}, {TEXT("Weapon"), S::Metal}, {TEXT("Cloth"), S::Cloth}, {TEXT("Carpet"), S::Cloth}};
     S Found = S::Concrete;
@@ -397,6 +397,11 @@ void AObolonFx::Wisp(FVector At, FVector Dir)
     if (Puffs.Num() < ObolonFx::MaxPuffs) Puffs.Add({At + Dir * 6, FMath::FRandRange(5.f, 9.f), 0, FMath::FRandRange(.35f, .6f), FMath::FRand(), FLinearColor(.3f, .3f, .31f), 45});
 }
 
+void AObolonFx::Haze(FVector At, FVector Drift, float Size, float Life, float Rise, float Tone)
+{
+    if (Puffs.Num() < ObolonFx::MaxPuffs) Puffs.Add({At, Size, 0, Life, FMath::FRand(), FLinearColor(.62f, .64f, .66f) * Tone, Rise, Drift});
+}
+
 void AObolonFx::Drops(FVector At, int32 Count)
 {
     for (int32 I = 0; I < Count && Bits.Num() < ObolonFx::MaxBits; ++I)
@@ -430,6 +435,7 @@ void AObolonFx::TickPuffs(float Dt)
         if ((P.Age += Dt) >= P.Life) { Puffs.RemoveAtSwap(I); continue; }
         if (P.Age <= 0) continue; // ещё не вырвался
         P.Pos.Z += P.Rise * Dt;
+        if (!P.Drift.IsZero()) { P.Pos += P.Drift * Dt; P.Drift *= FMath::Exp(-1.9f * Dt); }
         const float In = FMath::SmoothStep(0.f, FMath::Min(.9f, P.Life * .4f), P.Age), Out = 1 - FMath::SmoothStep(P.Life - FMath::Min(1.6f, P.Life * .6f), P.Life, P.Age);
         const float Size = P.Size * In * FMath::Sqrt(Out) * (1 + .06f * FMath::Sin(P.Age * 1.7f + P.Phase * 6)) / 100;
         if (Size < .004f) continue;

@@ -22,6 +22,7 @@
 #include "ObolonProbe.h"
 #include "ObolonRoll.h"
 #include "ObolonSlide.h"
+#include "ObolonSmoking.h"
 #include "ObolonStats.h"
 #include "ObolonStatusEffects.h"
 #include "ObolonStealth.h"
@@ -81,6 +82,7 @@ AObolonCharacter::AObolonCharacter()
     Melee = CreateDefaultSubobject<UObolonMeleeComponent>(TEXT("Melee"));
     Throwing = CreateDefaultSubobject<UObolonThrowComponent>(TEXT("Throwing"));
     Medicine = CreateDefaultSubobject<UObolonMedicineComponent>(TEXT("Medicine"));
+    Smoking = CreateDefaultSubobject<UObolonSmokingComponent>(TEXT("Smoking"));
     Stealth = CreateDefaultSubobject<UObolonStealthComponent>(TEXT("Stealth"));
     Wheel = CreateDefaultSubobject<UObolonWeaponWheelComponent>(TEXT("Wheel"));
     Interaction = CreateDefaultSubobject<UObolonInteractionComponent>(TEXT("Interaction"));
@@ -233,7 +235,11 @@ void AObolonCharacter::SetupPlayerInputComponent(UInputComponent* Input)
     E->BindAction(Button(TEXT("IA_Reload"), {EKeys::R}), ETriggerEvent::Started, this, &AObolonCharacter::Reload);
     E->BindAction(Button(TEXT("IA_NextWeapon"), {EKeys::MouseScrollDown}), ETriggerEvent::Started, this, &AObolonCharacter::Cycle, 1);
     E->BindAction(Button(TEXT("IA_LastWeapon"), {EKeys::Q}), ETriggerEvent::Started, this, &AObolonCharacter::SwapLast);
-    E->BindAction(Button(TEXT("IA_Heal"), {EKeys::V}), ETriggerEvent::Started, this, &AObolonCharacter::Heal);
+    // V: сигарета есть — бросок, нет — лечение, как раньше. H лечит всегда.
+    UInputAction* ThrowA = Button(TEXT("IA_ThrowCigarette"), {EKeys::V});
+    Hold(ThrowA, &AObolonCharacter::ThrowOn, &AObolonCharacter::ThrowOff);
+    E->BindAction(ThrowA, ETriggerEvent::Canceled, this, &AObolonCharacter::ThrowOff);
+    E->BindAction(Button(TEXT("IA_Heal"), {EKeys::H}), ETriggerEvent::Started, this, &AObolonCharacter::Heal);
     E->BindAction(Button(TEXT("IA_Shoulder"), {EKeys::Z}), ETriggerEvent::Started, this, &AObolonCharacter::SwitchShoulder);
     E->BindAction(Button(TEXT("IA_WeaponDevice"), {EKeys::N}), ETriggerEvent::Started, this, &AObolonCharacter::ToggleDevice);
     E->BindAction(Button(TEXT("IA_DropWeapon"), {EKeys::J}), ETriggerEvent::Started, this, &AObolonCharacter::DropWeapon);
@@ -248,7 +254,10 @@ void AObolonCharacter::SetupPlayerInputComponent(UInputComponent* Input)
     Hold(Keyed(TEXT("IA_WeaponWheel"), Wheel->OpenKeys), &AObolonCharacter::WheelOn, &AObolonCharacter::WheelOff);
     E->BindAction(UseA, ETriggerEvent::Canceled, this, &AObolonCharacter::UseOff);
     E->BindAction(Keyed(TEXT("IA_CancelInteraction"), Hands.CancelKeys), ETriggerEvent::Started, this, &AObolonCharacter::UseCancel);
-    E->BindAction(Keyed(TEXT("IA_AlternateInteraction"), Hands.AlternateKeys), ETriggerEvent::Started, this, &AObolonCharacter::UseOther);
+    // X: второе действие предмета под прицелом, а когда такого нет — затяжка.
+    UInputAction* OtherA = Keyed(TEXT("IA_AlternateInteraction"), Hands.AlternateKeys);
+    Hold(OtherA, &AObolonCharacter::UseOther, &AObolonCharacter::PuffOff);
+    E->BindAction(OtherA, ETriggerEvent::Canceled, this, &AObolonCharacter::PuffOff);
     E->BindAction(Button(TEXT("IA_Torch"), {EKeys::F}), ETriggerEvent::Started, this, &AObolonCharacter::ToggleTorch);
     Mount->SetupInput(E);
 
@@ -286,6 +295,7 @@ FVector AObolonCharacter::GetWish() const
 void AObolonCharacter::JumpOn()
 {
     StopLean();
+    Smoking->Interrupt();
     if (IsActing() || Slide->IsActive() || GetCharacterMovement()->IsFalling()) JumpAskedAt = GetWorld()->GetTimeSeconds();
     else StartJump(false);
 }
@@ -338,7 +348,7 @@ void AObolonCharacter::EndAction()
     JumpAskedAt = -10;
 }
 
-bool AObolonCharacter::IsFacingLook() const { return GunUp() || (Arsenal->GetWeapon() && !bWantsSprint && Arsenal->GetTimeSinceShot() < FaceAfterShot); }
+bool AObolonCharacter::IsFacingLook() const { return TurnsWithLook() || (Arsenal->GetWeapon() && !bWantsSprint && Arsenal->GetTimeSinceShot() < FaceAfterShot); }
 
 void AObolonCharacter::OnMovementModeChanged(EMovementMode Was, uint8 WasCustom)
 {
@@ -383,7 +393,7 @@ void AObolonCharacter::LookAround(const FInputActionValue& Value)
     AddControllerPitchInput(-V.Y);
     APlayerController* PC = Cast<APlayerController>(GetController());
     // С прицелом тело поворачивается вместе со взглядом. Иначе мышь ведёт камеру, а тело на ходу догоняет её само (UpdateLook).
-    if (!PC || !Mount->IsOnFoot() || GunUp()) { AddControllerYawInput(V.X); return; }
+    if (!PC || !Mount->IsOnFoot() || TurnsWithLook()) { AddControllerYawInput(V.X); return; }
     // Чувствительность и запрет взгляда считает движок, но поворот достаётся камере, а не телу.
     const double Was = PC->RotationInput.Yaw;
     AddControllerYawInput(V.X);
@@ -425,6 +435,8 @@ void AObolonCharacter::ReleaseKeys()
 {
     Interaction->StopInteraction();
     Wheel->Close(false);
+    Smoking->EndPuff();
+    Smoking->CancelCigaretteThrow();
     MoveInput = FVector2D::ZeroVector;
     bWantsSprint = bSprinting = bWantsStroll = bWantsLow = bJumpNow = false;
     JumpAskedAt = -10;
@@ -437,7 +449,7 @@ void AObolonCharacter::ReleaseFire()
 {
     Throwing->Cancel();
     Melee->Cancel();
-    bFirePending = false;
+    bFirePending = bMeleeOff = false;
     FireOff();
     AimOff();
 }
@@ -459,10 +471,11 @@ AActor* AObolonCharacter::FindUsable() const
 }
 
 void AObolonCharacter::Use() { UseOn(); UseOff(); }
-void AObolonCharacter::UseOn() { if (!Wheel->IsOpen()) { Medicine->Cancel(); Interaction->StartInteraction(); } }
+void AObolonCharacter::UseOn() { if (!Wheel->IsOpen()) { Medicine->Cancel(); Smoking->Interrupt(); Smoking->CancelCigaretteThrow(); Interaction->StartInteraction(); } }
 void AObolonCharacter::UseOff() { Interaction->StopInteraction(); }
-void AObolonCharacter::UseCancel() { if (Wheel->IsOpen()) { Wheel->Close(false); return; } Medicine->Cancel(); Throwing->Cancel(); Interaction->CancelInteraction(EObolonInteractionCancel::OtherAction); }
-void AObolonCharacter::UseOther() { Interaction->StartAlternate(); }
+void AObolonCharacter::UseCancel() { if (Wheel->IsOpen()) { Wheel->Close(false); return; } Medicine->Cancel(); Throwing->Cancel(); Smoking->Interrupt(); Smoking->CancelCigaretteThrow(); Interaction->CancelInteraction(EObolonInteractionCancel::OtherAction); }
+void AObolonCharacter::UseOther() { if (!Interaction->StartAlternate() && !Wheel->IsOpen()) Smoking->StartPuff(); }
+void AObolonCharacter::PuffOff() { Smoking->EndPuff(); }
 
 void AObolonCharacter::ToggleTorch()
 {
@@ -530,7 +543,7 @@ void AObolonCharacter::UpdateLook(float Dt)
     if (!C || !Mount->IsOnFoot()) return; // верхом камерой управляет UObolonMountComponent
     FRotator R = C->GetControlRotation();
     const double Pitch = FRotator::NormalizeAxis(R.Pitch), Fits = FMath::Clamp(Pitch, double(CameraArm->MinPitch), double(CameraArm->MaxPitch));
-    const bool bAims = GunUp(), bSlides = Slide->IsActive(), bWalks = bSlides || (WantsMove() && !C->IsMoveInputIgnored() && !IsActing()), bAir = GetCharacterMovement()->IsFalling();
+    const bool bAims = TurnsWithLook(), bSlides = Slide->IsActive(), bWalks = bSlides || (WantsMove() && !C->IsMoveInputIgnored() && !IsActing()), bAir = GetCharacterMovement()->IsFalling();
     // По ходу: лицом туда, куда нажато. Мечется влево-вправо — не вертится, а переступает приставным шагом.
     if (bAims || IsFacingLook()) Look.Goal = 0;
     else if (bSlides) Look.Goal = FMath::FindDeltaAngleDegrees(float(Slide->GetWay().Rotation().Yaw), float(GetViewRotation().Yaw));
@@ -545,7 +558,7 @@ void AObolonCharacter::UpdateLook(float Dt)
         C->SetControlRotation(R);
         FaceRotation(R, Dt); // тело — в этом же кадре, вместе с камерой
     }
-    if (!bFirePending || FMath::Abs(Look.Offset) > FireAngle) return;
+    if (!bFirePending || FMath::Abs(Look.Offset) > FireAngle || Smoking->HoldsFire()) return;
     // Довернулся. Короткий щелчок не теряется: спуск нажат и сразу отпущен.
     bFirePending = false;
     Arsenal->SetTrigger(true);
@@ -556,7 +569,7 @@ void AObolonCharacter::UpdateSprint(float Dt)
 {
     UCharacterMovementComponent* M = GetCharacterMovement();
     const bool bGround = M->IsMovingOnGround();
-    const bool bCan = bWantsSprint && Stats->CanSprint() && WantsMove() && !bIsCrouched && !Arsenal->WantsAim() && !WantsFire() && !Melee->IsStriking() && !Throwing->IsAiming() && !Medicine->IsBusy() && !Effects->IsStunned();
+    const bool bCan = bWantsSprint && Stats->CanSprint() && WantsMove() && !bIsCrouched && !Arsenal->WantsAim() && !WantsFire() && !Melee->IsStriking() && !Throwing->IsAiming() && !Medicine->IsBusy() && !Effects->IsStunned() && !Smoking->IsLighting() && !Smoking->WantsFacing();
     // В воздухе бег можно сохранить или отпустить, но не начать.
     if (!bCan) bSprinting = false;
     else if (!bSprinting && bGround) bSprinting = Stats->GetStamina() >= SprintMinStamina;
@@ -569,6 +582,7 @@ void AObolonCharacter::UpdateSprint(float Dt)
     // Раны и броня замедляют всё, тяжёлое оружие — только бег.
     float Scale = Effects->GetMoveScale() * Equipment->GetMoveScale() * Stats->GetCarrySpeed();
     if (Medicine->IsBusy()) Scale *= Medicine->MoveScale;
+    if (Smoking->IsLighting()) Scale *= Smoking->MoveScale;
     if (Effects->IsStunned()) Scale *= .35f;
     const float Heavy = Arsenal->GetHandWeapon() ? 1 - .02f * FMath::Max(0.f, Arsenal->GetRuntime().Weight - 4) : 1;
     if (Roll->IsActive() || Slide->IsActive() || ((Roll->IsRising() || Slide->IsRising()) && bIsCrouched && !bWantsLow)) return; // скоростью управляют кувырок и подкат
@@ -697,7 +711,8 @@ void AObolonCharacter::ViewBack(float Dt) { Look.Return(Dt, CameraArm->ReturnTim
 bool AObolonCharacter::WantsFire() const { return bFirePending || Arsenal->IsTriggerDown(); }
 // После выстрела герой ещё мгновение смотрит туда, куда стрелял.
 bool AObolonCharacter::GunUp() const { return Arsenal->GetWeapon() && !Wheel->IsOpen() && (Melee->IsStriking() || Throwing->IsAiming() || Throwing->IsTossing() || Arsenal->WantsAim() || WantsFire() || Arsenal->GetTimeSinceShot() < .35f); }
-bool AObolonCharacter::IsFreeLook() const { return Mount->IsOnFoot() && MoveInput.IsZero() && !GunUp() && !IsActing() && !Slide->IsActive(); }
+bool AObolonCharacter::TurnsWithLook() const { return GunUp() || (Smoking->WantsFacing() && !bLeaning); }
+bool AObolonCharacter::IsFreeLook() const { return Mount->IsOnFoot() && MoveInput.IsZero() && !TurnsWithLook() && !IsActing() && !Slide->IsActive(); }
 
 // ---------------------------------------------------------------- Тело
 
@@ -837,9 +852,11 @@ bool AObolonCharacter::PoseBody(FObolonRiderPose& P)
         // Край задан в мире, а герой к нему ещё идёт: руки едут вместе с ним.
         FTransform Edge = LeanEdge;
         Edge.AddToTranslation(FVector(FVector2D(GetFeet() - LeanSpot), 0));
-        ObolonRider::LeanOver(P, Edge, GetWorld()->GetTimeSeconds(), LeanIn);
+        if (bSitting) ObolonRider::SitDown(P, Edge, GetWorld()->GetTimeSeconds(), LeanIn);
+        else ObolonRider::LeanOver(P, Edge, GetWorld()->GetTimeSeconds(), LeanIn);
     }
     if (Medicine->GetWeight() > 0) ObolonRider::Treat(P, Yaw, Medicine->GetTime(), Medicine->GetWeight());
+    Smoking->Pose(P, Yaw, bSamePose ? 0 : PoseDt);
     if (const double Part = (GetWorld()->GetTimeSeconds() - ReachAt) / ReachTime; Part > 0 && Part < 1) ObolonRider::Reach(P, ReachPoint, Yaw, FMath::Sin(float(Part) * PI), bLeftReach);
     if (const FVector Push = Combat->GetFlinch(); !Push.IsNearlyZero(.01)) ObolonRider::Flinch(P, Push);
 
@@ -847,7 +864,7 @@ bool AObolonCharacter::PoseBody(FObolonRiderPose& P)
     if (!bSamePose && Figure)
     {
         const bool bReaches = GetWorld()->GetTimeSeconds() - ReachAt < ReachTime;
-        const bool bFree = !HoldsThing() && LeanIn <= 0 && !Interaction->IsInteracting() && !bReaches && Medicine->GetWeight() <= 0 && !Melee->IsStriking() && !Melee->IsBlocking() && Mount->GetRecover() <= 0 && Settle.GetLeft() <= 0;
+        const bool bFree = !HoldsThing() && LeanIn <= 0 && !Interaction->IsInteracting() && !bReaches && Medicine->GetWeight() <= 0 && !Melee->IsStriking() && !Melee->IsBlocking() && Mount->GetRecover() <= 0 && Settle.GetLeft() <= 0 && Smoking->GetHands() <= 0 && Smoking->GetWall() <= 0;
         const bool bFetches = bAfterEmpty && Arsenal->GetEquipLeft() > 0; // пустая рука идёт за оружием к спине или к бедру
         FreeArms = FMath::FInterpConstantTo(FreeArms, bFree ? 1 - FMath::SmoothStep(0.f, .3f, GunReady) : 0, PoseDt, bFree ? 4 : bFetches ? 5 : 9);
         Motion->Mix(Walk, FMath::SmoothStep(0.f, 1.f, FreeArms), Figure->Mix);
@@ -878,10 +895,11 @@ void AObolonCharacter::LeanOn(const AObolonRail* Rail)
     LeanSpot = LeanEdge.GetLocation() - Out * Rail->GetStand();
     // Вдоль края встаёт там, где стоял, но не дальше ширины проёма.
     const FVector Along(-Out.Y, Out.X, 0);
-    LeanSpot += Along * FMath::Clamp((Feet - LeanSpot) | Along, -6., 6.);
+    LeanSpot += Along * FMath::Clamp((Feet - LeanSpot) | Along, -double(Rail->GetHalf()), double(Rail->GetHalf()));
     LeanSpot.Z = Feet.Z;
     LeanEdge.SetLocation(LeanSpot + Out * Rail->GetStand() + FVector(0, 0, LeanEdge.GetLocation().Z - Feet.Z));
     bLeaning = true;
+    bSitting = Rail->IsSeat();
     bLeanHeld = WantsMove();
     Arsenal->Stow(TEXT("Lean"));
 }
@@ -919,19 +937,33 @@ void AObolonCharacter::FireOn()
     if (Wheel->IsOpen() || IsActing()) return;
     Mantle->GiveBack();
     if (Medicine->IsBusy()) { Medicine->Cancel(); return; }
-    if (Arsenal->IsMelee()) { Melee->Press(); return; }
+    // Огонь важнее сигареты: не прикуренная вернётся в пачку, не брошенная — в зубы. Сама она огню не мешает.
+    Smoking->Interrupt();
+    Smoking->CancelCigaretteThrow();
+    if (Arsenal->IsMelee()) { bMeleeOff = false; Smoking->FreeHand(); Melee->Press(); return; }
     if (Arsenal->IsThrown()) { Throwing->Press(); return; }
     bFireHeld = true;
     // Камера смотрит герою в лицо или в бок: сначала разворот, потом выстрел (UpdateLook).
-    if (Arsenal->GetWeapon() && FMath::Abs(Look.Offset) > FireAngle) { bFirePending = true; return; }
+    if ((Arsenal->GetWeapon() && FMath::Abs(Look.Offset) > FireAngle) || Smoking->HoldsFire()) { bFirePending = true; return; }
     Arsenal->SetTrigger(true);
 }
 void AObolonCharacter::FireOff()
 {
     bFireHeld = false;
     Arsenal->SetTrigger(false);
-    Melee->Release();
+    // Удар ждёт, пока рука отнесёт сигарету к губам: четверть секунды.
+    if (Arsenal->IsMelee() && Smoking->FreeHand() > 0) bMeleeOff = true;
+    else Melee->Release();
     Throwing->Release();
+}
+
+bool AObolonCharacter::IsReaching() const { return GetWorld()->GetTimeSeconds() - ReachAt < ReachTime; }
+
+void AObolonCharacter::HoldFireForThrow(bool bLongGun)
+{
+    if (!bLongGun || !bFireHeld || !Arsenal->IsTriggerDown()) return;
+    Arsenal->SetTrigger(false);
+    bFirePending = true; // огонь зажат: продолжит, как только рука вернётся на оружие
 }
 
 void AObolonCharacter::AimOn()
@@ -941,6 +973,8 @@ void AObolonCharacter::AimOn()
     Mantle->GiveBack();
     if (Wheel->IsOpen()) { Wheel->Close(false); return; }
     if (Medicine->IsBusy()) { Medicine->Cancel(); return; }
+    Smoking->Interrupt();
+    Smoking->CancelCigaretteThrow();
     if (Arsenal->IsThrown()) { Throwing->Cancel(); return; }
     Arsenal->SetAim(true);
     Melee->SetBlock(true);
@@ -951,6 +985,8 @@ void AObolonCharacter::AimOff() { Arsenal->SetAim(false); Melee->SetBlock(false)
 void AObolonCharacter::Reload()
 {
     StopLean();
+    Smoking->Interrupt();
+    Smoking->CancelCigaretteThrow();
     // С зарядом в руке та же клавиша — пульт.
     const UObolonWeapon* W = Arsenal->GetWeapon();
     if (W && W->IsThrown() && W->Throw.Effect == EObolonThrowEffect::Remote) Throwing->Detonate();
@@ -962,6 +998,7 @@ void AObolonCharacter::Pick(int32 Index)
 {
     StopLean();
     if (Wheel->IsOpen()) { Wheel->SetSector(Index); return; }
+    Smoking->Interrupt();
     static const EObolonWeaponPlace Places[] = {EObolonWeaponPlace::Primary, EObolonWeaponPlace::Secondary, EObolonWeaponPlace::HolsterRight, EObolonWeaponPlace::Melee};
     if (Index < 4) { if (!Arsenal->EquipPlace(Places[Index]) && Index == 2) Arsenal->EquipPlace(EObolonWeaponPlace::HolsterLeft); }
     else if (UObolonWeapon* W = Wheel->GetThrowable()) Arsenal->EquipSpecial(W);
@@ -970,12 +1007,20 @@ void AObolonCharacter::Pick(int32 Index)
 void AObolonCharacter::Cycle(int32 Step)
 {
     StopLean();
-    if (Wheel->IsOpen()) Wheel->Scroll(Step);
-    else Arsenal->Cycle(Step);
+    if (Wheel->IsOpen()) { Wheel->Scroll(Step); return; }
+    Smoking->Interrupt();
+    Arsenal->Cycle(Step);
 }
 
-void AObolonCharacter::SwapLast() { StopLean(); if (!Wheel->IsOpen()) Arsenal->SwapLast(); }
-void AObolonCharacter::Heal() { StopLean(); if (Medicine->IsBusy()) Medicine->Cancel(); else if (!Wheel->IsOpen()) Medicine->UseBest(); }
+void AObolonCharacter::SwapLast() { StopLean(); if (!Wheel->IsOpen()) { Smoking->Interrupt(); Arsenal->SwapLast(); } }
+void AObolonCharacter::Heal() { StopLean(); if (Medicine->IsBusy()) Medicine->Cancel(); else if (!Wheel->IsOpen()) { Smoking->Interrupt(); Smoking->CancelCigaretteThrow(); Medicine->UseBest(); } }
+// Бросать можно и с подоконника, и сидя: с места герой не сходит.
+void AObolonCharacter::ThrowOn()
+{
+    if (Smoking->bIsSmoking && Smoking->HasCigarette()) Smoking->StartThrowAim();
+    else if (!Smoking->IsLighting()) Heal();
+}
+void AObolonCharacter::ThrowOff() { Smoking->ReleaseCigaretteThrow(); }
 void AObolonCharacter::SwitchShoulder() { CameraArm->SwitchShoulder(); }
 float AObolonCharacter::GetShoulder() const { return CameraArm->GetShoulder(); }
 
@@ -1113,6 +1158,7 @@ void AObolonCharacter::HoldGun()
 {
     PosedFeet = GetFeet();
     if (bDying) return;
+    Smoking->Place();
     ShowGun(Figure->IsShown() && !Gun->IsEmpty() && !(Medicine->GetWeight() > .3f));
     FTransform At = GunAt * FTransform(Figure->GetHeldTurn(1) * ObolonRider::GripTurn().Inverse(), Figure->GetPalm(1).GetLocation());
     // Правая рука у затвора — оружие держит левая. Рука ещё тянется к новому — оно пока на своём месте на теле и ждёт, пока она не дойдёт.
@@ -1173,6 +1219,8 @@ void AObolonCharacter::ShowSlots()
     if (Arsenal->GetHandWeapon() && Arsenal->GetHandItem().IsValid()) Gun->Show(Arsenal->GetHandItem());
     Equipment->ShowWeapons(Arsenal->GetSlots(), Arsenal->GetHandItem().InstanceID);
     ShowThrowables();
+    // Правая рука сначала отдаёт сигарету губам и только потом идёт за оружием.
+    if (const UObolonWeapon* W = Arsenal->GetHandWeapon(); W && W->WeaponCategory != EObolonWeaponCategory::Fists && Arsenal->GetEquipLeft() > 0) Arsenal->DelayDraw(Smoking->FreeHand());
 }
 
 // Гранаты на поясе — те, что есть в инвентаре; последняя, если она в руке, на поясе не висит.
@@ -1228,6 +1276,7 @@ void AObolonCharacter::ShowShot()
 
 void AObolonCharacter::UpdateGun(float Dt)
 {
+    if (bMeleeOff && Smoking->FreeHand() <= 0) { bMeleeOff = false; Melee->Release(); }
     if (FlashLeft > 0 && GFrameCounter > FlashFrame && (FlashLeft -= Dt) <= 0)
     {
         Flash->SetVisibility(false, true);
@@ -1343,6 +1392,7 @@ void AObolonCharacter::Die()
     Arsenal->CancelReload();
     Arsenal->SetBlocked(TEXT("Dead"), true);
     Effects->Clear();
+    Smoking->DropCigarette(); // выпадает изо рта или из пальцев
     FTransform Hand;
     if (bGunShown && Figure && Figure->FindBone(TEXT("hand_r"), Hand)) DeadGrip = Gun->GetComponentTransform().GetRelativeTransform(Hand);
     // Падает той же физикой тела, что и с лошади. Камера остаётся на месте.

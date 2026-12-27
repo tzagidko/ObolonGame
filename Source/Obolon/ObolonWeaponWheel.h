@@ -11,7 +11,7 @@ class UObolonWeapon;
 struct FStreamableHandle;
 class UObolonWeaponWheelWidget;
 
-/** Одна строка сектора: экземпляр оружия, стопка гранат или кулаки. */
+/** Одна строка сектора: экземпляр оружия, стопка гранат, кулаки или пачка сигарет. */
 USTRUCT()
 struct FObolonWheelEntry
 {
@@ -19,7 +19,11 @@ struct FObolonWheelEntry
     UPROPERTY() TObjectPtr<UObolonWeapon> Weapon;
     /** У гранат и кулаков InstanceID пуст. */
     UPROPERTY() FObolonWeaponInstance Item;
-    /** Гранат в инвентаре, −1 — не считаются. */
+    /** Марка сигарет, Weapon тогда пуст. */
+    UPROPERTY() FName Pack;
+    /** Сигарета уже горит: выбор её тушит. */
+    bool bPutOut = false;
+    /** Гранат или сигарет в инвентаре, −1 — не считаются. */
     int32 Count = -1;
 };
 
@@ -35,6 +39,12 @@ class OBOLON_API UObolonWeaponWheelComponent : public UActorComponent
 public:
     UObolonWeaponWheelComponent();
     static constexpr int32 Sectors = 8;
+    /** Нижняя ячейка — сигареты: три марки, колесо мыши перебирает их. */
+    static constexpr int32 SmokeSector = 4;
+    /** Где на круге категория: гранаты справа внизу от сигарет, устройства — слева вверху, кулаки — вместе с ножами. */
+    static int32 SectorFor(EObolonWeaponCategory Kind);
+    /** Категория сектора; у сигарет её нет — Fists. */
+    static EObolonWeaponCategory KindOf(int32 Index);
 
     UPROPERTY(Config, EditAnywhere, Category="Obolon") TArray<FKey> OpenKeys = {EKeys::Tab, EKeys::Gamepad_LeftShoulder};
     /** Дольше этого, секунд, — меню; короче — список вещей. */

@@ -242,7 +242,7 @@ void UObolonRiderFigure::Update(float Dt)
         Blend = FMath::Min(1.f, Blend + Dt / FMath::Max(.01f, BlendTime));
         // Моргает раз в несколько секунд.
         if ((NextBlink -= Dt) < 0) NextBlink = FMath::FRandRange(1.8f, 5.5f);
-        P.Blink = FMath::Clamp(1 - FMath::Abs(NextBlink - .09f) / .09f, 0.f, 1.f);
+        P.Blink = FMath::Max(P.Blink, FMath::Clamp(1 - FMath::Abs(NextBlink - .09f) / .09f, 0.f, 1.f)); // прищур уже мог задать тот, кто дал позу
         Pose(P, Dt);
         if (Dt > 0) for (int32 S = 0; S < 2; ++S)
         {

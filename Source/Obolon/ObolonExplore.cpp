@@ -16,6 +16,7 @@
 #include "ObolonMount.h"
 #include "ObolonMountComponent.h"
 #include "ObolonMountSubsystem.h"
+#include "ObolonSmoking.h"
 #include "ObolonStash.h"
 #include "ObolonStats.h"
 #include "ObolonWeapon.h"
@@ -413,6 +414,11 @@ bool AObolonPlayer::SaveTo(const FString& Slot, FName Checkpoint, const FText& N
     Save->InHand = Who->Arsenal->GetItemId();
     Save->Stamina = Who->Stats->GetStamina();
     Save->Effects = Who->Effects->GetEffects();
+    if (const UObolonSmokingComponent* Smoke = Who->Smoking; Smoke->HasCigarette() && (Smoke->bIsSmoking || Smoke->bCigaretteAlreadyConsumed))
+    {
+        Save->Cigarette = Smoke->GetBrand();
+        Save->CigaretteBurnt = Smoke->bIsSmoking ? Smoke->CigaretteBurnProgress : -1;
+    }
     Save->Checkpoint = Checkpoint;
     Save->CheckpointName = Name.ToString();
     for (TActorIterator<AObolonPickup> It(GetWorld()); It; ++It)
@@ -434,6 +440,8 @@ void AObolonPlayer::LoadArms(const UObolonSave& Save, AObolonCharacter& Who)
     for (TActorIterator<AObolonThrown> It(World); It; ++It) It->Destroy();
     for (TActorIterator<AObolonPickup> It(World); It; ++It) if (It->bDropped) It->Destroy();
     for (TActorIterator<AObolonGuard> It(World); It; ++It) It->Recall();
+    for (TActorIterator<AObolonCigaretteProjectile> It(World); It; ++It) It->Destroy();
+    Who.Smoking->Restore(NAME_None, 0);
     Who.Effects->Clear();
     FObolonStatsState Now = Who.Stats->GetState();
     Now.Health = FMath::Clamp(Save.Health, 1.f, Now.MaxHealth);
@@ -472,6 +480,9 @@ void AObolonPlayer::LoadArms(const UObolonSave& Save, AObolonCharacter& Who)
         Who.Arsenal->Arm(true);
     }
     Who.Stats->SetState(Now);
+    if (Save.Cigarette.IsNone()) return;
+    if (Save.CigaretteBurnt >= 0) Who.Smoking->Restore(Save.Cigarette, Save.CigaretteBurnt);
+    else Inventory->Add(Save.Cigarette);
 }
 
 bool AObolonPlayer::LoadFrom(const FString& Slot)

@@ -32,7 +32,9 @@ void AObolonRail::Setup(const FObolonCellObject& O)
 {
     RailID = O.ObjectId;
     Title = FText::FromString(O.Param(TEXT("Name"), TEXT("Перила")));
-    Stand = O.Number(TEXT("Stand"), Stand);
+    bSeat = O.Number(TEXT("Seat")) != 0;
+    Stand = O.Number(TEXT("Stand"), bSeat ? -24 : Stand); // перед лавкой, а не за ней
+    if (bSeat) Half = FMath::Max(6.f, float(O.Number(TEXT("SizeY"), 40)) - 28);
     Trigger->SetBoxExtent(FVector(O.Number(TEXT("SizeX"), 12), O.Number(TEXT("SizeY"), 40), O.Number(TEXT("SizeZ"), 6)));
     Trigger->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
     Trigger->SetCollisionResponseToAllChannels(ECR_Ignore);
@@ -45,7 +47,7 @@ void AObolonRail::GetInteractionData(const AActor* User, FObolonInteractionData&
     Base(D, RailID, Title, S.PriorityRest, S.UsualDistance);
     const AObolonCharacter* Who = Cast<AObolonCharacter>(User);
     const bool bOn = Who && Who->IsLeaning();
-    ObolonUse::Fill(D, bOn ? TEXT("Rail.Leave") : TEXT("Rail.Lean"), EObolonInteractionType::Use, T(bOn ? TEXT("Отойти") : TEXT("Облокотиться")));
+    ObolonUse::Fill(D, bOn ? TEXT("Rail.Leave") : TEXT("Rail.Lean"), EObolonInteractionType::Use, T(bSeat ? (bOn ? TEXT("Встать") : TEXT("Сесть")) : bOn ? TEXT("Отойти") : TEXT("Облокотиться")));
 }
 
 void AObolonRail::OnUsed_Implementation(AActor* User)

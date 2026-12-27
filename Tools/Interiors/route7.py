@@ -2,6 +2,7 @@
     .venv/Scripts/python.exe Tools/Interiors/route7.py [names]
 H1 the staircase of Pryrichna 19 on foot: the ninth floor, down to the street, up to the sixth, home, H2 every door, window and thing of the flat,
 H5 the trader of the Minska market with the keys of the window, HM pictures of his stall,
+HT the whole scenario of the specification, 24 steps, and HT_2 after a restart (Check.ps1 -Only HT -Minutes 20 -Extra "-ObolonStart=Home"),
 H3 the yard and the arch, H4 a walk through the quarter: yards, shops, the street, the river and home again."""
 import sys
 from route import S_, OUT
@@ -91,10 +92,52 @@ def film():
     begin(R, 6.35, 3.2, 270, HZ); shot('corridor', 270, 0); begin(R, 4.6, 1.3, 180, HZ); shot('living', 150, -4); begin(R, 2.2, 1.2, 0, HZ); shot('rack', 25, -4); begin(R, -1.4, 2.1, 270, HZ); shot('loggia', 270, -8); shot('loggia2', 200, -4); R.add('use', 'PRY.Home.Rail'); R.add('wait', 1.2); shot('lean', 270, -10); shot('lean2', 225, -6); shot('lean3', 330, -6); begin(R, 1.5, 4.7, 180, HZ); shot('bedroom', 195, -6); begin(R, 4.3, 5., 90, HZ); shot('kitchen', 120, -6); return R
 
 
+CITY_AREA = (-110., -620., 890., 75., .35)     # from the river to the market; the hall itself is a room, its north gate stands open
+
+
+def story():
+    """The 24 steps of 7.19 with the keys of a player; only the enemy is put on the way, everything else is walked, taken, bought and saved in the game."""
+    from route3 import F
+    R = Script(); I = 'PRY.Home.'; use = lambda n: R.add('use', I + n); g = lambda a, b: at(R, a, b, HZ); add = R.add; out = lambda x, y, run=True: R.street(x, y, run, area=CITY_AREA)
+    R.step('1 прокинувся вдома'); add('limits'); add('wait', 4); add('room', 'PRY.Home', 'Occupied'); R.pos = (*W(-1.3, 4.4), HZ); add('cig', 'None'); add('has', 'CigKashtan', 17); add('has', 'Lighter', 1)
+    g(-1.5, 4.3); g(1.3, 4.37); g(1.62, 4.5); use('Door.Bedroom'); g(1.62, 2.3); g(1.55, 2.0)
+    R.step('2 балкон'); use('Door.Loggia'); g(-1.1, 2.05); use('Window.3'); add('is', I + 'Window.3', 'Open'); add('wait', .5); use('Rail'); add('wait', 1.5)
+    R.step('3 пачка в нижній комірці'); add('wheel', 4, 'CigKashtan')
+    R.step('4 закурив, затяжки вручну'); add('cig', 'Lit'); add('has', 'CigKashtan', 16); add('most', 'CigKashtan', 16); add('cig', 'Hand'); add('press', 'X', .3); add('wait', 1.8); add('press', 'X', 1.5); add('wait', 2); add('press', 'X', 2.2); add('cig', 'Puffs', 3); add('wait', 2)
+    R.step('5 кинув з балкона'); add('look', 0, -12); add('press', 'V', .9); add('cig', 'None'); add('low', 12); add('cig', 'Rests')
+    R.step('6 назад у квартиру'); g(-1.1, 2.05); g(1.0, 2.0)
+    R.step('знахідка в сейфі'); g(1.62, 2.3); g(1.62, 4.5); g(1.3, 4.37); g(-1.5, 4.3); use('Box.Safe'); add('wait', 1.5); use('Box.Safe'); add('is', I + 'Box.Safe', 'Searched'); add('has', 'Watch', 1)
+    R.step('8 куртка і рюкзак'); g(1.3, 4.37); g(1.7, 4.6); use('Stash'); add('panel', 1); add('pick', 1, 'BackpackSmall'); add('worn', 'BackpackSmall'); add('pick', 1, 'Jacket'); add('worn', 'Jacket')
+    R.step('9 патрони та ліки'); add('pick', 1, 'AmmoRifle'); add('pick', 1, 'Bandage'); add('rounds', 'AmmoRifle', 30); add('has', 'Bandage', 2); add('close'); add('panel', 0)
+    R.step('7 автомат зі стійки'); g(1.62, 4.6); g(1.62, 2.3); g(2.3, 1.2); g(3.0, 1.2); add('slot', I + 'Rack', 'AK47'); add('press', 'One', .1); add('gun', 'AK47', 30)
+    R.step('10 сходами вниз'); g(5.0, 1.2); use('Door.Living'); g(6.35, 1.2); g(6.35, 2.0); use('Door.Entry'); g(8.4, 1.64); g(9.0, 1.64)
+    for k in range(HOME, 0, -1): climb(R, k, False)
+    at(R, 10.0, 1.9, Z(0)); at(R, 8.6, 2.0, Z(0)); use2 = R.add('use', 'PRY.Stairs.Door.Entry'); at(R, 8.6, -.35, FLOOR); at(R, 8.6, -3.2)
+    R.step('11 двір'); at(R, .6, -2.9); at(R, -1.9, -2.6); at(R, -1.75, .5); at(R, -1.4, 4.); at(R, -1., 9.)
+    R.step('12 околиці'); [R.street(x, y, True, area=AREA) for x, y in ((761., -449.5), (748.5, -446.), (806., -529.), (803., -480.), (847., -452.))]
+    R.step('13 до Мінського ринку'); out(-63.4, 12.5); R.go(-63.4, 17., F); R.go(-63.4, 25.2, F); X, Y = -63.375, 30.75; R.go(X - .2, Y - 2.4, F)
+    R.step('14 продаж'); add('use', 'MKT.Vendor'); add('panel', 1); add('row', 1, 'Watch', 1); add('pick', 1, 'Watch'); add('row', 1, 'Watch', 0); add('has', 'Coupon', 1)
+    R.step('15 купівля'); add('tab', 1); add('pick', 0, 'AmmoRifle'); add('tab', 3); add('pick', 0, 'CigObrii'); add('row', 1, 'CigObrii', 1); add('close'); add('panel', 0); add('has', 'CigObrii', 20)
+    R.step('16 закурив на ходу'); R.go(-63.4, 25.2, F); add('wheel', 4, 'CigObrii'); add('look', 270, 0); add('down', 'W'); add('cig', 'Lit'); add('up', 'W'); add('cig', 'Teeth')
+    R.step('17 противник'); R.go(-63.4, 17., F); R.go(-63.4, 12.5, F); add('foe', 'here', 4.5, 270); add('foe', 'aim', 'spine_04'); add('cig', 'Teeth')
+    R.step('18 автомат, приціл, вогонь'); add('press', 'One', .1); add('gun', 'AK47', 1); add('foe', 'aim', 'spine_04'); add('down', 'RightMouseButton'); add('wait', .4); add('press', 'LeftMouseButton', .2); add('foe', 'hurt'); add('cig', 'Teeth')
+    R.step('19 перезаряджає і курить'); add('press', 'R', .1); add('cig', 'Teeth'); add('wait', 3.2); add('gun', 'AK47', 25); add('cig', 'Teeth')
+    R.step('20 затяжка кнопкою'); add('press', 'X', 1.5); add('cig', 'Puffs', 1); add('cig', 'Teeth'); add('up', 'RightMouseButton'); add('wait', 1.5)
+    R.step('21 кидок: рівно 1 HP'); add('foe', 'full'); add('down', 'V'); add('wait', .7); add('foe', 'aim', 'spine_04'); add('up', 'V'); add('foe', 'lost', 1); add('cig', 'Rests'); add('foe', 'lost', 1); add('foe', 'gone')
+    R.step('22 додому'); out(*W(8.6, -3.2)); at(R, 8.6, -.35, FLOOR); at(R, 8.6, 1.8, Z(0))
+    for k in range(HOME): climb(R, k, True)
+    at(R, 9., 1.64, HZ); at(R, 8.4, 1.64, HZ); g(6.7, 1.66); g(6.65, 1.2); g(5., 1.2); g(2.3, 1.2); g(1.62, 2.3); g(1.62, 4.6); use('Stash'); add('panel', 1); add('pick', 0, 'AmmoRifle'); add('pick', 0, 'Bandage'); add('row', 1, 'Bandage', 1); add('row', 1, 'AmmoRifle', 1); add('close'); add('panel', 0); add('most', 'Bandage', 0)
+    R.step('23 збереження'); add('wheel', 4, 'CigObrii'); add('cig', 'Lit'); add('save'); add('note', 'HT'); return R
+
+
+def after():
+    R = Script(); R.step('24 після перезапуску'); R.add('wait', 2); R.add('load'); R.add('wait', 1); R.add('same', 'HT'); R.add('cig', 'Lit'); R.add('room', 'PRY.Home', 'Occupied'); R.add('use', 'PRY.Home.Stash'); R.add('panel', 1); R.add('row', 1, 'Bandage', 1); R.add('close'); return R
+
+
 def main():
     only = sys.argv[1:]
     if not only or 'H4' in only: reach()
-    for name, f in dict(H1=stairs, H2=flat, H3=yard, H4=quarter, HV=film, H5=trader, HM=stall).items():
+    for name, f in dict(H1=stairs, H2=flat, H3=yard, H4=quarter, HV=film, H5=trader, HM=stall, HT=story, HT_2=after).items():
         if only and name not in only: continue
         print(name, f().write(OUT / (name + '.txt')), 'lines')
 

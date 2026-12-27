@@ -829,7 +829,7 @@ void AObolonProbe::AddCityChecks()
     Then([this] { Count = Bad = 0; }, [](float) { return true; });
     for (int32 I = 0; I < 7; ++I)
     {
-        Then([this] { ReleaseAll(); Key(EKeys::H, true); }, Settled);
+        Then([this] { ReleaseAll(); Key(EKeys::K, true); }, Settled);
         Then([this, I, Where]
         {
             ++Count;

@@ -343,6 +343,8 @@ def stairs(F):
     S.put('SM_Dmg_Plaster_Crumbs', 9.1, 1.4, z + .004, 40, flags=2); S.put('SM_Deco_Shoes', A0 + .3, 1.08, z, 80, flags=2); S.decal(4, 10.6, B0 + .1, z + 1.9, 1.2, 1.5, 270, wall=True, alpha=.8); S.decal(1, A1 - .1, 2.2, z + 2., .9, .9, 0, wall=True)
     # the street door and the way in
     S.door('PRY.Stairs.Door.Entry', 8.6, .7, 90, 0, 'SM_Door_Entry', 1.04, 2.12, name='Перший під’їзд', thick=.3, Entrance='PRY.Entry'); S.objects[-1]['InteriorId'] = 'None'
+    for k, (a, w) in enumerate(((10.9, 270.), (13.0, 268.))):    # the two benches of the yard (see yard): the front edge of the seat, X where the sitter looks
+        c, s = math.cos(math.radians(w)) * .185, math.sin(math.radians(w)) * .185; S.obj('PRY.Bench.%d' % (k + 1), 'Rail', a + c, -2.62 + s, G(a, -2.62) - S.z0 + .461, w, inside=False, Name='Лавка біля під’їзду', Seat=1, SizeX=20, SizeY=82, SizeZ=8)
     S.obj('PRY.Entry', 'InteriorEntrance', 8.6, .7, 0, 90, inside=False, Building=BLD, Interior='PRY.Stairs', Name='Під’їзд', In='%.0f %.0f %.0f' % tuple(v * 100 for v in (*S.w(8.6, 1.7), FLOOR)), Out='%.0f %.0f %.0f' % tuple(v * 100 for v in (*S.w(8.6, -.3), FLOOR)), InYaw=S.yaw + 90, OutYaw=S.yaw - 90)
     for s in range(NS): C.open_windows(F, S, s, broken=0)
     S.sound('Draft', 10.2, 5.8, 9.6, 9, .3); S.sound('Draft', 10.2, 5.8, 21., 9, .3)
@@ -378,7 +380,7 @@ def flat(F, J):
     use(f, 'SM_Furn_Nightstand', 3.35, .33, 90, s=(1, 1.4, 1.1), hold=.55); top_on(f, 'SM_App_TV_Old', len(f.tops) - 1); curtains(f, 1.87, .24, 90, 1.95); curtains(f, 4.55, .24, 90, 1.4); use(f, 'SM_Plumb_Radiator', 4.55, .28, 90, s=(1, 1, .92))
     use(f, 'SM_Furn_Table_Kitchen', 1.35, .62, 90, s=(1, 1.35, 1), hold=.74); K = len(f.tops) - 1; use(f, 'SM_Furn_Stool', 1.35, 1.22, 0); top_on(f, 'SM_App_Radio', K, .1, .46, 10); top_on(f, 'SM_Item_Tools', K, .05, -.1, 20); top_on(f, 'SM_Arms_PartsTray', K, .02, -.36, 95, s=.8)
     top_on(f, 'SM_Deco_Books', T, 0, .25, 15); top_on(f, P_ + 'Ashtray', T, .02, -.2); f.picture('SM_Deco_Picture_A', 'b1', 1.72, .62); f.picture('SM_Deco_Clock', 'b1', 2.05, .42); f.picture('SM_Deco_Picture_B', 'a0', 1.7, .12) if 'SM_Deco_Picture_B' in INFO else None
-    rack = racks_(f, I + 'Rack', 5.42, 2.42, 180, {0: 'AK47:86:30', 2: 'Kar98k:58:5'}); S.put(P_ + 'Map', 5.5 - .062, 2.42, 1.86, 180, flags=2)
+    rack = racks_(f, I + 'Rack', 5.42, 2.42, 180, {1: 'AK47:86:30', 3: 'Kar98k:58:5'}); S.put(P_ + 'Map', 5.5 - .062, 2.42, 1.86, 180, flags=2)
     S.obj(I + 'DeskLamp', 'Device', .95, .5, .74, 60, Mesh=G_('SM_Arms_DeskLamp'), Name='Настільна лампа', Use=1, On=1, Glow=1, LightAt='14 0 40', Light='2.2', Radius='420', Color='ffd9a0')
     f.lamp('SM_Light_Chandelier', WARM, 5., True, a=2.9, b=1.85); f.fill(.8); S.obj(I + 'Books', 'Notice', 4.8, 3.13, 1.2, 270, Mesh=G_('SM_Deco_Books'), Name='Книжкова полиця', Type='Use', Verb='Погортати', Text='Техніка, рибальство, старі журнали «Дніпро».|Між сторінками закладка: квиток на метро.')
     # ---- the loggia: a stool, an ashtray on the sill, a crate, a line for washing
@@ -389,7 +391,7 @@ def flat(F, J):
     S.obj(I + 'NightLamp', 'Device', -2.78, 4.37, .5, -20, Mesh=G_('SM_Arms_DeskLamp'), Name='Нічник', Use=1, On=0, Glow=1, LightAt='14 0 40', Light='1.6', Radius='320', Color='ffc98a'); curtains(f, -1.7, 5.1, 270, 1.3); use(f, 'SM_Furn_Rug_Runner', -1.5, 4.45, 0, check=False, s=(.8, 1, 1)); f.picture('SM_Deco_Picture_A', 'b0', 1.65, .35); f.fill(.7)
     f = Fit(S, bed, 'kept'); use(f, 'SM_Furn_Wardrobe', 2.8, 5.75, 180); A__ = S.items; use(f, 'SM_Furn_Dresser', .32, 5.75, 0, hold=.85); D = len(f.tops) - 1; top_on(f, 'SM_Deco_Books', D, 0, .3); top_on(f, 'SM_Light_Candles', D, .02, -.3) if 'SM_Light_Candles' in INFO else None; f.picture('SM_Furn_Mirror', 'a0', .62, .9)
     wardrobe = BOXES['wardrobe']; f.add('SM_Furn_WardrobeBox', 2.82, 4.55, 0, 180); S.items.pop(); f.log.pop(); S.n['SM_Furn_WardrobeBox'] -= 1
-    S.obj('PRY.Home.Stash', 'Stash', 2.82, 4.55, 0, 180, Mesh=G_(wardrobe[0]), Lid=G_(wardrobe[1]), LidAt=wardrobe[2], LidMove=wardrobe[3] or '0 0 0', LidTurn=wardrobe[4], Sound=wardrobe[5], Name='Домашня шафа', Slots=160, Items='AmmoRifle:60 Bandage:2 Canned:2 Water:2', Gear='Jacket BackpackSmall')
+    S.obj('PRY.Home.Stash', 'Stash', 2.82, 4.55, 0, 180, Mesh=G_(wardrobe[0]), Lid=G_(wardrobe[1]), LidAt=wardrobe[2], LidMove=wardrobe[3] or '0 0 0', LidTurn=wardrobe[4], Sound=wardrobe[5], Name='Домашня шафа', Slots=160, Items='AmmoRifle:60 Bandage:2 Canned:2 Water:2 CigObrii:20 Lighter:1', Gear='Jacket BackpackSmall')
     curtains(f, 1.5, 6.44, 270, 1.2); use(f, 'SM_Deco_Boxes', 1.5, 6.2, 270, s=.7); f.lamp('SM_Light_Dome', WARM, 4., True, a=1.5, b=5.0); f.fill(.7)
     # ---- kitchen
     f = Fit(S, kit, 'kept'); use(f, 'SM_App_Stove', 3.08, 4.65, 0); use(f, 'SM_Kit_Sink', 3.08, 5.45, 0, hold=.9); use(f, 'SM_Kit_Base', 3.08, 6.36 - .46 + .0, 0, hold=.9) if 0 else None; f.box(I + 'Box.Fridge', 'fridge', free=(3.1, 4.0, 0), name='Холодильник', Items='Canned:2 Water:2'); use(f, 'SM_Kit_Upper', 3.08, 5.45, 0); top_on(f, 'SM_Deco_Dishes', len(f.tops) - 1, .28, .1)

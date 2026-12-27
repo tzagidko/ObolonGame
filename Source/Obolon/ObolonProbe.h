@@ -82,6 +82,7 @@ private:
     void AddBagChecks();
     // Торговец Минского рынка (ObolonProbeTrade.cpp).
     void AddTradeChecks();
+    void AddSmokeChecks();
     // Руки и оружие: суставы, хват, скорость кистей, отдача, редкие движения (ObolonProbeHands.cpp).
     void AddHandChecks();
     // Подъёмы, кувырок, ранний прыжок и связка (ObolonProbeMantle.cpp).

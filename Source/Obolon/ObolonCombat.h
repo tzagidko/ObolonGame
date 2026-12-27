@@ -24,7 +24,9 @@ enum class EObolonHitZone : uint8 { Head, Neck, Chest, Abdomen, Pelvis, LeftArm,
 
 /** Вид игрового урона: от него зависит, сколько удержит броня и что останется после попадания. */
 UENUM(BlueprintType)
-enum class EObolonDamageKind : uint8 { Bullet, Pellet, Blade, Blunt, Blast, Fall, Bleeding, Other };
+enum class EObolonDamageKind : uint8 { Bullet, Pellet, Blade, Blunt, Blast, Fall, Bleeding, Other,
+    /** Ровно столько, сколько задано: ни броня, ни зона, ни блок, ни последствия. Сигарета. */
+    Fixed };
 
 /** Капсула тела для моделей без Physics Asset: от кости Bone до кости Next или до точки Tip. Смещения — в осях исходной позы, см. */
 USTRUCT(BlueprintType)

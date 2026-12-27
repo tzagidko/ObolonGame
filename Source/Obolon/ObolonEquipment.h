@@ -125,6 +125,8 @@ public:
     bool Wear(const FObolonGearItem& Item, FObolonGearItem* Old = nullptr);
     bool TakeOff(EObolonGearSlot Slot, FObolonGearItem& Out);
     const FObolonGearItem* GetWorn(EObolonGearSlot Slot) const { return Worn.Find(Slot); }
+    /** Маска закрывает рот: курить в ней нельзя. */
+    bool CoversMouth() const { return Worn.Contains(EObolonGearSlot::Face); }
     TArray<FObolonGearItem> GetItems() const { TArray<FObolonGearItem> Out; Worn.GenerateValueArray(Out); return Out; }
     void SetItems(const TArray<FObolonGearItem>& In);
     /** Чинит надетое на Amount единиц прочности. false — такого нет или чинить нечего. */

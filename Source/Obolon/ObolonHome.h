@@ -23,6 +23,8 @@ public:
     /** Машина ждёт во дворе, метры. */
     UPROPERTY(Config, EditAnywhere, Category="Obolon") FVector2D CarAt = FVector2D(804.6, -466.2);
     UPROPERTY(Config, EditAnywhere, Category="Obolon") float CarYaw = 210;
+    /** С чем в карманах герой просыпается: предмет и сколько. */
+    UPROPERTY(Config, EditAnywhere, Category="Obolon") TMap<FName, int32> Pockets = {{TEXT("Lighter"), 1}, {TEXT("CigKashtan"), 17}};
     /** Затемнение, из которого герой просыпается, с. */
     UPROPERTY(Config, EditAnywhere, Category="Obolon") float WakeTime = 2.6f;
 
@@ -32,7 +34,7 @@ public:
 
 /**
  * Подоконник или перила, на которые можно облокотиться: лоджия героя. X объекта смотрит наружу, начало — на верхнем крае.
- * Стоит герой, пока его не позовут кнопки: шаг, прыжок, оружие, повторное действие. Params: Name, Stand — на сколько стоять от края, см.
+ * Стоит герой, пока его не позовут кнопки: шаг, прыжок, оружие, повторное действие. Params: Name, Seat (1 — лавка), Stand — на сколько стоять от края, см.
  */
 UCLASS(NotPlaceable)
 class OBOLON_API AObolonRail : public AActor, public IObolonUsable, public IObolonCellActor
@@ -46,9 +48,15 @@ public:
     /** Край: место и направление наружу. */
     FTransform GetEdge() const { return GetActorTransform(); }
     float GetStand() const { return Stand; }
+    /** Лавка: на неё садятся лицом по X. */
+    bool IsSeat() const { return bSeat; }
+    /** Насколько можно сместиться вдоль края от середины, см. */
+    float GetHalf() const { return Half; }
 private:
     UPROPERTY() TObjectPtr<UBoxComponent> Trigger;
     FName RailID;
     FText Title;
     float Stand = 44;
+    float Half = 6;
+    bool bSeat = false;
 };

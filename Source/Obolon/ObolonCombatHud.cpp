@@ -7,6 +7,7 @@
 #include "ObolonMount.h"
 #include "ObolonMountComponent.h"
 #include "ObolonPen.h"
+#include "ObolonSmoking.h"
 #include "ObolonStats.h"
 #include "ObolonStatusEffects.h"
 #include "ObolonStealth.h"
@@ -16,6 +17,7 @@
 #include "ObolonWeaponWheel.h"
 #include "Camera/CameraComponent.h"
 #include "Engine/World.h"
+#include "Kismet/GameplayStatics.h"
 
 using namespace ObolonPen;
 
@@ -314,6 +316,26 @@ int32 UObolonCombatHudWidget::NativePaint(const FPaintArgs& Args, const FGeometr
         }
     }
 
+    // ------------------------------------------------ Сигарета: сколько осталось, огонёк ярче на затяжке
+    if (const UObolonSmokingComponent* Smoke = P->Smoking; Smoke->HasCigarette() && !bDead)
+    {
+        if (Effects.Num()) Y -= 48 * S;
+        const float Rest = 1 - Smoke->CigaretteBurnProgress, Glow = Smoke->GetGlow(), Paper = 66 * S * Rest, High = 9 * S;
+        const FPoint At(X + 4 * S, Y - 24 * S);
+        Pen.Box(At - FPoint(3, 3) * S, FPoint(26 * S + Paper + 12 * S, High + 6 * S), HudInk, .85f);
+        ++Pen.Layer;
+        Pen.Box(At, FPoint(24 * S, High), FColor(0xD0, 0x92, 0x52));
+        Pen.Box(At + FPoint(24 * S, 0), FPoint(Paper, High), HudPaper);
+        if (Smoke->bIsSmoking) Pen.Box(At + FPoint(24 * S + Paper, 0), FPoint(7 * S, High), FMath::Lerp(FLinearColor(.36f, .06f, .02f), FLinearColor(1, .42f, .08f), Glow).ToFColor(true));
+        ++Pen.Layer;
+        TArray<FPoint> Wisp;
+        if (Smoke->bIsSmoking) for (int32 K = 0; K <= 10; ++K) Wisp.Add(At + FPoint(28 * S + Paper + 4 * S * FMath::Sin(float(Now) * 2.2f + K * .55f) * K / 10, -4 * S - K * 2.6f * S));
+        if (Wisp.Num()) Pen.Line(Wisp, HudPaper, 2.2f * S, false, .55f);
+        // Первые секунды — подпись клавиш, дальше хватает рисунка.
+        if (Smoke->bIsSmoking && Smoke->GetLitTime() < 9) Pen.Text(TEXT("X — затяжка   V — бросить"), At + FPoint(24 * S + 66 * S + 26 * S, -5 * S), Font(12), HudPaper);
+        ++Pen.Layer;
+    }
+
     // ------------------------------------------------ Справа: оружие
     auto Right = [&](const FString& Text, float R, float T, const FSlateFontInfo& F, FColor Col) { const FPoint M = FPen::Measure(Text, F); Pen.Text(Text, {R - M.X, T}, F, Col); return R - M.X; };
     const float RX = Size.X - 48 * S;
@@ -386,6 +408,36 @@ int32 UObolonCombatHudWidget::NativePaint(const FPaintArgs& Args, const FGeometr
     }
 
     if (bDead || bWheel || P->Mount->IsWatchingFall()) return Pen.Layer;
+
+    // ------------------------------------------------ Бросок сигареты: тонкая дуга и место, куда упадёт
+    if (const UObolonSmokingComponent* Smoke = P->Smoking; Smoke->bIsAimingCigaretteThrow && Smoke->GetPath().Num() > 1)
+    {
+        const APlayerController* PC = Cast<APlayerController>(P->GetController());
+        int32 VX = 0, VY = 0;
+        if (PC) PC->GetViewportSize(VX, VY);
+        auto On = [&](const FVector& World_, FPoint& Out)
+        {
+            FVector2D Q;
+            if (VX <= 0 || VY <= 0 || !UGameplayStatics::ProjectWorldToScreen(PC, World_, Q, true)) return false;
+            Out = FPoint(float(Q.X) / VX * Size.X, float(Q.Y) / VY * Size.Y);
+            return true;
+        };
+        const FColor Col = Smoke->IsOnEnemy() ? HudRed : HudPaper;
+        const TArray<FVector>& Path = Smoke->GetPath();
+        TArray<FPoint> Arch;
+        FPoint Q;
+        for (int32 K = 1; K < Path.Num(); ++K) if (On(Path[K], Q)) Arch.Add(Q);
+        if (Arch.Num() > 1) { Pen.Line(Arch, HudInk, 4.5f * S, false, .35f); ++Pen.Layer; Pen.Line(Arch, Col, 2 * S, false, .65f); ++Pen.Layer; }
+        const FHitResult& Hit = Smoke->GetTarget();
+        if (Hit.bBlockingHit)
+        {
+            // Кружок лежит на поверхности: на стене он стоит, на земле — лежит.
+            const FVector N = Hit.ImpactNormal.GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector), A1 = (FMath::Abs(N.Z) > .9 ? FVector::ForwardVector : FVector::UpVector).Cross(N).GetSafeNormal(), B1 = N.Cross(A1);
+            TArray<FPoint> Ring;
+            for (int32 K = 0; K < 18; ++K) { const double T = K * UE_TWO_PI / 18; if (On(Hit.ImpactPoint + N + (A1 * FMath::Cos(T) + B1 * FMath::Sin(T)) * 11, Q)) Ring.Add(Q); }
+            if (Ring.Num() == 18) { Pen.Line(Ring, HudInk, 4.5f * S, true, .4f); ++Pen.Layer; Pen.Line(Ring, Col, 2 * S, true, .85f); ++Pen.Layer; }
+        }
+    }
 
     // ------------------------------------------------ Откуда попали
     const float ViewYaw = P->GetViewRotation().Yaw;

@@ -113,6 +113,14 @@ def stage3():
     s = Snd(1.25); [s.creak(.06 + k * .3, .2, .4, 70, 110, .4, 1500).hit(.04 + k * .3, .35, 1200, 5200, .008) for k in range(3)]; s.ring(.98, .4, 1240, .09).hit(.98, .7, 500, 3000, .02).save('BenchWork', .5)
     n = int(2.4 * R); t = np.arange(n) / R; f = np.where(t % 1.2 < .6, 740., 560.); s = Snd(2.4); s.a = np.tanh(2.2 * np.sin(2 * np.pi * np.cumsum(f) / R)) * .8 + .08 * band(n, 500, 4000); s.save('Alarm', .6, True)
     s = Snd(1.1); [s.ring(at, k, f, .1, ((1, 1), (2.4, .6), (4.1, .35))).hit(at, k * .7, 900, 6000, .01) for at, k, f in ((0, .9, 1150), (.16, .6, 1290), (.29, .5, 1080), (.4, .35, 1330), (.5, .25, 1190), (.57, .2, 1240))]; s.save('TinCan', .6)
+    # stage 7: a cigarette. The breath is cut short by the game when the key is let go
+    s = Snd(.7).slide(0, .2, .55, 900, 5200, 13).hit(.16, .8, 300, 1900, .02).slide(.3, .22, .4, 1500, 7000, 21).hit(.52, .45, 700, 4200, .01); s.save('SmokePack', .3)
+    s = Snd(.95).hit(.02, .6, 1800, 7600, .012).ring(.02, .3, 2900, .05).hit(.2, 1, 1400, 7800, .02); n = int(.7 * R); t = np.arange(n) / R; s.add(.22, band(n, 260, 1700) * np.minimum(1, t / .05) * np.exp(-t / .22) * (.8 + .2 * np.sin(2 * np.pi * 17 * t)), .55).save('SmokeLighter', .42)
+    n = int(4.2 * R); t = np.arange(n) / R; s = Snd(4.2); s.a = (band(n, 900, 4600) + .5 * band(n, 2600, 7600)) * np.minimum(1, t / .18) * (.75 + .25 * np.minimum(1, t / 1.5)); [s.hit(g.uniform(.1, 4.1), g.uniform(.5, 1.6), 2600, 9500, .003) for _ in range(46)]; s.save('SmokeInhale', .3)
+    n = int(1.6 * R); t = np.arange(n) / R; s = Snd(1.6); s.a = (band(n, 420, 2300) + .35 * band(n, 2200, 5200)) * np.minimum(1, t / .09) * np.exp(-t / .5); s.save('SmokeExhale', .34)
+    Snd(.16).hit(.005, .9, 1100, 5200, .008).hit(.02, .35, 260, 900, .015).save('SmokeFlick', .32)
+    Snd(.12).hit(0, .8, 1500, 6400, .006).hit(.002, .4, 420, 1300, .01).save('SmokeTap', .3)
+    n = int(.9 * R); t = np.arange(n) / R; s = Snd(.9); s.a = band(n, 3000, 9800) * np.minimum(1, t / .008) * np.exp(-t / .19) + .3 * band(n, 1200, 3000) * np.exp(-t / .07); s.save('SmokeHiss', .3)
 
 
 main()

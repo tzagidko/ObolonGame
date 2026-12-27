@@ -40,6 +40,8 @@ public:
     void Cloud(FVector At, float Radius, float Seconds);
     /** Дымок из ствола. */
     void Wisp(FVector At, FVector Dir);
+    /** Табачный дым: клубок плывёт по Drift, поднимается и тает. Tone — светлее или темнее. */
+    void Haze(FVector At, FVector Drift, float Size, float Life, float Rise, float Tone);
     /** Кровь: несколько тёмных капель. Без луж и следов. */
     void Drops(FVector At, int32 Count);
     /** Помещение или навес над точкой: выстрел звучит иначе. */
@@ -84,7 +86,7 @@ private:
         float Length = 4, Age = 0, Floor = 0;
         bool bPlastic = false, bRest = false;
     };
-    struct FPuff { FVector Pos; float Size, Age, Life, Phase; FLinearColor Color; float Rise; };
+    struct FPuff { FVector Pos; float Size, Age, Life, Phase; FLinearColor Color; float Rise; FVector Drift = FVector::ZeroVector; };
     struct FDrop
     {
         FTransform At;

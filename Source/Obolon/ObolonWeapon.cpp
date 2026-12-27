@@ -437,6 +437,7 @@ void UObolonArsenal::Swap(int32 Index, UObolonWeapon* NewSpecial)
     DrawFull = Runtime.EquipTime;
     const float Away = bStow ? HandWeapon->GetAnim().HolsterTime : Stowing;
     EquipFull = EquipLeft = DrawFull + Away;
+    EquipWait = 0;
     NextShot = 0;
     if (Away <= 0) ShowHand();
     else if (bStow && HandWeapon->SoundSet) Play(HandWeapon->SoundSet->Holster);
@@ -614,8 +615,10 @@ void UObolonArsenal::TickComponent(float Dt, ELevelTick Type, FActorComponentTic
     Super::TickComponent(Dt, Type, Fn);
     const UObolonWeapon* W = GetWeapon();
     if (!W) return;
-    if (EquipLeft > 0)
+    if (EquipLeft > 0 && EquipWait > 0) EquipWait -= Dt;
+    else if (EquipLeft > 0)
     {
+        EquipWait = 0;
         const bool bWas = IsStowing();
         EquipLeft = FMath::Max(0.f, EquipLeft - Dt);
         if (bWas && !IsStowing()) ShowHand();
