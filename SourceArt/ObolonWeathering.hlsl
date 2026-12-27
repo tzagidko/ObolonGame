@@ -44,6 +44,9 @@ float3 concrete = float3(.34, .32, .29);
 float3 rust = float3(.30, .11, .035);
 float wet = saturate(Wetness);
 float2 o = float2(seed * 3.7, seed * 5.3);
+// Centimetres in one pixel: thin ink edges, seams and rebar fade out before they get thinner than a pixel, otherwise they shimmer.
+float cm = Parameters.ScreenPosition.w * 2.0 / max(abs(ResolvedView.ViewToClip[1][1]) * ResolvedView.ViewSizeAndInvSize.y, 1.0);
+float fine = saturate(1.6 - cm / 6.0);
 float3 tint = 1.0 + (float3(W.Hash(float2(seed, 1.0) * 7.1), W.Hash(float2(seed, 2.0) * 3.3), W.Hash(float2(seed, 3.0) * 5.7)) - .5) * .14 * ColorVariation;
 
 if (kind == 10)
@@ -64,7 +67,7 @@ if (kind == 10)
     float patch = W.Hash(q + 17.0) < .22 * worn * SurfaceWear ? 1.0 : 0.0;
     float edge = min(min(f.x, 1.0 - f.x) * 2.6, min(f.y, 1.0 - f.y) * 1.4);
     col = lerp(col, col * float3(.6, .6, .66), patch);
-    col = lerp(col, ink * 3.0, patch * (edge < .06 ? .8 : 0.0));
+    col = lerp(col, ink * 3.0, patch * (edge < .06 ? .8 : 0.0) * fine);
     float pot = a3.b * DamageAmount * worn;
     col = lerp(col, float3(.02, .02, .025), pot);
     float ghost = (abs(lat) < .07 && frac(along / 6.0) < .4) ? smoothstep(.35, .6, a1.r) * .3 * SurfaceWear : 0.0;
@@ -103,7 +106,7 @@ if (kind == 11)
         if (W.Hash(c + seed * 7.0) < .18 * k * SurfaceWear)
         {
             float e = min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y));
-            col = e < .03 ? ink : float3(.045, .045, .05);
+            col = lerp(float3(.045, .045, .05), ink, e < .03 ? fine : 0.0);
         }
     }
     col *= lerp(1.0, .66, wet * (.55 + .45 * saturate(streak * 2.0)));
@@ -167,7 +170,7 @@ if (!inOpen && W.Hash(cell * 3.1 + seed * 17.0 + face) < .16 * k * SurfaceWear)
     {
         float e = min(min(px.x - lo.x, hi.x - px.x), min(px.y - lo.y, hi.y - px.y));
         float3 plaster = lerp(float3(.55, .52, .46), float3(.42, .45, .44), W.Hash(cell + 9.0));
-        col = e < 1.6 ? ink : plaster * (.92 + .1 * w4.r);
+        col = lerp(plaster * (.92 + .1 * w4.r), ink, e < 1.6 ? fine : 0.0);
     }
 }
 
@@ -218,7 +221,7 @@ float n = w3.r * .8 + w4.b * .2;
 float zone = smoothstep(th, th + .015, n);
 float rim = smoothstep(th - .02, th, n) - zone;
 float3 hole = inOpen ? float3(.015, .017, .02) : concrete * (.75 + .45 * w4.b);
-float rebar = (!inOpen && frac(UV.y * 32.0) < .09) ? smoothstep(th + .03, th + .05, n) : 0.0;
+float rebar = (!inOpen && frac(UV.y * 32.0) < .09) ? fine * smoothstep(th + .03, th + .05, n) : 0.0;
 col = lerp(col, hole, zone);
 col = lerp(col, rust * .8, rebar);
 col = lerp(col, ink, saturate(rim * 1.5));

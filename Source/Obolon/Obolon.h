@@ -125,6 +125,8 @@ public:
     float GetHours() const { return Hours; }
     void SetHours(float To) { Hours = FMath::Fmod(FMath::Max(0.f, To), 24.f); UpdateSun(); }
     void AddHours(float By) { SetHours(Hours + By); }
+    /** Тушь: толщина линий (1 — как задумано, 0 — без них) и тон со штриховкой. */
+    void SetInk(float Pen, bool bHatch);
     /** Сила фар по времени суток, 0 днём. Для любого транспорта. */
     float GetLampPower() const;
     /** Дневной свет 0–1 и сторона, где солнце. */
@@ -178,6 +180,8 @@ private:
     UPROPERTY() TObjectPtr<UDirectionalLightComponent> Sun;
     UPROPERTY() TObjectPtr<UExponentialHeightFogComponent> Haze;
     UPROPERTY() TObjectPtr<UPostProcessComponent> Ink;
+    UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> InkLines;
+    UPROPERTY() TObjectPtr<UMaterialInterface> InkTone;
     UPROPERTY() TMap<int32, TObjectPtr<AObolonCell>> Streaming;
     UPROPERTY(Transient) TArray<TObjectPtr<UObject>> EnvironmentAssets;
     UPROPERTY(Transient) TMap<FName, TObjectPtr<UMaterialInterface>> Materials;

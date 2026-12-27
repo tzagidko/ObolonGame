@@ -1,6 +1,6 @@
 """Textures and materials of the environment stage: /Game/Obolon/Materials. Run by Tools/Env/Import.ps1.
 Rebuilds the graphs of M_Env*, keeps the values already set in the MI_Env* instances. City materials are not touched,
-except M_ObolonInk: it gets two parameters that calm the lines on leaves (FoliageInk, FoliageHatch), other values stay.
+except M_ObolonInk and M_ObolonInkLines: Tools/UE_Ink.py rebuilds them when their source has changed, their values stay.
 """
 import unreal as u
 import os
@@ -87,8 +87,15 @@ F1 = u.CustomMaterialOutputType.CMOT_FLOAT1
 ISM, NAN = u.MaterialUsage.MATUSAGE_INSTANCED_STATIC_MESHES, u.MaterialUsage.MATUSAGE_NANITE
 
 
+def fade(g, y, alpha=None):
+    """Mask that lets an instance go out dot by dot between its two cull distances instead of vanishing at once; TSR turns the dots into a smooth fade."""
+    src = [('Fade', g.expr('PerInstanceFadeAmount', -900, y))] + ([('A', *alpha)] if alpha else [])
+    n = g.custom(-400, y, 'if (Fade > .995) return %s; float n = InterleavedGradientNoise(Parameters.SvPosition.xy, ResolvedView.StateFrameIndexMod8); return Fade > n ? %s : 0.0;' % (('A', 'A') if alpha else ('1.0', '1.0')), F1, 'Obolon | fade at the cull distance', src)
+    g.out(n, '', 'OPACITY_MASK')
+
+
 def props(array):
-    g = Graph('M_Env'); wx = E.load_asset('/Game/CityMaterials/T_Weather')
+    g = Graph('M_Env'); g.set(blend_mode=u.BlendMode.BLEND_MASKED, opacity_mask_clip_value=.5); wx = E.load_asset('/Game/CityMaterials/T_Weather')
     vc = g.expr('VertexColor', -900, -500)
     src = [('UV', g.expr('TextureCoordinate', -900, -900)), ('L', g.expr('TextureCoordinate', -900, -820, coordinate_index=1)), ('VC', g.expr('AppendVector', -700, -500)),
            ('Rnd', g.expr('PerInstanceRandom', -900, -400)), ('WPos', g.expr('WorldPosition', -900, -330)), ('WNrm', g.expr('VertexNormalWS', -900, -260)),
@@ -97,7 +104,7 @@ def props(array):
     g.link(vc, '', src[2][1], 'A'); g.link(vc, 'A', src[2][1], 'B')
     n = g.custom(-400, 0, open(os.path.join(SRC, 'SourceArt', 'ObolonEnv.hlsl'), encoding='utf8').read(), F4, 'Obolon | environment props', src)
     g.out(g.mask(n, -150, -60, 'rgb'), '', 'BASE_COLOR'); g.out(g.mask(n, -150, 60, 'a'), '', 'ROUGHNESS')
-    g.out(g.expr('Constant', -150, 160, r=.35), '', 'SPECULAR')
+    g.out(g.expr('Constant', -150, 160, r=.35), '', 'SPECULAR'); fade(g, 700)
     return g.done(ISM, NAN)
 
 
@@ -105,7 +112,7 @@ def signs(tex):
     g = Graph('M_EnvSigns'); g.set(blend_mode=u.BlendMode.BLEND_MASKED, opacity_mask_clip_value=.4)
     t = g.expr('TextureSample', -700, 0, texture=tex); vc = g.expr('VertexColor', -700, 260)
     n = g.custom(-350, 0, 'return T * .82 * lerp(float3(.45,.43,.5), 1, saturate((A - .42) / .58)) * lerp(1, .75, saturate(Wetness));', F3, 'Obolon | signs', [('T', t, 'RGB'), ('A', vc, 'A'), g.wet(400)])
-    g.out(n, '', 'BASE_COLOR'); g.out(t, 'A', 'OPACITY_MASK')
+    g.out(n, '', 'BASE_COLOR'); fade(g, 700, (t, 'A'))
     lit = g.custom(-350, 420, 'return T * Lit;', F3, 'Obolon | signs stay readable in the shade', [('T', n, ''), g.scalar('Lit', .42, 520)])
     even = g.expr('EyeAdaptationInverse', -150, 420); g.link(lit, '', even, ''); g.out(even, '', 'EMISSIVE_COLOR')   # same brightness on the screen by day, at night and in the underpass
     g.out(g.expr('Constant', -300, 200, r=.85), '', 'ROUGHNESS'); g.out(g.expr('Constant', -300, 280, r=.08), '', 'SPECULAR')
@@ -130,7 +137,7 @@ def foliage(tex):
     w = g.custom(-400, 600, 'float a = T * 1.1 + dot(P.xy, float2(.0021, .0017)); float b = T * 2.7 + dot(P.xy, float2(.011, .013)) + P.z * .008; return float3(sin(a) * .7 + sin(b) * .35, cos(a * .83) * .5 + sin(b * 1.21) * .3, 0) * W * W * Wind;', F3, 'Obolon | wind',
                  [('P', wp), ('T', time), ('W', vc, 'A'), g.scalar('Wind', 9., 760)])
     g.set(use_material_attributes=False)
-    g.out(rgb, '', 'BASE_COLOR'); g.out(g.mask(n, -150, 60, 'a'), '', 'OPACITY_MASK'); g.out(sub, '', 'SUBSURFACE_COLOR')
+    g.out(rgb, '', 'BASE_COLOR'); fade(g, 900, (g.mask(n, -150, 60, 'a'), '')); g.out(sub, '', 'SUBSURFACE_COLOR')
     g.out(g.expr('Constant', -150, 160, r=.92), '', 'ROUGHNESS'); g.out(g.expr('Constant', -150, 220, r=.12), '', 'SPECULAR'); g.out(g.expr('VertexNormalWS', -150, 300), '', 'NORMAL')
     if not u.ObolonEnvTools.connect_offset(g.mat, w): raise RuntimeError('wind is not connected')
     return g.done(ISM, NAN)
@@ -146,27 +153,9 @@ def puddle():
 
 
 def ink():
-    """Adds the leaf mask to the existing outline material instead of a second outline. Safe to run again."""
-    mat = E.load_asset('/Game/CityMaterials/M_ObolonInk')
-    names = [str(n) for n in M.get_scalar_parameter_names(mat)]
-    if 'FoliageInk' in names: u.log(LOG + 'M_ObolonInk already knows leaves'); return
-    keep = {n: M.get_material_default_scalar_parameter_value(mat, n) for n in names}
-    M.delete_all_material_expressions(mat)
-    def expr(cls, x, y, **k):
-        n = M.create_material_expression(mat, getattr(u, 'MaterialExpression' + cls), x, y)
-        for a, b in k.items(): n.set_editor_property(a, b)
-        return n
-    scene = lambda ID, y: expr('SceneTexture', -960, y, scene_texture_id=getattr(u.SceneTextureId, 'PPI_' + ID))
-    base, depth, normal, shading = scene('POST_PROCESS_INPUT0', -400), scene('SCENE_DEPTH', -165), scene('WORLD_NORMAL', 70), scene('SHADING_MODEL_ID', 200)
-    src = [('SceneRGB', base, ''), ('ViewDepth', depth, ''), ('DepthTexel', depth, 'InvSize'), ('WNormal', normal, ''), ('ShadingId', shading, '')]
-    for j, (n, v) in enumerate(list(keep.items()) + [('FoliageInk', .3), ('FoliageHatch', .35)]): src.append((n, expr('ScalarParameter', -970, 330 + 170 * j, parameter_name=n, default_value=v), ''))
-    ins = []
-    for n, _, _ in src: p = u.CustomInput(); p.set_editor_property('input_name', n); ins.append(p)
-    art = expr('Custom', -370, -60, inputs=ins, output_type=F3, description='Obolon | ink, hatch and value bands', code=open(os.path.join(SRC, 'SourceArt', 'ObolonInk.hlsl'), encoding='utf8').read())
-    for n, node, out in src:
-        if not M.connect_material_expressions(node, out, art, n) and not (n == 'DepthTexel' and M.connect_material_expressions(node, 'Inv Size', art, n)): raise RuntimeError('ink: ' + n)
-    M.connect_material_property(art, '', u.MaterialProperty.MP_EMISSIVE_COLOR); M.recompile_material(mat); E.save_loaded_asset(mat, False)
-    u.log(LOG + 'M_ObolonInk extended, kept ' + str(keep))
+    """The outline knows leaves by itself (FoliageInk, FoliageHatch): its script rebuilds it when it is old."""
+    import runpy
+    runpy.run_path(os.path.join(SRC, 'Tools', 'UE_Ink.py'))
 
 
 def main():

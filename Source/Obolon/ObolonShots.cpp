@@ -2,17 +2,23 @@
 // Виды: -Views=<файл> (по умолчанию Saved/Stage1Views.txt), строка «имя x_м y_м высота_м yaw pitch fov».
 // Восьмое слово in: высота над уровнем моря, персонаж переносится к камере — помещение загружается, как при игроке внутри.
 // Результат: -ShotDir=<папка>: <имя>.png и perf.csv (кадр, GPU, ячеек и треугольников в загруженных ячейках).
+// -ShotFlicker: ещё и рябь (Tools\Flicker.ps1). Камера стоит, потом медленно едет и поворачивается; flicker.csv — доля пикселей, которые за два кадра
+// подряд резко сменили яркость туда и обратно (в движении это рябь, а не смена картинки), <имя>_flicker.png — где именно. -NoInk: без туши.
 #include "CoreMinimal.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
+#include "Components/PostProcessComponent.h"
 #include "Engine/Engine.h"
+#include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/HUD.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/KismetMaterialLibrary.h"
 #include "Materials/MaterialParameterCollection.h"
+#include "HAL/IConsoleManager.h"
 #include "HAL/PlatformMisc.h"
+#include "ImageUtils.h"
 #include "Misc/App.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
@@ -34,14 +40,23 @@ namespace
 struct FObolonShots : public FTickableGameObject
 {
     struct FView { FString Name; double X = 0, Y = 0, H = 0; float Yaw = 0, Pitch = 0, Fov = 70; bool bInside = false; };
-    enum class EStep { Start, Route, Place, Settle, Measure, Shot, Done };
+    enum class EStep { Start, Route, Place, Settle, Measure, Shot, Still, Ride, Done };
     TArray<FView> Views;
-    TArray<FString> Perf;
+    TArray<FString> Perf, Ripple;
     FString Dir;
     EStep Step = EStep::Start;
     int32 At = 0, Frames = 0;
     // -ShotFast: только картинки, без замера времени кадра и с короткой выдержкой.
-    bool bFast = false;
+    bool bFast = false, bFlicker = false;
+    // Рябь: яркость двух прошлых кадров, счётчик скачков по пикселям и итог неподвижной части.
+    static constexpr int32 Warm = 40, Watch = 60, Jump = 20;
+    TArray<uint8> Luma[3];
+    TArray<uint16> Hits;
+    FIntPoint Size = FIntPoint::ZeroValue;
+    int64 Jumps = 0, Turns = 0, Pixels = 0;
+    int32 Taken = 0;
+    FDelegateHandle Catch;
+    FString Still;
     float Clock = 0, Waited = 0;
     double FrameMs = 0, GpuMs = 0, GameMs = 0, DrawMs = 0;
     TWeakObjectPtr<APlayerController> PC;
@@ -94,9 +109,39 @@ struct FObolonShots : public FTickableGameObject
     void Finish()
     {
         FFileHelper::SaveStringArrayToFile(Perf, *(Dir / TEXT("perf.csv")));
+        if (bFlicker) FFileHelper::SaveStringArrayToFile(Ripple, *(Dir / TEXT("flicker.csv")));
         Step = EStep::Done;
         FPlatformMisc::RequestExit(false);
     }
+
+    void Restart()
+    {
+        Frames = Taken = 0;
+        Jumps = Turns = Pixels = 0;
+        for (TArray<uint8>& L : Luma) L.Reset();
+    }
+
+    /** Готовый кадр от движка: сравнивает его с двумя прошлыми. Вне отрисовки картинку окна прочитать нельзя, поэтому через снимок. */
+    void Compare(int32 Wide, int32 High, const TArray<FColor>& Now)
+    {
+        if (Step != EStep::Still && Step != EStep::Ride) return;
+        ++Taken;
+        if (Size != FIntPoint(Wide, High) || Hits.Num() != Now.Num()) { Size = FIntPoint(Wide, High); Hits.Init(0, Now.Num()); for (TArray<uint8>& L : Luma) L.Reset(); }
+        Luma[0] = MoveTemp(Luma[1]);
+        Luma[1] = MoveTemp(Luma[2]);
+        Luma[2].SetNumUninitialized(Now.Num());
+        for (int32 I = 0; I < Now.Num(); ++I) Luma[2][I] = uint8((Now[I].R * 54 + Now[I].G * 183 + Now[I].B * 19) >> 8);
+        if (Luma[0].Num() != Now.Num()) return;
+        for (int32 I = 0; I < Now.Num(); ++I)
+        {
+            const int32 A = int32(Luma[1][I]) - Luma[0][I], B = int32(Luma[2][I]) - Luma[1][I];
+            Jumps += FMath::Abs(B) > Jump;
+            if (FMath::Abs(A) > Jump && FMath::Abs(B) > Jump && (A > 0) != (B > 0)) { ++Turns; ++Hits[I]; }
+        }
+        Pixels += Now.Num();
+    }
+
+    FString Share() const { return Pixels == 0 ? FString(TEXT("none,none")) : FString::Printf(TEXT("%.4f,%.4f"), 100. * Jumps / FMath::Max<int64>(1, Pixels), 100. * Turns / FMath::Max<int64>(1, Pixels)); }
 
     virtual void Tick(float Dt) override
     {
@@ -111,6 +156,10 @@ struct FObolonShots : public FTickableGameObject
             if (!PC.IsValid() || !Me() || !City.IsValid() || City->IsHolding() || W->GetTimeSeconds() < 5) return;
             if (!Load()) { UE_LOG(LogTemp, Error, TEXT("ObolonShots: no views or no -ShotDir")); Finish(); return; }
             bFast = FParse::Param(FCommandLine::Get(), TEXT("ShotFast"));
+            bFlicker = FParse::Param(FCommandLine::Get(), TEXT("ShotFlicker"));
+            Ripple.Add(TEXT("view,still_jump_pct,still_flicker_pct,ride_jump_pct,ride_flicker_pct"));
+            if (FParse::Param(FCommandLine::Get(), TEXT("NoInk")))
+                City->ForEachComponent<UPostProcessComponent>(false, [](UPostProcessComponent* C) { C->bEnabled = false; });
             if (PC->GetHUD()) PC->GetHUD()->bShowHUD = false;
             // -ShotRain: мокрые материалы (MPC_ObolonWorld.Wetness = 1), без смены света.
             if (FParse::Param(FCommandLine::Get(), TEXT("ShotRain")))
@@ -181,6 +230,39 @@ struct FObolonShots : public FTickableGameObject
             return;
         case EStep::Shot:
             if (Clock < (bFast ? .15f : .4f)) return;
+            if (bFlicker)
+            {
+                Hits.Reset(); Restart(); Step = EStep::Still;
+                Catch = UGameViewportClient::OnScreenshotCaptured().AddLambda([this](int32 Wide, int32 High, const TArray<FColor>& Now) { Compare(Wide, High, Now); });
+                return;
+            }
+            ++At;
+            Step = EStep::Place;
+            return;
+        case EStep::Still:
+        case EStep::Ride:
+            if (Step == EStep::Ride)
+            {
+                // Полтора метра и два градуса в секунду: шаг идущего человека.
+                const FView& V = Views[At];
+                const float T = Frames * Dt;
+                const FVector From(V.X * 100, V.Y * 100, City->GroundZ(FVector2D(V.X, V.Y)) + V.H * 100);
+                Cam->SetActorLocationAndRotation(From + FRotator(0, V.Yaw, 0).Vector() * 150 * T, FRotator(V.Pitch, V.Yaw + 2 * T, 0));
+            }
+            if (++Frames <= Warm) return;
+            if (Taken < Watch && Frames < Warm + Watch * 3) { FScreenshotRequest::RequestScreenshot(false); return; }
+            if (Step == EStep::Still) { Still = Share(); Restart(); Step = EStep::Ride; return; }
+            Ripple.Add(Views[At].Name + TEXT(",") + Still + TEXT(",") + Share());
+            UGameViewportClient::OnScreenshotCaptured().Remove(Catch);
+            if (Luma[2].Num() == Hits.Num() && Hits.Num() > 0)
+            {
+                TArray<FColor> Map;
+                Map.SetNumUninitialized(Hits.Num());
+                for (int32 I = 0; I < Hits.Num(); ++I) { const uint8 K = uint8(FMath::Min(255, Hits[I] * 12)), L = Luma[2][I] / 4; Map[I] = FColor(FMath::Max(K, L), L, L); }
+                TArray64<uint8> Png;
+                FImageUtils::PNGCompressImageArray(Size.X, Size.Y, Map, Png);
+                FFileHelper::SaveArrayToFile(Png, *(Dir / Views[At].Name + TEXT("_flicker.png")));
+            }
             ++At;
             Step = EStep::Place;
             return;

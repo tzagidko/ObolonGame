@@ -4,6 +4,8 @@ public class Obolon : ModuleRules
     public Obolon(ReadOnlyTargetRules Target) : base(Target)
     {
         PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
+        // Every .cpp on its own: UBT regroups unity files after each edit, and names from anonymous namespaces of different files then collide.
+        bUseUnity = false;
         PublicDependencyModuleNames.AddRange(new string[] {"Core","CoreUObject","Engine","InputCore","EnhancedInput","ProceduralMeshComponent","NavigationSystem","Landscape","PCG","UMG","Slate","SlateCore","AIModule","GameplayTasks"});
         PrivateDependencyModuleNames.Add("JsonUtilities"); // Buildings.json, Interiors.json, Objects.json (ObolonInterior.cpp)
         // Landscape editing in the editor (Tools/UE_District.py): LandscapeEdit.h pulls in the foliage module.

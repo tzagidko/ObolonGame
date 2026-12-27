@@ -17,7 +17,7 @@ import unreal as u
 
 PROJECT = os.path.abspath(u.Paths.convert_relative_path_to_full(u.Paths.project_dir()))
 MAT_DIR = '/Game/CityMaterials'
-MATERIALS = ['M_Solid', 'M_Tint', 'M_River', 'M_Panels', 'M_Glass', 'M_Asphalt', 'M_Signs', 'M_ObolonInk'] + ['M_P%02d' % i for i in range(1, 8)]
+MATERIALS = ['M_Solid', 'M_Tint', 'M_River', 'M_Panels', 'M_Glass', 'M_Asphalt', 'M_Signs', 'M_ObolonInk', 'M_ObolonInkLines'] + ['M_P%02d' % i for i in range(1, 8)]
 TEST_MAP = '/Game/Maps/Obolon_Test'
 
 _state = {'handle': None, 'frames': 0}

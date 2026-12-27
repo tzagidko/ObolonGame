@@ -10,6 +10,7 @@
 #include "ObolonCombat.h"
 #include "ObolonGuard.h"
 #include "ObolonMedicine.h"
+#include "ObolonMenu.h"
 #include "ObolonThrow.h"
 #include "ObolonFx.h"
 #include "ObolonInterior.h"
@@ -288,6 +289,8 @@ void AObolonPlayer::PlayerTick(float Dt)
     ReturnToSaddle();
     if (auto* Points = UObolonCheckpointSubsystem::Get(this); Points && Points->IsWaiting()) { Points->Run(this); return; }
     if (bPanel) { RunPanel(); return; }
+    // В редакторе Esc останавливает игру, поэтому меню там на F10.
+    if (WasInputKeyJustPressed(EKeys::F10) || WasInputKeyJustPressed(EKeys::Gamepad_Special_Right) || (!GIsEditor && WasInputKeyJustPressed(EKeys::Escape))) { OpenPanel(AObolonMenu::Get(GetWorld())); return; }
     // Пешком Tab — у кругового меню: короткое нажатие оно возвращает сюда (UObolonWeaponWheelComponent::OnTap).
     const AObolonCharacter* Walker = Cast<AObolonCharacter>(GetPawn());
     if (WasInputKeyJustPressed(EKeys::Tab) && !(Walker && Walker->Mount->IsOnFoot())) ToggleInventory();
@@ -394,7 +397,7 @@ void AObolonPlayer::RunPanel()
     const AObolonCharacter* Who = Cast<AObolonCharacter>(GetPawn());
     const AActor* Source = PanelSource.Get();
     // Объект выгружен, игрок умер или его перенесли: окно закрывается само.
-    if (!Source || !Who || Who != PanelPawn.Get() || Who->Stats->IsDead() || (Source != this && FVector::DistSquared(Who->GetActorLocation(), Source->GetActorLocation()) > FMath::Square(600))) { ClosePanel(); return; }
+    if (!Source || !Who || Who != PanelPawn.Get() || Who->Stats->IsDead() || (Source != this && !Source->IsA<AObolonMenu>() && FVector::DistSquared(Who->GetActorLocation(), Source->GetActorLocation()) > FMath::Square(600))) { ClosePanel(); return; }
     if (GFrameCounter == PanelFrame || !Panel) return;
     const auto& Set = UObolonInteractionSettings::Get();
     auto Any = [this](std::initializer_list<FKey> List) { for (const FKey& K : List) if (WasInputKeyJustPressed(K)) return true; return false; };
