@@ -1,6 +1,7 @@
 """Covered market «Мінський» (Явір-95) on its own lot: a nave of ten bays with lean-to roofs on both sides and a southern hall with a store, a closed section and a platform.
 Rooms are given in plan metres: a = x (east), b = y (south). Models: m_market.py. The bearing structure, roof and outer walls stand in the city for good; counters, goods and lamps are loaded with the rooms."""
 from styles import *
+import vendor
 import sys as _s; from pathlib import Path as _P; _s.path.append(str(_P(__file__).resolve().parents[1] / 'Terrain'))
 from terrain_buildings import rise          # stage 4: how much the ground here went up as a whole (Geo/Terrain/Pads.json)
 UP = rise('w79932649')
@@ -74,6 +75,8 @@ def market():
             a, b, c, d = (c0[0] + tx, c0[1] - ty, 0), (c0[0] - tx, c0[1] + ty, 0), (c1[0] - tx, c1[1] + ty, z), (c1[0] + tx, c1[1] - ty, z); pts = [a, b, c, d]; n = np.cross(np.subtract(b, a), np.subtract(c, a)); pts = pts if n[2] > 0 else pts[::-1]
             m.face(pts, [(p[0] / 2, p[1] / 2) for p in pts], 'concrete', '9a9488'); m.hull(pts + [(p[0], p[1], -.9) for p in pts]); [m.face([p, (p[0], p[1], -.9), (s[0], s[1], -.9), s], [(0, 0), (0, .4), (1, .4), (1, 0)], 'concrete', '8f897d') for p, s in zip(pts, pts[1:] + pts[:1])]
     CITY.part(G, 'MKT_Floor', 'Locations/MinskaMarket', 0, ground_, 'Int')
+    # home-made pointers to the only trader of the game stand at the left post of every gate
+    for side, x, y, yaw, _ in ENTRY: q = math.radians(yaw); px, py = x + math.cos(q) * 1.5 + math.sin(q) * 3.35, y + math.sin(q) * 1.5 - math.cos(q) * 3.35; CITY.put(vendor.V + 'Way_' + ('Left' if side == 'S' else 'Ahead'), px, py, top(px, py) - .02, yaw)
     for _, x, y, yaw, w in ENTRY: q = math.radians(yaw); nx, ny = math.cos(q), math.sin(q); CITY.clear.append(Polygon([(x + nx * a - ny * b, y + ny * a + nx * b) for a, b in ((0, -3), (2.7 if x > -40 and yaw == 0 else 4.6, -3), (2.7 if x > -40 and yaw == 0 else 4.6, 3), (0, 3))]))
     CITY.clear.append(Polygon([(x + (-.5 if x < -80 else .5), y) for x, y in out]).buffer(.9)); CITY.clear.append(Box(-34.9, 23., -33., 32.))   # the gate moves a metre: it stands on the axis of the portal now
 
@@ -121,7 +124,7 @@ def market():
     island(3, True, ('SM_Ind_Workbench', ()), (None, ()), 'Partition_Wood'); island(4, True, ('SM_Ind_SteelTable', ()), (None, ()), 'Partition_Sheet')
     island(0, True, (None, ()), (None, ()), 'Partition_Mesh', sides=(1,)); island(1, True, (None, ()), (None, ()), 'Partition_Mesh')
     island(6, False, veg2, veg, 'Partition_Wood', ('Awning_B', 'Awning_A')); island(7, False, veg, veg2, 'Partition_Wood', ('Awning_A', 'Awning_B')); island(9, False, veg, veg, 'Partition_Wood', ('Awning_A', 'Awning_B'), sides=(0,)); island(8, False, veg2, veg2, None, ('Awning_B', 'Awning_A'), sides=(0,))
-    island(3, False, casex, case, 'Partition_Mesh'); island(4, False, case, casex, 'Partition_Sheet'); island(5, False, (None, ()), case, None, sides=(0,))
+    island(3, False, casex, case, 'Partition_Mesh'); island(4, False, case, casex, 'Partition_Sheet'); vendor.stall(M, f, mid(5), 30.75, 270, INFO, {}); r.randrange(6), r.uniform(-.8, .8)   # stage 7: the only trader; the two draws keep the rest of the hall as it was
     # food: fridges and crates behind the counters
     for k, y, yaw, n in ((6, 22.55, 270, 'SM_Shop_FridgeCabinet'), (7, 22.55, 270, 'SM_Shop_FridgeCabinet_Broken'), (6, 23.15, 90, 'SM_Shop_FridgeCabinet'), (9, 23.15, 90, 'SM_Shop_FridgeCabinet')): add(n, mid(k) + .5, y, yaw)
     for x, y, yaw, n in ((XS[7] + 1, 22.55, 270, 'SM_Comm_Crates_A'), (mid(7) + 1.2, 23.2, 90, 'SM_Shop_ChestFreezer'), (mid(9) + 1.7, 20.95, 0, 'SM_Shop_ChestFreezer'), (mid(6) - 1.9, 30.2, 0, 'SM_Comm_Crates_B'), (mid(7) + 2.1, 31.45, 0, 'SM_Comm_Crates_A'), (mid(8) + 1.7, 31.8, 30, 'SM_Comm_Crates_B'), (mid(9) + 1.4, 30.3, 0, 'SM_Comm_Crates_A'), (mid(9) + 1.2, 24.1, 12, 'SM_Comm_Crates_B')): add(n, x, y, yaw)
@@ -136,7 +139,7 @@ def market():
     # abandoned section in the west: the roof came down
     for x, y, yaw, n in ((mid(0) + .4, 30.4, 0, 'SheetPile'), (mid(1) + .3, 31.9, 90, 'SheetPile'), (mid(0) - 1.0, 23.0, 90, 'SheetPile'), (mid(1) - 1.9, 29.4, 100, 'Counter_Fallen'), (mid(1) + 2., 29.2, 60, 'Counter_Fallen'), (mid(2) - 1.3, 30.4, 95, 'Counter_Tile_Broken'), (mid(2) - 1.2, 32.4, 80, 'Counter_Fallen'), (mid(0) + 1.5, 35.9, 0, 'SheetPile'), (mid(1) - 1.6, 36.2, 45, 'SM_Dmg_Barricade_Furniture'), (XS[1] + .4, 34.2, 30, 'SM_Dmg_Beam'), (mid(0) - .6, 33.4, 0, 'SM_Dmg_Concrete_Rubble')): note(add(n, x, y, yaw), ('ruin', n))
     # on the way: carts, pallets, trays
-    for x, y, yaw, n in ((mid(8) + 1.9, 23.2, 80, 'Barrow'), (mid(6) - 2.2, 19.2, 0, 'HandTruck'), (mid(4) - .8, 34.2, 200, 'SM_Shop_Cart_Fallen'), (mid(2) + 1.8, 30.4, 90, 'Barrow'), (mid(9) + 1.9, 28.9, 0, 'SM_Shop_Baskets'), (mid(2) + 1.9, 23.6, 0, 'SM_Ind_PalletStack'), (XS[5] + .8, 28.95, 0, 'SM_Street_Bin_Tipped'), (mid(5) - 2.1, 19.6, 10, 'SM_Shop_Bench')): add(n, x, y, yaw)
+    for x, y, yaw, n in ((mid(8) + 1.9, 23.2, 80, 'Barrow'), (mid(6) - 2.2, 19.2, 0, 'HandTruck'), (mid(4) - .8, 34.2, 200, 'SM_Shop_Cart_Fallen'), (mid(2) + 1.8, 30.4, 90, 'Barrow'), (mid(9) + 1.9, 28.9, 0, 'SM_Shop_Baskets'), (mid(2) + 1.9, 23.6, 0, 'SM_Ind_PalletStack'), (XS[5] - 1.6, 28.95, 0, 'SM_Street_Bin_Tipped'), (mid(5) - 2.1, 19.6, 10, 'SM_Shop_Bench')): add(n, x, y, yaw)
     # rows and directions
     for k, x, y, yaw in ((1, XS[8] + .1, 19.5, 180), (2, XS[8] - .1, 22.6, 180), (3, XS[8] - .1, 26.8, 180), (4, XS[8] - .1, 30.9, 180), (5, XS[8] - .1, 34., 180), (1, XS[3] + .1, 19.5, 0), (3, XS[3] + .1, 26.8, 0), (5, XS[3] + .1, 34., 0), (6, XS[8] + BAY / 2, 38.4, 270)):
         h = 3.9; M.put(P_ + 'RowSign', x, y, h, yaw, flags=6); q = math.radians(yaw); [M.put('SM_Sign_Row_%d' % k, x + math.cos(q) * .03 * s, y + math.sin(q) * .03 * s, h - .62, yaw + (0 if s > 0 else 180), s=(1, 1.35, 1.5), flags=6) for s in (1, -1)]

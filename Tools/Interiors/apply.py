@@ -11,7 +11,7 @@ from layer import CELLS, cell_of, X0, Y0, TILE, PITCH, NEAR, NOCOL, LARGE
 from space import Space, INFO, OUT
 import world2
 C = world2.CITY
-PARTS = tuple('SM_Pryrichna19_' + n for n in ('Facade', 'Building', 'Balcony', 'Arch', 'Entrance', 'Wing', 'Yard'))      # shells of stage 7 have names of their own
+PARTS = tuple('SM_Pryrichna19_' + n for n in ('Facade', 'Building', 'Balcony', 'Arch', 'Entrance', 'Wing', 'Yard', 'Lawn'))      # shells of stage 7 have names of their own
 
 
 def replaced():
@@ -78,6 +78,7 @@ def apply(L, raster=None):
     for n, x, y, z, yaw, s, fl, pitch, roll in C.env: L.put(n, x, y, z, yaw, pitch, roll, s, fl); stat['permanent'] += 1
     for x, y, z, col, power, radius, k in C.lights: L.light(x, y, z, col, power, radius, **k)
     for a, k in C.decals: L.decal(*a, **k)
+    stat.update({'quarter ' + k: v for k, v in world2.quarter.dress(L, raster).items()})
     import sys; sys.path.insert(0, str(__import__('pathlib').Path(__file__).resolve().parents[1])); import road_terrain_mask as RM; L.cell_of, L.top = cell_of, ENV.top; n, say = RM.clear_roads(L, {**INFO, **ENV.INFO}); L.changed = {cell_of(*map(float, q[1:3])) for q in say}; stat.update(n); (OUT.parents[4] / 'Saved/Env/OffRoad.txt').write_text('\n'.join(' '.join(map(str, q)) for q in say) + '\n', encoding='utf8')
     import pickle; (OUT.parents[4] / 'Saved/Env/layer2.pkl').write_bytes(pickle.dumps(dict(L.items), 5))   # nav.py plans the walks of the tests on it
     stat.update({'old ' + k: v for k, v in replaced().items()}); stat.update(write_rooms()); return dict(stat)

@@ -152,7 +152,6 @@ PLZ.Shops.Box.Watches,ObolonLootContainer,Сейф,,SM_Off_Safe,-57.67,-29.48,6.
 PLZ.Shops.Item.Watch,ObolonPickup,,,SM_Item_Watch,-58.27,-30.06,7.55,,,,,,,,Watch
 PLZ.Shops.Box.Showcase,ObolonLootContainer,Вітрина,,SM_Shop_ShowcaseBox,-29.33,-63.84,6.51,,,,,,,,
 PLZ.Shops.Box.Showcase2,ObolonLootContainer,Вітрина,,SM_Shop_ShowcaseBox,-48.4,-32.6,6.51,KeyPlaza,,,,,Locked,,
-PLZ.Shops.Trade,ObolonTradePoint,Обмін: кав’ярня,,SM_Shop_Counter,-29.56,-63.15,6.51,,,,,,,Water:3 Canned:3 Coupon:20 Flashlight:1,
 PLZ.Shops.TV,ObolonDevice,Телевізор на вітрині,,SM_App_TV_Flat,-49.37,-34.73,7.71,,,PLZ.Switch.Main,,,,,
 PLZ.Shops.Item.Medkit,ObolonPickup,,,SM_Item_Medkit,-30.68,-58.5,6.51,,,,,,,,Medkit
 PLZ.Shops.Item.Board,ObolonPickup,,,SM_Item_Board,-46.3,-33.47,6.51,,,,,,,,Board
@@ -208,6 +207,7 @@ PLZ.Upper.PC,ObolonNotice,Робочий комп’ютер,Use,SM_App_PC_Old,-
 PLZ.Roof.Door,ObolonDoor,Дах,Swing,SM_Door_Tech,-59.27,-49.2,18.42,,,,,,,,
 PLZ.Roof.Box.Crate,ObolonLootContainer,Ящик,,SM_Ind_Crate,-31.6,-52.8,18.42,,,,,1,,,
 PLZ.Roof.Item.Water,ObolonPickup,,,SM_Item_Water,-37.2,-49.6,18.43,,,,,,,,Water
+MKT.Vendor,BP_Vendor_MinskyMarket_C,,,,-63.58,30.01,6.47,,,,,,,,
 MKT.Hall.Box.Meat,ObolonLootContainer,Каса,,SM_Shop_CashRegister,-56.22,21.2,7.39,,,,,,,,
 MKT.Hall.Box.Veg,ObolonLootContainer,Ящик,,SM_Ind_Crate,-45.58,30.6,6.47,,,,,,,,
 MKT.Hall.Box.Tools,ObolonLootContainer,Скринька з інструментом,,SM_Ind_Toolbox,-76.47,24.45,7.37,,,,,,,,
@@ -225,8 +225,6 @@ MKT.Gate.South,ObolonGate,Південні ворота ринку,SlideDouble,S
 MKT.Button.In,ObolonSwitch,Кнопка воріт,Button,SM_Elec_ButtonBox,-42.58,49.0,7.72,,,MKT.Switch.Main,MKT.Gate.South,,,,
 MKT.Button.Out,ObolonSwitch,Кнопка воріт,Button,SM_Elec_ButtonBox,-40.77,49.4,7.72,,,MKT.Switch.Main,MKT.Gate.South,,,,
 MKT.Gate.Arch,ObolonGate,Ворота ринку,Double,SM_Gate_Leaf_Bars,-33.4,26.8,6.16,,,,,,Open,,
-MKT.Hall.Trade.Food,ObolonTradePoint,Обмін: продукти,,SM_Mkt_Scales,-42.46,21.25,7.39,,,,,,,Water:4 Canned:5 Bandage:2,
-MKT.Hall.Trade.Tools,ObolonTradePoint,Обмін: інструменти,,SM_Mkt_Scales,-58.11,32.35,7.39,,,,,,,Tape:3 Wires:4 Battery:4 Tools:1,
 MKT.Hall.Item.Coupon,ObolonPickup,,,SM_Item_Coupon,-54.65,37.97,6.47,,,,,,,,Coupon
 MKT.Hall.Item.Board,ObolonPickup,,,SM_Item_Board,-66.4,40.9,6.47,,,,,,,,Board
 MKT.Store.Door.Store,ObolonDoor,Склад ринку,Swing,SM_Door_Steel,-62.6,41.25,6.47,,,,,,,,
@@ -394,7 +392,6 @@ COM.Shop.Box.Locker,ObolonLootContainer,Шафка,,SM_Ind_Locker_Body,38.88,107
 COM.Shop.Item.Water,ObolonPickup,,,SM_Item_Water,38.55,106.6,7.08,,,,,,,,Water
 COM.Cellar.Hatch,ObolonInteriorEntrance,Люк у підвал,,,48.58,114.15,7.08,,,,,,,,
 COM.Shop.Box.Fridge,ObolonLootContainer,Холодильник,,SM_App_FridgeBox,40.07,104.18,7.08,,,,,,,,
-COM.Shop.Trade,ObolonTradePoint,Обмін: господарські товари,,SM_Shop_Counter,29.99,119.13,7.08,,,,,,,Metal:6 Wires:3 Tape:2 CanisterEmpty:1,
 COM.Shop.Rest,ObolonRestPoint,Диван у кабінеті,,SM_Furn_Sofa_Old,47.41,105.61,7.08,,,,,,,,
 COM.Shop.PC,ObolonNotice,Каса і комп’ютер,Use,SM_App_PC_Old,45.74,105.58,7.83,,,,,,,,
 COM.Shop.Switch.Manager,ObolonSwitch,Світло в кабінеті,,SM_Elec_WallSwitch,47.67,111.96,8.12,,,COM.Switch.Main,,,,,
@@ -452,6 +449,35 @@ WHS.Hall.Rest,ObolonRestPoint,Розкладне ліжко сторожа,,SM_F
 WHS.Hall.Item.Canister,ObolonPickup,,,SM_Item_Canister,139.35,38.41,6.54,,,,,,,,Canister
 WHS.Hall.Item.Battery,ObolonPickup,,,SM_Item_Batteries,137.5,41.18,6.54,,,,,,,,Battery
 WHS.Hall.Fan,ObolonDevice,Вентилятор генераторної,,SM_Elec_FanFrame,140.39,43.3,8.99,,,WHS.Switch.Main,,,,,
+PRY.Stairs.Hatch,ObolonNotice,Люк на дах,Use,SM_Pryrichna19_Hatch,786.92,-450.97,30.76,,,,,,,,
+PRY.Stairs.Note.Door,ObolonNotice,Аркуш на дверях,Read,SM_Pryrichna19_Note_Door,787.11,-452.55,7.47,,,,,,,,
+PRY.Stairs.Note.Meet,ObolonNotice,Оголошення,Read,SM_Pryrichna19_Note_Meet,784.82,-450.59,7.64,,,,,,,,
+PRY.Stairs.Note.Water,ObolonNotice,Оголошення про воду,Read,SM_Pryrichna19_Note_Water,784.4,-450.59,7.52,,,,,,,,
+PRY.Stairs.Note.Buy,ObolonNotice,Приватне оголошення,Read,SM_Pryrichna19_Note_Buy,785.67,-454.57,13.07,,,,,,,,
+PRY.Stairs.Note.Lost,ObolonNotice,Загубився кіт,Read,SM_Pryrichna19_Note_Lost,785.67,-453.25,27.02,,,,,,,,
+PRY.Stairs.Door.Entry,ObolonDoor,Перший під’їзд,Swing,SM_Door_Entry,787.33,-453.37,5.92,,,,,,,,
+PRY.Entry,ObolonInteriorEntrance,Під’їзд,,,787.33,-453.37,5.92,,,,,,,,
+PRY.Home.Door.Entry,ObolonDoor,Рідна квартира,Swing,SM_Pryrichna19_HomeDoor,786.4,-454.83,19.92,,,,,,,,
+PRY.Home.Entry,ObolonInteriorEntrance,Рідна квартира,,,786.4,-454.83,19.92,,,,,,,,
+PRY.Home.Door.Living,ObolonDoor,Кімната,Swing,SM_Door_Veneer,786.84,-456.41,19.92,,,,,,,,
+PRY.Home.Door.Bedroom,ObolonDoor,Спальня,Swing,SM_Door_Veneer,784.5,-460.36,19.92,,,,,,,,
+PRY.Home.Door.Kitchen,ObolonDoor,Кухня,Swing,SM_Door_Veneer,783.9,-456.42,19.92,,,,,,,,
+PRY.Home.Door.Bath,ObolonDoor,Ванна,Swing,SM_Door_Veneer,783.35,-455.41,19.92,,,,,,,,
+PRY.Home.Door.Loggia,ObolonDoor,Балкон,Swing,SM_Pryrichna19_BalconyDoor,786.06,-461.86,19.92,,,,,,,,
+PRY.Home.Window.1,ObolonDoor,Вікно балкона,Swing,SM_Pryrichna19_Sash,786.78,-464.45,20.98,,,,,,Open,,
+PRY.Home.Window.3,ObolonDoor,Вікно балкона,Swing,SM_Pryrichna19_Sash,786.8,-463.52,20.98,,,,,,Closed,,
+PRY.Home.Rail,ObolonRail,Балкон,,,786.59,-463.98,20.95,,,,,,,,
+PRY.Home.Rack,ObolonWeaponRack,Саморобна стійка,,SM_Arms_HomeStand,785.62,-456.56,19.92,,,,,,,0=AK47:86:30;2=Kar98k:58:5,
+PRY.Home.DeskLamp,ObolonDevice,Настільна лампа,,SM_Arms_DeskLamp,787.56,-461.02,20.66,,,,,,,,
+PRY.Home.Books,ObolonNotice,Книжкова полиця,Use,SM_Deco_Books,784.91,-457.18,21.12,,,,,,,,
+PRY.Home.Bed,ObolonRestPoint,Ліжко,,SM_Furn_Bed_Single,784.63,-464.9,19.92,,,,,,,,
+PRY.Home.Box.Night,ObolonLootContainer,Тумбочка,,SM_Furn_NightstandBox,783.82,-464.9,19.92,,,,,,,,
+PRY.Home.Box.Safe,ObolonLootContainer,Сейф,,SM_Off_Safe,783.29,-464.91,19.92,,,,,,,Watch:1 Battery:2,
+PRY.Home.NightLamp,ObolonDevice,Нічник,,SM_Arms_DeskLamp,783.7,-464.76,20.42,,,,,,,,
+PRY.Home.Stash,ObolonStash,Домашня шафа,,SM_Furn_WardrobeBox,783.5,-459.17,19.92,,,,,,,AmmoRifle:60 Bandage:2 Canned:2 Water:2,
+PRY.Home.Box.Fridge,ObolonLootContainer,Холодильник,,SM_App_FridgeBox,784.05,-458.88,19.92,,,,,,,Canned:2 Water:2,
+PRY.Home.Item.Water,ObolonPickup,,,SM_Item_Water,783.2,-456.67,19.93,,,,,,,,Water
+PRY.Home.Item.Can,ObolonPickup,,,SM_Item_Can,782.24,-456.73,20.66,,,,,,,,Canned
 WHS.Gate.Barrier,ObolonGate,Шлагбаум,Barrier,SM_Gate_Barrier,132.1,40.0,6.47,,,,,,,,
 WRK.Gate.Yard,ObolonGate,Ворота двору,Double,SM_Gate_Leaf_Bars,-47.4,141.2,6.87,,,,,,Closed,,
 MIN.Pump.1,ObolonNotice,Водяна колонка,Use,SM_Street_Pump,-30.6,33.2,6.16,,,,,,,,
@@ -484,6 +510,7 @@ CP.Metro,ObolonCheckpoint,Біля метро,,SM_Deco_Barrel_Fire,27.0,-59.6,6.
 CP.Residences,ObolonCheckpoint,Біля Оболонь Резиденс,,SM_Deco_Barrel_Fire,63.0,42.6,6.84,,,,,,,,
 CP.Arena,ObolonCheckpoint,Дорога на Арену,,SM_Deco_Barrel_Fire,34.6,37.8,6.42,,,,,,,,
 MKT.Store.Notice.Section,ObolonNotice,Записка на стіні,Read,SM_Deco_NoticeBoard,-48.93,45.5,7.92,,,,,,,,
+PRY.Note.Meet,ObolonNotice,Оголошення,Read,SM_Pryrichna19_Note_Meet,788.3,-452.62,7.54,,,,,,,,
 MIN.Under.Map.West,ObolonNotice,Схема виходів,Read,SM_Under_InfoPanel,-20.4,-44.5,3.21,,,,,,,,
 MIN.Under.Map.East,ObolonNotice,План евакуації,Read,SM_Under_InfoPanel,8.2,-44.5,3.21,,,,,,,,
 MIN.Under.Map.Hall,ObolonNotice,Розклад руху,Read,SM_Under_InfoPanel,1.2,-48.1,3.21,,,,,,,,

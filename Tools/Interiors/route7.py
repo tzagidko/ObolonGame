@@ -1,12 +1,14 @@
 """Test walks of stage 7: Saved/Stage2/Routes/H*.txt, played by Tools/Interiors/Check.ps1 -Only H.
     .venv/Scripts/python.exe Tools/Interiors/route7.py [names]
 H1 the staircase of Pryrichna 19 on foot: the ninth floor, down to the street, up to the sixth, home, H2 every door, window and thing of the flat,
-H3 the yard and the arch, H4 the loggia: the frame does not let a person fall out."""
+H5 the trader of the Minska market with the keys of the window, HM pictures of his stall,
+H3 the yard and the arch, H4 a walk through the quarter: yards, shops, the street, the river and home again."""
 import sys
 from route import S_, OUT
 from nav import *
 from pryrichna import A, W, G, FLOOR, H, HOME, NS, LAND
 UP, DOWN, TURN = 10.84, 9.56, 5.75          # the flights of the staircase, the half-landing
+AREA = (630., -615., 880., -295., .25)      # the quarter for the planner
 Z = lambda k: FLOOR + k * H; HZ = Z(HOME)
 
 
@@ -45,6 +47,42 @@ def yard():
     return R
 
 
+def quarter():
+    """On foot where a person would go; the planner knows every thing of the layer."""
+    R = Script(); begin(R, -1.4, 9., 90); step = lambda name, x, y, run=False: (R.step(name), R.street(x, y, run, area=AREA))
+    step('двір за аркою', 768.5, -441.5); step('дитячий майданчик', 761., -449.5); step('дев’ятиповерхівка поруч', 748.5, -446.); step('магазин біля сусідів', 806., -529., True); step('площа між крамницями', 803., -480.)
+    step('перехід через Прирічну', 827.5, -459.); step('берег', 847., -452., True); step('додому', *W(8.6, -3.2), True); return R
+
+
+def reach():
+    """Every entrance of the quarter can be come to on foot from the hero's yard."""
+    import quarter as Q
+    from scipy.ndimage import label
+    bad = []; x0, y0, x1, y1 = AREA[:4]; ok, _, ox, oy, st, _ = AREAS.setdefault(AREA, None) or AREAS.__setitem__(AREA, outside(*AREA)) or AREAS[AREA]; lab, _ = label(ok); cell = lambda x, y: (int((y - oy) / st), int((x - ox) / st)); home = lab[snap(ok, cell(*W(8.6, -3.2)), 4)]
+    for x, y, yaw, *_, osm in Q.DOORS:
+        if not (x0 + 3 < x < x1 - 3 and y0 + 3 < y < y1 - 3): continue
+        c, s = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
+        if not any(lab[cell(x + c * d, y + s * d)] == home for d in (1.6, 2., 2.4, 2.8, 3.2)): bad.append((osm, round(x, 1), round(y, 1)))
+    print('entrances of the quarter', len(Q.DOORS), 'not reachable', bad); return bad
+
+
+def trader():
+    """Buying, selling and buying back with the keyboard, as a player would."""
+    from route3 import F
+    R = Script(); X, Y = -63.375, 30.75; R.step('до торговця через північні ворота'); R.start(-63.4, 20.5, F, 90); R.go(-63.4, 25.2, F); R.go(X - .2, Y - 2.4, F); R.add('found', 'D.MKT.Vendor')
+    R.add('bag'); R.add('give', 'Coupon', 200); R.add('give', 'Watch', 1); R.step('купівля'); R.add('use', 'MKT.Vendor'); R.add('panel', 1); R.add('row', 1, 'Watch', 1); R.add('tab', 1); R.add('pick', 0, 'AmmoPistol'); R.add('row', 1, 'AmmoPistol', 1)
+    R.add('tab', 3); R.add('pick', 0, 'CigTuman'); R.add('pick', 0, 'Lighter'); R.add('row', 1, 'CigTuman', 1); R.step('продаж і викуп'); R.add('pick', 1, 'Watch'); R.add('row', 1, 'Watch', 0); R.add('tab', 9); R.add('row', 0, 'Watch', 1); R.add('pick', 0, 'Watch'); R.add('row', 1, 'Watch', 1)
+    R.add('close'); R.add('panel', 0); R.add('has', 'CigTuman', 20); R.add('has', 'Watch', 1); R.add('most', 'Coupon', 155); R.step('навколо прилавка'); R.walk(X, 33.95, .4, 'behind the stall'); R.walk(X - .2, Y - 2.4, .4, 'the counter'); return R
+
+
+def stall():
+    """Pictures of the stall (Check.ps1 -Only HM -Render)."""
+    from route3 import F
+    R = Script(); X, Y = -63.375, 30.75; shot = lambda n, x, y, yaw, pitch=0: (R.start(X + x, Y + y, F, yaw), R.add('wait', 1.2), R.add('shot', 'HM_' + n, yaw, pitch))
+    shot('gate', 0, -9., 90, 2); shot('aisle', 4.6, -4.6, 135, 0); shot('front', .6, -4.4, 95, -2); shot('counter', -.3, -2.45, 90, -8); shot('left', 1.4, -2.45, 130, -8); shot('right', -1.6, -2.45, 50, -8); shot('case', 1.7, -2.4, 90, -22); shot('back', 0., 3.2, 270, 2)
+    R.add('bag'); R.add('give', 'Coupon', 200); R.add('give', 'Watch', 1); R.add('give', 'Bandage', 2); R.add('give', 'AmmoRifle', 45); R.start(X + .9, Y - 2.45, F, 110); R.add('wait', .6); R.add('shot', 'HM_trader', 115, -4); R.start(X - .3, Y - 2.45, F, 90); R.add('use', 'MKT.Vendor'); R.add('panel', 1); R.add('wait', 1.); R.add('shot', 'HM_window', 90, -8); R.add('tab', 3); R.add('wait', .6); R.add('shot', 'HM_window2', 90, -8); R.add('close'); return R
+
+
 def film():
     """Pictures of the third-person camera in the narrow places (Check.ps1 -Only HV -Render): stairs, landings, rooms, the loggia."""
     R = Script(); shot = lambda n, yaw, pitch=0: R.add('shot', 'HV_' + n, '%.0f' % (90.19 + yaw), pitch)
@@ -55,7 +93,8 @@ def film():
 
 def main():
     only = sys.argv[1:]
-    for name, f in dict(H1=stairs, H2=flat, H3=yard, HV=film).items():
+    if not only or 'H4' in only: reach()
+    for name, f in dict(H1=stairs, H2=flat, H3=yard, H4=quarter, HV=film, H5=trader, HM=stall).items():
         if only and name not in only: continue
         print(name, f().write(OUT / (name + '.txt')), 'lines')
 

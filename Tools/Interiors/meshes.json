@@ -16612,6 +16612,2658 @@
 ],
 "lods": 1
 },
+"SM_Fac_N_Q107747400_Base": {
+"cat": "Locations/Public",
+"size": [
+9.983,
+7.753,
+4.06
+],
+"min": [
+-0.001,
+-0.28,
+-0.66
+],
+"max": [
+9.982,
+7.473,
+3.4
+],
+"tris": 260,
+"hulls": 8,
+"mats": [
+"Env"
+],
+"lods": 1
+},
+"SM_Fac_N_Q107747400_Ground": {
+"cat": "Locations/Public",
+"size": [
+10.303,
+6.224,
+3.5
+],
+"min": [
+-0.161,
+-0.16,
+0.0
+],
+"max": [
+10.142,
+6.064,
+3.5
+],
+"tris": 540,
+"hulls": 4,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Fac_N_Q107747400_Roof": {
+"cat": "Locations/Public",
+"size": [
+10.063,
+5.984,
+0.68
+],
+"min": [
+-0.041,
+-0.04,
+-0.24
+],
+"max": [
+10.022,
+5.944,
+0.44
+],
+"tris": 164,
+"hulls": 12,
+"mats": [
+"Env"
+],
+"lods": 1
+},
+"SM_Fac_N_Q107747412_A0": {
+"cat": "Locations/Public",
+"size": [
+10.434,
+7.019,
+3.5
+],
+"min": [
+-0.16,
+-0.699,
+0.0
+],
+"max": [
+10.274,
+6.32,
+3.5
+],
+"tris": 880,
+"hulls": 4,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Fac_N_Q107747412_Base": {
+"cat": "Locations/Public",
+"size": [
+10.114,
+7.529,
+7.62
+],
+"min": [
+-0.0,
+-1.625,
+-0.72
+],
+"max": [
+10.114,
+5.904,
+6.9
+],
+"tris": 308,
+"hulls": 8,
+"mats": [
+"Env"
+],
+"lods": 1
+},
+"SM_Fac_N_Q107747412_Ground": {
+"cat": "Locations/Public",
+"size": [
+10.434,
+6.107,
+3.5
+],
+"min": [
+-0.16,
+-0.246,
+0.0
+],
+"max": [
+10.274,
+5.861,
+3.5
+],
+"tris": 540,
+"hulls": 4,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Fac_N_Q107747412_Roof": {
+"cat": "Locations/Public",
+"size": [
+10.194,
+5.867,
+0.68
+],
+"min": [
+-0.04,
+-0.126,
+-0.24
+],
+"max": [
+10.154,
+5.741,
+0.44
+],
+"tris": 164,
+"hulls": 12,
+"mats": [
+"Env"
+],
+"lods": 1
+},
+"SM_Fac_N_Q108152018_A0": {
+"cat": "Locations/Residential",
+"size": [
+68.703,
+124.724,
+3.14
+],
+"min": [
+-0.004,
+-5.912,
+-0.14
+],
+"max": [
+68.699,
+118.812,
+3.0
+],
+"tris": 15188,
+"hulls": 36,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Fac_N_Q108152018_B0": {
+"cat": "Locations/Residential",
+"size": [
+68.733,
+124.776,
+3.14
+],
+"min": [
+-0.004,
+-5.871,
+-0.14
+],
+"max": [
+68.729,
+118.905,
+3.0
+],
+"tris": 15078,
+"hulls": 36,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Fac_N_Q108152018_Base": {
+"cat": "Locations/Residential",
+"size": [
+68.393,
+124.348,
+27.87
+],
+"min": [
+0.0,
+-5.539,
+-0.97
+],
+"max": [
+68.393,
+118.809,
+26.9
+],
+"tris": 5922,
+"hulls": 60,
+"mats": [
+"Env"
+],
+"lods": 1
+},
+"SM_Fac_N_Q108152018_Ground": {
+"cat": "Locations/Residential",
+"size": [
+68.4,
+124.355,
+3.013
+],
+"min": [
+-0.004,
+-5.542,
+-0.013
+],
+"max": [
+68.397,
+118.812,
+3.0
+],
+"tris": 9976,
+"hulls": 36,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Fac_N_Q108152018_Roof": {
+"cat": "Locations/Residential",
+"size": [
+68.464,
+124.418,
+5.44
+],
+"min": [
+-0.036,
+-5.574,
+-0.24
+],
+"max": [
+68.429,
+118.844,
+5.2
+],
+"tris": 3480,
+"hulls": 196,
+"mats": [
+"Env"
+],
+"lods": 1
+},
+"SM_Fac_N_Q108152018_S1": {
+"cat": "Locations/Residential",
+"size": [
+68.703,
+124.724,
+3.763
+],
+"min": [
+-0.004,
+-5.912,
+-0.14
+],
+"max": [
+68.699,
+118.812,
+3.623
+],
+"tris": 14834,
+"hulls": 36,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Fac_N_Q108152018_S2": {
+"cat": "Locations/Residential",
+"size": [
+68.703,
+124.684,
+3.696
+],
+"min": [
+-0.004,
+-5.871,
+-0.14
+],
+"max": [
+68.699,
+118.812,
+3.556
+],
+"tris": 14324,
+"hulls": 36,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Fac_N_Q108237625_A0": {
+"cat": "Locations/Residential",
+"size": [
+27.609,
+23.436,
+3.25
+],
+"min": [
+-0.138,
+-8.815,
+-0.25
+],
+"max": [
+27.472,
+14.621,
+3.0
+],
+"tris": 2250,
+"hulls": 18,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Fac_N_Q108237625_Base": {
+"cat": "Locations/Residential",
+"size": [
+27.334,
+23.16,
+6.62
+],
+"min": [
+0.0,
+-8.677,
+-0.72
+],
+"max": [
+27.334,
+14.483,
+5.9
+],
+"tris": 518,
+"hulls": 22,
+"mats": [
+"Env"
+],
+"lods": 1
+},
+"SM_Fac_N_Q108237625_Ground": {
+"cat": "Locations/Residential",
+"size": [
+27.575,
+23.401,
+3.0
+],
+"min": [
+-0.12,
+-8.798,
+0.0
+],
+"max": [
+27.454,
+14.604,
+3.0
+],
+"tris": 1092,
+"hulls": 18,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Fac_N_Q108237625_Roof": {
+"cat": "Locations/Residential",
+"size": [
+27.403,
+23.229,
+3.64
+],
+"min": [
+-0.034,
+-8.711,
+-0.24
+],
+"max": [
+27.368,
+14.517,
+3.4
+],
+"tris": 788,
+"hulls": 51,
+"mats": [
+"Env"
+],
+"lods": 1
+},
+"SM_Fac_N_Q108237635_A0": {
+"cat": "Locations/Commercial",
+"size": [
+16.317,
+21.022,
+3.3
+],
+"min": [
+-0.137,
+-3.4,
+-0.25
+],
+"max": [
+16.181,
+17.622,
+3.05
+],
+"tris": 1776,
+"hulls": 4,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Fac_N_Q108237635_Base": {
+"cat": "Locations/Commercial",
+"size": [
+16.044,
+20.748,
+6.74
+],
+"min": [
+0.0,
+-3.263,
+-0.84
+],
+"max": [
+16.044,
+17.485,
+5.9
+],
+"tris": 240,
+"hulls": 7,
+"mats": [
+"Env"
+],
+"lods": 1
+},
+"SM_Fac_N_Q108237635_Ground": {
+"cat": "Locations/Commercial",
+"size": [
+16.283,
+20.987,
+3.0
+],
+"min": [
+-0.12,
+-3.383,
+0.0
+],
+"max": [
+16.164,
+17.605,
+3.0
+],
+"tris": 428,
+"hulls": 4,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Fac_N_Q108237635_Roof": {
+"cat": "Locations/Commercial",
+"size": [
+16.112,
+20.816,
+1.6
+],
+"min": [
+-0.034,
+-3.297,
+-0.24
+],
+"max": [
+16.078,
+17.519,
+1.36
+],
+"tris": 452,
+"hulls": 22,
+"mats": [
+"Env"
+],
+"lods": 1
+},
+"SM_Fac_N_Q108237637_Base": {
+"cat": "Locations/Public",
+"size": [
+14.995,
+9.607,
+4.05
+],
+"min": [
+-0.0,
+-5.742,
+-0.65
+],
+"max": [
+14.995,
+3.865,
+3.4
+],
+"tris": 364,
+"hulls": 10,
+"mats": [
+"Env"
+],
+"lods": 1
+},
+"SM_Fac_N_Q108237637_Ground": {
+"cat": "Locations/Public",
+"size": [
+15.266,
+9.883,
+3.5
+],
+"min": [
+-0.134,
+-5.88,
+0.0
+],
+"max": [
+15.133,
+4.003,
+3.5
+],
+"tris": 344,
+"hulls": 6,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Fac_N_Q108237637_Roof": {
+"cat": "Locations/Public",
+"size": [
+15.063,
+9.676,
+0.68
+],
+"min": [
+-0.033,
+-5.776,
+-0.24
+],
+"max": [
+15.029,
+3.899,
+0.44
+],
+"tris": 248,
+"hulls": 19,
+"mats": [
+"Env"
+],
+"lods": 1
+},
+"SM_Fac_N_Q108237643_Base": {
+"cat": "Locations/Public",
+"size": [
+18.484,
+23.129,
+4.13
+],
+"min": [
+0.0,
+-3.574,
+-0.73
+],
+"max": [
+18.484,
+19.555,
+3.4
+],
+"tris": 222,
+"hulls": 14,
+"mats": [
+"Env"
+],
+"lods": 1
+},
+"SM_Fac_N_Q108237643_Ground": {
+"cat": "Locations/Public",
+"size": [
+18.757,
+23.403,
+3.5
+],
+"min": [
+-0.137,
+-3.711,
+0.0
+],
+"max": [
+18.621,
+19.692,
+3.5
+],
+"tris": 960,
+"hulls": 10,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Fac_N_Q108237643_Roof": {
+"cat": "Locations/Public",
+"size": [
+18.552,
+23.197,
+0.68
+],
+"min": [
+-0.034,
+-3.608,
+-0.24
+],
+"max": [
+18.518,
+19.589,
+0.44
+],
+"tris": 368,
+"hulls": 30,
+"mats": [
+"Env"
+],
+"lods": 1
+},
+"SM_Fac_N_Q108518979_A0": {
+"cat": "Locations/Public",
+"size": [
+14.099,
+16.228,
+3.5
+],
+"min": [
+-0.16,
+-9.845,
+0.0
+],
+"max": [
+13.939,
+6.383,
+3.5
+],
+"tris": 1760,
+"hulls": 6,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Fac_N_Q108518979_Base": {
+"cat": "Locations/Public",
+"size": [
+13.648,
+17.079,
+7.57
+],
+"min": [
+0.0,
+-9.685,
+-0.67
+],
+"max": [
+13.648,
+7.394,
+6.9
+],
+"tris": 386,
+"hulls": 10,
+"mats": [
+"Env"
+],
+"lods": 1
+},
+"SM_Fac_N_Q108518979_Ground": {
+"cat": "Locations/Public",
+"size": [
+13.93,
+15.929,
+3.5
+],
+"min": [
+-0.16,
+-9.845,
+0.0
+],
+"max": [
+13.77,
+6.084,
+3.5
+],
+"tris": 1456,
+"hulls": 6,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Fac_N_Q108518979_Roof": {
+"cat": "Locations/Public",
+"size": [
+13.584,
+15.689,
+1.6
+],
+"min": [
+-0.04,
+-9.725,
+-0.24
+],
+"max": [
+13.544,
+5.964,
+1.36
+],
+"tris": 456,
+"hulls": 24,
+"mats": [
+"Env"
+],
+"lods": 1
+},
+"SM_Fac_N_Q2105353_A0": {
+"cat": "Locations/Public",
+"size": [
+19.507,
+31.909,
+3.54
+],
+"min": [
+-0.44,
+-0.955,
+-0.14
+],
+"max": [
+19.067,
+30.954,
+3.4
+],
+"tris": 4904,
+"hulls": 28,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Fac_N_Q2105353_Base": {
+"cat": "Locations/Public",
+"size": [
+19.722,
+30.094,
+7.59
+],
+"min": [
+-1.378,
+-0.048,
+-0.89
+],
+"max": [
+18.344,
+30.046,
+6.7
+],
+"tris": 430,
+"hulls": 32,
+"mats": [
+"Env"
+],
+"lods": 1
+},
+"SM_Fac_N_Q2105353_Ground": {
+"cat": "Locations/Public",
+"size": [
+18.792,
+30.282,
+3.5
+],
+"min": [
+-0.239,
+-0.141,
+-0.1
+],
+"max": [
+18.553,
+30.141,
+3.4
+],
+"tris": 3456,
+"hulls": 28,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Fac_N_Q2105353_Roof": {
+"cat": "Locations/Public",
+"size": [
+18.313,
+30.174,
+3.64
+],
+"min": [
+-0.04,
+-0.088,
+-0.24
+],
+"max": [
+18.273,
+30.086,
+3.4
+],
+"tris": 1088,
+"hulls": 74,
+"mats": [
+"Env"
+],
+"lods": 1
+},
+"SM_Fac_N_Q2105354_A0": {
+"cat": "Locations/Public",
+"size": [
+19.297,
+30.25,
+3.5
+],
+"min": [
+-0.519,
+-5.889,
+-0.1
+],
+"max": [
+18.777,
+24.361,
+3.4
+],
+"tris": 3464,
+"hulls": 28,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Fac_N_Q2105354_Base": {
+"cat": "Locations/Public",
+"size": [
+19.373,
+30.052,
+7.35
+],
+"min": [
+-1.074,
+-5.79,
+-0.65
+],
+"max": [
+18.298,
+24.262,
+6.7
+],
+"tris": 386,
+"hulls": 31,
+"mats": [
+"Env"
+],
+"lods": 1
+},
+"SM_Fac_N_Q2105354_Ground": {
+"cat": "Locations/Public",
+"size": [
+18.581,
+30.25,
+3.5
+],
+"min": [
+-0.098,
+-5.889,
+-0.1
+],
+"max": [
+18.483,
+24.361,
+3.4
+],
+"tris": 3352,
+"hulls": 28,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Fac_N_Q2105354_Roof": {
+"cat": "Locations/Public",
+"size": [
+18.261,
+30.132,
+3.64
+],
+"min": [
+-0.04,
+-5.83,
+-0.24
+],
+"max": [
+18.221,
+24.302,
+3.4
+],
+"tris": 1072,
+"hulls": 73,
+"mats": [
+"Env"
+],
+"lods": 1
+},
+"SM_Fac_N_Q2105355_A0": {
+"cat": "Locations/Public",
+"size": [
+19.176,
+30.282,
+3.5
+],
+"min": [
+-0.427,
+-0.142,
+-0.1
+],
+"max": [
+18.749,
+30.14,
+3.4
+],
+"tris": 3464,
+"hulls": 28,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Fac_N_Q2105355_Base": {
+"cat": "Locations/Public",
+"size": [
+19.728,
+30.094,
+7.48
+],
+"min": [
+-1.377,
+-0.048,
+-0.78
+],
+"max": [
+18.351,
+30.046,
+6.7
+],
+"tris": 430,
+"hulls": 32,
+"mats": [
+"Env"
+],
+"lods": 1
+},
+"SM_Fac_N_Q2105355_Ground": {
+"cat": "Locations/Public",
+"size": [
+18.412,
+30.282,
+3.5
+],
+"min": [
+-0.086,
+-0.142,
+-0.1
+],
+"max": [
+18.326,
+30.14,
+3.4
+],
+"tris": 3752,
+"hulls": 28,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Fac_N_Q2105355_Roof": {
+"cat": "Locations/Public",
+"size": [
+18.319,
+30.174,
+3.64
+],
+"min": [
+-0.04,
+-0.088,
+-0.24
+],
+"max": [
+18.279,
+30.086,
+3.4
+],
+"tris": 1072,
+"hulls": 73,
+"mats": [
+"Env"
+],
+"lods": 1
+},
+"SM_Fac_N_Q31135992_A0": {
+"cat": "Locations/Residential",
+"size": [
+8.455,
+24.069,
+3.14
+],
+"min": [
+-0.89,
+-0.1,
+-0.14
+],
+"max": [
+7.565,
+23.968,
+3.0
+],
+"tris": 1792,
+"hulls": 4,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Fac_N_Q31135992_B0": {
+"cat": "Locations/Residential",
+"size": [
+8.486,
+24.069,
+3.14
+],
+"min": [
+-0.92,
+-0.1,
+-0.14
+],
+"max": [
+7.565,
+23.968,
+3.0
+],
+"tris": 2102,
+"hulls": 4,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Fac_N_Q31135992_Base": {
+"cat": "Locations/Residential",
+"size": [
+8.278,
+23.998,
+27.57
+],
+"min": [
+-1.521,
+-0.065,
+-0.67
+],
+"max": [
+6.757,
+23.933,
+26.9
+],
+"tris": 954,
+"hulls": 9,
+"mats": [
+"Env"
+],
+"lods": 1
+},
+"SM_Fac_N_Q31135992_Ground": {
+"cat": "Locations/Residential",
+"size": [
+7.263,
+24.069,
+3.013
+],
+"min": [
+-0.392,
+-0.1,
+-0.013
+],
+"max": [
+6.87,
+23.968,
+3.0
+],
+"tris": 1656,
+"hulls": 4,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Fac_N_Q31135992_Roof": {
+"cat": "Locations/Residential",
+"size": [
+6.755,
+24.078,
+5.44
+],
+"min": [
+-0.04,
+-0.105,
+-0.24
+],
+"max": [
+6.715,
+23.973,
+5.2
+],
+"tris": 558,
+"hulls": 27,
+"mats": [
+"Env"
+],
+"lods": 1
+},
+"SM_Fac_N_Q31136003_A0": {
+"cat": "Locations/Residential",
+"size": [
+69.563,
+125.103,
+3.14
+],
+"min": [
+-0.004,
+-5.752,
+-0.14
+],
+"max": [
+69.559,
+119.351,
+3.0
+],
+"tris": 16452,
+"hulls": 38,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Fac_N_Q31136003_B0": {
+"cat": "Locations/Residential",
+"size": [
+69.542,
+125.01,
+3.14
+],
+"min": [
+-0.004,
+-5.643,
+-0.14
+],
+"max": [
+69.538,
+119.367,
+3.0
+],
+"tris": 15912,
+"hulls": 38,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Fac_N_Q31136003_Base": {
+"cat": "Locations/Residential",
+"size": [
+69.282,
+124.626,
+27.77
+],
+"min": [
+0.0,
+-5.64,
+-0.87
+],
+"max": [
+69.282,
+118.986,
+26.9
+],
+"tris": 6138,
+"hulls": 66,
+"mats": [
+"Env"
+],
+"lods": 1
+},
+"SM_Fac_N_Q31136003_Ground": {
+"cat": "Locations/Residential",
+"size": [
+69.289,
+124.633,
+3.013
+],
+"min": [
+-0.004,
+-5.643,
+-0.013
+],
+"max": [
+69.285,
+118.989,
+3.0
+],
+"tris": 10618,
+"hulls": 38,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Fac_N_Q31136003_Roof": {
+"cat": "Locations/Residential",
+"size": [
+69.351,
+124.696,
+5.44
+],
+"min": [
+-0.035,
+-5.675,
+-0.24
+],
+"max": [
+69.316,
+119.021,
+5.2
+],
+"tris": 3500,
+"hulls": 199,
+"mats": [
+"Env"
+],
+"lods": 1
+},
+"SM_Fac_N_Q31136003_S5": {
+"cat": "Locations/Residential",
+"size": [
+69.563,
+125.036,
+4.279
+],
+"min": [
+-0.004,
+-5.643,
+-0.632
+],
+"max": [
+69.559,
+119.392,
+3.647
+],
+"tris": 15638,
+"hulls": 38,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Fac_N_Q31136003_S6": {
+"cat": "Locations/Residential",
+"size": [
+69.542,
+125.036,
+4.362
+],
+"min": [
+-0.004,
+-5.643,
+-0.764
+],
+"max": [
+69.538,
+119.392,
+3.598
+],
+"tris": 15892,
+"hulls": 38,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Fac_N_Q31136003_S7": {
+"cat": "Locations/Residential",
+"size": [
+69.572,
+125.144,
+3.684
+],
+"min": [
+-0.004,
+-5.752,
+-0.614
+],
+"max": [
+69.569,
+119.392,
+3.07
+],
+"tris": 17484,
+"hulls": 38,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Fac_N_Q31136011_A0": {
+"cat": "Locations/Residential",
+"size": [
+69.535,
+124.815,
+3.14
+],
+"min": [
+-0.004,
+-5.863,
+-0.14
+],
+"max": [
+69.531,
+118.952,
+3.0
+],
+"tris": 15270,
+"hulls": 36,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Fac_N_Q31136011_B0": {
+"cat": "Locations/Residential",
+"size": [
+69.535,
+124.706,
+3.14
+],
+"min": [
+-0.004,
+-5.753,
+-0.14
+],
+"max": [
+69.531,
+118.952,
+3.0
+],
+"tris": 14152,
+"hulls": 36,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Fac_N_Q31136011_Base": {
+"cat": "Locations/Residential",
+"size": [
+69.528,
+124.699,
+27.99
+],
+"min": [
+0.0,
+-5.75,
+-1.09
+],
+"max": [
+69.528,
+118.949,
+26.9
+],
+"tris": 5812,
+"hulls": 55,
+"mats": [
+"Env"
+],
+"lods": 1
+},
+"SM_Fac_N_Q31136011_Ground": {
+"cat": "Locations/Residential",
+"size": [
+69.535,
+124.706,
+3.013
+],
+"min": [
+-0.004,
+-5.753,
+-0.013
+],
+"max": [
+69.531,
+118.952,
+3.0
+],
+"tris": 11210,
+"hulls": 36,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Fac_N_Q31136011_Roof": {
+"cat": "Locations/Residential",
+"size": [
+69.599,
+124.768,
+5.44
+],
+"min": [
+-0.036,
+-5.785,
+-0.24
+],
+"max": [
+69.563,
+118.983,
+5.2
+],
+"tris": 3480,
+"hulls": 196,
+"mats": [
+"Env"
+],
+"lods": 1
+},
+"SM_Fac_N_Q57357343_A0": {
+"cat": "Locations/Residential",
+"size": [
+8.821,
+45.523,
+3.14
+],
+"min": [
+-0.891,
+-0.925,
+-0.14
+],
+"max": [
+7.93,
+44.598,
+3.0
+],
+"tris": 3488,
+"hulls": 4,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Fac_N_Q57357343_B0": {
+"cat": "Locations/Residential",
+"size": [
+8.851,
+45.553,
+3.14
+],
+"min": [
+-0.921,
+-0.955,
+-0.14
+],
+"max": [
+7.93,
+44.598,
+3.0
+],
+"tris": 3540,
+"hulls": 4,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Fac_N_Q57357343_Base": {
+"cat": "Locations/Residential",
+"size": [
+8.619,
+44.589,
+27.55
+],
+"min": [
+-1.533,
+-0.037,
+-0.65
+],
+"max": [
+7.085,
+44.552,
+26.9
+],
+"tris": 1618,
+"hulls": 14,
+"mats": [
+"Env"
+],
+"lods": 1
+},
+"SM_Fac_N_Q57357343_Ground": {
+"cat": "Locations/Residential",
+"size": [
+7.7,
+44.681,
+3.013
+],
+"min": [
+-0.355,
+-0.083,
+-0.013
+],
+"max": [
+7.345,
+44.598,
+3.0
+],
+"tris": 2848,
+"hulls": 4,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Fac_N_Q57357343_Roof": {
+"cat": "Locations/Residential",
+"size": [
+7.107,
+44.669,
+5.44
+],
+"min": [
+-0.04,
+-0.077,
+-0.24
+],
+"max": [
+7.067,
+44.592,
+5.2
+],
+"tris": 850,
+"hulls": 41,
+"mats": [
+"Env"
+],
+"lods": 1
+},
+"SM_Fac_N_Q57357474_A0": {
+"cat": "Locations/Residential",
+"size": [
+10.742,
+92.835,
+3.14
+],
+"min": [
+-0.894,
+-26.511,
+-0.14
+],
+"max": [
+9.848,
+66.324,
+3.0
+],
+"tris": 7736,
+"hulls": 37,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Fac_N_Q57357474_B0": {
+"cat": "Locations/Residential",
+"size": [
+10.751,
+92.805,
+3.14
+],
+"min": [
+-0.904,
+-26.511,
+-0.14
+],
+"max": [
+9.848,
+66.294,
+3.0
+],
+"tris": 8138,
+"hulls": 37,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Fac_N_Q57357474_Base": {
+"cat": "Locations/Residential",
+"size": [
+11.093,
+90.991,
+27.62
+],
+"min": [
+-1.6,
+-25.588,
+-0.72
+],
+"max": [
+9.493,
+65.403,
+26.9
+],
+"tris": 2990,
+"hulls": 51,
+"mats": [
+"Env"
+],
+"lods": 1
+},
+"SM_Fac_N_Q57357474_Ground": {
+"cat": "Locations/Residential",
+"size": [
+9.896,
+91.111,
+3.12
+],
+"min": [
+-0.343,
+-25.648,
+-0.12
+],
+"max": [
+9.553,
+65.463,
+3.0
+],
+"tris": 5502,
+"hulls": 37,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Fac_N_Q57357474_Roof": {
+"cat": "Locations/Residential",
+"size": [
+9.573,
+91.071,
+5.44
+],
+"min": [
+-0.04,
+-25.628,
+-0.24
+],
+"max": [
+9.533,
+65.443,
+5.2
+],
+"tris": 1976,
+"hulls": 132,
+"mats": [
+"Env"
+],
+"lods": 1
+},
+"SM_Fac_N_Q57357481_A0": {
+"cat": "Locations/Residential",
+"size": [
+8.262,
+24.155,
+3.14
+],
+"min": [
+-0.867,
+-0.073,
+-0.14
+],
+"max": [
+7.396,
+24.082,
+3.0
+],
+"tris": 2508,
+"hulls": 4,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Fac_N_Q57357481_B0": {
+"cat": "Locations/Residential",
+"size": [
+8.273,
+24.155,
+3.14
+],
+"min": [
+-0.867,
+-0.073,
+-0.14
+],
+"max": [
+7.406,
+24.082,
+3.0
+],
+"tris": 2356,
+"hulls": 4,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Fac_N_Q57357481_Base": {
+"cat": "Locations/Residential",
+"size": [
+8.152,
+24.048,
+27.53
+],
+"min": [
+-1.555,
+-0.021,
+-0.63
+],
+"max": [
+6.597,
+24.027,
+26.9
+],
+"tris": 1010,
+"hulls": 10,
+"mats": [
+"Env"
+],
+"lods": 1
+},
+"SM_Fac_N_Q57357481_Ground": {
+"cat": "Locations/Residential",
+"size": [
+7.213,
+24.155,
+3.013
+],
+"min": [
+-0.368,
+-0.073,
+-0.013
+],
+"max": [
+6.846,
+24.082,
+3.0
+],
+"tris": 1656,
+"hulls": 4,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Fac_N_Q57357481_Roof": {
+"cat": "Locations/Residential",
+"size": [
+6.569,
+24.128,
+5.44
+],
+"min": [
+-0.04,
+-0.061,
+-0.24
+],
+"max": [
+6.529,
+24.067,
+5.2
+],
+"tris": 558,
+"hulls": 27,
+"mats": [
+"Env"
+],
+"lods": 1
+},
+"SM_Fac_N_Q57360056_A0": {
+"cat": "Locations/Residential",
+"size": [
+11.107,
+65.48,
+3.14
+],
+"min": [
+-0.926,
+-26.159,
+-0.14
+],
+"max": [
+10.181,
+39.321,
+3.0
+],
+"tris": 5234,
+"hulls": 29,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Fac_N_Q57360056_B0": {
+"cat": "Locations/Residential",
+"size": [
+11.077,
+65.808,
+3.14
+],
+"min": [
+-0.926,
+-26.487,
+-0.14
+],
+"max": [
+10.151,
+39.321,
+3.0
+],
+"tris": 4650,
+"hulls": 29,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Fac_N_Q57360056_Base": {
+"cat": "Locations/Residential",
+"size": [
+11.079,
+65.34,
+27.55
+],
+"min": [
+-1.489,
+-26.089,
+-0.65
+],
+"max": [
+9.59,
+39.251,
+26.9
+],
+"tris": 2210,
+"hulls": 38,
+"mats": [
+"Env"
+],
+"lods": 1
+},
+"SM_Fac_N_Q57360056_Ground": {
+"cat": "Locations/Residential",
+"size": [
+10.043,
+65.48,
+3.1
+],
+"min": [
+-0.383,
+-26.159,
+-0.1
+],
+"max": [
+9.66,
+39.321,
+3.0
+],
+"tris": 4190,
+"hulls": 29,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Fac_N_Q57360056_Roof": {
+"cat": "Locations/Residential",
+"size": [
+9.67,
+65.42,
+5.44
+],
+"min": [
+-0.04,
+-26.129,
+-0.24
+],
+"max": [
+9.63,
+39.291,
+5.2
+],
+"tris": 1462,
+"hulls": 95,
+"mats": [
+"Env"
+],
+"lods": 1
+},
+"SM_Fac_N_Q57360065_A0": {
+"cat": "Locations/Residential",
+"size": [
+10.778,
+78.773,
+3.14
+],
+"min": [
+-0.929,
+-27.395,
+-0.14
+],
+"max": [
+9.849,
+51.378,
+3.0
+],
+"tris": 8418,
+"hulls": 32,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Fac_N_Q57360065_B0": {
+"cat": "Locations/Residential",
+"size": [
+10.586,
+78.785,
+3.14
+],
+"min": [
+-0.929,
+-27.407,
+-0.14
+],
+"max": [
+9.657,
+51.378,
+3.0
+],
+"tris": 7562,
+"hulls": 32,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Fac_N_Q57360065_Base": {
+"cat": "Locations/Residential",
+"size": [
+11.173,
+77.787,
+27.75
+],
+"min": [
+-1.516,
+-26.478,
+-0.85
+],
+"max": [
+9.657,
+51.309,
+26.9
+],
+"tris": 2414,
+"hulls": 39,
+"mats": [
+"Env"
+],
+"lods": 1
+},
+"SM_Fac_N_Q57360065_Ground": {
+"cat": "Locations/Residential",
+"size": [
+10.23,
+78.255,
+3.0
+],
+"min": [
+-0.388,
+-26.547,
+0.0
+],
+"max": [
+9.842,
+51.708,
+3.0
+],
+"tris": 4676,
+"hulls": 32,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Fac_N_Q57360065_Roof": {
+"cat": "Locations/Residential",
+"size": [
+9.737,
+77.867,
+5.44
+],
+"min": [
+-0.04,
+-26.518,
+-0.24
+],
+"max": [
+9.697,
+51.349,
+5.2
+],
+"tris": 1692,
+"hulls": 112,
+"mats": [
+"Env"
+],
+"lods": 1
+},
+"SM_Fac_N_Q57360068_A0": {
+"cat": "Locations/Residential",
+"size": [
+9.25,
+61.752,
+3.14
+],
+"min": [
+-0.894,
+-23.288,
+-0.14
+],
+"max": [
+8.356,
+38.464,
+3.0
+],
+"tris": 6772,
+"hulls": 28,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Fac_N_Q57360068_B0": {
+"cat": "Locations/Residential",
+"size": [
+9.254,
+61.721,
+3.14
+],
+"min": [
+-0.899,
+-23.288,
+-0.14
+],
+"max": [
+8.356,
+38.434,
+3.0
+],
+"tris": 6750,
+"hulls": 28,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Fac_N_Q57360068_Base": {
+"cat": "Locations/Residential",
+"size": [
+9.369,
+60.757,
+27.69
+],
+"min": [
+-1.557,
+-23.219,
+-0.79
+],
+"max": [
+7.812,
+37.538,
+26.9
+],
+"tris": 1884,
+"hulls": 38,
+"mats": [
+"Env"
+],
+"lods": 1
+},
+"SM_Fac_N_Q57360068_Ground": {
+"cat": "Locations/Residential",
+"size": [
+7.88,
+61.222,
+3.0
+],
+"min": [
+-0.068,
+-23.617,
+0.0
+],
+"max": [
+7.812,
+37.606,
+3.0
+],
+"tris": 3648,
+"hulls": 28,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Fac_N_Q57360068_Roof": {
+"cat": "Locations/Residential",
+"size": [
+7.892,
+60.837,
+5.44
+],
+"min": [
+-0.04,
+-23.259,
+-0.24
+],
+"max": [
+7.852,
+37.578,
+5.2
+],
+"tris": 1340,
+"hulls": 91,
+"mats": [
+"Env"
+],
+"lods": 1
+},
+"SM_Fac_N_Q57360069_A0": {
+"cat": "Locations/Residential",
+"size": [
+8.597,
+24.205,
+3.14
+],
+"min": [
+-0.883,
+-0.174,
+-0.14
+],
+"max": [
+7.714,
+24.031,
+3.0
+],
+"tris": 2414,
+"hulls": 4,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Fac_N_Q57360069_B0": {
+"cat": "Locations/Residential",
+"size": [
+8.597,
+24.505,
+3.14
+],
+"min": [
+-0.883,
+-0.174,
+-0.14
+],
+"max": [
+7.714,
+24.331,
+3.0
+],
+"tris": 2312,
+"hulls": 4,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Fac_N_Q57360069_Base": {
+"cat": "Locations/Residential",
+"size": [
+8.469,
+24.065,
+27.56
+],
+"min": [
+-1.489,
+-0.104,
+-0.66
+],
+"max": [
+6.981,
+23.961,
+26.9
+],
+"tris": 1010,
+"hulls": 10,
+"mats": [
+"Env"
+],
+"lods": 1
+},
+"SM_Fac_N_Q57360069_Ground": {
+"cat": "Locations/Residential",
+"size": [
+7.628,
+24.205,
+3.1
+],
+"min": [
+-0.387,
+-0.174,
+-0.1
+],
+"max": [
+7.241,
+24.031,
+3.0
+],
+"tris": 1744,
+"hulls": 4,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Fac_N_Q57360069_Roof": {
+"cat": "Locations/Residential",
+"size": [
+6.934,
+24.145,
+5.44
+],
+"min": [
+-0.04,
+-0.144,
+-0.24
+],
+"max": [
+6.894,
+24.001,
+5.2
+],
+"tris": 558,
+"hulls": 27,
+"mats": [
+"Env"
+],
+"lods": 1
+},
+"SM_Fac_N_Q632632083_Base": {
+"cat": "Locations/Residential",
+"size": [
+12.097,
+9.067,
+3.65
+],
+"min": [
+0.0,
+-1.462,
+-0.75
+],
+"max": [
+12.097,
+7.605,
+2.9
+],
+"tris": 228,
+"hulls": 9,
+"mats": [
+"Env"
+],
+"lods": 1
+},
+"SM_Fac_N_Q632632083_Ground": {
+"cat": "Locations/Residential",
+"size": [
+12.335,
+9.305,
+3.0
+],
+"min": [
+-0.119,
+-1.581,
+0.0
+],
+"max": [
+12.216,
+7.724,
+3.0
+],
+"tris": 508,
+"hulls": 6,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Fac_N_Q632632083_Roof": {
+"cat": "Locations/Residential",
+"size": [
+12.165,
+9.135,
+0.68
+],
+"min": [
+-0.034,
+-1.496,
+-0.24
+],
+"max": [
+12.131,
+7.639,
+0.44
+],
+"tris": 200,
+"hulls": 16,
+"mats": [
+"Env"
+],
+"lods": 1
+},
+"SM_Fac_N_Q7776732_A0": {
+"cat": "Locations/Public",
+"size": [
+39.506,
+52.203,
+3.3
+],
+"min": [
+-0.644,
+-18.272,
+-0.1
+],
+"max": [
+38.862,
+33.931,
+3.2
+],
+"tris": 8136,
+"hulls": 26,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Fac_N_Q7776732_Base": {
+"cat": "Locations/Public",
+"size": [
+38.957,
+52.009,
+7.04
+],
+"min": [
+-0.221,
+-18.192,
+-0.74
+],
+"max": [
+38.735,
+33.817,
+6.3
+],
+"tris": 1028,
+"hulls": 29,
+"mats": [
+"Env"
+],
+"lods": 1
+},
+"SM_Fac_N_Q7776732_Ground": {
+"cat": "Locations/Public",
+"size": [
+38.987,
+52.203,
+3.3
+],
+"min": [
+-0.114,
+-18.272,
+-0.1
+],
+"max": [
+38.873,
+33.931,
+3.2
+],
+"tris": 7596,
+"hulls": 26,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Fac_N_Q7776732_Roof": {
+"cat": "Locations/Public",
+"size": [
+38.588,
+52.089,
+3.64
+],
+"min": [
+-0.04,
+-18.232,
+-0.24
+],
+"max": [
+38.548,
+33.857,
+3.4
+],
+"tris": 2024,
+"hulls": 106,
+"mats": [
+"Env"
+],
+"lods": 1
+},
+"SM_Fac_N_Q7776733_Base": {
+"cat": "Locations/Public",
+"size": [
+38.787,
+50.278,
+6.96
+],
+"min": [
+-0.237,
+-16.839,
+-0.66
+],
+"max": [
+38.55,
+33.439,
+6.3
+],
+"tris": 1010,
+"hulls": 30,
+"mats": [
+"Env"
+],
+"lods": 1
+},
+"SM_Fac_N_Q7776733_Ground": {
+"cat": "Locations/Public",
+"size": [
+38.555,
+50.478,
+3.3
+],
+"min": [
+-0.119,
+-16.919,
+-0.1
+],
+"max": [
+38.436,
+33.559,
+3.2
+],
+"tris": 7172,
+"hulls": 26,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
+"SM_Fac_N_Q7776733_Roof": {
+"cat": "Locations/Public",
+"size": [
+38.397,
+50.358,
+3.64
+],
+"min": [
+-0.04,
+-16.879,
+-0.24
+],
+"max": [
+38.357,
+33.479,
+3.4
+],
+"tris": 2024,
+"hulls": 106,
+"mats": [
+"Env"
+],
+"lods": 1
+},
+"SM_Fac_N_Q7776733_S1": {
+"cat": "Locations/Public",
+"size": [
+39.68,
+50.478,
+3.691
+],
+"min": [
+-0.684,
+-16.919,
+-0.1
+],
+"max": [
+38.997,
+33.559,
+3.591
+],
+"tris": 8016,
+"hulls": 26,
+"mats": [
+"Env",
+"IntWindow"
+],
+"lods": 1
+},
 "SM_Fac_N_Row15A_A0": {
 "cat": "Locations/Residential",
 "size": [
@@ -23393,6 +26045,30 @@
 ],
 "lods": 0
 },
+"SM_Item_Camera": {
+"cat": "Decorations",
+"size": [
+0.135,
+0.206,
+0.102
+],
+"min": [
+-0.078,
+-0.103,
+0.002
+],
+"max": [
+0.057,
+0.103,
+0.104
+],
+"tris": 466,
+"hulls": 0,
+"mats": [
+"Int"
+],
+"lods": 0
+},
 "SM_Item_Can": {
 "cat": "Decorations",
 "size": [
@@ -23436,6 +26112,30 @@
 ],
 "tris": 260,
 "hulls": 1,
+"mats": [
+"Int"
+],
+"lods": 0
+},
+"SM_Item_Coins": {
+"cat": "Decorations",
+"size": [
+0.088,
+0.073,
+0.03
+],
+"min": [
+-0.043,
+-0.043,
+-0.01
+],
+"max": [
+0.045,
+0.03,
+0.02
+],
+"tris": 468,
+"hulls": 0,
 "mats": [
 "Int"
 ],
@@ -23579,6 +26279,30 @@
 0.064
 ],
 "tris": 80,
+"hulls": 0,
+"mats": [
+"Int"
+],
+"lods": 0
+},
+"SM_Item_Ring": {
+"cat": "Decorations",
+"size": [
+0.066,
+0.05,
+0.069
+],
+"min": [
+-0.041,
+-0.025,
+0.0
+],
+"max": [
+0.025,
+0.025,
+0.069
+],
+"tris": 332,
 "hulls": 0,
 "mats": [
 "Int"
@@ -26878,6 +29602,30 @@
 ],
 "lods": 0
 },
+"SM_Pryrichna19_Arch": {
+"cat": "Locations/Pryrichna19",
+"size": [
+4.418,
+3.732,
+1.07
+],
+"min": [
+-4.393,
+-0.006,
+4.55
+],
+"max": [
+0.025,
+3.726,
+5.62
+],
+"tris": 242,
+"hulls": 4,
+"mats": [
+"Env"
+],
+"lods": 1
+},
 "SM_Pryrichna19_ArchSouth": {
 "cat": "Locations/Pryrichna19",
 "size": [
@@ -27128,24 +29876,25 @@
 "SM_Pryrichna19_Balcony": {
 "cat": "Locations/Pryrichna19",
 "size": [
-4.418,
-3.732,
-1.07
+4.801,
+3.725,
+2.8
 ],
 "min": [
--4.393,
--0.006,
-4.55
+-4.421,
+0.0,
+0.0
 ],
 "max": [
-0.025,
-3.726,
-5.62
+0.379,
+3.725,
+2.8
 ],
-"tris": 242,
-"hulls": 4,
+"tris": 388,
+"hulls": 2,
 "mats": [
-"Env"
+"Env",
+"IntWindow"
 ],
 "lods": 1
 },
@@ -27444,24 +30193,24 @@
 ],
 "lods": 0
 },
-"SM_Pryrichna19_Building_0": {
+"SM_Pryrichna19_Building": {
 "cat": "Locations/Pryrichna19",
 "size": [
-7.234,
-30.113,
+7.235,
+30.121,
 2.8
 ],
 "min": [
 -0.188,
--30.113,
+-30.121,
 0.0
 ],
 "max": [
-7.046,
+7.047,
 0.0,
 2.8
 ],
-"tris": 5060,
+"tris": 5078,
 "hulls": 19,
 "mats": [
 "Env",
@@ -27712,10 +30461,10 @@
 ],
 "lods": 1
 },
-"SM_Pryrichna19_Facade_0": {
+"SM_Pryrichna19_Facade": {
 "cat": "Locations/Pryrichna19",
 "size": [
-7.155,
+7.154,
 15.062,
 2.8
 ],
@@ -27725,11 +30474,11 @@
 0.0
 ],
 "max": [
-7.027,
+7.026,
 0.0,
 2.8
 ],
-"tris": 2246,
+"tris": 2324,
 "hulls": 16,
 "mats": [
 "Env",
@@ -28298,6 +31047,342 @@
 ],
 "lods": 0
 },
+"SM_Pryrichna19_Lawn_23_09": {
+"cat": "Locations/Pryrichna19",
+"size": [
+14.927,
+10.686,
+0.201
+],
+"min": [
+62.0,
+-84.0,
+0.019
+],
+"max": [
+76.927,
+-73.314,
+0.22
+],
+"tris": 216,
+"hulls": 0,
+"mats": [
+"Env"
+],
+"lods": 1
+},
+"SM_Pryrichna19_Lawn_23_10": {
+"cat": "Locations/Pryrichna19",
+"size": [
+66.18,
+84.0,
+0.935
+],
+"min": [
+17.82,
+-84.0,
+-0.301
+],
+"max": [
+84.0,
+0.0,
+0.634
+],
+"tris": 5123,
+"hulls": 0,
+"mats": [
+"Env"
+],
+"lods": 1
+},
+"SM_Pryrichna19_Lawn_23_11": {
+"cat": "Locations/Pryrichna19",
+"size": [
+72.6,
+84.0,
+1.272
+],
+"min": [
+11.4,
+-84.0,
+-1.05
+],
+"max": [
+84.0,
+0.0,
+0.221
+],
+"tris": 6946,
+"hulls": 0,
+"mats": [
+"Env"
+],
+"lods": 1
+},
+"SM_Pryrichna19_Lawn_23_12": {
+"cat": "Locations/Pryrichna19",
+"size": [
+65.513,
+80.629,
+1.578
+],
+"min": [
+18.487,
+-80.629,
+-0.776
+],
+"max": [
+84.0,
+0.0,
+0.802
+],
+"tris": 4242,
+"hulls": 0,
+"mats": [
+"Env"
+],
+"lods": 1
+},
+"SM_Pryrichna19_Lawn_24_09": {
+"cat": "Locations/Pryrichna19",
+"size": [
+74.09,
+40.35,
+0.739
+],
+"min": [
+9.91,
+-84.0,
+-0.367
+],
+"max": [
+84.0,
+-43.65,
+0.371
+],
+"tris": 3125,
+"hulls": 0,
+"mats": [
+"Env"
+],
+"lods": 1
+},
+"SM_Pryrichna19_Lawn_24_10": {
+"cat": "Locations/Pryrichna19",
+"size": [
+84.0,
+84.0,
+1.919
+],
+"min": [
+0.0,
+-84.0,
+-1.085
+],
+"max": [
+84.0,
+0.0,
+0.833
+],
+"tris": 8823,
+"hulls": 0,
+"mats": [
+"Env"
+],
+"lods": 1
+},
+"SM_Pryrichna19_Lawn_24_11": {
+"cat": "Locations/Pryrichna19",
+"size": [
+83.05,
+84.0,
+1.812
+],
+"min": [
+0.0,
+-84.0,
+-1.146
+],
+"max": [
+83.05,
+0.0,
+0.665
+],
+"tris": 7612,
+"hulls": 0,
+"mats": [
+"Env"
+],
+"lods": 1
+},
+"SM_Pryrichna19_Lawn_24_12": {
+"cat": "Locations/Pryrichna19",
+"size": [
+84.0,
+84.0,
+2.336
+],
+"min": [
+0.0,
+-84.0,
+-1.897
+],
+"max": [
+84.0,
+0.0,
+0.439
+],
+"tris": 5380,
+"hulls": 0,
+"mats": [
+"Env"
+],
+"lods": 1
+},
+"SM_Pryrichna19_Lawn_24_13": {
+"cat": "Locations/Pryrichna19",
+"size": [
+35.192,
+14.72,
+0.992
+],
+"min": [
+8.445,
+-14.72,
+1.61
+],
+"max": [
+43.637,
+0.0,
+2.602
+],
+"tris": 234,
+"hulls": 0,
+"mats": [
+"Env"
+],
+"lods": 1
+},
+"SM_Pryrichna19_Lawn_25_09": {
+"cat": "Locations/Pryrichna19",
+"size": [
+77.1,
+41.1,
+3.756
+],
+"min": [
+0.0,
+-84.0,
+-3.303
+],
+"max": [
+77.1,
+-42.9,
+0.453
+],
+"tris": 2390,
+"hulls": 0,
+"mats": [
+"Env"
+],
+"lods": 1
+},
+"SM_Pryrichna19_Lawn_25_10": {
+"cat": "Locations/Pryrichna19",
+"size": [
+77.1,
+84.0,
+3.483
+],
+"min": [
+0.0,
+-84.0,
+-2.908
+],
+"max": [
+77.1,
+0.0,
+0.575
+],
+"tris": 4512,
+"hulls": 0,
+"mats": [
+"Env"
+],
+"lods": 1
+},
+"SM_Pryrichna19_Lawn_25_11": {
+"cat": "Locations/Pryrichna19",
+"size": [
+66.35,
+84.0,
+5.425
+],
+"min": [
+1.0,
+-84.0,
+-3.51
+],
+"max": [
+67.35,
+0.0,
+1.915
+],
+"tris": 3044,
+"hulls": 0,
+"mats": [
+"Env"
+],
+"lods": 1
+},
+"SM_Pryrichna19_Lawn_25_12": {
+"cat": "Locations/Pryrichna19",
+"size": [
+63.6,
+84.0,
+4.515
+],
+"min": [
+0.0,
+-84.0,
+-1.898
+],
+"max": [
+63.6,
+0.0,
+2.617
+],
+"tris": 5439,
+"hulls": 0,
+"mats": [
+"Env"
+],
+"lods": 1
+},
+"SM_Pryrichna19_Lawn_25_13": {
+"cat": "Locations/Pryrichna19",
+"size": [
+53.707,
+22.35,
+1.567
+],
+"min": [
+6.15,
+-22.35,
+-0.978
+],
+"max": [
+59.857,
+0.0,
+0.589
+],
+"tris": 1371,
+"hulls": 0,
+"mats": [
+"Env"
+],
+"lods": 1
+},
 "SM_Pryrichna19_LiftDoor": {
 "cat": "Locations/Pryrichna19",
 "size": [
@@ -28610,7 +31695,7 @@
 1.3,
 3.67
 ],
-"tris": 1788,
+"tris": 1800,
 "hulls": 5,
 "mats": [
 "Int"
@@ -28634,7 +31719,7 @@
 1.3,
 3.67
 ],
-"tris": 1808,
+"tris": 1832,
 "hulls": 6,
 "mats": [
 "Int"
@@ -28758,30 +31843,6 @@
 ],
 "tris": 392,
 "hulls": 1,
-"mats": [
-"Int"
-],
-"lods": 0
-},
-"SM_Pryrichna19_WindowGrille": {
-"cat": "Locations/Pryrichna19",
-"size": [
-0.02,
-1.0,
-0.03
-],
-"min": [
--0.01,
--0.5,
-0.485
-],
-"max": [
-0.01,
-0.5,
-0.515
-],
-"tris": 12,
-"hulls": 0,
 "mats": [
 "Int"
 ],
@@ -31692,6 +34753,447 @@
 "hulls": 2,
 "mats": [
 "Env"
+],
+"lods": 0
+},
+"SM_Vendor_Awning": {
+"cat": "Locations/MinskaMarket",
+"size": [
+1.051,
+5.276,
+0.96
+],
+"min": [
+2.019,
+-2.638,
+1.85
+],
+"max": [
+3.07,
+2.638,
+2.81
+],
+"tris": 724,
+"hulls": 0,
+"mats": [
+"Int"
+],
+"lods": 0
+},
+"SM_Vendor_Board": {
+"cat": "Locations/MinskaMarket",
+"size": [
+0.53,
+4.135,
+1.121
+],
+"min": [
+2.015,
+-2.155,
+2.73
+],
+"max": [
+2.545,
+1.98,
+3.851
+],
+"tris": 504,
+"hulls": 0,
+"mats": [
+"Glow",
+"Int",
+"IntSigns"
+],
+"lods": 0
+},
+"SM_Vendor_Bulbs": {
+"cat": "Locations/MinskaMarket",
+"size": [
+2.196,
+4.941,
+0.458
+],
+"min": [
+0.718,
+-2.471,
+2.11
+],
+"max": [
+2.914,
+2.471,
+2.568
+],
+"tris": 1020,
+"hulls": 0,
+"mats": [
+"Glow",
+"Int"
+],
+"lods": 0
+},
+"SM_Vendor_Case": {
+"cat": "Locations/MinskaMarket",
+"size": [
+0.595,
+1.232,
+0.454
+],
+"min": [
+1.236,
+1.269,
+0.997
+],
+"max": [
+1.831,
+2.501,
+1.451
+],
+"tris": 756,
+"hulls": 1,
+"mats": [
+"Glow",
+"Int",
+"IntGlass"
+],
+"lods": 0
+},
+"SM_Vendor_Counter": {
+"cat": "Locations/MinskaMarket",
+"size": [
+0.69,
+3.94,
+0.995
+],
+"min": [
+1.18,
+-1.4,
+0.005
+],
+"max": [
+1.87,
+2.54,
+1.0
+],
+"tris": 1786,
+"hulls": 1,
+"mats": [
+"Int",
+"IntSigns"
+],
+"lods": 0
+},
+"SM_Vendor_Door": {
+"cat": "Locations/MinskaMarket",
+"size": [
+0.121,
+1.163,
+2.053
+],
+"min": [
+1.85,
+-2.582,
+0.02
+],
+"max": [
+1.971,
+-1.42,
+2.072
+],
+"tris": 538,
+"hulls": 1,
+"mats": [
+"Int"
+],
+"lods": 0
+},
+"SM_Vendor_Fort": {
+"cat": "Locations/MinskaMarket",
+"size": [
+0.741,
+1.35,
+1.39
+],
+"min": [
+-0.68,
+-0.67,
+0.0
+],
+"max": [
+0.061,
+0.68,
+1.39
+],
+"tris": 964,
+"hulls": 2,
+"mats": [
+"Int"
+],
+"lods": 0
+},
+"SM_Vendor_GunWall": {
+"cat": "Locations/MinskaMarket",
+"size": [
+0.096,
+2.9,
+1.42
+],
+"min": [
+-1.901,
+-1.65,
+0.95
+],
+"max": [
+-1.805,
+1.25,
+2.37
+],
+"tris": 824,
+"hulls": 0,
+"mats": [
+"Int"
+],
+"lods": 0
+},
+"SM_Vendor_Medicine": {
+"cat": "Locations/MinskaMarket",
+"size": [
+0.365,
+1.725,
+2.19
+],
+"min": [
+-0.01,
+-0.863,
+0.01
+],
+"max": [
+0.355,
+0.863,
+2.2
+],
+"tris": 636,
+"hulls": 1,
+"mats": [
+"Int"
+],
+"lods": 0
+},
+"SM_Vendor_Notebook": {
+"cat": "Locations/MinskaMarket",
+"size": [
+0.21,
+0.356,
+0.026
+],
+"min": [
+-0.105,
+-0.155,
+0.001
+],
+"max": [
+0.105,
+0.201,
+0.027
+],
+"tris": 364,
+"hulls": 0,
+"mats": [
+"Int"
+],
+"lods": 0
+},
+"SM_Vendor_Pavilion": {
+"cat": "Locations/MinskaMarket",
+"size": [
+4.19,
+5.4,
+2.977
+],
+"min": [
+-2.07,
+-2.7,
+0.0
+],
+"max": [
+2.12,
+2.7,
+2.977
+],
+"tris": 3984,
+"hulls": 12,
+"mats": [
+"Int"
+],
+"lods": 0
+},
+"SM_Vendor_Sandbags": {
+"cat": "Locations/MinskaMarket",
+"size": [
+0.619,
+1.802,
+0.755
+],
+"min": [
+-0.46,
+-0.902,
+-0.013
+],
+"max": [
+0.16,
+0.901,
+0.743
+],
+"tris": 3528,
+"hulls": 1,
+"mats": [
+"Int"
+],
+"lods": 0
+},
+"SM_Vendor_Shelf": {
+"cat": "Locations/MinskaMarket",
+"size": [
+0.343,
+1.76,
+2.24
+],
+"min": [
+0.0,
+-0.88,
+0.0
+],
+"max": [
+0.343,
+0.88,
+2.24
+],
+"tris": 828,
+"hulls": 1,
+"mats": [
+"Int"
+],
+"lods": 0
+},
+"SM_Vendor_Shutters": {
+"cat": "Locations/MinskaMarket",
+"size": [
+0.24,
+5.34,
+2.685
+],
+"min": [
+1.83,
+-2.67,
+0.04
+],
+"max": [
+2.07,
+2.67,
+2.725
+],
+"tris": 968,
+"hulls": 0,
+"mats": [
+"Int"
+],
+"lods": 0
+},
+"SM_Vendor_Thermos": {
+"cat": "Locations/MinskaMarket",
+"size": [
+0.111,
+0.19,
+0.3
+],
+"min": [
+-0.045,
+-0.044,
+0.0
+],
+"max": [
+0.066,
+0.146,
+0.3
+],
+"tris": 368,
+"hulls": 0,
+"mats": [
+"Int"
+],
+"lods": 0
+},
+"SM_Vendor_Way_Ahead": {
+"cat": "Locations/MinskaMarket",
+"size": [
+0.72,
+1.18,
+2.32
+],
+"min": [
+-0.36,
+-0.59,
+0.0
+],
+"max": [
+0.36,
+0.59,
+2.32
+],
+"tris": 470,
+"hulls": 1,
+"mats": [
+"Int",
+"IntSigns"
+],
+"lods": 0
+},
+"SM_Vendor_Way_Left": {
+"cat": "Locations/MinskaMarket",
+"size": [
+0.72,
+1.18,
+2.32
+],
+"min": [
+-0.36,
+-0.59,
+0.0
+],
+"max": [
+0.36,
+0.59,
+2.32
+],
+"tris": 470,
+"hulls": 1,
+"mats": [
+"Int",
+"IntSigns"
+],
+"lods": 0
+},
+"SM_Vendor_Way_Right": {
+"cat": "Locations/MinskaMarket",
+"size": [
+0.72,
+1.18,
+2.32
+],
+"min": [
+-0.36,
+-0.59,
+0.0
+],
+"max": [
+0.36,
+0.59,
+2.32
+],
+"tris": 470,
+"hulls": 1,
+"mats": [
+"Int",
+"IntSigns"
 ],
 "lods": 0
 }

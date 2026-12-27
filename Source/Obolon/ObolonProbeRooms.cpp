@@ -503,6 +503,23 @@ struct FObolonRooms : public FTickableGameObject
         else if (Do == TEXT("crouch")) { if (Phase == 0) { Key(EKeys::C, true); Phase = 1; } else { Key(EKeys::C, false); if (Clock > .6f) Next(); } }
         else if (Do == TEXT("mark")) { Marked = Who->Interaction->GetCompleted(); Next(); }
         else if (Do == TEXT("did")) { if (const int32 N = Who->Interaction->GetCompleted() - Marked; N != int32(Num(1))) Bad(FString::Printf(TEXT("выполнено действий: %d"), N)); Next(); }
+        else if (Do == TEXT("bag"))
+        {
+            // Настоящая сумка: пустые карманы, обычный рюкзак и куртка, место кончается.
+            if (Player)
+            {
+                TArray<FGuid> Guns;
+                for (const FObolonSlot& S : Player->Inventory->GetWeapons()) Guns.Add(S.Item.InstanceID);
+                FObolonWeaponInstance Out;
+                for (const FGuid& Id : Guns) Who->Arsenal->TakeInstance(Id, Out);
+                Player->Inventory->Clear();
+                Player->Inventory->bUnlimited = false;
+                TArray<FObolonGearItem> Wear;
+                for (const TCHAR* Id : {TEXT("Backpack"), TEXT("Jacket")}) if (const auto* A = UObolonGearLibrary::Get()->FindArmor(Id)) Wear.Add(FObolonGearItem::Make(A));
+                Who->Equipment->SetItems(Wear);
+            }
+            Next();
+        }
         else if (Do == TEXT("most")) { const int32 N = Player ? Player->Inventory->Has(FName(*P[1])) : 0; if (N > int32(Num(2))) Bad(FString::Printf(TEXT("в инвентаре %d"), N)); Next(); }
         else if (Do == TEXT("health"))
         {
@@ -519,6 +536,17 @@ struct FObolonRooms : public FTickableGameObject
             if (Clock < .15f) return;
             if (Player && Player->IsPanelOpen()) Bad(TEXT("окно не закрылось"));
             Next();
+        }
+        else if (Do == TEXT("tab"))
+        {
+            // Раздел прилавка листается клавишей F.
+            if (PC->IsInputKeyDown(EKeys::F)) { if (Clock > .05f) { Key(EKeys::F, false); Clock = 0; } return; }
+            const UObolonPanelWidget* Window = Player && Player->IsPanelOpen() ? Player->GetPanel() : nullptr;
+            if (!Window || ++Held > 24) { Bad(TEXT("раздела нет")); Next(); return; }
+            if (Window->GetPage().Tab == int32(Num(1))) { Next(); return; }
+            if (Clock < .05f) return;
+            Key(EKeys::F, true);
+            Clock = 0;
         }
         else if (Do == TEXT("row") || Do == TEXT("pick"))
         {

@@ -8,7 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'Env'))
 import signs as env
 from signs import Sheet, finish, G, NARROW, P
 HERE = Path(__file__).resolve().parent; OUT = HERE.parents[1] / 'SourceArt' / 'Interiors'
-P.update(mint='9fd8c0', night='24262e', brass='d8b25a', green='49715f', sand='e5d8b8', sky='7ea2b8', brown='6d5038')
+P.update(maroon='7c3a3a', mint='9fd8c0', night='24262e', brass='d8b25a', green='49715f', sand='e5d8b8', sky='7ea2b8', brown='6d5038')
 ring = [(1.2, 0), (2.8, 0), (3.8, 1.2), (3.8, 4.8), (2.8, 6), (1.2, 6), (.2, 4.8), (.2, 1.2), (1.2, 0)]
 G.update({'0': [ring], '1': [[(1, 1.2), (2.2, 0), (2.2, 6)]], '2': [[(.3, 1.2), (1.3, 0), (2.8, 0), (3.7, 1.1), (3.6, 2.3), (.3, 6), (3.8, 6)]], '3': G['З'], '4': [[(2.9, 6), (2.9, 0), (.2, 4.2), (3.9, 4.2)]],
           '5': [[(3.6, 0), (.6, 0), (.4, 2.6), (2.6, 2.4), (3.8, 3.6), (3.7, 5), (2.6, 6), (1.1, 6), (.2, 5.2)]], '6': [[(3.4, .4), (2.2, 0), (.8, 1.2), (.2, 3.6), (.5, 5.2), (1.6, 6), (2.8, 6), (3.8, 4.9), (3.6, 3.4), (2.4, 2.7), (.4, 3.6)]],
@@ -75,6 +75,10 @@ def stage7(s, board):
         s.slot(n, 70, 90); s.board(c, 3); s.box(3, 44, 67, 58, trim); s.text(t, 0, 20, min(18, 58 / s.width(t, 1)), f, .2, center=35); s.box(12, 66, 58, 82, 'white', 2)
     city_map(s)
     for n, t, c, w in (('graf_ob', 'ОБОЛОНЬ', 'teal', 300), ('graf_we', 'МИ ТУТ', 'red', 230), ('graf_six', '6 ПОВЕРХ', 'yellow', 300)): s.slot(n, w, 62); s.text(t, 0, 10, 42, c, .2, 2.2, center=w / 2)
+    # the one trader of the game: hand-painted boards, the row of the atlas that was left
+    for n, w, c, f, lines in (('v_main', 480, 'maroon', 'gold', ('ТОРГІВЛЯ І ОБМІН',)), ('v_goods', 420, 'sand', 'ink', ('ЗБРОЯ НАБОЇ ЛІКИ', 'ТЮТЮН ЇЖА РЮКЗАКИ')), ('v_buy', 330, 'night', 'white', ('КУПУЮ ГОДИННИКИ', 'ПЛАТИ ЗБРОЮ ІНСТРУМЕНТ')), ('v_way', 210, 'yellow', 'ink', ('ТОРГОВЕЦЬ',))):
+        s.slot(n, w, 60); s.board(c, 4); k = 30 if len(lines) < 2 else 19
+        for j, t in enumerate(lines): h = min(k, (w - 30) / s.width(t, 1)); s.text(t, 0, (60 - k * len(lines) - 5 * (len(lines) - 1)) / 2 + j * (k + 5) + (k - h) / 2, h, f, .2, center=w / 2)
 
 
 def city_map(s):

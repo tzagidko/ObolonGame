@@ -29,7 +29,7 @@ def steps_(m, x0, y, z0, way, w=1.2, col='c9c1b0', worn=False):
 def staircase(m, i):
     """One storey, 2.8 m. X = way from the landing to the turn, Y = left of it (the outer wall of the flat side is at y = +-1.3); z = 0 is the landing. Up on the left, back on the right. i = 1: a rail is torn off."""
     L = NS * RUN_; H = STOREY / 2
-    steps_(m, 0, .64, 0, 1); steps_(m, L, -.64, H, -1); m.box((L + .66, 0, H - .1), (1.32, 2.6, .2), 'stair', 'c9c1b0', b=0, fixed=True, solid=True, wear=.8)
+    steps_(m, 0, .64, 0, 1); steps_(m, L, -.64, H, -1); m.box((L + .66, 0, H - .1), (1.32, 2.6, .2), 'stair', 'c9c1b0', b=0, fixed=True, solid=True, wear=.8); m.box((L + .66, 0, H - .205), (1.32, 2.6, .012), 'whitewash', 'e4dcc8', b=0, fixed=True)
     for y, z0, z1 in ((.035, RISE_ * .6, H + RISE_ * .6), (-.035, STOREY + RISE_ * .6 - RISE_, H + RISE_ * .6 - RISE_)):
         with m.at(0, y, 0): rail(m, 0, L, z0, z1, broken=i == 1 and y > 0, col='4e6a57')
     m.box((L + .02, 0, H + .46), (.05, .13, .96), 'metal', '4e6a57', b=.004)

@@ -6,7 +6,7 @@ import collections, csv, json, sys
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 OBJ = ROOT / 'Content/Obolon/Interiors/Data/Runtime/Objects.json'
-KIND = {'ObolonDoor': 'Двери', 'ObolonGate': 'Ворота', 'ObolonLootContainer': 'Контейнеры', 'ObolonPickup': 'Предметы', 'ObolonSwitch': 'Выключатели и щиты', 'ObolonGenerator': 'Генераторы', 'ObolonDevice': 'Приборы', 'ObolonTradePoint': 'Торговые точки',
+KIND = {'ObolonDoor': 'Двери', 'ObolonGate': 'Ворота', 'ObolonLootContainer': 'Контейнеры', 'ObolonPickup': 'Предметы', 'ObolonSwitch': 'Выключатели и щиты', 'ObolonGenerator': 'Генераторы', 'ObolonDevice': 'Приборы', '/Game/Obolon/Interiors/Vendor/BP_Vendor_MinskyMarket.BP_Vendor_MinskyMarket_C': 'Торговец',
         'ObolonStorage': 'Хранилища', 'ObolonRestPoint': 'Места отдыха', 'ObolonNotice': 'Прочитать и осмотреть', 'ObolonInteriorEntrance': 'Входы и лестницы'}
 
 
@@ -24,7 +24,7 @@ def counts(R):
     door, box, sw = 'ObolonDoor', 'ObolonLootContainer', 'ObolonSwitch'
     return [('Двери', 40, has(door)), ('Ворота', 5, has('ObolonGate')), ('Рольставни', 4, sum(1 for r in R if r['Kind'] in ('Shutter', 'Garage'))), ('Обыскиваемые контейнеры', 30, has(box)),
             ('Шкафы и шкафчики', 10, has(box, mesh('Wardrobe', 'Locker'))), ('Тумбочки', 8, has(box, mesh('Nightstand'))), ('Холодильники', 4, has(box, mesh('Fridge'))), ('Подбираемые предметы', 60, has('ObolonPickup')),
-            ('Выключатели', 15, has(sw)), ('Электрические щиты', 4, has(sw, lambda r: r['Kind'] == 'Panel' or any(x in r['Mesh'] for x in ('PanelBox', 'ElectricBox')))), ('Генераторы', 2, has('ObolonGenerator')), ('Торговые точки', 3, has('ObolonTradePoint')),
+            ('Выключатели', 15, has(sw)), ('Электрические щиты', 4, has(sw, lambda r: r['Kind'] == 'Panel' or any(x in r['Mesh'] for x in ('PanelBox', 'ElectricBox')))), ('Генераторы', 2, has('ObolonGenerator')), ('Торговец', 1, has('/Game/Obolon/Interiors/Vendor/BP_Vendor_MinskyMarket.BP_Vendor_MinskyMarket_C')),
             ('Хранилища', 3, has('ObolonStorage')), ('Места отдыха', 4, has('ObolonRestPoint')), ('Запертые двери с ключом', 8, sum(1 for r in R if r['Class'] in (door, 'ObolonGate') and r['Key'] not in ('', 'None'))),
             ('Ключи', 5, sum(1 for r in R if r['Class'] == 'ObolonPickup' and 'Key' in r['Mesh'])), ('Скрытые контейнеры', 6, has(box, lambda r: r['Cache'] in ('1', 'true', 'True'))), ('Интерактивное окружение', 15, has('ObolonNotice') + has('ObolonDevice'))]
 

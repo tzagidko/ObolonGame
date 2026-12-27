@@ -80,6 +80,8 @@ private:
     void AddCombatChecks();
     // Этап 7 (ObolonProbeBag.cpp): ячейки, рюкзаки, вес, старые записи.
     void AddBagChecks();
+    // Торговец Минского рынка (ObolonProbeTrade.cpp).
+    void AddTradeChecks();
     // Руки и оружие: суставы, хват, скорость кистей, отдача, редкие движения (ObolonProbeHands.cpp).
     void AddHandChecks();
     // Подъёмы, кувырок, ранний прыжок и связка (ObolonProbeMantle.cpp).

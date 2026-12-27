@@ -3508,5 +3508,653 @@
    "Z": 531
   },
   "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "PRY.w31136011",
+  "SourceOSMID": "w31136011",
+  "SectionOSMIDs": [],
+  "RegionID": "Pryrichna",
+  "CellID": {
+   "X": 12,
+   "Y": 5
+  },
+  "DisplayName": "Житловий будинок",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 9,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Abandoned",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": 84256,
+   "Y": -56417,
+   "Z": 596
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "PRY.w57360069",
+  "SourceOSMID": "w57360069",
+  "SectionOSMIDs": [],
+  "RegionID": "Pryrichna",
+  "CellID": {
+   "X": 12,
+   "Y": 5
+  },
+  "DisplayName": "Житловий будинок",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 9,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Preserved",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": 74154,
+   "Y": -45703,
+   "Z": 610
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "PRY.w57360065",
+  "SourceOSMID": "w57360065",
+  "SectionOSMIDs": [],
+  "RegionID": "Pryrichna",
+  "CellID": {
+   "X": 12,
+   "Y": 5
+  },
+  "DisplayName": "Житловий будинок",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 9,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Improvised",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": 72157,
+   "Y": -50849,
+   "Z": 650
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "PRY.w57357481",
+  "SourceOSMID": "w57357481",
+  "SectionOSMIDs": [],
+  "RegionID": "Pryrichna",
+  "CellID": {
+   "X": 12,
+   "Y": 4
+  },
+  "DisplayName": "Житловий будинок",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 9,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Abandoned",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": 79992,
+   "Y": -58125,
+   "Z": 643
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "PRY.w108152018",
+  "SourceOSMID": "w108152018",
+  "SectionOSMIDs": [],
+  "RegionID": "Pryrichna",
+  "CellID": {
+   "X": 12,
+   "Y": 6
+  },
+  "DisplayName": "Житловий будинок",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 9,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Burned",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": 70831,
+   "Y": -32418,
+   "Z": 491
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "PRY.w57360056",
+  "SourceOSMID": "w57360056",
+  "SectionOSMIDs": [],
+  "RegionID": "Pryrichna",
+  "CellID": {
+   "X": 11,
+   "Y": 6
+  },
+  "DisplayName": "Житловий будинок",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 9,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Fortified",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": 64503,
+   "Y": -38647,
+   "Z": 606
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "PRY.w31135992",
+  "SourceOSMID": "w31135992",
+  "SectionOSMIDs": [],
+  "RegionID": "Pryrichna",
+  "CellID": {
+   "X": 11,
+   "Y": 6
+  },
+  "DisplayName": "Житловий будинок",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 9,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Preserved",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": 66569,
+   "Y": -34047,
+   "Z": 526
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "PRY.w57357474",
+  "SourceOSMID": "w57357474",
+  "SectionOSMIDs": [],
+  "RegionID": "Pryrichna",
+  "CellID": {
+   "X": 12,
+   "Y": 4
+  },
+  "DisplayName": "Житловий будинок",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 9,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Abandoned",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": 77885,
+   "Y": -63977,
+   "Z": 645
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "PRY.w31136003",
+  "SourceOSMID": "w31136003",
+  "SectionOSMIDs": [],
+  "RegionID": "Pryrichna",
+  "CellID": {
+   "X": 11,
+   "Y": 5
+  },
+  "DisplayName": "Житловий будинок",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 9,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Collapsed",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": 62220,
+   "Y": -46613,
+   "Z": 697
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "PRY.w57360068",
+  "SourceOSMID": "w57360068",
+  "SectionOSMIDs": [],
+  "RegionID": "Pryrichna",
+  "CellID": {
+   "X": 11,
+   "Y": 6
+  },
+  "DisplayName": "Житловий будинок",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 9,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Abandoned",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": 61430,
+   "Y": -36865,
+   "Z": 635
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "PRY.w57357343",
+  "SourceOSMID": "w57357343",
+  "SectionOSMIDs": [],
+  "RegionID": "Pryrichna",
+  "CellID": {
+   "X": 11,
+   "Y": 4
+  },
+  "DisplayName": "Житловий будинок",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 9,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Preserved",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": 66719,
+   "Y": -62923,
+   "Z": 701
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "PRY.w108237635",
+  "SourceOSMID": "w108237635",
+  "SectionOSMIDs": [],
+  "RegionID": "Pryrichna",
+  "CellID": {
+   "X": 12,
+   "Y": 5
+  },
+  "DisplayName": "Торговий дім",
+  "AccessType": "Closed",
+  "BuildingType": "Commercial",
+  "FloorCount": 2,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Abandoned",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": 80223,
+   "Y": -45145,
+   "Z": 512
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "PRY.w108237643",
+  "SourceOSMID": "w108237643",
+  "SectionOSMIDs": [],
+  "RegionID": "Pryrichna",
+  "CellID": {
+   "X": 12,
+   "Y": 5
+  },
+  "DisplayName": "Господарський корпус",
+  "AccessType": "Closed",
+  "BuildingType": "Public",
+  "FloorCount": 1,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Abandoned",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": 80734,
+   "Y": -44980,
+   "Z": 490
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "PRY.w108237625",
+  "SourceOSMID": "w108237625",
+  "SectionOSMIDs": [],
+  "RegionID": "Pryrichna",
+  "CellID": {
+   "X": 12,
+   "Y": 5
+  },
+  "DisplayName": "Житловий будинок",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 2,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Fortified",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": 81533,
+   "Y": -48410,
+   "Z": 564
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "PRY.w108237637",
+  "SourceOSMID": "w108237637",
+  "SectionOSMIDs": [],
+  "RegionID": "Pryrichna",
+  "CellID": {
+   "X": 12,
+   "Y": 5
+  },
+  "DisplayName": "Господарський корпус",
+  "AccessType": "Closed",
+  "BuildingType": "Public",
+  "FloorCount": 1,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Abandoned",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": 81029,
+   "Y": -49001,
+   "Z": 566
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "PRY.w632632083",
+  "SourceOSMID": "w632632083",
+  "SectionOSMIDs": [],
+  "RegionID": "Pryrichna",
+  "CellID": {
+   "X": 12,
+   "Y": 5
+  },
+  "DisplayName": "Житловий будинок",
+  "AccessType": "Closed",
+  "BuildingType": "Residential",
+  "FloorCount": 1,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Preserved",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": 81497,
+   "Y": -50025,
+   "Z": 575
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "PRY.r2105353",
+  "SourceOSMID": "r2105353",
+  "SectionOSMIDs": [],
+  "RegionID": "Pryrichna",
+  "CellID": {
+   "X": 12,
+   "Y": 5
+  },
+  "DisplayName": "Дитячий садок",
+  "AccessType": "Closed",
+  "BuildingType": "Public",
+  "FloorCount": 2,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Abandoned",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": 71158,
+   "Y": -42158,
+   "Z": 570
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "PRY.r2105355",
+  "SourceOSMID": "r2105355",
+  "SectionOSMIDs": [],
+  "RegionID": "Pryrichna",
+  "CellID": {
+   "X": 12,
+   "Y": 5
+  },
+  "DisplayName": "Дитячий садок",
+  "AccessType": "Closed",
+  "BuildingType": "Public",
+  "FloorCount": 2,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Fortified",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": 76929,
+   "Y": -54589,
+   "Z": 666
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "PRY.r7776732",
+  "SourceOSMID": "r7776732",
+  "SectionOSMIDs": [],
+  "RegionID": "Pryrichna",
+  "CellID": {
+   "X": 11,
+   "Y": 5
+  },
+  "DisplayName": "Навчальний корпус",
+  "AccessType": "Closed",
+  "BuildingType": "Public",
+  "FloorCount": 2,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Abandoned",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": 65892,
+   "Y": -47486,
+   "Z": 677
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "PRY.r7776733",
+  "SourceOSMID": "r7776733",
+  "SectionOSMIDs": [],
+  "RegionID": "Pryrichna",
+  "CellID": {
+   "X": 12,
+   "Y": 4
+  },
+  "DisplayName": "Навчальний корпус",
+  "AccessType": "Closed",
+  "BuildingType": "Public",
+  "FloorCount": 2,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Burned",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": 70771,
+   "Y": -58951,
+   "Z": 715
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "PRY.r2105354",
+  "SourceOSMID": "r2105354",
+  "SectionOSMIDs": [],
+  "RegionID": "Pryrichna",
+  "CellID": {
+   "X": 12,
+   "Y": 4
+  },
+  "DisplayName": "Дитячий садок",
+  "AccessType": "Closed",
+  "BuildingType": "Public",
+  "FloorCount": 2,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Abandoned",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": 73632,
+   "Y": -65400,
+   "Z": 670
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "PRY.w108518979",
+  "SourceOSMID": "w108518979",
+  "SectionOSMIDs": [],
+  "RegionID": "Pryrichna",
+  "CellID": {
+   "X": 12,
+   "Y": 4
+  },
+  "DisplayName": "Господарський корпус",
+  "AccessType": "Closed",
+  "BuildingType": "Public",
+  "FloorCount": 2,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Abandoned",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": 75652,
+   "Y": -59576,
+   "Z": 694
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "PRY.w107747400",
+  "SourceOSMID": "w107747400",
+  "SectionOSMIDs": [],
+  "RegionID": "Pryrichna",
+  "CellID": {
+   "X": 11,
+   "Y": 5
+  },
+  "DisplayName": "Господарський корпус",
+  "AccessType": "Closed",
+  "BuildingType": "Public",
+  "FloorCount": 1,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Improvised",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": 66661,
+   "Y": -42492,
+   "Z": 655
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "PRY.w107747412",
+  "SourceOSMID": "w107747412",
+  "SectionOSMIDs": [],
+  "RegionID": "Pryrichna",
+  "CellID": {
+   "X": 12,
+   "Y": 4
+  },
+  "DisplayName": "Господарський корпус",
+  "AccessType": "Closed",
+  "BuildingType": "Public",
+  "FloorCount": 2,
+  "AccessibleFloors": [],
+  "EntranceIDs": [],
+  "InteriorData": [],
+  "bRoofAccessible": false,
+  "bHasBasement": false,
+  "DamageState": "Abandoned",
+  "DiscoveryID": "None",
+  "Location": {
+   "X": 78148,
+   "Y": -58241,
+   "Z": 672
+  },
+  "DiscoveryRadius": 0.0
  }
 ]

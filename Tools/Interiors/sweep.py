@@ -142,7 +142,7 @@ def room_of(S, o):
     return best and best[1]
 
 
-ORDER = ('Generator', 'Switch', 'Device', 'Gate', 'Storage', 'TradePoint', 'RestPoint', 'Notice')
+ORDER = ('Generator', 'Switch', 'Device', 'Gate', 'Storage', 'RestPoint', 'Notice')
 def machines(names):
     """XN: everything stage 3 brought, once, in the order of the current: generators, boards, then what they feed."""
     R = Script(); n = 0; all_ = [(S, o) for S in Space.all if S.id.startswith(names) for o in S.objects if kind(o) in ORDER]; main_ = {o['Params'].get('Power') for _, o in all_}
@@ -169,8 +169,6 @@ def machines(names):
         elif k == 'Storage' and p.get('Ammo'):   # rounds go by tens
             c, had = p['Items'].split()[0].split(':'); store(R, id, ('row', 1, c, had), ('pick', 1, c), ('row', 1, c, int(had) - 10), ('pick', 0, c), ('row', 1, c, had))
         elif k == 'Storage': R.add('give', 'Water', 3); store(R, id, ('pick', 0, 'Water'), ('row', 1, 'Water', 1), ('pick', 0, 'Water', 'all'), ('row', 0, 'Water', 0)); R.add('most', 'Water', 0); store(R, id, ('pick', 1, 'Water', 'all'), ('row', 1, 'Water', 0)); R.add('has', 'Water', 3); R.add('most', 'Water', 3)
-        elif k == 'TradePoint':
-            item = p['Items'].split()[0].split(':')[0]; item = item if item != 'Coupon' else p['Items'].split()[1].split(':')[0]; store(R, id, ('pick', 0, item)); R.add('most', item, 0); R.add('give', 'Coupon', 40); store(R, id, ('pick', 0, item)); R.add('has', item, 1); R.add('most', item, 1); R.add('most', 'Coupon', 39)
         elif k == 'RestPoint': R.add('health', 30); use(); R.add('panel', 1); R.add('pick', 0, 3); R.add('wait', 3.2); R.add('panel', 0); R.add('health', '>', 40)
         elif k == 'Notice': use('Read'); R.add('close', 'any')
     return R, n

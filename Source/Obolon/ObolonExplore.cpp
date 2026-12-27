@@ -286,12 +286,14 @@ void AObolonPlayer::RunPanel()
     const bool bClick = Any({EKeys::LeftMouseButton});
     if ((bClick || DX != 0 || DY != 0) && GetMousePosition(X, Y))
     {
-        const bool bOver = Panel->Point(FVector2D(X, Y) / FMath::Max(.01f, UWidgetLayoutLibrary::GetViewportScale(this)));
+        const FVector2D Mouse = FVector2D(X, Y) / FMath::Max(.01f, UWidgetLayoutLibrary::GetViewportScale(this));
+        if (const int32 Tab = bClick ? Panel->PointTab(Mouse) : INDEX_NONE; Tab != INDEX_NONE) { Cast<IObolonPanelSource>(PanelSource.Get())->SetTab(Tab); RefreshPanel(); return; }
+        const bool bOver = Panel->Point(Mouse);
         if (bClick && bOver) { PickRow(IsInputKeyDown(EKeys::LeftShift)); return; }
     }
     if (Set.JustPressed(this, Set.InteractKeys) || Any({EKeys::Enter})) PickRow(false);
     else if (Set.JustPressed(this, Set.AlternateKeys)) PickRow(true);
-    else if (Any({EKeys::F, EKeys::Gamepad_RightShoulder}) && !Panel->GetPage().MoveVerb.IsEmpty() && !Panel->GetRow().IsNone())
+    else if (Any({EKeys::F, EKeys::Gamepad_RightShoulder}) && !Panel->GetPage().MoveVerb.IsEmpty() && (!Panel->GetRow().IsNone() || Panel->GetPage().Tabs.Num()))
     {
         Cast<IObolonPanelSource>(PanelSource.Get())->Shift(Panel->GetColumn(), Panel->GetRow(), GetPawn());
         RefreshPanel();

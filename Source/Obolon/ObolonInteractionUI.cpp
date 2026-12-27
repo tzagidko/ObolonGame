@@ -231,9 +231,11 @@ void UObolonPanelWidget::Move(int32 DX, int32 DY)
     Row = N ? ((FMath::Min(Row, N - 1) + DY) % N + N) % N : 0;
 }
 
+int32 UObolonPanelWidget::PointTab(const FVector2D& At) const { return TabSpots.IndexOfByPredicate([&](const FBox2D& B) { return B.IsInside(At / Shrink); }); }
+
 bool UObolonPanelWidget::Point(const FVector2D& At)
 {
-    for (const FSpot& S : Spots) if (S.Box.IsInside(At)) { Column = S.Column; Row = S.Row; return true; }
+    for (const FSpot& S : Spots) if (S.Box.IsInside(At / Shrink)) { Column = S.Column; Row = S.Row; return true; }
     return false;
 }
 
@@ -361,6 +363,16 @@ float UObolonPanelWidget::PaintGroups(FObolonPanelPen* Pen, int32 Side, FPoint A
                 const FString Short = Item.Name.ToString().Left(N > 1 ? 12 : 5);
                 Pen->P.Text(Short, Q + (Size - FPen::Measure(Short, Pen->Tiny)) / 2, Pen->Tiny, Pen->C->Text);
             }
+            if (!Item.Tag.IsEmpty())
+            {
+                const FString Price = Item.Tag.ToString();
+                const FPoint Wide2 = FPen::Measure(Price, Pen->Small) + FPoint(8, 0);
+                Pen->P.Layer += 2;
+                Pen->P.Box(Q + FPoint(2, 2), Wide2, Pen->C->Ink, .8f);
+                ++Pen->P.Layer;
+                Pen->P.Text(Price, Q + FPoint(6, 2), Pen->Small, Item.bEnabled ? Pen->C->Ready : Pen->C->Quiet);
+                Pen->P.Layer -= 3;
+            }
             if (Item.Count > 1)
             {
                 const FString Many = FString::FromInt(Item.Count);
@@ -378,11 +390,12 @@ int32 UObolonPanelWidget::NativePaint(const FPaintArgs& Args, const FGeometry& G
 {
     Layer = Super::NativePaint(Args, G, Cull, Out, Layer, Style, bEnabled);
     Spots.Reset();
+    TabSpots.Reset();
     if (Fade <= .01f) return Layer;
     const UObolonInteractionWidget* C = GetDefault<UObolonInteractionWidget>();
-    const FPoint Size = FPoint(G.GetLocalSize());
-    FPen P{Out, G, Layer + 1, Fade};
-    const FSlateFontInfo Head = P.Font(TEXT("Black"), 24, C->Ink, 2), Line = P.Font(TEXT("Bold"), 15, C->Ink, 0), Small = P.Font(TEXT("Bold"), 12.5f, C->Ink, 0);
+    FPoint Size = FPoint(G.GetLocalSize());
+    const FPen Ruler{Out, G, Layer + 1, Fade};
+    const FSlateFontInfo Head = Ruler.Font(TEXT("Black"), 24, C->Ink, 2), Line = Ruler.Font(TEXT("Bold"), 15, C->Ink, 0), Small = Ruler.Font(TEXT("Bold"), 12.5f, C->Ink, 0);
     const bool bTwo = !Page.Heads[1].IsEmpty();
     const int32 Shown = 11;
     TArray<FString> Lines;
@@ -398,7 +411,12 @@ int32 UObolonPanelWidget::NativePaint(const FPaintArgs& Args, const FGeometry& G
         for (int32 I = 0; I < 2; ++I) Tall = FMath::Max(Tall, Page.Groups[I].Num() ? PaintGroups(nullptr, I, FPoint(0), 436) + 40 : 46.f + FMath::Clamp(Page.Rows[I].Num(), 1, Shown) * 36);
         Tall = FMath::Max(Tall, 330.f) + 30;
     }
-    const FPoint Full(bCells ? 960.f : FMath::Max(bTwo ? 820.f : 520.f, TextWide + 72), 104 + Lines.Num() * 25 + Tall + 34);
+    const float TabsTall = Page.Tabs.Num() ? 40.f : 0.f;
+    const FPoint Full(bCells ? 960.f : FMath::Max(bTwo ? 820.f : 520.f, TextWide + 72), 104 + Lines.Num() * 25 + TabsTall + Tall + 34);
+    // Окно выше экрана уменьшается целиком: полный рюкзак и разгрузка на невысоком экране.
+    Shrink = FMath::Clamp(FMath::Min((Size.Y - 36) / Full.Y, (Size.X - 24) / Full.X), .45f, 1.f);
+    Size /= Shrink;
+    FPen P{Out, Shrink < 1 ? G.MakeChild(FVector2f(Size), FSlateLayoutTransform(Shrink)) : G, Layer + 1, Fade};
     const FPoint At((Size.X - Full.X) / 2, FMath::Max(24.f, (Size.Y - Full.Y) / 2 + (1 - Fade) * 14));
     P.Box(FPoint(0), Size, C->Ink, .38f);
     P.Layer = Layer + 2;
@@ -410,6 +428,27 @@ int32 UObolonPanelWidget::NativePaint(const FPaintArgs& Args, const FGeometry& G
     P.Text(Page.Title.ToString().ToUpper(), At + FPoint(34, 22), Head, C->Text);
     float Y = At.Y + 68;
     for (const FString& S : Lines) { P.Text(S, FPoint(At.X + 36, Y), Line, FColor(0xD9, 0xCF, 0xB8)); Y += 25; }
+    if (Page.Tabs.Num())
+    {
+        // Разделы — ярлычки в ряд, ширина по словам.
+        float Sum = 0;
+        for (const FText& T : Page.Tabs) Sum += FPen::Measure(T.ToString(), Small).X;
+        const float Pad = FMath::Max(3.f, (Full.X - 64 - Sum - (Page.Tabs.Num() - 1) * 4) / (2 * Page.Tabs.Num()));
+        float TX = At.X + 32;
+        for (int32 I = 0; I < Page.Tabs.Num(); ++I)
+        {
+            const FString Word = Page.Tabs[I].ToString();
+            const FPoint Q(TX, Y + 4), One(FPen::Measure(Word, Small).X + Pad * 2, 28);
+            const bool bOn = I == Page.Tab;
+            P.Fill(Shard(Q, One, 5), bOn ? C->Ready : FColor(0x6E, 0x66, 0x58), bOn ? 1.f : .4f);
+            ++P.Layer;
+            P.Text(Word, Q + FPoint(Pad, 5), Small, bOn ? C->Ink : C->Text);
+            --P.Layer;
+            TabSpots.Add(FBox2D(FVector2D(Q), FVector2D(Q + One)));
+            TX += One.X + 4;
+        }
+        Y += TabsTall;
+    }
     if (bList) Y += 8;
     const float Wide = (Full.X - 64 - (bTwo ? 24 : 0)) / (bTwo ? 2 : 1);
     if (bList) for (int32 I = 0; I < (bTwo ? 2 : 1); ++I)
@@ -454,8 +493,10 @@ int32 UObolonPanelWidget::NativePaint(const FPaintArgs& Args, const FGeometry& G
     const auto& Set = UObolonInteractionSettings::Get();
     const bool bPad = IsPad(this);
     FString Keys;
-    if (bList && !Page.Verb.IsEmpty()) Keys = FString::Printf(TEXT("[%s] %s     "), *UObolonInteractionSettings::KeyText(Set.InteractKeys, bPad).ToString(), *Page.Verb.ToString());
-    if (bList && !Page.AllVerb.IsEmpty()) Keys += FString::Printf(TEXT("[%s] %s     "), *UObolonInteractionSettings::KeyText(Set.AlternateKeys, bPad).ToString(), *Page.AllVerb.ToString());
+    const bool bOther = Column == 1 && !Page.OtherVerb.IsEmpty();
+    const FText &Verb = bOther ? Page.OtherVerb : Page.Verb, &AllVerb = bOther ? Page.OtherAllVerb : Page.AllVerb;
+    if (bList && !Verb.IsEmpty()) Keys = FString::Printf(TEXT("[%s] %s     "), *UObolonInteractionSettings::KeyText(Set.InteractKeys, bPad).ToString(), *Verb.ToString());
+    if (bList && !AllVerb.IsEmpty()) Keys += FString::Printf(TEXT("[%s] %s     "), *UObolonInteractionSettings::KeyText(Set.AlternateKeys, bPad).ToString(), *AllVerb.ToString());
     if (bList && !Page.MoveVerb.IsEmpty()) Keys += FString::Printf(TEXT("[%s] %s     "), bPad ? TEXT("RB") : TEXT("F"), *Page.MoveVerb.ToString());
     Keys += FString::Printf(TEXT("[%s] Закрыть"), *UObolonInteractionSettings::KeyText(Set.CancelKeys, bPad).ToString());
     P.Text(Keys, FPoint(At.X + 34, At.Y + Full.Y - 42), Small, FColor(0xC9, 0xBF, 0xA9));

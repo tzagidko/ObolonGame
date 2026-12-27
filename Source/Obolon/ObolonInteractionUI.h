@@ -73,6 +73,8 @@ public:
     void Move(int32 DX, int32 DY);
     /** Строка под мышью (точки окна) становится выбранной. false — под ней ничего нет. */
     bool Point(const FVector2D& At);
+    /** Раздел под мышью или −1. */
+    int32 PointTab(const FVector2D& At) const;
     int32 GetColumn() const { return Column; }
     FName GetRow() const { return Page.Rows[Column].IsValidIndex(Row) ? Page.Rows[Column][Row].Id : NAME_None; }
     const FObolonPanelPage& GetPage() const { return Page; }
@@ -84,6 +86,9 @@ protected:
 private:
     struct FSpot { FBox2D Box; int32 Column, Row; };
     mutable TArray<FSpot> Spots;
+    mutable TArray<FBox2D> TabSpots;
+    /** Во сколько раз окно уменьшено, чтобы поместиться на экран. */
+    mutable float Shrink = 1;
     /** Столбец с разделами: сетка ячеек или строки. Возвращает высоту; без пера только меряет. */
     float PaintGroups(struct FObolonPanelPen* Pen, int32 Side, FVector2f At, float Wide) const;
     /** Картинка вещи. Снимается заранее, по одной за кадр, а не во время рисования. */

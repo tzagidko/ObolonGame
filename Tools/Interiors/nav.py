@@ -148,6 +148,7 @@ def outside(x0, y0, x1, y1, st):
             if not d['hulls']: continue
             g = top(p[0], p[1]); lo, hi = p[2] + d['min'][2] * s[2] - g, p[2] + d['max'][2] * s[2] - g
             if fl & 8 and hi < .3 or hi < .3 or lo > 1.9: continue
+            if n.startswith(('SM_Tree_', 'SM_Dead_Tree', 'SM_Pryrichna19_Tree')): fill(Point(p[0], p[1]).buffer(.35)); continue      # a crown is not in the way
             fill(L.footprint(n, p[0], p[1], r[1], s, st * .45))   # a fence is thinner than a square of the grid
     import json          # hitching posts and scooter parkings are objects of their own, not of the layer
     for o in json.loads((HERE.parents[1] / 'Content/Obolon/Runtime/Stands.json').read_text(encoding='utf-8-sig')):

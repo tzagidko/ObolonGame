@@ -65,6 +65,8 @@ struct FObolonPanelRow
     int32 Group = 0, Cells = 1, Count = 0;
     /** Подпись внизу окна, пока строка выбрана. */
     FText Info;
+    /** Короткая подпись в углу ячейки: цена. */
+    FText Tag;
     /** Картинка в ячейке: модель вещи или вид оружия. */
     TSoftObjectPtr<UStaticMesh> Mesh;
     FObolonWeaponInstance Look;
@@ -72,7 +74,11 @@ struct FObolonPanelRow
 /** Раздел столбца. Cells > 0 — сетка ячеек, 0 — вещи без ячеек (деньги, ключи), −1 — обычные строки. */
 struct FObolonPanelGroup { FText Title, Note; int32 Cells = -1; };
 /** Что показать в окне (ObolonInteractionUI.h). Окно о хранилищах и торговле ничего не знает. */
-struct FObolonPanelPage { FText Title, Text, Foot, Verb, AllVerb; FText Heads[2]; TArray<FObolonPanelRow> Rows[2]; TArray<FObolonPanelGroup> Groups[2]; FText MoveVerb; };
+struct FObolonPanelPage { FText Title, Text, Foot, Verb, AllVerb; FText Heads[2]; TArray<FObolonPanelRow> Rows[2]; TArray<FObolonPanelGroup> Groups[2]; FText MoveVerb;
+    /** Разделы над столбцами: выбираются мышью и клавишей MoveVerb. */
+    TArray<FText> Tabs; int32 Tab = 0;
+    /** Действия правого столбца, если они не те, что у левого. */
+    FText OtherVerb, OtherAllVerb; };
 
 UINTERFACE(meta=(CannotImplementInterfaceInBlueprint))
 class UObolonPanelSource : public UInterface { GENERATED_BODY() };
@@ -86,6 +92,8 @@ public:
     virtual bool Pick(int32 Column, FName Row, bool bAll, AActor* User) { return false; }
     /** Клавиша F: переложить в другое место. */
     virtual void Shift(int32 Column, FName Row, AActor* User) {}
+    /** Выбран раздел над столбцами. */
+    virtual void SetTab(int32 To) {}
     virtual void PanelClosed() {}
 };
 
@@ -399,35 +407,6 @@ private:
     FString SoundName;
     float Noise = 60, Time = 0;
     bool bDown = false;
-};
-
-/** Торговая точка: пробное окно с ассортиментом. Настоящая торговля подключится через Shop (будущий ассет магазина). Params: Mesh, Name, ShopType, Items, Closed=1, Shop, Size. */
-UCLASS(NotPlaceable)
-class OBOLON_API AObolonTradePoint : public AActor, public IObolonUsable, public IObolonCellActor, public IObolonPanelSource
-{
-    GENERATED_BODY()
-public:
-    AObolonTradePoint();
-    virtual void Setup(const FObolonCellObject& Object) override;
-    virtual void LoadCellState(const FObolonCellObjectState& State) override;
-    virtual void SaveCellState(FObolonCellObjectState& State) const override;
-    virtual void OnUsed_Implementation(AActor* User) override;
-    virtual void GetInteractionData(const AActor* User, FObolonInteractionData& Data) const override;
-    virtual void FillPage(FObolonPanelPage& Page) const override;
-    virtual bool Pick(int32 Column, FName Row, bool bAll, AActor* User) override;
-    /** Купить за талоны: деньги и товар меняются вместе или никак. */
-    UFUNCTION(BlueprintCallable, Category="Obolon") bool Buy(FName Item);
-    UFUNCTION(BlueprintPure, Category="Obolon") bool IsAvailable() const { return bAvailable; }
-    const TMap<FName, int32>& GetStock() const { return Stock; }
-    /** Ссылка на будущую систему торговли; пока не используется. */
-    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon") TSoftObjectPtr<UDataAsset> Shop;
-    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon") FName ShopType;
-private:
-    UPROPERTY() TObjectPtr<UStaticMeshComponent> Body;
-    FName PointID;
-    FText Title;
-    TMap<FName, int32> Stock;
-    bool bAvailable = true, bTouched = false;
 };
 
 /** Постоянное хранилище. Предмет переходит между сумкой и хранилищем за одно действие: ровно столько, сколько принято. Params: Mesh, Lid, LidAt, LidTurn, LidMove, Name, Items, Slots, Sound. */

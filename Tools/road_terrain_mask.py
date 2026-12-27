@@ -14,7 +14,7 @@ from shapely.geometry import Point
 ROOT = Path(__file__).resolve().parents[1]; sys.path.insert(0, str(ROOT / 'Tools'))
 import stage3_validate_roads as V
 OBSTACLE, UNDER, NOCOL = 32, 8, 2
-POST = ('SM_Street_Lamp', 'SM_Street_Billboard', 'SM_Street_Signal', 'SM_Street_Sign', 'SM_Street_Lantern')   # only the post stands on the ground, the arm hangs over it
+POST = ('SM_Street_Lamp', 'SM_Street_Billboard', 'SM_Street_Signal', 'SM_Street_Sign', 'SM_Street_Lantern', 'SM_Tree_', 'SM_Dead_Tree')   # only the post stands on the ground, the arm hangs over it
 WALL = ('SM_Under', 'SM_Comm_Shutter', 'SM_Comm_Window', 'SM_Comm_Awning', 'SM_Wall', 'SM_Fac', 'SM_Int', 'SM_Pryrichna19')                # parts of a house or of a closed stair
 HOUSE = ('SM_Util_Garage', 'SM_Util_Transformer', 'SM_Util_Shed', 'SM_Util_Vent', 'SM_Comm_Kiosk')   # small houses of the map stay where OSM has them, the drive ends at their door
 GATE = ('Gate', 'ParkArch', 'Portal')          # the way goes through them

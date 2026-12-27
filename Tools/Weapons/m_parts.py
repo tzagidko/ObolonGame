@@ -476,3 +476,36 @@ def first_aid(m):
 
 @model('Gear', 'SM_Painkiller')
 def painkiller(m): m.lathe([(0, 0), (2.0, 0), (2.1, .3), (2.1, 6.2), (1.5, 7.0), (0, 7.0)], 14, 'paint', 'd9823a'); m.lathe([(0, 7), (1.9, 7), (1.95, 9), (1.7, 9.3), (0, 9.3)], 14, 'paint', 'f1ead9'); m.lathe([(2.12, 1.4), (2.16, 1.5), (2.16, 5), (2.12, 5.1)], 14, 'paint', 'f1ead9')
+
+
+# ---------------------------------------------------------------- stage 7: what the trader of the Minska market wears (DA_Vendor_MinskyMarket)
+@model('Gear', 'SM_Gear_KnitHat')
+def knit_hat(m):   # origin as the helmet: the head joint, the crown is about 24 cm above it
+    def f(u, v):
+        a = math.radians(360 * u - 180); b = math.radians(2 + 96 * v); r = 1 + .012 * math.cos(36 * a)
+        return (1.2 + 11.9 * math.cos(a) * math.sin(b) * r, 10.2 * math.sin(a) * math.sin(b) * r, 13.4 + 12.2 * math.cos(b * (.86 if abs(math.degrees(a)) < 60 else 1.0)))
+    m.grid(f, 36, 10, 'cloth', '4b5a66', thick=.7)
+    rim = lambda u, v: (lambda a, z: (1.2 + (12.7 - .5 * abs(v - .5)) * math.cos(a), (11.0 - .5 * abs(v - .5)) * math.sin(a), z))(math.radians(360 * u - 180), 12.6 + 4.6 * v + (1.6 if abs(u - .5) < .17 else 0))
+    m.grid(rim, 36, 4, 'cloth', '3b4753', thick=1.0)
+
+
+@model('Gear', 'SM_Gear_Beard')
+def beard(m):   # grey, short, over the jaw and the chin; a moustache of two locks
+    r = m.r
+    for k, (out, c) in enumerate(((0, '8f877c'), (.7, 'a69e92'))):
+        m.grid(lambda u, v: (lambda a, w: (1.6 + (9.6 + out - 1.5 * v) * math.cos(a) * (1 - .06 * w), (7.7 + out * .7 - .9 * v) * math.sin(a), 3.0 - w * (6.6 + .5 * math.sin(17 * a + 3 * k)) - 1.0 * k))(math.radians(-88 + 176 * u), v * (1 - .45 * abs(2 * u - 1) ** 2)), 22, 5, 'cloth', c, thick=.5)
+    m.both(lambda s: m.tube([(11.7, s * .3, 4.7), (11.3, s * 2.2, 4.5), (10.0, s * 4.0, 3.2), (9.3, s * 4.6, 1.8)], .8, 7, 'cloth', '9a9186'))
+
+
+@model('Gear', 'SM_Gear_ApronTop')
+def apron_top(m):   # origin: spine_03, 134 cm
+    m.grid(lambda u, v: torso(-46 + 92 * u if v > .45 else -(46 + 40 * (1 - v / .45)) + 2 * (46 + 40 * (1 - v / .45)) * u, 1.6, -28 + 26 * v), 18, 8, 'cloth', '5c4a35', thick=.4)
+    with m.at(*torso(0, 2.2, -19)): m.box((.3, 0, 0), (.6, 15, 9), 'cloth', '4d3d2b', b=.2); m.box((.5, 4, 5.4), (.7, 1.0, 9), 'paint', 'c49a3d', b=.2); m.box((.5, 1.6, 4.6), (.7, .9, 7), 'metal', STEEL, b=.2)
+    m.both(lambda s: m.tube([torso(s * 40, 1.9, -2), torso(s * 34, 2.2, 5), (2, s * 9.4, 13.6), (-5, s * 7, 13.2)], .6, 6, 'cloth', '4d3d2b'))
+    m.tube([torso(a, 2.0, -27) for a in np.linspace(-180, 180, 37)], .6, 6, 'cloth', '3a2f27', caps=False)
+
+
+@model('Gear', 'SM_Gear_ApronSkirt')
+def apron_skirt(m):   # origin: the pelvis, 101 cm; it hangs in front of the thighs
+    m.grid(lambda u, v: (lambda a: (16.5 * math.cos(a) + 1.5 + 2.6 * (1 - v) + .5 * math.sin(9 * a), (21 + 2 * (1 - v)) * math.sin(a), -36 + 42 * v))(math.radians(-62 + 124 * u)), 18, 6, 'cloth', '5c4a35', thick=.4)
+    m.box((19.5, 9, -14), (.8, 9, 10), 'cloth', '4d3d2b', b=.2)

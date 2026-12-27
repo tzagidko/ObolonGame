@@ -1057,6 +1057,29 @@ def i_tools(m): m.box((0, -.04, .015), (.24, .028, .02), 'wood', 'oak', b=.006);
 def i_elec(m): m.box((0, 0, .006), (.14, .1, .004), 'paint', '3f7a55', b=0); r = m.r; [m.box((r.uniform(-.055, .055), r.uniform(-.035, .035), .014), (r.uniform(.01, .03), r.uniform(.01, .025), .012), 'paint', r.choice(('1b1b1f', 'c9a052', 'b9c0c4', '24262e')), b=0) for _ in range(9)]; m.tube([(.07, .02, .01), (.11, .04, .03), (.13, 0, .01)], .004, 4, 'rubber', 'b8452f')
 
 
+@mesh(ITEM, 'SM_Item_Ring', **B)
+def i_ring(m):
+    """Wedding ring in an open box: the ring alone would be too small to be seen on a shelf."""
+    m.box((0, 0, .012), (.05, .05, .024), 'paint', '7c3a3a', b=.004); m.box((0, 0, .025), (.042, .042, .003), 'fabric', 'e8dcc2', b=.001); m.box((-.03, 0, .046), (.012, .05, .046), 'paint', '7c3a3a', b=.004, pitch=-14)
+    ring = lambda k: (0, .0105 * math.cos(k * math.pi / 8), .036 + .0105 * math.sin(k * math.pi / 8)); m.tube([ring(k) for k in range(17)], .0017, 6, col='brass')
+
+
+@mesh(ITEM, 'SM_Item_Camera', **B)
+def i_camera(m):
+    """Film camera of the seventies: a black body with a chrome top, a lens, a strap."""
+    m.box((0, 0, .038), (.034, .138, .062), 'rubber', '26262b', b=.006); m.box((0, 0, .076), (.032, .136, .018), 'metal', 'chrome', b=.004); m.box((0, 0, .092), (.036, .046, .024), 'metal', 'chrome', b=.007)
+    m.cyl((.016, 0, .042), (.05, 0, .042), .029, n=16, col='26262b'); m.cyl((.05, 0, .042), (.056, 0, .042), .026, n=16, col='chrome'); m.cyl((.056, 0, .042), (.057, 0, .042), .02, n=16, layer='paint', col='2d4a63')
+    for y, rad in ((-.05, .011), (.046, .014)): m.cyl((0, y, .085), (0, y, .095), rad, n=12, col='chrome')
+    m.tube([(0, .07, .07), (-.02, .1, .03), (-.05, .09, .006), (-.075, .0, .005), (-.05, -.09, .006), (-.02, -.1, .03), (0, -.07, .07)], .0035, 5, 'rubber', '3a2b24')
+
+
+@mesh(ITEM, 'SM_Item_Coins', **B)
+def i_coins(m):
+    r = m.r
+    for k in range(5): m.cyl((r.uniform(-.002, .002), r.uniform(-.002, .002), k * .0024), (0, 0, k * .0024 + .0022), .0135, n=14, col='chrome')
+    for x, y in ((.032, .012), (.018, -.03), (-.03, .016), (-.02, -.024)): m.cyl((x, y, 0), (x, y, .0022), .0135, n=14, col=r.choice(('chrome', 'steel')))
+
+
 @mesh(ITEM, 'SM_Item_Watch', **B)
 def i_watch(m): m.cyl((0, 0, .004), (0, 0, .014), .026, n=16, col='brass'); m.cyl((0, 0, .014), (0, 0, .015), .021, n=16, layer='paint', col='f1ead9'); m.tube([(.0, .026, .008), (.03, .06, .004), (.08, .05, .004), (.11, .0, .004)], .004, 5, col='brass')
 

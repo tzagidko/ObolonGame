@@ -297,7 +297,7 @@ EObolonPrompt AObolonDoor::GetPrompt(const AActor* User, FText& Name) const
     {
         if (E->IsBusy()) return EObolonPrompt::Loading;
         if (E->bBlocked) return EObolonPrompt::Blocked;
-        return Rooms->GetOccupied().IsNone() ? EObolonPrompt::Enter : EObolonPrompt::Exit;
+        return Rooms->GetOccupied() == E->InteriorID ? EObolonPrompt::Exit : EObolonPrompt::Enter; // из подъезда в квартиру — «Войти», а не «Выйти»
     }
     return EObolonPrompt::Open;
 }

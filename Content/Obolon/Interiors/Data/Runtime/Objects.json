@@ -4901,36 +4901,6 @@
   }
  },
  {
-  "ObjectId": "PLZ.Shops.Trade",
-  "Category": "Interactable",
-  "ActorClass": "/Script/Obolon.ObolonTradePoint",
-  "InteriorId": "PLZ.Shops",
-  "Params": {
-   "Mesh": "/Game/Obolon/Interiors/Furniture/Commercial/SM_Shop_Counter",
-   "Name": "Обмін: кав’ярня",
-   "ShopType": "General",
-   "Items": "Water:3 Canned:3 Coupon:20 Flashlight:1"
-  },
-  "Transform": {
-   "Rotation": {
-    "X": 0,
-    "Y": 0,
-    "Z": 0.707107,
-    "W": 0.707107
-   },
-   "Translation": {
-    "X": -2956.0,
-    "Y": -6314.5,
-    "Z": 651.0
-   },
-   "Scale3D": {
-    "X": 1.0,
-    "Y": 1.0,
-    "Z": 1.0
-   }
-  }
- },
- {
   "ObjectId": "PLZ.Shops.TV",
   "Category": "Interactable",
   "ActorClass": "/Script/Obolon.ObolonDevice",
@@ -6686,6 +6656,31 @@
   }
  },
  {
+  "ObjectId": "MKT.Vendor",
+  "Category": "Trade",
+  "ActorClass": "/Game/Obolon/Interiors/Vendor/BP_Vendor_MinskyMarket.BP_Vendor_MinskyMarket_C",
+  "InteriorId": "MKT.Hall",
+  "Params": {},
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.707107,
+    "W": -0.707107
+   },
+   "Translation": {
+    "X": -6357.5,
+    "Y": 3001.0,
+    "Z": 647.0
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
   "ObjectId": "MKT.Hall.Box.Meat",
   "Category": "Loot",
   "ActorClass": "/Script/Obolon.ObolonLootContainer",
@@ -7237,66 +7232,6 @@
     "X": 1,
     "Y": 1,
     "Z": 1
-   }
-  }
- },
- {
-  "ObjectId": "MKT.Hall.Trade.Food",
-  "Category": "Interactable",
-  "ActorClass": "/Script/Obolon.ObolonTradePoint",
-  "InteriorId": "MKT.Hall",
-  "Params": {
-   "Mesh": "/Game/Obolon/Interiors/Locations/MinskaMarket/SM_Mkt_Scales",
-   "Name": "Обмін: продукти",
-   "ShopType": "Food",
-   "Items": "Water:4 Canned:5 Bandage:2"
-  },
-  "Transform": {
-   "Rotation": {
-    "X": 0,
-    "Y": 0,
-    "Z": 0.707107,
-    "W": -0.707107
-   },
-   "Translation": {
-    "X": -4246.0,
-    "Y": 2125.0,
-    "Z": 739.0
-   },
-   "Scale3D": {
-    "X": 1.0,
-    "Y": 1.0,
-    "Z": 1.0
-   }
-  }
- },
- {
-  "ObjectId": "MKT.Hall.Trade.Tools",
-  "Category": "Interactable",
-  "ActorClass": "/Script/Obolon.ObolonTradePoint",
-  "InteriorId": "MKT.Hall",
-  "Params": {
-   "Mesh": "/Game/Obolon/Interiors/Locations/MinskaMarket/SM_Mkt_Scales",
-   "Name": "Обмін: інструменти",
-   "ShopType": "Hardware",
-   "Items": "Tape:3 Wires:4 Battery:4 Tools:1"
-  },
-  "Transform": {
-   "Rotation": {
-    "X": 0,
-    "Y": 0,
-    "Z": 0.707107,
-    "W": 0.707107
-   },
-   "Translation": {
-    "X": -5811.0,
-    "Y": 3235.0,
-    "Z": 739.0
-   },
-   "Scale3D": {
-    "X": 1.0,
-    "Y": 1.0,
-    "Z": 1.0
    }
   }
  },
@@ -12672,36 +12607,6 @@
     "X": 1,
     "Y": 1,
     "Z": 1
-   }
-  }
- },
- {
-  "ObjectId": "COM.Shop.Trade",
-  "Category": "Interactable",
-  "ActorClass": "/Script/Obolon.ObolonTradePoint",
-  "InteriorId": "COM.Shop",
-  "Params": {
-   "Mesh": "/Game/Obolon/Interiors/Furniture/Commercial/SM_Shop_Counter",
-   "Name": "Обмін: господарські товари",
-   "ShopType": "Hardware",
-   "Items": "Metal:6 Wires:3 Tape:2 CanisterEmpty:1"
-  },
-  "Transform": {
-   "Rotation": {
-    "X": 0,
-    "Y": 0,
-    "Z": 0.008552,
-    "W": 0.999963
-   },
-   "Translation": {
-    "X": 2998.6,
-    "Y": 11912.6,
-    "Z": 708.0
-   },
-   "Scale3D": {
-    "X": 1.0,
-    "Y": 1.0,
-    "Z": 1.0
    }
   }
  },

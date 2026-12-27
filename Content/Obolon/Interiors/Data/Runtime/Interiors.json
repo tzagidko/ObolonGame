@@ -3687,6 +3687,24 @@
   "Acoustics": "Hall",
   "Discoveries": [
    {
+    "DiscoveryID": "D.MKT.Vendor",
+    "Type": "SpecialLocation",
+    "Title": "Торговець Мінського ринку",
+    "Box": {
+     "Center": {
+      "X": -6337.5,
+      "Y": 2997.5,
+      "Z": 797.0
+     },
+     "Half": {
+      "X": 262.0,
+      "Y": 272.5,
+      "Z": 150
+     },
+     "Yaw": 0
+    }
+   },
+   {
     "DiscoveryID": "D.MKT.Hall",
     "Type": "SpecialLocation",
     "Title": "Мінський ринок",

@@ -5,7 +5,7 @@
 
 namespace
 {
-    constexpr EObolonPocket All[] = {EObolonPocket::Trousers, EObolonPocket::Jacket, EObolonPocket::Pack, EObolonPocket::Rig};
+    constexpr EObolonPocket PocketOrder[] = {EObolonPocket::Trousers, EObolonPocket::Jacket, EObolonPocket::Pack, EObolonPocket::Rig};
     /** Пистолет, который не в кобуре. Нож в сумке — одна ячейка. */
     constexpr int32 PistolSize = 3;
 }
@@ -71,7 +71,7 @@ int32 UObolonInventory::Room(FName Id) const
     if (bUnlimited) return 9999;
     int32 N = 0;
     for (const FObolonStack& S : Stacks) if (S.ItemID == Id) N += FMath::Max(0, Stack - S.Count);
-    for (const EObolonPocket P : All) if (Fits(Id, P) && (D || P != EObolonPocket::Rig)) N += GetFree(P) / Size * Stack;
+    for (const EObolonPocket P : PocketOrder) if (Fits(Id, P) && (D || P != EObolonPocket::Rig)) N += GetFree(P) / Size * Stack;
     return N;
 }
 

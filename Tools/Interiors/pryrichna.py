@@ -170,7 +170,8 @@ def block(name, S, units, hero):
         for s in range(4, NS): S.parts.append(('SM_Pryrichna19_%s_%d' % (name, 1 + (s - 1) % 3), S.z[s]))
 
 
-def own(S, name, z, f): C.part(S, 'SM_Pryrichna19_' + name, CAT, z, f)      # not SM_Fac_: the house keeps the names of the task
+NAMES = dict(Facade_0='Facade', Building_0='Building', Balcony='Arch', Balcony_2='Balcony')      # the names of the task belong to the lowest part of each
+def own(S, name, z, f): C.part(S, 'SM_Pryrichna19_' + NAMES.get(name, name), CAT, z, f)      # not SM_Fac_: the house keeps the names of the task
 
 
 def plinth(m, S, edges=None, col=BURG):

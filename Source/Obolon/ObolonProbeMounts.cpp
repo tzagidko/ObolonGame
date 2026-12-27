@@ -827,6 +827,7 @@ void AObolonProbe::AddMountChecks()
     if (Part(TEXT("Armory"))) AddArmoryChecks();
     if (Part(TEXT("Combat"))) AddCombatChecks();
     if (Part(TEXT("Bag"))) AddBagChecks();
+    if (Part(TEXT("Trade"))) AddTradeChecks();
     if (Part(TEXT("Death"))) AddDeathChecks();
     if (Part(TEXT("Stealth"))) AddStealthChecks();
     if (Part(TEXT("Raid"))) AddRaidChecks();

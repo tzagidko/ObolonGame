@@ -2,7 +2,7 @@
 #   Tools\Interiors\Import.ps1                    всё
 #   Tools\Interiors\Import.ps1 -Step Meshes -Only Sofa,Door
 # Модели идут в четыре процесса: каждый сохраняет свои файлы. Логи: Saved\Logs\Int*.log
-param([ValidateSet('All', 'Materials', 'Meshes', 'Assets', 'Tables')][string]$Step = 'All', [string[]]$Only = @(), [int]$Jobs = 4)
+param([ValidateSet('All', 'Materials', 'Meshes', 'Assets', 'Tables', 'House', 'Vendor')][string]$Step = 'All', [string[]]$Only = @(), [int]$Jobs = 4)
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
@@ -33,6 +33,10 @@ if ($Step -in 'All', 'Meshes') {
 }
 # Tables — только таблицы вещей и добычи, без пересохранения звуков
 if ($Step -in 'All', 'Assets', 'Tables') { $env:OBOLON_TABLES = $(if ($Step -eq 'Tables') { '1' } else { '' }); Read-Result (Start-Script 'UE_IntAssets.py' 'IntAssets') 'IntAssets' }
+# House — BP_Pryrichna19_Building: дом героя одним предметом для редактора
+if ($Step -in 'All', 'House') { & (Join-Path $root '.venv\Scripts\python.exe') (Join-Path $PSScriptRoot 'house_bp.py'); Read-Result (Start-Script 'UE_IntHouse.py' 'IntHouse') 'IntHouse' }
+# Vendor — BP_Vendor_MinskyMarket и его данные: DA_Vendor, DA_Stock, DA_Prices (из vendor.py)
+if ($Step -in 'All', 'Vendor') { & (Join-Path $root '.venv\Scripts\python.exe') (Join-Path $PSScriptRoot 'vendor.py'); Read-Result (Start-Script 'UE_IntVendor.py' 'IntVendor') 'IntVendor' }
 if ($fail) { Write-Host 'FAIL  см. Saved\Logs\Int*.log'; exit 1 }
 Write-Host 'OK    помещения импортированы'
 exit 0

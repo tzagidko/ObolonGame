@@ -14,7 +14,7 @@ git switch --detach stage3-baseline
 |---|---|
 | `UObolonInteractionComponent`, `UObolonInteractionSettings`, `FObolonInteractionData` | `ObolonInteraction.h/.cpp` |
 | `UObolonInteractionWidget`, `UObolonPanelWidget` | `ObolonInteractionUI.h/.cpp` |
-| `AObolonGate`, `AObolonGenerator`, `AObolonDevice`, `AObolonTradePoint`, `AObolonStorage`, `AObolonRestPoint`, `AObolonNotice` | `ObolonInteract.h`, `ObolonObjects.cpp` |
+| `AObolonGate`, `AObolonGenerator`, `AObolonDevice`, `AObolonStorage`, `AObolonRestPoint`, `AObolonNotice` | `ObolonInteract.h`, `ObolonObjects.cpp` |
 | `IObolonMechanism`, `IObolonPanelSource`, `IObolonVehicle` | `ObolonInteract.h` |
 | `FObolonStoreSaveState`, `FObolonGeneratorSaveState` | `ObolonInteriorTypes.h` |
 

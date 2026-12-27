@@ -80,6 +80,8 @@ def canopy(m, S, e, t, w, kind, col='49715f'):
 
 # ---------------------------------------------------------------- a house
 class House:
+    prefix, region = 'MIN.', 'Minska'
+
     def __init__(self, osm, name, title, st, n, H=3., first=None, gst=None, shops=None, lift=.22, low=None, cat='Locations/Residential', signs='', spots=5, heads=1, rail=.8, crown=None, title_type='Residential'):
         o = OUT_[osm]; self.osm, self.name, self.title, self.st, self.gst, self.shops, self.cat, self.crown_, self.type, self.top_h = osm, name, title, st, gst or st, shops, cat, crown, title_type, rail
         S = self.S = CITY.shell(osm, round(o['hi'] + lift, 2), [first or H] + [H] * (n - 1), low=low); self.n = n; self.r = random.Random(name); self.special, self.burnt, self.doors, self.sheds, self.extra, self.stains, self.holes_ = {}, {}, [], [], [], [], []
@@ -182,7 +184,7 @@ class House:
             for x, y, w, d, h, lay, col, yaw in self.sheds: hut(m, S, x, y, w, d, h, lay, col, yaw, r)
         if n: CITY.part(S, name + '_Roof', self.cat, S.z[n], top_)
         if self.signs or self.shops: self.boards()
-        CITY.gone.append((self.osm, Polygon(OUT_[self.osm]['pts']))); CITY.building('MIN.' + self.osm, self.osm, self.title, access, self.type, n, open_, rooms, roof=roof, damage=damage, **k); return self
+        CITY.gone.append((self.osm, Polygon(OUT_[self.osm]['pts']))); CITY.building(self.prefix + self.osm, self.osm, self.title, access, self.type, n, open_, rooms, roof=roof, damage=damage, region=self.region, **k); return self
 
     def boards(self):
         """Signs over the shop windows, some of them gone."""
@@ -284,40 +286,46 @@ def tone(st, r):
     return st
 
 
+def auto(osm, style, st, n, dm, more, r, keys, tree, away=(0, 0), pull=.06, tag='B', wings=1, step=22):
+    """One house by its outline: entrances on the side far from `away` that has room in front, a condition, sheds, shops."""
+    P = AROUND[osm]; low = style in ('LOW1', 'KIND', 'SCH', 'RETB', 'OFF6'); H_ = dict(LOW1=3.5, KIND=3.4, SCH=3.2, RETB=3., OFF6=3.7).get(style, 3.)
+    cat, typ = ('Locations/Public', 'Public') if style in ('LOW1', 'KIND', 'SCH') else ('Locations/Commercial', 'Commercial') if style in ('RETB', 'OFF6') else ('Locations/Residential', 'Residential')
+    k = dict(shops=dict(SHOP3 if H_ < 3.2 else SHOP, wall=('stone', r.choice(('8c8375', '7d7f78', '94866f')))), signs=r.choice(list(SIGNS))) if 'shops' in more else {}
+    H = House(osm, tag + osm[1:], dict(LOW1='Господарський корпус', KIND='Дитячий садок', SCH='Навчальний корпус', RETB='Торговий дім', OFF6='Адміністративний корпус').get(style, 'Житловий будинок'), st, n, H=H_, spots=max(2, min(10, int(P.area / 90))), heads=0 if n < 5 else max(1, min(6, int(P.length / 60))), rail=.8 if n > 4 else .4, cat=cat, title_type=typ, **k)
+    S = H.S; free = lambda x, y: not any(AROUND[keys[i]].contains(Point(x, y)) and OUT_[keys[i]]['h'] for i in tree.query(Point(x, y)))
+    side = sorted((e for e in S.edges if e.L > 6), key=lambda e: -e.L)[:4] or [max(S.edges, key=lambda e: e.L)]
+    def score(e): m = [S.plan(*e.at(e.L * f, 0, o)[:2]) for f in (.2, .5, .8) for o in (1.5, 4., 8.)]; return e.L + 6 * sum(free(*p) for p in m) + math.dist(m[4], away) * pull   # away from the station or the street = the yard
+    e = max(side, key=score); every = step if n > 4 else 28; c = max(1, min(8, round(e.L / every))); kinds = r.sample(('slab', 'metal', 'tent', 'slab'), 3) if not low else ['portal', 'metal', 'slab']
+    more_ = [q for q in sorted(side, key=score, reverse=True) if abs(q.t[0] * e.t[0] + q.t[1] * e.t[1]) < .9][:wings - 1]      # a house with two wings has entrances in both
+    for e, c, i in [(q, max(1, min(8, round(q.L / every))), i) for q in (e, *more_) for i in range(max(1, min(8, round(q.L / every))))]:
+        x, y = S.plan(*e.at(e.L * (i + .5) / c, 0, .3)[:2])
+        if free(*S.plan(*e.at(e.L * (i + .5) / c, 0, 2.2)[:2])): H.door(x, y, kinds[i % 3], stair=n > 4, **(dict(w=1.6, h=2.3) if low and i == 0 else {}))
+    face = min(side, key=lambda q: math.dist(S.plan(*q.at(q.L / 2, 0, 1)[:2]), away)); x, y = S.plan(*face.at(face.L * r.uniform(.25, .75), 0, .2)[:2]); s0 = r.randint(1, max(1, n - 4)); b = P.representative_point()
+    if dm in 'BC': H.burn(x, y, min(12, face.L * .5), s0, min(n - 1, s0 + r.randint(1, 3)))
+    if dm == 'C' and n > 4: s1 = r.randint(n - 4, n - 2); x, y = S.plan(*face.at(face.L * r.uniform(.2, .8), 0, .2)[:2]); H.ruin(x, y, 3.4, s1, min(n - 1, s1 + 2))
+    if dm == 'F': H.fort(r.uniform(.4, .8))
+    if dm == 'I' and P.buffer(-3).contains(b): H.shed(b.x, b.y, r.uniform(3.6, 5.6), r.uniform(2.8, 3.4), layer=r.choice(('corrugated', 'metal', 'wood')), col=r.choice(('a34d2f', '49715f', '7f8a7c', '8d6a42')), yaw=math.degrees(math.atan2(side[0].t[1], side[0].t[0])))
+    H.build(damage=DAMAGE[dm]); return H
+
+
 def belt():
     """Houses 135-290 m away: styles of the first belt in other colours, entrances on the yard side, their own condition, sheds and shops."""
     from shapely.strtree import STRtree
     keys = list(AROUND); tree = STRtree([AROUND[k] for k in keys]); rows = [q.split() for q in BELT.replace('\n', '|').split('|') if q.strip()]
     for osm, style, n, dm, *more in rows:
         if osm not in OUT_: print('! no outline', osm); continue
-        r = random.Random('belt' + osm); n = int(n); st = tone(globals()[style], r); P = AROUND[osm]; low = style in ('LOW1', 'KIND', 'SCH', 'RETB', 'OFF6'); H_ = dict(LOW1=3.5, KIND=3.4, SCH=3.2, RETB=3., OFF6=3.7).get(style, 3.)
-        cat, typ = ('Locations/Public', 'Public') if style in ('LOW1', 'KIND', 'SCH') else ('Locations/Commercial', 'Commercial') if style in ('RETB', 'OFF6') else ('Locations/Residential', 'Residential')
-        k = dict(shops=dict(SHOP3 if H_ < 3.2 else SHOP, wall=('stone', r.choice(('8c8375', '7d7f78', '94866f')))), signs=r.choice(list(SIGNS))) if 'shops' in more else {}
-        H = House(osm, 'B' + osm[1:], dict(LOW1='Господарський корпус', KIND='Дитячий садок', SCH='Навчальний корпус', RETB='Торговий дім', OFF6='Адміністративний корпус').get(style, 'Житловий будинок'), st, n, H=H_, spots=max(2, min(10, int(P.area / 90))), heads=0 if n < 5 else max(1, min(6, int(P.length / 60))), rail=.8 if n > 4 else .4, cat=cat, title_type=typ, **k)
-        S = H.S; free = lambda x, y: not any(AROUND[keys[i]].contains(Point(x, y)) and OUT_[keys[i]]['h'] for i in tree.query(Point(x, y)))
-        side = sorted((e for e in S.edges if e.L > 6), key=lambda e: -e.L)[:4] or [max(S.edges, key=lambda e: e.L)]
-        def score(e): m = [S.plan(*e.at(e.L * f, 0, o)[:2]) for f in (.2, .5, .8) for o in (1.5, 4., 8.)]; return e.L + 6 * sum(free(*p) for p in m) + math.hypot(*m[4]) * .06   # away from the station = the yard
-        e = max(side, key=score); every = 22 if n > 4 else 28; c = max(1, min(8, round(e.L / every))); kinds = r.sample(('slab', 'metal', 'tent', 'slab'), 3) if not low else ['portal', 'metal', 'slab']
-        for i in range(c):
-            x, y = S.plan(*e.at(e.L * (i + .5) / c, 0, .3)[:2])
-            if free(*S.plan(*e.at(e.L * (i + .5) / c, 0, 2.2)[:2])): H.door(x, y, kinds[i % 3], stair=n > 4, **(dict(w=1.6, h=2.3) if low and i == 0 else {}))
-        face = min(side, key=lambda q: math.hypot(*S.plan(*q.at(q.L / 2, 0, 1)[:2]))); x, y = S.plan(*face.at(face.L * r.uniform(.25, .75), 0, .2)[:2]); s0 = r.randint(1, max(1, n - 4)); b = P.representative_point()
-        if dm in 'BC': H.burn(x, y, min(12, face.L * .5), s0, min(n - 1, s0 + r.randint(1, 3)))
-        if dm == 'C' and n > 4: s1 = r.randint(n - 4, n - 2); x, y = S.plan(*face.at(face.L * r.uniform(.2, .8), 0, .2)[:2]); H.ruin(x, y, 3.4, s1, min(n - 1, s1 + 2))
-        if dm == 'F': H.fort(r.uniform(.4, .8))
-        if dm == 'I' and P.buffer(-3).contains(b): H.shed(b.x, b.y, r.uniform(3.6, 5.6), r.uniform(2.8, 3.4), layer=r.choice(('corrugated', 'metal', 'wood')), col=r.choice(('a34d2f', '49715f', '7f8a7c', '8d6a42')), yaw=math.degrees(math.atan2(side[0].t[1], side[0].t[0])))
-        H.build(damage=DAMAGE[dm])
+        r = random.Random('belt' + osm); n = int(n); st = tone(globals()[style], r); auto(osm, style, st, n, dm, more, r, keys, tree)
 
 
 SMALL = dict(Garage_A=(6., 3.2), Garage_B=(6., 3.2), Garage_C=(6., 3.2), Transformer=(4., 5.), Transformer_Burned=(4., 5.), Shed_A=(6., 9.), Shed_B=(6., 9.), Vent=(1.8, 1.8))   # depth, front
 
 
-def small():
+def small(only=None):
     """Garages, sheds, transformer houses, kiosks and ventilation heads on the real outlines of everything that is too small for a house of its own."""
     from shapely.strtree import STRtree
     from shapely.geometry import LineString
     done = {k for k, _ in CITY.gone}; keys = list(AROUND); tree = STRtree([AROUND[k] for k in keys]); stat = {}
-    for osm in keys:
+    for osm in only or keys:
         P = AROUND[osm]; q = list(P.minimum_rotated_rectangle.exterior.coords); a, b = math.dist(q[0], q[1]), math.dist(q[1], q[2]); L, D = max(a, b), min(a, b)
         if osm in done or L > 24 or D < .9 or D < 1.3 and float(OUT_[osm]['h'] or 3) > 4.4 or P.area > 130 or P.area < .7 * L * D or float(OUT_[osm]['levels']) > 2: continue
         r = random.Random('small' + osm); long_yaw = math.degrees(math.atan2(q[1][1] - q[0][1], q[1][0] - q[0][0])) if a >= b else math.degrees(math.atan2(q[2][1] - q[1][1], q[2][0] - q[1][0])); c = P.centroid; tall = float(OUT_[osm]['h'] or 3) > 4.4

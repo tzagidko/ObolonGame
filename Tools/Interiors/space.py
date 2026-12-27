@@ -84,7 +84,7 @@ class Space:
 
     def obj(self, id, cls, a, b, z=0., yaw=0., category='Interactable', inside=True, **p):
         x, y = self.w(a, b); q = math.radians((self.yaw + yaw) % 360) / 2
-        self.objects.append(dict(ObjectId=id, Category=category, ActorClass='/Script/Obolon.Obolon' + cls, InteriorId=self.id if inside else 'None', Params={k: str(v) for k, v in p.items()},
+        self.objects.append(dict(ObjectId=id, Category=category, ActorClass=cls if cls[0] == '/' else '/Script/Obolon.Obolon' + cls, InteriorId=self.id if inside else 'None', Params={k: str(v) for k, v in p.items()},
                                  Transform=dict(Rotation=dict(X=0, Y=0, Z=round(math.sin(q), 6), W=round(math.cos(q), 6)), Translation=dict(X=round(x * 100, 1), Y=round(y * 100, 1), Z=round((self.z0 + z) * 100, 1)), Scale3D=dict(X=1, Y=1, Z=1)))); self.n[cls] += 1
         return id
 
