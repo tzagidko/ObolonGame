@@ -2,7 +2,7 @@
 #   Tools\Package.ps1               собрать и проверить
 #   Tools\Package.ps1 -Only Check   проверить готовую сборку; отчёт Saved\PackageCheck.txt, кадры Saved\PackageShots
 # Проверка идёт в самой сборке, без редактора: все маршруты перехода, уход и возврат, полный обход карты, дальняя поездка, снимки.
-param([ValidateSet('All', 'Build', 'Check')][string]$Only = 'All', [string]$Views = '', [string]$Drive = '')
+param([ValidateSet('All', 'Build', 'Check')][string]$Only = 'All', [string]$Views = '', [string]$Drive = '', [int]$Jobs = 4)
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 $root = Split-Path -Parent $PSScriptRoot
@@ -28,9 +28,10 @@ function Start-Game([string]$name, [string[]]$more) {
 }
 # Без окна: персонаж проходит маршруты, уходит и возвращается, обходит все 243 ячейки.
 $quiet = @('-ObolonPass', '-nullrhi', '-benchmark', '-fps=60'); $run = @()
-for ($i = 0; $i -lt 4; $i++) { $run += Start-Game "walk$i" ($quiet + "-PassPart=$i/4" + "-PassOut=`"$(Join-Path $tmp "walk$i.txt")`"") }
-$run += Start-Game 'cycles' ($quiet + '-PassCycles' + "-PassState=`"$(Join-Path $tmp 'state.txt')`"" + "-PassOut=`"$(Join-Path $tmp 'cycles.txt')`"")
-$run += Start-Game 'map' ($quiet + '-ObolonEnvWide' + "-PassMap=`"$(Join-Path $tmp 'map')`"" + "-PassOut=`"$(Join-Path $tmp 'map.txt')`"")
+function Wait-Slot { while (@($run | Where-Object { -not $_.P.HasExited }).Count -ge $Jobs) { Start-Sleep 1 } }   # каждой игре нужно около 3,5 ГБ памяти
+for ($i = 0; $i -lt 4; $i++) { Wait-Slot; $run += Start-Game "walk$i" ($quiet + "-PassPart=$i/4" + "-PassOut=`"$(Join-Path $tmp "walk$i.txt")`"") }
+Wait-Slot; $run += Start-Game 'cycles' ($quiet + '-PassCycles' + "-PassState=`"$(Join-Path $tmp 'state.txt')`"" + "-PassOut=`"$(Join-Path $tmp 'cycles.txt')`"")
+Wait-Slot; $run += Start-Game 'map' ($quiet + '-ObolonEnvWide' + "-PassMap=`"$(Join-Path $tmp 'map')`"" + "-PassOut=`"$(Join-Path $tmp 'map.txt')`"")
 foreach ($r in $run) {
     if (-not $r.P.WaitForExit(420000)) { $r.P.Kill(); $text += "FAIL  $($r.Name): не закончил за 7 минут"; continue }
     $f = Join-Path $tmp "$($r.Name).txt"

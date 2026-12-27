@@ -903,7 +903,8 @@ struct FObolonRooms : public FTickableGameObject
         {
             FString Dir;
             if (!FApp::CanEverRender() || !FParse::Value(FCommandLine::Get(), TEXT("RoomsShots="), Dir)) { Next(); return; }
-            if (P.Num() > 3) PC->SetControlRotation(FRotator(Num(3), Num(2), 0));
+            if (P.Num() > 3 && !Who->IsLeaning()) PC->SetControlRotation(FRotator(Num(3), Num(2), 0));
+            else if (P.Num() > 3 && Phase == 0 && Clock < .1f) Who->LookAt(L + FRotator(Num(3), Num(2), 0).Vector() * 1e6);
             if (Phase == 0 && Clock > 1.6f && !(GShaderCompilingManager && GShaderCompilingManager->IsCompiling()) && Rooms->IsQuiet()) { FScreenshotRequest::RequestScreenshot(Dir / P[1] + TEXT(".png"), true, false); Phase = 1; Clock = 0; }
             else if (Phase == 1 && Clock > .4f) Next();
         }
