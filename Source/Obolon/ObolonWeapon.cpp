@@ -169,6 +169,19 @@ FObolonWeaponInstance* UObolonArsenal::Item()
     return S ? &S->Item : nullptr;
 }
 
+FName UObolonWeapon::GetAmmoType() const
+{
+    if (!AmmoType.IsNone()) return AmmoType;
+    switch (WeaponCategory)
+    {
+    case EObolonWeaponCategory::Pistol: return TEXT("AmmoPistol");
+    case EObolonWeaponCategory::Automatic: return TEXT("AmmoRifle");
+    case EObolonWeaponCategory::Shotgun: return TEXT("AmmoShell");
+    case EObolonWeaponCategory::Rifle: return TEXT("AmmoHeavy");
+    default: return GetWeaponID();
+    }
+}
+
 int32 UObolonArsenal::GetReserveOf(const UObolonWeapon* W) const { return Bag && W && W->IsGun() ? Bag->GetRounds(W->GetAmmoType()) : 0; }
 
 void UObolonArsenal::SetBlocked(FName Why, bool bOn)

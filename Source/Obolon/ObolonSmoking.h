@@ -287,8 +287,10 @@ private:
     void TickThrow(float Dt);
     void TickWall(float Dt);
     void TickSmoke(float Dt);
-    /** Куда бросить из From. false — некуда. */
-    bool Aim(const FVector& From, bool bQuick, FVector& Velocity);
+    /** Куда смотрит герой: точка, до которой рука из From добросит. */
+    FVector FindSpot(const FVector& From, bool bQuick) const;
+    /** С какой скоростью бросить из From, чтобы попасть в To. */
+    FVector Toss(const FVector& From, const FVector& To, bool bQuick);
     void Predict(const FVector& From, const FVector& Velocity);
     void Let();
     FTransform InFingers(int32 S) const;
@@ -317,6 +319,9 @@ private:
     float Calm = 0, Glow = 0, Exhale = 0, ExhaleFull = 0, ExhaleWait = 0, Breath = 0, BreathWait = 0, WallIn = 0, WallGap = 0, Idle = 0, LitTime = 0;
     int32 Side = 1, Puffs = 0, Throws = 0;
     bool bLit = false, bPuffKey = false, bPuffed = false, bThrowKey = false, bQuickThrow = false, bLongGun = false, bOnEnemy = false, bStowed = false, bFlame = false;
+    /** Точка под отметкой. После отпускания не меняется: камера от плеча уходит раньше, чем разожмутся пальцы. */
+    FVector Spot = FVector::ZeroVector;
+    bool bSpot = false;
     FVector LipsAt = FVector::ZeroVector, LipsWay = FVector::ZeroVector; // губы прошлого кадра от таза, по курсу тела
     FVector Tip[2] = {FVector(9, 0, 1), FVector(9, 0, 1)}; // между указательным и средним, от ладони
 };

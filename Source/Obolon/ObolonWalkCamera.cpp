@@ -182,7 +182,8 @@ void UObolonWalkArm::Update(float Dt)
     if (bNow) Low.Set(P->bIsCrouched ? 1 : 0);
     else Low.Step(P->bIsCrouched || bStoops ? 1 : 0, Dt, StepSpeed * 1.2f);
     // Прицельный бросок сигареты смотрит из-за того же плеча: сзади дугу закрывала бы голова.
-    const float Want = P->Smoking->bIsAimingCigaretteThrow ? 1 : FMath::SmoothStep(0.f, 1.f, P->Arsenal->GetAimAlpha());
+    // Кроме подоконника: там сбоку соседняя рама, и взгляд упирался бы в неё, а не в открытую створку.
+    const float Want = P->Smoking->bIsAimingCigaretteThrow && !P->IsLeaning() ? 1 : FMath::SmoothStep(0.f, 1.f, P->Arsenal->GetAimAlpha());
     Aim = bNow ? Want : Glide(Aim, Want, Dt, BlendSpeed);
     if (FMath::Abs(Aim - Want) < .002f) Aim = Want;
 

@@ -3,6 +3,8 @@
 #include "ObolonCharacter.h"
 #include "ObolonCheckpoint.h"
 #include "ObolonDummy.h"
+#include "ObolonEquipment.h"
+#include "ObolonExplore.h"
 #include "ObolonFx.h"
 #include "ObolonMount.h"
 #include "ObolonStats.h"
@@ -362,6 +364,7 @@ void AObolonProbe::AddWeaponChecks()
     // Дробовик: подобрать с земли, выстрелить, переключиться.
     Wait(.9f, [this] // к проверке герой в 80–90 см за оружием, ещё внутри его зоны
     {
+        if (auto* Mine = AObolonPlayer::Get(this)) Mine->Inventory->bUnlimited = true; // здесь меряются оружие и шаг; вместимость — в части Bag
         Place(-7000);
         const FTransform At(FVector(-6700, 0, PadTop + 75));
         Pickup = GetWorld()->SpawnActorDeferred<AObolonPickup>(AObolonPickup::StaticClass(), At);
@@ -766,7 +769,17 @@ void AObolonProbe::AddCityChecks()
     Then([this]
     {
         ReleaseAll();
-        Check(TEXT("Подбор дробовика в городе"), Me()->Arsenal->GetSlots().Num() == 2, Me()->Arsenal->GetWeapon()->DisplayName.ToString());
+        // Крепление на спине одно, и на нём автомат: дробовик остаётся лежать.
+        Check(TEXT("Без разгрузки второе длинное оружие не взять"), Me()->Arsenal->GetSlots().Num() == 1 && Pickup && !Pickup->IsActorBeingDestroyed(), Me()->Arsenal->GetWeapon()->DisplayName.ToString());
+        Me()->Equipment->SetItems({FObolonGearItem::Make(UObolonGearLibrary::Get()->FindArmor(TEXT("Rig")))});
+        City->PlaceOnFoot(Me(), FVector2D(Pickup->GetActorLocation()) / 100 + FVector2D(0, 3), -90);
+    }, [](float) { return true; });
+    Then([] {}, Settled);
+    Wait(1, [this] { Key(EKeys::W, true); });
+    Then([this]
+    {
+        ReleaseAll();
+        Check(TEXT("Подбор дробовика в городе: второй ремень на разгрузке"), Me()->Arsenal->GetSlots().Num() == 2, Me()->Arsenal->GetWeapon()->DisplayName.ToString());
     }, [](float) { return true; });
 
     // Машина: подойти, сесть, проехать, выйти.

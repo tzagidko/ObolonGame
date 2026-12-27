@@ -453,6 +453,8 @@ struct FObolonArmsShots : public FTickableGameObject
             Add(TEXT("Seat_1rail"), FVector(-150, 120, 165), FVector(10, 0, 110), .1f);
             Add(TEXT("Seat_2rail"), FVector(160, 90, 150), FVector(10, 0, 118), .1f);
             Add(TEXT("Seat_3own"), Front, Body, .3f, [] {}, true);
+            Add(TEXT("Seat_3throw"), Front, Body, .9f, [this] { FRotator R = Me()->GetControlRotation(); R.Pitch = -14; Me()->GetController()->SetControlRotation(R); Key(EKeys::V, true); }, true);
+            Add(FString(), Front, Body, .8f, [this] { Key(EKeys::V, false); });
             Add(FString(), Front, Body, 1.4f, [this] { Key(EKeys::S, true); });
             Add(FString(), Front, Body, 7.f, [this, Go] { Key(EKeys::S, false); Go(FVector(79140, -45106, 531), 180)(); });
             Add(FString(), Front, Body, 1.f, Lit);

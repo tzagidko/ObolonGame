@@ -394,7 +394,7 @@ bool UObolonSmokingComponent::StartThrowAim()
     if (bCigaretteInMouth) { Side = bArmed ? 0 : 1; ToLips = 1; }
     Begin(EObolonSmokeMove::Throw);
     bThrowKey = true;
-    bQuickThrow = false;
+    bQuickThrow = bSpot = false;
     bLongGun = bArmed && !W->GetAnim().bOneHand && W->WeaponCategory != EObolonWeaponCategory::Pistol && W->IsGun();
     Held = 0;
     bIsThrowingCigarette = true;
@@ -420,7 +420,7 @@ void UObolonSmokingComponent::CancelCigaretteThrow()
     if (bInHand) { ToLips = 0; Begin(EObolonSmokeMove::HandToMouth); }
 }
 
-bool UObolonSmokingComponent::Aim(const FVector& From, bool bQuick, FVector& Velocity)
+FVector UObolonSmokingComponent::FindSpot(const FVector& From, bool bQuick) const
 {
     const AObolonCharacter* P = Who();
     const UWorld* World = GetWorld();
@@ -442,13 +442,18 @@ bool UObolonSmokingComponent::Aim(const FVector& From, bool bQuick, FVector& Vel
         FHitResult Down;
         if (World->LineTraceSingleByChannel(Down, To, To - FVector(0, 0, 20000), ECC_Visibility, Q) && !Down.bStartPenetrating) To = Down.ImpactPoint;
     }
+    return To;
+}
+
+FVector UObolonSmokingComponent::Toss(const FVector& From, const FVector& To, bool bQuick)
+{
+    const auto& T = Tune();
     const FVector Way = To - From;
-    const double Gravity = FMath::Max(100., -double(World->GetGravityZ())), Drop = FMath::Max(0., -Way.Z);
+    const double Gravity = FMath::Max(100., -double(GetWorld()->GetGravityZ())), Drop = FMath::Max(0., -Way.Z);
     double Time = FMath::Max(.09, Way.Size() / (bQuick ? T.QuickSpeed : T.ThrowSpeed));
     if (Drop > 1) Time = FMath::Clamp(FMath::Sqrt(2 * Drop / Gravity), .09, Time); // вниз — не навесом
-    Velocity = FVector(Way.X / Time, Way.Y / Time, Way.Z / Time + Gravity * Time / 2);
     ThrowStrength = FMath::Clamp(float(Way.Size2D()) / T.MaxThrowDistance, 0.f, 1.f);
-    return true;
+    return FVector(Way.X / Time, Way.Y / Time, Way.Z / Time + Gravity * Time / 2);
 }
 
 void UObolonSmokingComponent::Predict(const FVector& From, const FVector& Velocity)
@@ -505,8 +510,7 @@ void UObolonSmokingComponent::Let()
 {
     AObolonCharacter* P = Who();
     const FTransform Now = InFingers(Side);
-    FVector Velocity;
-    Aim(Now.GetLocation(), bQuickThrow, Velocity);
+    const FVector Velocity = Toss(Now.GetLocation(), !bQuickThrow && bSpot ? Spot : FindSpot(Now.GetLocation(), bQuickThrow), bQuickThrow);
     // Рука за стеной: выпускает у груди, сквозь стену сигарета не пролетит.
     FTransform From = Now;
     FHitResult Hit;
@@ -552,9 +556,9 @@ void UObolonSmokingComponent::TickThrow(float Dt)
         bIsAimingCigaretteThrow = Held >= Tune().HoldTime;
         if (!bIsAimingCigaretteThrow) return;
         const FVector From = InFingers(Side).GetLocation();
-        FVector Velocity;
-        Aim(From, false, Velocity);
-        Predict(From, Velocity);
+        Spot = FindSpot(From, false);
+        bSpot = true;
+        Predict(From, Toss(From, Spot, false));
         return;
     }
     Flick += Dt / FlickTime;

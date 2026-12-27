@@ -399,6 +399,9 @@ private:
     FTransform LeanEdge;
     FVector LeanSpot = FVector::ZeroVector;
     float LeanIn = 0;
+    /** Ближе этого, см, к месту у подоконника герой уже не шагает, а пододвигается. */
+    static constexpr float LeanNear = 28;
+    float LeanFar = 0, LeanWait = 0;
     bool bMeleeOff = false; // удар отпущен, но рука ещё несёт сигарету к губам
     bool bLeaning = false, bSitting = false, bLeanHeld = false; // шаг был зажат ещё до подоконника
     float ReachTime = .5f;

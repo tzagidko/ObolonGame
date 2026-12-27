@@ -70,7 +70,7 @@ void AObolonProbe::AddSmokeChecks()
         M->Tags.Add(ObolonProbeSmoke::Mark);
         if (bArmour) M->Equipment->SetItems({FObolonGearItem::Make(UObolonGearLibrary::Get()->FindArmor(TEXT("Helmet"))), FObolonGearItem::Make(UObolonGearLibrary::Get()->FindArmor(TEXT("PlateCarrier")))});
     };
-    auto LookBone = [this](const TCHAR* Bone) { FTransform T; if (AObolonCharacter* M = Target(GetWorld()); M && M->GetFigure() && M->GetFigure()->FindBone(Bone, T)) Me()->LookAt(T.GetLocation()); };
+    auto LookBone = [this](const TCHAR* Bone) { FTransform T; if (AObolonCharacter* M = Target(GetWorld()); M && M->GetFigure() && M->GetFigure()->FindBone(Bone, T)) Me()->LookAt(T.GetLocation()); else if (M) Check(FString::Printf(TEXT("Кость %s есть у цели"), Bone), false, TEXT("нет")); };
     /** Снова с сигаретой: без закуривания, оно проверено отдельно. */
     auto Lit = [this] { Me()->Smoking->Restore(Brand, .05f); };
 
@@ -195,7 +195,7 @@ void AObolonProbe::AddSmokeChecks()
     Then([this] { Key(EKeys::H, false); Check(TEXT("H лечит и с сигаретой, V занята броском"), Me()->Smoking->bIsSmoking && AObolonPlayer::Get(this)->Inventory->Has(TEXT("Bandage")) == 0, Say(Me())); Me()->Stats->Refill(); }, After(.3f));
     // ---- Бросок с автоматом: ровно один пункт, оружие в руке.
     Then([this, Place] { Place(230, false); }, After(1.f));
-    Then([this, LookBone, Mem] { LookBone(TEXT("spine_04")); Mem->N = Me()->Smoking->GetThrows(); Mem->M = Me()->Arsenal->GetAmmo(); }, After(.4f));
+    Then([this, LookBone, Mem] { LookBone(TEXT("spine_03")); Mem->N = Me()->Smoking->GetThrows(); Mem->M = Me()->Arsenal->GetAmmo(); }, After(.4f));
     Then([this] { Key(EKeys::V, true); }, After(.1f));
     Then([this, Mem]
     {
@@ -211,7 +211,7 @@ void AObolonProbe::AddSmokeChecks()
         if (AObolonCharacter* M = Target(GetWorld())) M->Destroy();
     }, After(.6f));
     Then([this, Place] { Place(230, false); }, After(.9f));
-    Then([this, LookBone, Mem] { LookBone(TEXT("spine_04")); Mem->M = Me()->Arsenal->GetAmmo(); }, After(.4f));
+    Then([this, LookBone, Mem] { LookBone(TEXT("spine_03")); Mem->M = Me()->Arsenal->GetAmmo(); }, After(.4f));
     Then([this] { Key(EKeys::V, true); }, After(.08f));
     Then([this] { Key(EKeys::V, false); }, [this, Mem](float T) { Mem->bAll &= Me()->Arsenal->IsGun(); return T > 1.5f; });
     Then([this, Mem]
@@ -247,7 +247,7 @@ void AObolonProbe::AddSmokeChecks()
     Then([this, LookBone, Mem]
     {
         if (AObolonCharacter* M = Target(GetWorld())) M->Stats->Damage(M->Stats->GetHealth() - 1);
-        LookBone(TEXT("spine_04"));
+        LookBone(TEXT("spine_03"));
         Mem->bOk = Me()->Arsenal->GetWeapon() && Me()->Arsenal->GetWeapon()->WeaponCategory == EObolonWeaponCategory::Pistol;
         Mem->M = Me()->Arsenal->GetAmmo();
     }, After(.4f));
@@ -281,7 +281,7 @@ void AObolonProbe::AddSmokeChecks()
     {
         const auto* C = Me()->Smoking->GetLast();
         const double Miss = C ? FVector::Dist(C->GetFirst(), Mem->Aimed.ImpactPoint) : 1000;
-        Check(TEXT("Прицельный бросок падает туда, где отметка"), C && Miss < 25, FString::Printf(TEXT("мимо на %.0f см"), Miss));
+        Check(TEXT("Прицельный бросок падает туда, где отметка"), C && Miss < 12, FString::Printf(TEXT("мимо на %.0f см"), Miss));
         const double Far = C ? FVector::Dist2D(C->GetActorLocation(), C->GetStart()) : 0;
         Check(TEXT("Дальше шести метров от руки не улетает"), C && Far < 615, FString::Printf(TEXT("лежит в %.0f см"), Far));
     }, Now);
@@ -331,6 +331,29 @@ void AObolonProbe::AddSmokeChecks()
         for (AActor* W : Walls) if (W) W->Destroy();
         Walls.Reset();
     }, Now);
+    // ---- Стекло, металл, асфальт: каждая плитка узнаётся, сигарета отскакивает и тлеет дальше.
+    static const TPair<const TCHAR*, EObolonSurface> Tiles[] = {{TEXT("/Game/CityMaterials/M_Glass.M_Glass"), EObolonSurface::Glass}, {TEXT("/Game/CityMaterials/MI_Church_Metal.MI_Church_Metal"), EObolonSurface::Metal}, {TEXT("/Game/CityMaterials/M_Asphalt.M_Asphalt"), EObolonSurface::Asphalt}};
+    for (const auto& Tile : Tiles)
+    {
+        Then([this, Mem, Tile]
+        {
+            const FVector Side = Me()->GetFeet() + Me()->GetActorRightVector() * 160;
+            AStaticMeshActor* A = GetWorld()->SpawnActor<AStaticMeshActor>(Side + FVector(0, 0, 40), FRotator::ZeroRotator);
+            A->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
+            A->GetStaticMeshComponent()->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
+            A->GetStaticMeshComponent()->SetMaterial(0, LoadObject<UMaterialInterface>(nullptr, Tile.Key));
+            A->SetActorScale3D(FVector(1.2, 1.2, .2));
+            Walls.Add(A);
+        }, After(.15f));
+        Then([this, Mem] { Mem->Butt = AObolonCigaretteProjectile::Launch(Me(), FTransform(Me()->GetFeet() + Me()->GetActorRightVector() * 160 + FVector(0, 0, 130)), FVector(0, 0, -50), .3f, true); }, After(1.f));
+        Then([this, Mem, Tile]
+        {
+            const auto* C = Mem->Butt.Get();
+            Check(FString::Printf(TEXT("Поверхность %d: узнана, тлеет дальше"), int32(Tile.Value)), C && C->GetSurface() == Tile.Value && C->bIsBurning && C->IsResting(), C ? FString::Printf(TEXT("поверхность %d, горит %d, лежит %d"), int32(C->GetSurface()), C->bIsBurning, C->IsResting()) : TEXT("нет"));
+            for (AActor* W : Walls) if (W) W->Destroy();
+            Walls.Reset();
+        }, Now);
+    }
     // ---- Потушить из меню, сгорает сама, окурков не больше предела.
     Then([this, Lit] { Lit(); }, After(.3f));
     Then([this] { Key(EKeys::Tab, true); }, After(.3f));
@@ -414,25 +437,56 @@ void AObolonProbe::AddSmokeChecks()
     // ---- Настоящая охрана: ровно один пункт и тревога.
     Then([this] { City->SetHours(12); City->PlaceOnFoot(Me(), FVector2D(99.4, 24.8), 0); }, Ready);
     Then([] {}, [this](float T) { int32 N = 0; for (TActorIterator<AObolonGuard> It(GetWorld()); It; ++It) N += It->IsAwake(); return (N >= 5 && T > 1) || Late(T); });
+    Then([] {}, [this, Went = MakeShared<TSet<FName>>()](float T)
+    {
+        for (TActorIterator<AObolonGuard> It(GetWorld()); It; ++It)
+            if (It->GetVelocity().Size2D() > 30) Went->Add(It->GetId());
+            else if (Went->Contains(It->GetId()) && It->GetVelocity().Size2D() < 3) return true;
+        return T > 25;
+    });
     Then([this, Lit, Mem]
     {
+        // Только что остановившийся: по идущему быстрый бросок может и промахнуться.
         AObolonGuard* Near = nullptr;
-        for (TActorIterator<AObolonGuard> It(GetWorld()); It; ++It) if (!It->IsDead() && (!Near || FVector::Dist(It->GetActorLocation(), Me()->GetActorLocation()) < FVector::Dist(Near->GetActorLocation(), Me()->GetActorLocation()))) Near = *It;
+        for (TActorIterator<AObolonGuard> It(GetWorld()); It; ++It) if (!It->IsDead() && It->GetVelocity().Size2D() < 3 && (!Near || FVector::Dist(It->GetActorLocation(), Me()->GetActorLocation()) < FVector::Dist(Near->GetActorLocation(), Me()->GetActorLocation()))) Near = *It;
         if (!Near) return;
+        Mem->bOk = false;
         Near->Tags.AddUnique(ObolonProbeSmoke::Mark);
         Near->Stats->Refill();
         Mem->A = Near->Stats->GetHealth();
-        // Сзади на расстоянии броска.
-        Me()->SetActorLocation(Near->GetActorLocation() - Near->GetActorForwardVector() * 230, false, nullptr, ETeleportType::TeleportPhysics);
+        // Сзади на расстоянии броска, а если там забор или бочка — сбоку: где свободно и охранник виден.
+        const FVector To = Near->GetActorLocation();
+        FCollisionQueryParams Q(TEXT("ObolonProbe"), false, Me());
+        Q.AddIgnoredActor(Near);
+        for (const float Turn : {180.f, 155.f, -155.f, 130.f, -130.f, 105.f, -105.f})
+        {
+            const FVector At = To + FRotator(0, Near->GetActorRotation().Yaw + Turn, 0).Vector() * 230 + FVector(0, 0, 12);
+            if (GetWorld()->OverlapBlockingTestByChannel(At, FQuat::Identity, ECC_Pawn, FCollisionShape::MakeCapsule(38, 88), Q)) continue;
+            FHitResult Hit;
+            if (GetWorld()->SweepSingleByChannel(Hit, At + FVector(0, 0, 40), To + FVector(0, 0, 40), FQuat::Identity, ECC_Visibility, FCollisionShape::MakeSphere(12), Q)) continue;
+            Me()->SetActorLocation(At, false, nullptr, ETeleportType::TeleportPhysics);
+            Mem->bOk = true;
+            break;
+        }
         Lit();
     }, After(.25f));
-    Then([this, LookBone] { LookBone(TEXT("spine_04")); Key(EKeys::V, true); }, After(.08f));
-    Then([this, LookBone] { LookBone(TEXT("spine_04")); Key(EKeys::V, false); }, [this, LookBone](float T) { if (Me()->Smoking->HasCigarette()) LookBone(TEXT("spine_04")); return (Me()->Smoking->GetLast() && Me()->Smoking->GetLast()->GetStruck()) || T > 2; });
-    Then([this, Mem]
+    Then([this, LookBone] { LookBone(TEXT("spine_03")); Key(EKeys::V, true); }, After(.08f));
+    Then([this, LookBone] { LookBone(TEXT("spine_03")); Key(EKeys::V, false); }, [this, LookBone](float T) { if (Me()->Smoking->HasCigarette()) LookBone(TEXT("spine_03")); return (Me()->Smoking->GetLast() && Me()->Smoking->GetLast()->GetStruck()) || T > 2; });
+    // Для разбора промаха: где кто стоит и куда улетело, относительно героя.
+    auto Where = [this]
+    {
+        const AObolonCharacter* M = Target(GetWorld());
+        const auto* C = Me()->Smoking->GetLast();
+        const FVector O = Me()->GetActorLocation();
+        auto Off = [&](const FVector& P) { return FString::Printf(TEXT("%.0f см курс %.0f выше %.0f"), FVector::Dist2D(P, O), (P - O).Rotation().Yaw, P.Z - O.Z); };
+        return FString::Printf(TEXT("враг %s, скорость %.0f; взгляд %.0f; старт %s; упала %s; шёл бросок %d, задето %s"), M ? *Off(M->GetActorLocation()) : TEXT("нет"), M ? M->GetVelocity().Size2D() : 0, Me()->GetControlRotation().Yaw,
+            C ? *Off(C->GetStart()) : TEXT("нет"), C ? *Off(C->GetFirst()) : TEXT("нет"), Me()->Smoking->GetThrows(), C && C->GetStruck() ? *C->GetStruck()->GetName() : TEXT("никого"));
+    };
+    Then([this, Mem, Where]
     {
         const AObolonCharacter* M = Target(GetWorld());
         const float Lost = M ? Mem->A - M->Stats->GetHealth() : -1;
-        Check(TEXT("Охранник: теряет ровно 1 HP и вздрагивает"), M && FMath::IsNearlyEqual(Lost, 1.f, .001f), FString::Printf(TEXT("−%.3f"), Lost));
+        Check(TEXT("Охранник: теряет ровно 1 HP и вздрагивает"), M && FMath::IsNearlyEqual(Lost, 1.f, .001f), FString::Printf(TEXT("−%.3f, место %d, %s"), Lost, Mem->bOk, *Where()));
         Mem->B = M ? float(M->Combat->GetFlinch().Size()) : 0;
     }, After(.05f));
     Then([this, Mem] { const AObolonCharacter* M = Target(GetWorld()); Check(TEXT("Короткая реакция на попадание"), M && M->Combat->GetFlinch().Size() > .02, M ? FString::Printf(TEXT("%.2f"), M->Combat->GetFlinch().Size()) : TEXT("нет")); }, After(1.2f));

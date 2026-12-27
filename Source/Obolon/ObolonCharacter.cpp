@@ -899,6 +899,8 @@ void AObolonCharacter::LeanOn(const AObolonRail* Rail)
     LeanSpot.Z = Feet.Z;
     LeanEdge.SetLocation(LeanSpot + Out * Rail->GetStand() + FVector(0, 0, LeanEdge.GetLocation().Z - Feet.Z));
     bLeaning = true;
+    LeanFar = float(FVector::Dist2D(Feet, LeanSpot));
+    LeanWait = 0;
     bSitting = Rail->IsSeat();
     bLeanHeld = WantsMove();
     Arsenal->Stow(TEXT("Lean"));
@@ -917,13 +919,19 @@ void AObolonCharacter::UpdateLean(float Dt)
     if (bLeaning)
     {
         if (!WantsMove()) bLeanHeld = false;
-        const bool bAway = FVector::DistSquared2D(GetFeet(), LeanSpot) > 70 * 70 || FMath::Abs(GetFeet().Z - LeanSpot.Z) > 40;
+        // Кнопка работает и с метра: сначала герой подходит, и пока он ближе, чем был, он не «ушёл». Не дошёл — значит, не пройти.
+        const float Off = float(FVector::Dist2D(GetFeet(), LeanSpot));
+        LeanFar = FMath::Min(LeanFar, Off);
+        LeanWait = Off > LeanNear ? LeanWait + Dt : 0;
+        const bool bAway = Off > FMath::Max(70.f, LeanFar + 30) || LeanWait > 2.5f || FMath::Abs(GetFeet().Z - LeanSpot.Z) > 40;
         if ((WantsMove() && !bLeanHeld) || bAway || !Mount->IsOnFoot() || IsActing() || bIsCrouched || Medicine->IsBusy() || Effects->IsStunned() || GetCharacterMovement()->IsFalling()) StopLean();
     }
-    LeanIn = FMath::FInterpConstantTo(LeanIn, bLeaning ? 1 : 0, Dt, bLeaning ? 2.2f : 3.4f);
-    if (!bLeaning) return;
     const FVector Left = FVector(FVector2D(LeanSpot - GetFeet()), 0);
-    if (Left.SizeSquared() > .01) AddActorWorldOffset(Left.GetClampedToMaxSize(120 * Dt), true);
+    const bool bComes = bLeaning && Left.SizeSquared() > LeanNear * LeanNear;
+    if (!bComes) LeanIn = FMath::FInterpConstantTo(LeanIn, bLeaning ? 1 : 0, Dt, bLeaning ? 2.2f : 3.4f);
+    if (!bLeaning) return;
+    if (bComes) AddMovementInput(Left.GetSafeNormal(), .35f); // шагом, а не скольжением
+    else if (Left.SizeSquared() > .01) AddActorWorldOffset(Left.GetClampedToMaxSize(120 * Dt), true);
     const float Turn = FMath::FindDeltaAngleDegrees(float(GetActorRotation().Yaw), float(LeanEdge.Rotator().Yaw));
     if (FMath::Abs(Turn) > .05f) TurnBody(FMath::Clamp(Turn, -260 * Dt, 260 * Dt));
 }

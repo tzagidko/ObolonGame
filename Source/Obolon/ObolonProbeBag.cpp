@@ -5,11 +5,13 @@
 #include "ObolonCharacter.h"
 #include "ObolonEquipment.h"
 #include "ObolonExplore.h"
+#include "ObolonHome.h"
 #include "ObolonInteriorTypes.h"
 #include "ObolonInventory.h"
 #include "ObolonStash.h"
 #include "ObolonStats.h"
 #include "ObolonWeapon.h"
+#include "ObolonWorldRegistrySubsystem.h"
 #include "EngineUtils.h"
 #include "Kismet/GameplayStatics.h"
 
@@ -40,6 +42,12 @@ namespace ObolonProbeBag
         else if (K.Weapon.IsValid()) ++Out.FindOrAdd(K.Weapon.WeaponID);
         else if (!K.GearID.IsNone()) ++Out.FindOrAdd(K.GearID);
     }
+    static bool Waiting(const UObject* World, FObolonStashState& Out)
+    {
+        auto* R = UObolonWorldRegistrySubsystem::Get(World);
+        FObolonCellObjectState Saved;
+        return R && R->GetCellObjectState(AObolonStash::Home, Saved) && ObolonState::Unpack(Saved, Out);
+    }
     /** Всё, что есть у героя, на земле и в домашнем шкафу: ничего не должно пропасть и удвоиться. */
     static TMap<FName, int32> Census(AObolonCharacter* Who)
     {
@@ -51,12 +59,17 @@ namespace ObolonProbeBag
         for (const FObolonGearItem& G : Bag->GetGear()) Gear(G);
         for (const FObolonGearItem& G : Who->Equipment->GetItems()) Gear(G);
         for (TActorIterator<AObolonPickup> It(Who->GetWorld()); It; ++It) if (It->bDropped && !It->IsActorBeingDestroyed()) { Count(It->Describe(), Out); for (const FObolonPacked& K : It->Inside) Count(K, Out); }
-        for (TActorIterator<AObolonStash> It(Who->GetWorld()); It; ++It)
+        auto Stash = [&](const auto& In)
         {
-            for (const FObolonStack& S : It->GetInside().Stacks) Out.FindOrAdd(S.ItemID) += S.Count;
-            for (const auto& W : It->GetInside().Weapons) ++Out.FindOrAdd(W.WeaponID);
-            for (const auto& G : It->GetInside().Gear) Gear(G);
-        }
+            for (const FObolonStack& S : In.Stacks) Out.FindOrAdd(S.ItemID) += S.Count;
+            for (const auto& W : In.Weapons) ++Out.FindOrAdd(W.WeaponID);
+            for (const auto& G : In.Gear) Gear(G);
+        };
+        for (TActorIterator<AObolonStash> It(Who->GetWorld()); It; ++It) Stash(It->GetInside());
+        const auto* Registry = UObolonWorldRegistrySubsystem::Get(Who);
+        const bool bHome = Registry && Registry->GetCellObjectActor(AObolonStash::Home);
+        // Дом далеко и не загружен: отложенное лежит в записанном состоянии шкафа.
+        if (FObolonStashState Far; !bHome && Waiting(Who, Far)) Stash(Far);
         for (auto It = Out.CreateIterator(); It; ++It) if (It->Value <= 0) It.RemoveCurrent();
         return Out;
     }
@@ -348,5 +361,21 @@ void AObolonProbe::AddBagChecks()
         Bare(Me());
         Sweep(GetWorld());
         UGameplayStatics::DeleteGameInSlot(AObolonPlayer::GetSlot(), 0);
+        Mem->Things.Reset();
+        if (FObolonStashState Far; Waiting(this, Far)) for (const FObolonStack& S : Far.Stacks) Mem->Things.FindOrAdd(S.ItemID) += S.Count;
+        const auto* Home = GetDefault<UObolonHomeSettings>();
+        City->PlaceAt(Me(), Home->Feet, FRotator(0, Home->Yaw, 0));
+    }, Ready);
+    // Герой пришёл домой: в настоящем шкафу и отложенное, и то, что было там с начала игры.
+    Then([] {}, [this](float T) { return Cast<AObolonStash>(UObolonWorldRegistrySubsystem::Get(this)->GetCellObjectActor(AObolonStash::Home)) || T > 25; });
+    Then([this, Mem]
+    {
+        const auto* Live = Cast<AObolonStash>(UObolonWorldRegistrySubsystem::Get(this)->GetCellObjectActor(AObolonStash::Home));
+        TMap<FName, int32> Have;
+        if (Live) for (const FObolonStack& S : Live->GetInside().Stacks) Have.FindOrAdd(S.ItemID) += S.Count;
+        TMap<FName, int32> Want = Mem->Things;
+        for (const auto& X : TMap<FName, int32>{{TEXT("AmmoRifle"), 60}, {TEXT("Bandage"), 2}, {TEXT("Canned"), 2}, {TEXT("Water"), 2}, {TEXT("CigObrii"), 20}, {TEXT("Lighter"), 1}}) Want.FindOrAdd(X.Key) += X.Value;
+        const FString Lost = Differs(Want, Have);
+        Check(TEXT("Старая запись: дома в шкафу лежит отложенное и то, что было там сначала"), Live && Mem->Things.Num() && Lost.IsEmpty() && Live->GetInside().Gear.Num() >= 2, Lost.IsEmpty() ? FString::Printf(TEXT("видов отложено %d"), Mem->Things.Num()) : Lost);
     }, Ready);
 }

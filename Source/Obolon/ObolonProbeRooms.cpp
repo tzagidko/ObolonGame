@@ -818,13 +818,14 @@ struct FObolonRooms : public FTickableGameObject
             if (bOk) Next();
             else if (Clock > 8) { Bad(StaticEnum<EObolonCigaretteLocation>()->GetNameStringByValue(int64(Smoke->GetLocation())) + FString::Printf(TEXT(", затяжек %d"), Smoke->GetPuffs())); Next(); }
         }
+        else if (Do == TEXT("lean")) { if (Who->IsLeaning()) Next(); else if (Clock > 2) { Bad(TEXT("не облокочен")); Next(); } } // lean: стоит у подоконника
         else if (Do == TEXT("low")) // low 8: последний окурок упал ниже героя хотя бы на столько метров
         {
             const auto* Butt = Who->Smoking->GetLast();
             const double Off = Butt ? (L.Z - 88 - Butt->GetActorLocation().Z) / 100 : 0;
             if (Off >= Num(1)) Next(); else if (Clock > 8) { Bad(FString::Printf(TEXT("ниже на %.1f м"), Off)); Next(); }
         }
-        else if (Do == TEXT("foe")) // foe here 4.5 | foe aim spine_04 | foe lost 1 | foe gone
+        else if (Do == TEXT("foe")) // foe here 4.5 | foe aim spine_03 | foe lost 1 | foe gone
         {
             const FName Tag(TEXT("RoomsFoe"));
             AObolonCharacter* Foe = nullptr;
@@ -840,8 +841,8 @@ struct FObolonRooms : public FTickableGameObject
                 return;
             }
             if (!Foe) { Bad(TEXT("противника нет")); Next(); return; }
-            if (P[1] == TEXT("aim")) { FTransform Bone; if (Foe->GetFigure()->FindBone(FName(*P[2]), Bone)) Who->LookAt(Bone.GetLocation()); if (Clock > .5f) Next(); }
-            else if (P[1] == TEXT("full")) { Foe->Stats->Refill(); Next(); }
+            if (P[1] == TEXT("aim")) { FTransform Bone; if (!Foe->GetFigure()->FindBone(FName(*P[2]), Bone)) { Bad(TEXT("такой кости нет")); Next(); return; } Who->LookAt(Bone.GetLocation()); if (Clock > .5f) Next(); }
+            else if (P[1] == TEXT("full")) { Foe->Effects->Clear(); Foe->Stats->Refill(); Next(); } // и кровь больше не идёт
             else if (P[1] == TEXT("gone")) { Foe->Destroy(); Next(); }
             else
             {
@@ -893,7 +894,11 @@ struct FObolonRooms : public FTickableGameObject
         }
         else if (Do == TEXT("jump")) { if (Phase == 0) { Key(EKeys::SpaceBar, true); Phase = 1; } else if (Clock > .2f) { Key(EKeys::SpaceBar, false); if (Clock > 1) Next(); } }
         else if (Do == TEXT("torch")) { if (Phase == 0) { Key(EKeys::F, true); Phase = 1; } else { Key(EKeys::F, false); if (Clock > .3f) Next(); } }
-        else if (Do == TEXT("look")) { PC->SetControlRotation(FRotator(Num(2), Num(1), 0)); if (Clock > .3f) Next(); }
+        else if (Do == TEXT("look")) // один раз, как мышью: у подоконника тело само возвращается к окну, а взгляд остаётся
+        {
+            if (Phase == 0) { Phase = 1; Who->LookAt(L + FRotator(Num(2), Num(1), 0).Vector() * 1e6); }
+            if (Clock > .3f) Next();
+        }
         else if (Do == TEXT("shot"))
         {
             FString Dir;

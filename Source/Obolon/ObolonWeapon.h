@@ -273,7 +273,8 @@ public:
 
     float GetInterval() const { return 60 / RoundsPerMinute; }
     FName GetWeaponID() const;
-    FName GetAmmoType() const { return AmmoType.IsNone() ? GetWeaponID() : AmmoType; }
+    /** Не указан (старые DA_Rifle и DA_Shotgun) — обычный для этого вида: патроны должны лежать в сумке патронами. */
+    FName GetAmmoType() const;
     /** Стреляет патронами: пистолет, автомат, дробовик, винтовка. */
     bool IsGun() const { return WeaponCategory <= EObolonWeaponCategory::Rifle; }
     bool IsMelee() const { return WeaponCategory == EObolonWeaponCategory::Melee || WeaponCategory == EObolonWeaponCategory::Fists; }
