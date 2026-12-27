@@ -574,16 +574,17 @@ struct FObolonRooms : public FTickableGameObject
             // Раздел прилавка листается клавишей F.
             if (PC->IsInputKeyDown(EKeys::F)) { if (Clock > .05f) { Key(EKeys::F, false); Clock = 0; } return; }
             const UObolonPanelWidget* Window = Player && Player->IsPanelOpen() ? Player->GetPanel() : nullptr;
-            if (!Window || ++Held > 24) { Bad(TEXT("раздела нет")); Next(); return; }
+            if (!Window || Held > 24) { Bad(TEXT("раздела нет")); Next(); return; }
             if (Window->GetPage().Tab == int32(Num(1))) { Next(); return; }
             if (Clock < .05f) return;
             Key(EKeys::F, true);
+            ++Held; // считаются нажатия, а не кадры
             Clock = 0;
         }
         else if (Do == TEXT("row") || Do == TEXT("pick"))
         {
             // Нажатая клавиша отпускается первой: выбор мог закрыть окно или убрать строку.
-            if (Do == TEXT("pick")) for (const FKey& K : {EKeys::Left, EKeys::Right, EKeys::Down, Hand(), EKeys::X}) if (PC->IsInputKeyDown(K)) { if (Clock > .05f) { Key(K, false); Clock = 0; if (K == Hand() || K == EKeys::X) Next(); } return; }
+            if (Do == TEXT("pick")) for (const FKey& K : {EKeys::Left, EKeys::Right, EKeys::Down, EKeys::Up, Hand(), EKeys::X}) if (PC->IsInputKeyDown(K)) { if (Clock > .05f) { Key(K, false); Clock = 0; if (K == Hand() || K == EKeys::X) Next(); } return; }
             const UObolonPanelWidget* Window = Player && Player->IsPanelOpen() ? Player->GetPanel() : nullptr;
             if (!Window) { if (Clock > 2) { Bad(TEXT("окна нет")); Next(); } return; }
             const int32 Side = int32(Num(1));
@@ -599,8 +600,14 @@ struct FObolonRooms : public FTickableGameObject
             // По одной клавише за раз, как пальцем: сначала столбец, затем строка, затем выбор.
             if (Clock < .05f) return;
             if (++Held > 60) { Bad(TEXT("до строки не дойти")); Next(); return; }
-            if (Window->GetColumn() != Side) Key(Side ? EKeys::Right : EKeys::Left, true);
-            else if (Window->GetRow() != There) Key(EKeys::Down, true);
+            // С картинкой вещи лежат сеткой, без неё — списком: дорогу к строке ищет само окно, и она должна быть к каждой.
+            FIntPoint Go;
+            int32 Lost = 0;
+            const bool bWay = Window->FindWay(Side, There, Go, Lost);
+            if (Lost && Held == 1) Bad(FString::Printf(TEXT("клавишами недоступно вещей: %d"), Lost));
+            if (!bWay) { Bad(TEXT("до строки не дойти")); Next(); return; }
+            if (Go.X) Key(Go.X > 0 ? EKeys::Right : EKeys::Left, true);
+            else if (Go.Y) Key(Go.Y > 0 ? EKeys::Down : EKeys::Up, true);
             else Key(P.IsValidIndex(3) ? EKeys::X : Hand(), true);
             Clock = 0;
         }

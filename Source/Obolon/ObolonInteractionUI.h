@@ -71,6 +71,8 @@ public:
     bool IsOpen() const { return bShow; }
     void SetPage(const FObolonPanelPage& InPage);
     void Move(int32 DX, int32 DY);
+    /** Для проверок: с какой стрелки начинать путь к строке (0, 0 — она уже выбрана) и до скольких строк стрелками не дойти. false — пути нет. */
+    bool FindWay(int32 ToColumn, FName Id, FIntPoint& Key, int32& Lost) const;
     /** Строка под мышью (точки окна) становится выбранной. false — под ней ничего нет. */
     bool Point(const FVector2D& At);
     /** Раздел под мышью или −1. */
@@ -93,6 +95,8 @@ private:
     float PaintGroups(struct FObolonPanelPen* Pen, int32 Side, FVector2f At, float Wide) const;
     /** Картинка вещи. Снимается заранее, по одной за кадр, а не во время рисования. */
     const FSlateBrush* FindIcon(const FObolonPanelRow& Item, bool bMake) const;
+    /** Один шаг стрелкой от данной ячейки. */
+    void Step(int32& InColumn, int32& InRow, int32 DX, int32 DY) const;
     FObolonPanelPage Page;
     int32 Column = 0, Row = 0;
     float Fade = 0;

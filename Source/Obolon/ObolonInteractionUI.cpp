@@ -206,11 +206,37 @@ void UObolonPanelWidget::SetPage(const FObolonPanelPage& InPage)
     Row = FMath::Clamp(Row, 0, FMath::Max(0, Page.Rows[Column].Num() - 1));
 }
 
-void UObolonPanelWidget::Move(int32 DX, int32 DY)
+void UObolonPanelWidget::Move(int32 DX, int32 DY) { Step(Column, Row, DX, DY); }
+
+bool UObolonPanelWidget::FindWay(int32 ToColumn, FName Id, FIntPoint& Key, int32& Lost) const
+{
+    const FIntPoint Start(Column, Row);
+    TMap<FIntPoint, FIntPoint> First; // ячейка → с какой клавиши начинается путь к ней
+    TArray<FIntPoint> Queue = {Start};
+    First.Add(Start, FIntPoint::ZeroValue);
+    for (int32 I = 0; I < Queue.Num(); ++I)
+    {
+        const FIntPoint From = Queue[I], Began = First[From];
+        for (const FIntPoint& K : {FIntPoint(0, 1), FIntPoint(1, 0), FIntPoint(-1, 0), FIntPoint(0, -1)})
+        {
+            FIntPoint At = From;
+            Step(At.X, At.Y, K.X, K.Y);
+            if (First.Contains(At)) continue;
+            First.Add(At, I ? Began : K);
+            Queue.Add(At);
+        }
+    }
+    Lost = FMath::Max(0, Page.Rows[0].Num() + Page.Rows[1].Num() - Queue.Num());
+    const FIntPoint* Found = Queue.FindByPredicate([&](const FIntPoint& At) { return At.X == ToColumn && Page.Rows[At.X].IsValidIndex(At.Y) && Page.Rows[At.X][At.Y].Id == Id; });
+    if (Found) Key = First[*Found];
+    return Found != nullptr;
+}
+
+void UObolonPanelWidget::Step(int32& InColumn, int32& InRow, int32 DX, int32 DY) const
 {
     // Сетка: выбирается ближайшая ячейка в нужную сторону, в том числе в соседнем столбце.
-    const FSpot* Now = (DX || DY) && (Page.Groups[0].Num() || Page.Groups[1].Num()) ? Spots.FindByPredicate([this](const FSpot& S) { return S.Column == Column && S.Row == Row; }) : nullptr;
-    if (Now && (DX || Page.Groups[Column].Num()))
+    const FSpot* Now = (DX || DY) && (Page.Groups[0].Num() || Page.Groups[1].Num()) ? Spots.FindByPredicate([&](const FSpot& S) { return S.Column == InColumn && S.Row == InRow; }) : nullptr;
+    if (Now && (DX || Page.Groups[InColumn].Num()))
     {
         const FVector2D From = Now->Box.GetCenter();
         const FSpot* Best = nullptr;
@@ -219,16 +245,16 @@ void UObolonPanelWidget::Move(int32 DX, int32 DY)
         {
             const FVector2D D = S.Box.GetCenter() - From;
             const double Along = DX ? D.X * DX : D.Y * DY, Aside = FMath::Abs(DX ? D.Y : D.X);
-            if (&S == Now || Along < 6 || (S.Column == Column && S.Row == Row) || (DY && S.Column != Column)) continue;
+            if (&S == Now || Along < 6 || (S.Column == InColumn && S.Row == InRow) || (DY && S.Column != InColumn)) continue;
             const double Far = Along + Aside * 2.5;
             if (Far < Least) { Least = Far; Best = &S; }
         }
-        if (Best) { Row = Best->Row; Column = Best->Column; }
+        if (Best) { InRow = Best->Row; InColumn = Best->Column; }
         return;
     }
-    if (DX && Page.Rows[FMath::Clamp(Column + DX, 0, 1)].Num()) Column = FMath::Clamp(Column + DX, 0, 1);
-    const int32 N = Page.Rows[Column].Num();
-    Row = N ? ((FMath::Min(Row, N - 1) + DY) % N + N) % N : 0;
+    if (DX && Page.Rows[FMath::Clamp(InColumn + DX, 0, 1)].Num()) InColumn = FMath::Clamp(InColumn + DX, 0, 1);
+    const int32 N = Page.Rows[InColumn].Num();
+    InRow = N ? ((FMath::Min(InRow, N - 1) + DY) % N + N) % N : 0;
 }
 
 int32 UObolonPanelWidget::PointTab(const FVector2D& At) const { return TabSpots.IndexOfByPredicate([&](const FBox2D& B) { return B.IsInside(At / Shrink); }); }
