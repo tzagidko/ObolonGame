@@ -1,7 +1,7 @@
 # Отчёт: этап 7, дом героя, рынок, инвентарь и курение
 
 - **Карта:** `/Game/Maps/Obolon_Test`, Unreal Engine 5.5.4. Игра целиком от третьего лица, герой — `SK_Rider`.
-- **Ветка:** `feature/stage7-home-market-smoking`, начата от `main` на GitHub (`87723b2`). С `main` не объединялась.
+- **Ветка:** `feature/stage7-home-market-smoking`, начата от `main` (`87723b2`). В `main` на GitHub с 27 декабря 2026 года (`a9bd840`).
 - **Техника замеров:** RTX 4070 Ti 12 ГБ, Ryzen 7 7700X, 31 ГБ памяти, 1920 × 1080, VSync выключен.
 
 ## 1. Что сделано
