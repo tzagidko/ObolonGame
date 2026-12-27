@@ -183,9 +183,9 @@ namespace ObolonRider
         if (!C.bPlace || C.Away <= 0) return;
         const float A = Smooth(0, 1, C.Away);
         const FVector From = H.Gun.GetLocation(), To = C.Place.GetLocation();
-        if (C.bSoft && To.Z > Shoulder.Z - 12) { OverShoulder(P, H, C, Shoulder, Way, Free); return; }
+        if (C.bSoft && C.bBack) { OverShoulder(P, H, C, Shoulder, Way, Free); return; }
         // За спину — через плечо, в кобуру — вдоль бедра.
-        const FVector Over = To.Z > Shoulder.Z - 12 ? Shoulder + Way.RotateVector(FVector(8, 15, 25)) : (From + To) / 2 + Way.RotateVector(FVector(9, 7, 5));
+        const FVector Over = C.bBack ? Shoulder + Way.RotateVector(FVector(8, 15, 25)) : (From + To) / 2 + Way.RotateVector(FVector(9, 7, 5));
         H.Gun.SetLocation(FMath::Lerp(FMath::Lerp(From, Over, double(A)), FMath::Lerp(Over, To, double(A)), double(A)));
         H.Gun.SetRotation(FQuat::Slerp(H.Gun.GetRotation(), C.Place.GetRotation(), Smooth(.05f, .92f, A)));
         P.HandRight = H.Gun.GetLocation();
@@ -652,6 +652,30 @@ void FObolonRiderRig::BlendFrom(const FObolonRiderRig& From, const FVector& Shif
     PelvisAt = FMath::Lerp(From.PelvisAt + Shift, PelvisAt, double(Part));
 }
 
+void FObolonRiderRig::Pull(int32 S, const FVector& To, float Part)
+{
+    if (Part <= 0) return;
+    const int32 U = UpperArm + S * Side, L = LowerArm + S * Side, H = Hand + S * Side;
+    FVector Wrist = FMath::Lerp(At[H], To, double(Part)), Bend;
+    const FVector Line = (At[H] - At[U]).GetSafeNormal(), Was = (At[L] - At[U]) - Line * ((At[L] - At[U]) | Line);
+    const FVector Elbow = Joint(At[U], Wrist, (Rest[L] - Rest[U]).Size(), (Rest[H] - Rest[L]).Size(), Was, Bend);
+    const FVector WasBend = Was.GetSafeNormal(UE_SMALL_NUMBER, Bend);
+    Turn[U] = Align(At[L] - At[U], WasBend, Elbow - At[U], Bend) * Turn[U];
+    Turn[L] = Align(At[H] - At[L], WasBend, Wrist - Elbow, Bend) * Turn[L];
+    At[L] = Elbow;
+    At[H] = Wrist;
+}
+
+void FObolonRiderRig::Raise(int32 S, const FVector& Up, double Rise)
+{
+    const int32 U = UpperArm + S * Side, L = LowerArm + S * Side, H = Hand + S * Side;
+    const FVector Elbow = At[U] + (At[L] + Up * Rise - At[U]).GetSafeNormal() * (Rest[L] - Rest[U]).Size(), Wrist = Elbow + (At[H] + Up * Rise - Elbow).GetSafeNormal() * (Rest[H] - Rest[L]).Size();
+    Turn[U] = FQuat::FindBetweenVectors(At[L] - At[U], Elbow - At[U]) * Turn[U];
+    Turn[L] = FQuat::FindBetweenVectors(At[H] - At[L], Wrist - Elbow) * Turn[L];
+    At[L] = Elbow;
+    At[H] = Wrist;
+}
+
 FTransform FObolonRiderRig::GetPalm(int32 S) const
 {
     const FQuat& Fist = Turn[Hand + S * Side];
@@ -743,7 +767,8 @@ void FObolonRiderRig::Leg(const FObolonRiderPose& P, int32 S, const FVector& Ori
     FVector Ankle = P.Foot(S) - Origin + P.FootTurn(S).Quaternion().RotateVector(FVector(-9, 0, Rest[F].Z));
     Child(T, Pelvis);
     FVector Bend;
-    const FVector Pole = P.Body.Quaternion().RotateVector(FRotator(0, P.Twist, 0).RotateVector(FVector(1, Out * P.Knees, .15)));
+    const FVector& Own = S ? P.KneeRight : P.KneeLeft;
+    const FVector Pole = P.Body.Quaternion().RotateVector(FRotator(0, P.Twist, 0).RotateVector(FVector(1, Out * P.Knees, .15))) * (1 - FMath::Min(1., Own.Size())) + Own;
     const FVector Knee = Joint(At[T], Ankle, (Rest[C] - Rest[T]).Size(), (Rest[F] - Rest[C]).Size(), Pole, Bend);
     const FVector Line = (Rest[F] - Rest[T]).GetSafeNormal(), Front = RestBody.GetForwardVector(), RestBend = (Front - Line * (Front | Line)).GetSafeNormal();
     Turn[T] = Align(Rest[C] - Rest[T], RestBend, Knee - At[T], Bend);

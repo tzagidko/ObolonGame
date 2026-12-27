@@ -465,7 +465,7 @@ void UObolonArsenal::ShowHand()
     OnChanged.Broadcast();
 }
 
-void UObolonArsenal::Stow(FName Why, bool bNow)
+void UObolonArsenal::Stow(FName Why, bool bNow, float Within)
 {
     SetBlocked(Why, true);
     if (Stows.IsEmpty())
@@ -475,6 +475,7 @@ void UObolonArsenal::Stow(FName Why, bool bNow)
         Swap(INDEX_NONE, nullptr);
     }
     Stows.Add(Why);
+    if (Within > 0 && EquipLeft - DrawFull > Within) EquipFull = EquipLeft = DrawFull + Within;
     if (bNow && EquipLeft > 0) { EquipLeft = 0; ShowHand(); }
 }
 

@@ -21,6 +21,7 @@
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerInput.h"
 #include "HAL/PlatformMisc.h"
+#include "HAL/IConsoleManager.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
@@ -65,6 +66,8 @@ void AObolonProbe::BeginPlay()
     // Только камера и ноги: их сравнивают при 30, 60 и 120 кадрах в секунду (Tools/MeasureJump.ps1 -View -Fps 30).
     if (FParse::Param(FCommandLine::Get(), TEXT("ProbeView"))) { AddViewChecks(); return; }
     if (FParse::Param(FCommandLine::Get(), TEXT("ProbeHands"))) { AddHandChecks(); return; }
+    if (FParse::Param(FCommandLine::Get(), TEXT("ProbeMantle"))) { AddMantleChecks(); return; }
+    if (FParse::Param(FCommandLine::Get(), TEXT("ProbeSlide"))) { AddSlideChecks(); return; }
     AddWeaponChecks();
     AddChecks();
     AddViewChecks();
@@ -80,11 +83,16 @@ void AObolonProbe::BeginPlay()
         });
     }
     // Толчок за 15 см до края: реальный игрок не прыгает с точностью до сантиметра.
+    // Пределы самого прыжка: подъёмы на это время выключены, их проверяет ObolonProbeMantle.cpp.
+    Then([] { ObolonProbe::Climbs(false); }, [](float) { return true; });
     for (float G = 200; G <= 600; G += 25) AddJump(false, G, 0, -15, [this, G](bool bOk) { if (bOk) WalkGap = FMath::Max(WalkGap, G); });
     for (float G = 350; G <= 850; G += 25) AddJump(true, G, 0, -15, [this, G](bool bOk) { if (bOk) SprintGap = FMath::Max(SprintGap, G); });
     for (float R = 50; R <= 150; R += 5) AddJump(false, 0, R, -170, [this, R](bool bOk) { if (bOk) Ledge = FMath::Max(Ledge, R); });
-    for (float R = 100; R <= 200; R += 5) AddJump(false, 0, R, -170, [this, R](bool bOk) { if (bOk) TuckLedge = FMath::Max(TuckLedge, R); }, true);
+    for (float R = 110; R <= 150; R += 5) AddJump(false, 0, R, -170, [this, R](bool bOk) { if (bOk) TuckLedge = FMath::Max(TuckLedge, R); }, true);
+    Then([] { ObolonProbe::Climbs(true); }, [](float) { return true; });
 }
+
+void ObolonProbe::Climbs(bool bOn) { if (IConsoleVariable* V = IConsoleManager::Get().FindConsoleVariable(TEXT("Obolon.Mantle"))) V->Set(int32(bOn), ECVF_SetByConsole); }
 
 void AObolonProbe::Key(FKey K, bool bDown)
 {
@@ -115,6 +123,7 @@ void AObolonProbe::Place(float X)
     ReleaseAll();
     AObolonCharacter* P = Me();
     P->GetCharacterMovement()->StopMovementImmediately();
+    P->SetBase(nullptr); // стоял на блоке, который Layout сейчас двигал: за ним не едет
     P->SetActorLocation(FVector(X, 0, PadTop + BodyHalf + 3), false, nullptr, ETeleportType::TeleportPhysics);
     PC->SetControlRotation(FRotator::ZeroRotator);
     P->FaceRotation(FRotator::ZeroRotator);
@@ -451,6 +460,8 @@ void AObolonProbe::Tick(float Dt)
     else if (HeldReal <= 0) HeldReal = FPlatformTime::Seconds();
     if (!bBegun) { bBegun = true; StepTime = 0; StepReal = FPlatformTime::Seconds(); Steps[Index].Begin(); return; }
     StepTime += Dt;
+    for (const FKey& K : TArray<FKey>(MoveTemp(Taps))) Key(K, false);
+    Taps.Reset();
     if (Steps[Index].Until(StepTime))
     {
         if (City && StepTime > 60) UE_LOG(LogTemp, Display, TEXT("ObolonProbe step %d: %.0f game s, %.1f real s"), Index, StepTime, FPlatformTime::Seconds() - StepReal);
@@ -464,12 +475,12 @@ void AObolonProbe::Finish()
 {
     SetActorTickEnabled(false);
     Check(TEXT("Все шаги пройдены"), Index == Steps.Num(), FString::Printf(TEXT("%d из %d"), Index, Steps.Num()));
-    if (!City && !District && !FParse::Param(FCommandLine::Get(), TEXT("ProbeView")) && !FParse::Param(FCommandLine::Get(), TEXT("ProbeHands")))
+    if (!City && !District && !FParse::Param(FCommandLine::Get(), TEXT("ProbeMantle")) && !FParse::Param(FCommandLine::Get(), TEXT("ProbeSlide")) && !FParse::Param(FCommandLine::Get(), TEXT("ProbeView")) && !FParse::Param(FCommandLine::Get(), TEXT("ProbeHands")))
     {
     Check(TEXT("Предел пропасти с шага"), WalkGap > 0, FString::Printf(TEXT("%.0f см"), WalkGap));
     Check(TEXT("Предел пропасти с бега"), SprintGap > WalkGap, FString::Printf(TEXT("%.0f см"), SprintGap));
     Check(TEXT("Предел уступа"), Ledge > 0, FString::Printf(TEXT("%.0f см"), Ledge));
-    Check(TEXT("Предел уступа с приседом в прыжке"), TuckLedge > 0, FString::Printf(TEXT("%.0f см"), TuckLedge));
+    Check(TEXT("C в прыжке предел уступа не меняет"), TuckLedge == Ledge, FString::Printf(TEXT("%.0f см"), TuckLedge));
     }
     Report.Add(FString::Printf(TEXT("ИТОГ: ошибок %d"), Failed));
     const FString Name = !ReportName.IsEmpty() ? ReportName : FString(City ? TEXT("CityProbe.txt") : TEXT("MovementProbe.txt"));

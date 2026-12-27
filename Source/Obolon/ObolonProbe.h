@@ -14,6 +14,17 @@ class APlayerController;
 class AStaticMeshActor;
 struct FObolonDistrict;
 
+namespace ObolonProbe
+{
+    /** Подъёмы: пределы самого прыжка мерят без них. */
+    void Climbs(bool bOn);
+    /** Кость фигуры (FObolonRiderRig::EBone) в мире и точка подошв. */
+    FVector Bone(const AObolonCharacter* Man, int32 K);
+    FVector Feet(const AObolonCharacter* Man);
+    /** Ничего временного не осталось: герой управляется, скорости и оружие свободны. */
+    bool IsFree(const AObolonCharacter* Man);
+}
+
 /**
  * Автопроверка движения и стрельбы. Появляется только с ключом -ObolonProbe (см. Tools\MeasureJump.bat).
  * Нажимает настоящие клавиши. На тестовой карте измеряет прыжки (Saved/MovementProbe.txt),
@@ -69,6 +80,29 @@ private:
     void AddCombatChecks();
     // Руки и оружие: суставы, хват, скорость кистей, отдача, редкие движения (ObolonProbeHands.cpp).
     void AddHandChecks();
+    // Подъёмы, кувырок, ранний прыжок и связка (ObolonProbeMantle.cpp).
+    void AddMantleChecks();
+    /** Pace: 0 — с места, 1 — с бега, 2 — со спринта. На ходу W держится до конца. Kind — каким подъёмом должен залезть. */
+    void AddMantle(const FString& Name, float Rise, float X, int32 Pace, int32 Kind, TFunction<void()> Ready = nullptr);
+    void AddNoMantle(const FString& Name, float Rise, bool bRun, TFunction<void()> Ready = nullptr);
+    /** Прыжок через пропасть на стену выше: край ловится в полёте. Kind 0 — не достать или не нужно. */
+    void AddCatch(const FString& Name, float Gap, float Rise, int32 Kind);
+    /** Прыжок на спринте и C на снижении. Exit: 0 — отпустил всё, 1 — держит спринт, 2 — держит присед. */
+    void AddRoll(const FString& Name, int32 Exit, bool bWant, TFunction<void()> Ready = nullptr, TFunction<bool(FString&)> After = nullptr);
+    void AddChain();
+    /** Настоящие предметы города вокруг мест 1–9: залезает на всё, что годится, и проверяет, где оказался. */
+    void AddCityClimbs();
+    // Подкат, оружие на подъёме, герой в середине кадра, повороты тела (ObolonProbeSlide.cpp).
+    struct FSlideSeen { FVector From = FVector::ZeroVector, Was[4]; float Asked = -1, End = -1, Took = 0, Path = 0, Side = 0, Top = 0, Exit = 0, Kept = 1e6, Seat = 1e6, Low = 1e6, Body = 0, Foot = 0, Miss = 0; bool bSlid = false, bWas = false; };
+    /** Разбег из From, C на отметке Press: коротко или до конца. Each — каждый кадр подката, Watch — сколько смотреть после нажатия, с. */
+    struct FSlideTry { float From = -4000, Press = -2600, Watch = 2.6f; bool bHold = false, bSprint = true, bFlat = true; TFunction<void()> Ready; TFunction<void(const FSlideSeen&)> Each; };
+    void AddSlideChecks();
+    void AddSlide(const FString& Name, const FSlideTry& Try, TFunction<bool(const FSlideSeen&, FString&)> Ok);
+    /** Подъём с оружием: двуручное уходит за спину и возвращается, одноручное остаётся в руке. */
+    void AddLongGun(const FString& Id, float Rise, bool bRun, bool bTwoHands);
+    void Tap(FKey K) { Key(K, true); Taps.Add(K); }
+    AStaticMeshActor* Prop(const TCHAR* Shape, const FVector& At, const FVector& Size, const FRotator& Turn = FRotator::ZeroRotator);
+    void ClearProps();
     void AddDeathChecks();
     void AddStealthChecks();
     void AddRaidChecks();
@@ -123,6 +157,7 @@ private:
     UPROPERTY() TObjectPtr<AObolonPickup> Pickup;
     UPROPERTY() TArray<TObjectPtr<AStaticMeshActor>> Walls;
     TSet<FString> Seen;
+    TArray<FKey> Taps; // отпустить в следующем кадре
 
     TArray<FStep> Steps;
     int32 Index = 0;

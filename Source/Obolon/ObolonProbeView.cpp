@@ -84,7 +84,7 @@ void AObolonProbe::AddViewChecks()
         });
     }
 
-    // Идёт туда, куда смотрела камера до нажатия: и первым шагом, и через секунду. Взгляд в мире на месте, доворачивается тело.
+    // Идёт туда, куда смотрела камера до нажатия: и первым шагом, и через секунду. Взгляд в мире на месте, тело доворачивается лицом по ходу.
     static const struct { const TCHAR* Name; FKey A, B; float Way; } Ways[] = {
         {TEXT("W"), EKeys::W, EKeys::W, 0}, {TEXT("S"), EKeys::S, EKeys::S, 180}, {TEXT("A"), EKeys::A, EKeys::A, -90}, {TEXT("D"), EKeys::D, EKeys::D, 90},
         {TEXT("W и D"), EKeys::W, EKeys::D, 45}, {TEXT("W и A"), EKeys::W, EKeys::A, -45}, {TEXT("S и D"), EKeys::S, EKeys::D, 135}};
@@ -95,21 +95,22 @@ void AObolonProbe::AddViewChecks()
     {
         Wait(.7f, [this, bLow] { Place(ViewStart); if (bLow) Key(EKeys::C, true); });
         if (Side != 0) AddOrbit(Side);
-        Then([this, Go, A, B, Offset] { *Go = FTrip(); Go->View = float(Me()->GetViewRotation().Yaw); Go->Left = Offset(); Bad = 0; AirTime = 0; Key(A, true); if (B != A) Key(B, true); },
+        Then([this, Go, A, B, Way, Offset] { *Go = FTrip(); Go->View = float(Me()->GetViewRotation().Yaw); Go->Left = FRotator::NormalizeAxis(Offset() + Way); Bad = 0; AirTime = 0; Key(A, true); if (B != A) Key(B, true); },
             [this, Go, Heading, Offset, Name, Way, Side, bLow](float T)
         {
             const FVector D = Me()->GetActorLocation() - FVector(ViewStart, 0, 0);
-            const float Now = Offset(), Want = Go->View + Way;
+            const float Now = FRotator::NormalizeAxis(Offset() + Way), Want = Go->View + Way; // сколько телу ещё доворачиваться лицом по ходу
             if (!Go->bMoved && D.Size2D() > .5) { Go->bMoved = true; Go->First = FMath::Abs(FMath::FindDeltaAngleDegrees(Want, Heading(D))); }
             Go->Aside = FMath::Max(Go->Aside, float(FMath::Abs(FVector::DotProduct(FVector(D.X, D.Y, 0), FRotator(0, Want + 90, 0).Vector()))));
             Go->Drift = FMath::Max(Go->Drift, FMath::Abs(FMath::FindDeltaAngleDegrees(Go->View, float(Me()->GetViewRotation().Yaw))));
             // Доворот каждый кадр ближе к концу и всегда в одну сторону.
-            Bad += FMath::Abs(Now) > FMath::Abs(Go->Left) + .01f || (FMath::Abs(Now) > .5f && Now * Go->Left < 0);
+            // Почти кругом сторону выбирает сам герой, и сначала остаток чуть больше 180°.
+            Bad += FMath::Abs(Go->Left) < 174 && (FMath::Abs(Now) > FMath::Abs(Go->Left) + .01f || (FMath::Abs(Now) > .5f && Now * Go->Left < 0));
             Go->Left = Now;
             if (FMath::Abs(Now) > 2) AirTime = T;
             if (T < 1) return false;
             const float Off = FMath::Abs(FMath::FindDeltaAngleDegrees(Want, Heading(D))), Speed = Me()->GetVelocity().Size2D(), Full = bLow ? Me()->CrouchSpeed : Me()->WalkSpeed;
-            const float Body = FMath::Abs(FMath::FindDeltaAngleDegrees(Go->View, float(Me()->GetActorRotation().Yaw)));
+            const float Body = FMath::Abs(FMath::FindDeltaAngleDegrees(Want, float(Me()->GetActorRotation().Yaw)));
             Check(FString::Printf(TEXT("По камере, %s из %.0f°%s"), Name, Side, bLow ? TEXT(", в приседе") : TEXT("")),
                 Go->bMoved && Go->First < 2 && Off < 1 && Go->Aside < 3 && Go->Drift < .2f && !Bad && Body < 2 && AirTime < .9f && FMath::IsNearlyEqual(Speed, Full, 5.f) && Me()->GetFigure()->GetMiss() < 1.5f,
                 FString::Printf(TEXT("первый шаг мимо на %.1f°, путь за секунду на %.1f° (в сторону до %.1f см), взгляд ушёл на %.2f°; тело довернулось за %.2f с, осталось %.1f°, рывков %d; %.0f см/с"), Go->First, Off, Go->Aside, Go->Drift, AirTime, Body, Bad, Speed));
@@ -343,7 +344,7 @@ void AObolonProbe::AddViewChecks()
             Go_->Far = FMath::Max(Go_->Far, Apart);
             Go_->Twist = FMath::Max(Go_->Twist, FMath::Abs(Me()->GetFigure()->GetPose().Twist + (bAim ? 21 : 7))); // стойка с оружием сама повёрнута
             if (T < 3.6f) return false;
-            Check(bAim ? TEXT("Быстро A и D с прицелом") : TEXT("Быстро A и D"), Go_->Near > -25 && Go_->Far < 95 && Go_->Slide < .1f && Go_->Twist < 22,
+            Check(bAim ? TEXT("Быстро A и D с прицелом") : TEXT("Быстро A и D"), Go_->Near > -25 && Go_->Far < 95 && Go_->Slide < .1f && Go_->Twist < (bAim ? 22 : 30), // без прицела герой ещё и поворачивается по ходу
                 FString::Printf(TEXT("правая стопа от левой на %.0f…%.0f см вправо, опорная сдвинулась на %.2f см, таз от груди до %.0f°"), Go_->Near, Go_->Far, Go_->Slide, Go_->Twist));
             ReleaseAll();
             return true;

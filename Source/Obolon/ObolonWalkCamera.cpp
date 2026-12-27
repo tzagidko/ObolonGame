@@ -26,7 +26,7 @@ UObolonWalkArm::UObolonWalkArm()
 FVector UObolonWalkArm::GetPivot(const FRotator& Look) const
 {
     const AActor* P = GetOwner();
-    const FVector Middle = P ? P->GetActorLocation() + Drift : GetComponentLocation();
+    const FVector Middle = P ? P->GetActorLocation() + Drift + Trail * (1 - Aim) : GetComponentLocation();
     return Middle + FVector(0, 0, Up) + FRotator(0, Look.Yaw, 0).RotateVector(FVector(0, Aside, 0));
 }
 
@@ -91,10 +91,11 @@ float UObolonWalkArm::Retreat(const FVector& From, const FRotator& Look, float W
     return Closed == 2 || bInside ? Things : Walls;
 }
 
-float UObolonWalkArm::Ease(float& Cut, float Want, float Free, float Dt, bool bNow) const
+float UObolonWalkArm::Ease(float& Cut, float Want, float Free, float Dt, bool bNow, float Soon) const
 {
-    const float Need = FMath::Max(0.f, Want - Free);
-    Cut = bNow || Need > Cut ? Need : Glide(Cut, Need, Dt, RecoverSpeed);
+    // Стена уже здесь — сразу к герою, сквозь неё камера не проходит. Скоро будет — подъезжает плавно.
+    const float Need = FMath::Max(0.f, Want - Free), Ahead = FMath::Max(Need, Soon);
+    Cut = bNow || Need > Cut ? Need : Glide(Cut, Ahead, Dt, Ahead > Cut ? 7 : RecoverSpeed);
     return FMath::Max(0.f, Want - Cut);
 }
 
@@ -124,6 +125,7 @@ void UObolonWalkArm::Update(float Dt)
     if (bSnap || bFar) Drift = FVector::ZeroVector;
     else if (bSlide) Drift += LastAt - Is;
     else Drift *= FMath::Exp(-4.5f * Dt);
+    const bool bWasSlide = bSlide;
     bSlide = false;
     FCollisionQueryParams Q = Query();
     if (const double Long_ = Drift.Size(); Long_ > .5) Drift *= Reach(Is, Is + Drift, ECC_Visibility, Q) / Long_; // не сквозь стену
@@ -131,7 +133,17 @@ void UObolonWalkArm::Update(float Dt)
     const float Half = Capsule->GetScaledCapsuleHalfHeight(), Radius = Capsule->GetScaledCapsuleRadius();
     // Идущего держит от стены капсула, а упавшее тело прижимается к ней вплотную.
     if (!P->GetActorEnableCollision()) Drift += OffWall(Is + Drift, Half - Radius);
-    const FVector At = Is + Drift;
+    // На бегу камера чуть отстаёт, на месте догоняет. Стена между героем и этой точкой отставание укорачивает.
+    if (bSnap || bFar || bWasSlide) Trail = FVector::ZeroVector;
+    else
+    {
+        // Только вдоль взгляда: вбок камера идёт вровень, и герой всегда посередине кадра.
+        const FVector Ahead = FRotator(0, P->GetViewRotation().Yaw, 0).Vector();
+        const double Lag = (Trail - FVector(Is.X - LastAt.X, Is.Y - LastAt.Y, 0)) | Ahead;
+        Trail = Ahead * (FMath::Sign(Lag) * FMath::Min(FMath::Abs(Lag) * FMath::Exp(-LagSpeed * Dt), double(LagDistance)));
+        if (const double Far = Trail.Size() * (1 - Aim); Far > .5) Trail *= Reach(Is + Drift, Is + Drift + Trail * (1 - Aim), ECC_Visibility, Q) / Far;
+    }
+    const FVector At = Is + Drift + Trail * (1 - Aim);
     const float Feet = float(At.Z) - Half;
     const bool bNow = bSnap || bFar;
     bSnap = false;
@@ -185,7 +197,15 @@ void UObolonWalkArm::Update(float Dt)
     Aside = Ease(SideCut, Wide, Reach(Crown, Crown + Right * Wide, ECC_Visibility, Q), Dt, bNow) * FMath::Sign(SideWant);
 
     const FVector Pivot = GetPivot(Look);
-    Back = Ease(BackCut, Long, Retreat(Pivot, Look, Long, bHemmed || Aim >= .5f), Dt, bNow);
+    // Где камера окажется через Foresee секунд: лист арки или стена впереди приближают её заранее.
+    float Soon = 0;
+    if (const FVector Run = FVector(P->GetVelocity().X, P->GetVelocity().Y, 0) * Foresee; Aim < .5f && !bHemmed && Run.SizeSquared() > 40 * 40)
+    {
+        FCollisionQueryParams Way = Query();
+        const FVector Next = Pivot + Run * (Reach(Pivot, Pivot + Run, ECC_Visibility, Way) / Run.Size());
+        Soon = Long - Retreat(Next, Look, Long, false);
+    }
+    Back = Ease(BackCut, Long, Retreat(Pivot, Look, Long, bHemmed || Aim >= .5f), Dt, bNow, Soon);
 
     TargetArmLength = Back;
     SetWorldLocationAndRotation(Pivot, Look);

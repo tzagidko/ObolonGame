@@ -67,6 +67,7 @@ namespace ObolonRider
         // Достаёт и убирает: 1 — оружие ещё (уже) на своём месте на теле, 0 — в рабочем положении.
         bool bPlace = false;
         FTransform Place;
+        bool bBack = false;                   // место за спиной: рука идёт через плечо, иначе вдоль бедра
         bool bSoft = false;                   // меняют на пистолет или с пистолета: рука не перелетает за спину, а доходит
         float Away = 0;
         // Ближний бой и бросок
@@ -165,6 +166,11 @@ public:
 
     /** Переход к этой позе от From: 0 — From, 1 — своя. Shift — на сколько начало компонента From выше, в мире. */
     void BlendFrom(const FObolonRiderRig& From, const FVector& Shift, float Part);
+
+    /** Ведёт запястье S к To (в пространстве компонента): плечо и локоть подстраиваются, поворот кисти прежний. */
+    /** Рука целиком выше на Rise вдоль Up: локоть и запястье, плечо на месте. */
+    void Raise(int32 S, const FVector& Up, double Rise);
+    void Pull(int32 S, const FVector& To, float Part);
 
     /** Поворот кости от исходной позы. */
     FQuat Turn[Count];

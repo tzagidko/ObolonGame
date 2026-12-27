@@ -12,6 +12,10 @@ class UCameraComponent;
 class UInputAction;
 class UInputMappingContext;
 class UObolonInteractionComponent;
+class UObolonMantleComponent;
+class UObolonMotionComponent;
+class UObolonRollComponent;
+class UObolonSlideComponent;
 class UObolonCombatHudWidget;
 class UObolonInteractionWidget;
 class UObolonArsenal;
@@ -37,8 +41,8 @@ struct FObolonMap;
  * Игрок. Вид от третьего лица: тело — та же модель, что в седле (SK_Rider), камера — UObolonWalkArm.
  *
  * Углы разделены. Курс тела — ControlRotation.Yaw, его, как обычно, применяет ACharacter. Камера смотрит туда же плюс Look.Offset.
- * Мышь меняет только Offset. Стоя он остаётся; в движении, с прицелом и огнём переходит в курс тела: герой доворачивается к взгляду,
- * а взгляд в мире на месте. Идёт герой с первого кадра туда, куда смотрит камера, а не туда, куда повёрнуто тело.
+ * Мышь меняет только Offset. Стоя он остаётся. На ходу герой поворачивается лицом туда, куда идёт, с прицелом и огнём — туда, куда смотрит камера;
+ * взгляд в мире при этом на месте. Идёт он с первого кадра от взгляда, а не от того, куда повёрнуто тело.
  * Взгляд целиком — GetViewRotation(), GetControlRotation() — только тело.
  *
  * Столкновения и движение — капсула и CharacterMovement. Тело ничего не блокирует и ставится в конце кадра.
@@ -76,12 +80,23 @@ public:
     /** Круговое меню оружия: Tab. */
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Obolon") TObjectPtr<UObolonWeaponWheelComponent> Wheel;
 
+    /** Записанные движения: корпус и руки на ходу, клипы подъёма и кувырка. */
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Obolon") TObjectPtr<UObolonMotionComponent> Motion;
+    /** Подъёмы на препятствия с земли и из полёта. */
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Obolon") TObjectPtr<UObolonMantleComponent> Mantle;
+    /** Кувырок на приземлении. */
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Obolon") TObjectPtr<UObolonRollComponent> Roll;
+    /** Подкат со спринта. */
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Obolon") TObjectPtr<UObolonSlideComponent> Slide;
+
     /** Посадка на транспорт, езда и высадка. */
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Obolon") TObjectPtr<UObolonMountComponent> Mount;
 
     // Скорости, см/с. Скорость с прицелом задаёт оружие. Прыжок, гравитация и управление в воздухе лежат в CharacterMovement.
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon|Move") float WalkSpeed = 450;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon|Move") float SprintSpeed = 700;
+    /** Спокойный шаг, пока держат левый Alt. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon|Move") float StrollSpeed = 175;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon|Move") float CrouchSpeed = 225;
     /** Расход выносливости на бег, единиц в секунду. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon|Move") float SprintCost = 20;
@@ -93,6 +108,13 @@ public:
     /** Доворот тела к взгляду в движении: резкость, 1/с, и предел, градусов в секунду. Разгоняется и тормозит плавно, кругом — около 0,7 с. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon|Move", meta=(ClampMin=1)) float MoveTurnRate = 11;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon|Move", meta=(ClampMin=30)) float MoveTurnSpeed = 540;
+    /** В полёте тело доворачивается медленно, траектория от этого не меняется. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon|Move", meta=(ClampMin=1)) float AirTurnRate = 6;
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon|Move", meta=(ClampMin=30)) float AirTurnSpeed = 260;
+    /** Столько секунд после выстрела герой на ходу ещё обращён к взгляду, а не по ходу: между выстрелами он не вертится. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon|Move", meta=(ClampMin=0)) float FaceAfterShot = 1.2f;
+    /** Прыжок, нажатый в воздухе или во время действия не раньше чем за столько секунд до конца, выполнится сразу после него. Один раз. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon|Move", meta=(ClampMin=0, ClampMax=0.5)) float JumpBuffer = .16f;
     /** То же с прицелом и огнём. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon|Move") float AimTurnRate = 14;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon|Move") float AimTurnSpeed = 900;
@@ -114,6 +136,7 @@ public:
     virtual void Tick(float Dt) override;
     virtual void SetupPlayerInputComponent(UInputComponent* Input) override;
     virtual void Landed(const FHitResult& Hit) override;
+    virtual void OnMovementModeChanged(EMovementMode Was, uint8 WasCustom = 0) override;
     virtual void OnStartCrouch(float Adjust, float ScaledAdjust) override;
     virtual void OnEndCrouch(float Adjust, float ScaledAdjust) override;
     virtual void FellOutOfWorld(const UDamageType& Type) override;
@@ -143,10 +166,33 @@ public:
     /** Камера смотрит на героя с этой стороны, его курс не меняется. ViewBack потом обводит её за спину: встаёт после падения. */
     void ViewFrom(float Yaw);
     void ViewBack(float Dt);
+    /** Поворачивает тело, взгляд в мире остаётся. */
+    void TurnBody(float Degrees);
     /** Стоит или присел, без прицела и огня: мышь обходит героя и тело не поворачивает. */
     bool IsFreeLook() const;
     /** Камера минус тело, градусы. */
     float GetLookOffset() const { return Look.Offset; }
+
+    // ---- Движение
+    /** Направление, которое игрок держит, от взгляда камеры; ноль — не держит. */
+    FVector GetWish() const;
+    bool WantsMove() const { return !MoveInput.IsZero(); }
+    /** Кнопку приседа держат. */
+    bool WantsLow() const { return bWantsLow; }
+    /** В правой руке что-то есть: оружие, а не пустой кулак. */
+    bool HoldsThing() const;
+    /** Идёт подъём или кувырок. */
+    bool IsActing() const;
+    /** Подъём или кувырок отдал управление: поздно нажатый прыжок ещё считается. */
+    void EndAction();
+    /** Обращён к взгляду (прицел, огонь, удар), а не по ходу. */
+    bool IsFacingLook() const;
+    /** В полёте капсула распрямляется вверх от подошв: иначе тело за кадр провалилось бы на 35 см. */
+    virtual void UnCrouch(bool bClientSimulation = false) override;
+    /** Прыжок нажат только что и ещё не выполнен. */
+    bool AsksJump() const;
+    /** Сколько прыжков сработало от раннего нажатия: для проверок. */
+    int32 GetBuffered() const { return Buffered; }
 
     // ---- Тело
     UObolonRiderFigure* GetFigure() const { return Figure; }
@@ -215,12 +261,18 @@ protected:
 
 private:
     void Move(const FInputActionValue& Value);
+    void JumpOn();
     void StopMove() { MoveInput = FVector2D::ZeroVector; }
     void LookAround(const FInputActionValue& Value);
     void SprintOn() { bWantsSprint = true; }
     void SprintOff() { bWantsSprint = false; }
-    void CrouchOn() { Crouch(); }
-    void CrouchOff() { UnCrouch(); }
+    void StrollOn() { bWantsStroll = true; }
+    void StrollOff() { bWantsStroll = false; }
+    void CrouchOn();
+    void CrouchOff();
+    void StartJump();
+    void UpdateAir();
+    void ShowState() const;
     void FireOn();
     void FireOff();
     void AimOn();
@@ -278,7 +330,11 @@ private:
 
     FVector2D MoveInput = FVector2D::ZeroVector;
     FVector CameraShift = FVector::ZeroVector;
-    bool bWantsSprint = false, bSprinting = false;
+    bool bWantsSprint = false, bSprinting = false, bWantsStroll = false, bWantsLow = false;
+    /** Когда нажали прыжок, который пока нельзя выполнить. bJumpNow — уже можно. */
+    double JumpAskedAt = -10;
+    bool bJumpNow = false;
+    int32 Buffered = 0;
     /** Огонь нажат, пока герой стоял боком: выстрелит, когда довернётся. bFireHeld — кнопку ещё держат. */
     bool bFirePending = false, bFireHeld = false;
     bool bGunShown = true, bSamePose = false;
@@ -295,7 +351,7 @@ private:
     FTransform GunAt;
     /** Редкое движение прервали, пока оружие было не в кулаке: оно доходит до ладони отсюда. */
     FTransform GunFrom;
-    float GunBack = 0, PoseDt = 0;
+    float GunBack = 0, PoseDt = 0, FreeArms = 0;
     bool bAfterPistol = false; // это оружие достали вместо пистолета
     int32 Trick = 0, LastTrick = 0;
     float TrickTime = 0, TrickWait = 0;

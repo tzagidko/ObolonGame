@@ -823,6 +823,7 @@ void AObolonProbe::AddMountChecks()
     if (Part(TEXT("Hitching"))) AddHitchChecks();
     if (Part(TEXT("Parking"))) AddParkingChecks();
     if (Part(TEXT("Terrain"))) AddTerrainChecks();
+    if (Part(TEXT("Climb"))) AddCityClimbs();
     if (Part(TEXT("Armory"))) AddArmoryChecks();
     if (Part(TEXT("Combat"))) AddCombatChecks();
     if (Part(TEXT("Death"))) AddDeathChecks();

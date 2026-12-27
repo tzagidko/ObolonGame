@@ -366,7 +366,7 @@ public:
     /** Меню, верхом, оглушён: стрелять нельзя, пока не снимут. */
     void SetBlocked(FName Why, bool bOn);
     /** Убирает оружие на тело, пока руки нужны другому: лечение, седло, меню стойки. Unstow возвращает то же самое. bNow — без движения руки. */
-    void Stow(FName Why, bool bNow = false);
+    void Stow(FName Why, bool bNow = false, float Within = 0);
     void Unstow(FName Why);
     bool IsStowed() const { return Stows.Num() > 0; }
     bool IsBlocked() const { return Blocks.Num() > 0; }

@@ -28,16 +28,18 @@ void FObolonLook::Return(float Dt, float FullTime)
 float FObolonLook::GetLeft() const
 {
     // Разворот почти кругом: сторона, в которую уже пошёл, сохраняется, даже если мышь перевела взгляд через границу ±180.
-    if (FMath::Abs(Offset) > 150 && Offset * Side < 0) return Offset + 360 * Side;
-    return Side == 0 && Offset < -175 ? Offset + 360 : Offset;
+    const float Off = FRotator::NormalizeAxis(Offset - Goal);
+    if (FMath::Abs(Off) > 150 && Off * Side < 0) return Off + 360 * Side;
+    return Side == 0 && Off < -175 ? Off + 360 : Off;
 }
 
 float FObolonLook::Take(float Turn)
 {
     const float Left = GetLeft();
     Side = Turn != 0 ? FMath::Sign(Turn) : Side;
-    Offset = FRotator::NormalizeAxis(Left - Turn);
-    if (FMath::Abs(Offset) < 150) Side = 0;
+    const float Rest = FRotator::NormalizeAxis(Left - Turn);
+    Offset = FRotator::NormalizeAxis(Rest + Goal);
+    if (FMath::Abs(Rest) < 150) Side = 0;
     return Turn;
 }
 
@@ -145,7 +147,7 @@ namespace
         {{0, 0}, {.16f, 13}, {.36f, 26}, {.54f, 25}, {.74f, 16}, {.9f, 6}, {1, 0}},
         {-.6f, -2.7f, -3.3f, -1.6f, 1.2f, 2.8f, 2.8f, 1.4f},
         {-41, -36, -20, 4, 24, 28, 14, -18}, {84, 82, 80, 84, 94, 98, 94, 88},
-        31, 72, 86.2f, 10, 5, 8, 9, 3.2f, 1.2f, 5.5f, 11, .66f};
+        31, 72, 86.2f, 10, 5, 8, 9, 3.2f, 1.2f, 5.5f, 17, .66f};
     // Спринт: касание передней частью стопы, корпус наклонён, колено высоко, пятка почти у ягодицы, руки работают широко.
     const FGait Sprinting = {
         {{0, -4}, {.2f, -4}, {.45f, -8}, {.65f, -22}, {.84f, -46}, {1, -62}},
@@ -153,7 +155,7 @@ namespace
         {{0, 0}, {.16f, 20}, {.36f, 43}, {.54f, 44}, {.74f, 31}, {.9f, 11}, {1, 0}},
         {-.6f, -2.4f, -2.8f, -1.2f, 1.2f, 2.4f, 2.4f, 1.f},
         {-58, -52, -30, 6, 36, 44, 24, -24}, {82, 76, 72, 84, 104, 110, 102, 92},
-        31, 72, 86.f, 17, 6, 10, 12, 3.4f, .8f, 4.5f, 12, .85f};
+        31, 72, 86.f, 17, 6, 10, 12, 3.4f, .8f, 4.5f, 17, .85f};
     // Назад: сначала подушечка, потом пятка; ноги далеко не выносит, корпус прямой.
     const FGait Retreating = {
         {{0, -24}, {.22f, -9}, {.45f, 0}, {.7f, 1}, {.88f, 5}, {1, 11}},
@@ -198,6 +200,17 @@ namespace
     float Smooth(float V) { return FMath::SmoothStep(0.f, 1.f, V); }
     float Damped(float Now, float To, float Dt, float Rate) { return FMath::Lerp(To, Now, FMath::Exp(-Rate * Dt)); }
     float YawTo(float From, float To) { return FMath::FindDeltaAngleDegrees(From, To); }
+    /** Плавная случайная величина от -1 до 1: в каждой целой точке своя, между ними без рывков. Одинаковый путь — одинаковые движения. */
+    float Wander(double At, uint32 Seed)
+    {
+        const double Whole = FMath::FloorToDouble(At);
+        auto Dot = [Seed](int64 I) { return float(HashCombineFast(GetTypeHash(I), Seed * 2654435761u) % 2001) / 1000 - 1; };
+        return FMath::Lerp(Dot(int64(Whole)), Dot(int64(Whole) + 1), Smooth(float(At - Whole)));
+    }
+    // ---- Подкат: места от подошв, по ходу, вправо, вверх, см
+    const FVector SlideHips(-10, 0, 17), SlideHeel(80, -13, 1), SlideAnkle(10, 0, 8);
+    /** Правая ступня лежит на внешнем ребре под левым бедром: носок влево и вперёд, подъём — по ходу. */
+    FQuat SlideSole() { return FRotationMatrix::MakeFromXZ(FVector(.6, -.8, 0), FVector(.79, .59, .13)).ToQuat(); }
     /** Перенос вперёд: стопа чуть задерживается, проходит под тазом и к касанию уже почти стоит относительно земли. */
     float Carry(float U) { return Smooth(FMath::Pow(U, .94f)); }
 }
@@ -218,9 +231,9 @@ void FObolonWalk::Land(float Speed) { Fell = FMath::Max(Fell, FMath::Min(Speed, 
 
 FVector FObolonWalk::Home(int32 S, const FFrame& F) const
 {
-    const float Out = S ? 1 : -1, Low = Crouch.At;
-    // Стоит вполоборота, левая чуть впереди. В приседе левая впереди всей стопой, правая позади на носке.
-    return F.Feet + FRotator(0, F.Yaw, 0).RotateVector(FVector(5 + (S ? -6 - 15 * Low : 5 + 13 * Low), Out * (12 + 3.5f * Low), 0));
+    const float Out = S ? 1 : -1, Low = Crouch.At, Knee = Kneel.At;
+    // Стоит вполоборота, левая чуть впереди. В приседе левая впереди всей стопой, правая позади на носке; без прицела опускается на правое колено.
+    return F.Feet + FRotator(0, F.Yaw, 0).RotateVector(FVector(5 + (S ? -6 - 15 * Low - 13 * Knee : 5 + 13 * Low + 8 * Knee), Out * (12 + 3.5f * Low - (S ? 6.5f : 0) * Knee), 0));
 }
 
 FVector FObolonWalk::Ground(const FVector& At, const FFrame& F, FFloor Floor, FVector* Normal, float Ahead) const
@@ -263,8 +276,9 @@ void FObolonWalk::Touch(FLeg& L, FFloor Floor, const FFrame& F)
 void FObolonWalk::Begin(const FFrame& F, FFloor Floor)
 {
     bReady = bWasGround = true;
+    bWasSlide = false;
     bMoving = bBack = bDodge = false;
-    for (FObolonEase* E : {&Go, &Hip, &Chest, &Gaze, &LeanX, &LeanY, &Weight, &Back, &Duck, &Dodge}) E->Set(0);
+    for (FObolonEase* E : {&Go, &Hip, &Chest, &Gaze, &LeanX, &LeanY, &BankX, &BankY, &Weight, &Back, &Duck, &Dodge, &Kneel, &Slid}) E->Set(0);
     Crouch.Set(F.bCrouch ? 1 : 0);
     ArmPhase = ArmLag = ArmMove = Phase = Pace = Air = Drop = Climb = Restless = SwayZ = Sink = SinkSpeed = Fell = Aloft = Leap = Stretch = 0;
     Flips = Still = 0;
@@ -298,7 +312,9 @@ FObolonRiderPose FObolonWalk::Step(const FFrame& F, FFloor Floor)
     const float Aim = FMath::Clamp(F.Aim, 0.f, 1.f);
     // На развороте скорость проходит через ноль за кадр-другой: это не остановка, шаг не начинается заново.
     Still = Speed > (bMoving ? 14 : 26) ? 0 : Still + Dt;
-    bMoving = F.bGround && (Still <= 0 || (bMoving && Still < .04f));
+    const bool bSlide = F.bSlide && F.bGround;
+    bMoving = F.bGround && !bSlide && (Still <= 0 || (bMoving && Still < .04f));
+    Slid.Step(bSlide ? 1 : 0, Dt, bSlide ? 17 : 13);
     Pace = Damped(Pace, Speed, Dt, 16);
     Go.Step(bMoving ? 1 : 0, Dt, bMoving ? 20 : 13);
     Crouch.Step(F.bCrouch ? 1 : 0, Dt, 15);
@@ -320,6 +336,7 @@ FObolonRiderPose FObolonWalk::Step(const FFrame& F, FFloor Floor)
     const bool bDodged = bDodge;
     bDodge = bMoving && (Shuffle > (bDodge ? .3f : .5f) || (bDodge && Legs[0].bUp && Legs[1].bUp)); // обычный шаг начинается с опоры
     if (bDodge != bDodged) for (FLeg& L : Legs) if (L.bUp && F.bGround) Lift(L); // стопа в воздухе идёт к новому месту оттуда, где она сейчас
+    Kneel.Step(F.bGround && !bMoving && !bSlide && F.bCrouch && Dodge.At < .2f ? (1 - Aim) * FMath::Clamp((Crouch.At - .7f) / .3f, 0.f, 1.f) : 0, Dt, bMoving ? 14 : 7);
     const float Goal = F.Yaw + F.Turn, Low = FMath::Clamp(Crouch.At, 0.f, 1.f), Moving = FMath::Clamp(Go.At, 0.f, 1.f);
     // Назад или вперёд — относительно курса, к которому тело доворачивается: на развороте человек сразу шагает вперёд.
     const float Angle = YawTo(Goal, float(Way.Rotation().Yaw));
@@ -336,7 +353,8 @@ FObolonRiderPose FObolonWalk::Step(const FFrame& F, FFloor Floor)
     const float Side = float(FRotator::NormalizeAxis(Angle + (bBack ? 180 : 0)));
     const float Toes = (YawTo(F.Yaw, Legs[0].Yaw + 7) + YawTo(F.Yaw, Legs[1].Yaw - 13)) / 2; // куда смотрят стоящие ступни
     const float Aside = FMath::Clamp(Side * FMath::Lerp(.8f, .62f, Aim), -72.f, 72.f) * (1 - .82f * Shuffle);
-    const float WantHip = bMoving ? FMath::Clamp(F.Turn + Aside, -78.f, 78.f) : F.bGround ? FMath::Clamp(Toes * .7f, -40.f, 40.f) : Hip.At * .9f;
+    const float SlideYaw = float(F.SlideWay.Rotation().Yaw);
+    const float WantHip = bMoving ? FMath::Clamp(F.Turn + Aside, -78.f, 78.f) : bSlide ? FMath::Clamp(YawTo(F.Yaw, SlideYaw), -75.f, 75.f) : F.bGround ? FMath::Clamp(Toes * .7f, -40.f, 40.f) : Hip.At * .9f;
     const float WantChest = (bMoving ? FMath::Clamp(F.Turn * .6f + Aside * .68f, -52.f, 52.f) : WantHip * .35f) * (1 - Aim);
     Hip.Step(WantHip, Dt, bMoving ? 13 : 14);
     Chest.Step(WantChest, Dt, 12);
@@ -372,6 +390,9 @@ FObolonRiderPose FObolonWalk::Step(const FFrame& F, FFloor Floor)
     }
     if (F.bGround) Fell = 0;
     bWasGround = F.bGround;
+    // Из подката встаёт через вытянутую левую: пятка упирается, правая выходит из-под тела вперёд.
+    if (bWasSlide && !bSlide && bMoving) { Touch(Legs[0], Floor, F); ++Planted; }
+    bWasSlide = bSlide;
     // Пружина приземления. Малые шаги не дают ей взорваться на низкой частоте кадров.
     for (float Left = Dt; Left > 0; Left -= .005f)
     {
@@ -385,6 +406,7 @@ FObolonRiderPose FObolonWalk::Step(const FFrame& F, FFloor Floor)
     auto Worn = [&](int32 S) { return (Front - float((Legs[S].At - F.Feet) | Way)) / FMath::Max(1.f, Stand); }; // сколько опоры уже пройдено, по месту
     const float Before[2] = {Share(0), Share(1)};
     bool bJumped = false;
+    if (bMoving) Strides += Speed * Dt / Stride;
     if (bMoving)
     {
         const bool bUp0 = Legs[0].bUp, bUp1 = Legs[1].bUp;
@@ -419,7 +441,7 @@ FObolonRiderPose FObolonWalk::Step(const FFrame& F, FFloor Floor)
         const float Part = 1 - FMath::Exp(-15 * Dt), Off = Level - (Height + Climb * Dt);
         Height += Climb * Dt + Part * Off;
         Climb += Part * Part * .55f * Off / Dt;
-        if (!bMoving) Climb *= FMath::Exp(-14 * Dt);
+        if (!bMoving && !bSlide) Climb *= FMath::Exp(-14 * Dt);
         Height = FMath::Clamp(Height, Level - 34, Level + 34);
     }
     else { Height = Level; Climb = 0; }
@@ -434,7 +456,7 @@ FObolonRiderPose FObolonWalk::Step(const FFrame& F, FFloor Floor)
     Breath += Dt * (1.55f + 1.7f * Effort);
     const float Lungs = FMath::Sin(Breath) * (1 + .8f * Effort), Bob = G.Sum([&](const FGait& K) { return Around(K.Bob, 2 * Phase); }) * Firm;
 
-    float Tall = FMath::Lerp(FMath::Lerp(Tallest, 52.f, Squat), G.Of1(&FGait::Tall), Moving * (1 - .85f * FMath::Max(F.Low, 0.f)));
+    float Tall = FMath::Lerp(FMath::Lerp(Tallest, 52.f, Squat) - 10 * Kneel.At, G.Of1(&FGait::Tall), Moving * (1 - .85f * FMath::Max(F.Low, 0.f)));
     Tall -= 8.5f * Duck.At + 5 * Shuffle * Moving * (1 - Squat);
     Tall += Bob + .22f * Lungs * (1 - Moving) - .5f * FMath::Abs(Weight.At);
     const float Give = FMath::Max(Sink, -40.f) * (1 - .55f * Squat);
@@ -444,12 +466,18 @@ FObolonRiderPose FObolonWalk::Step(const FFrame& F, FFloor Floor)
     const FVector Push = Dt > 0 && F.bGround ? (Flat - FVector(LastVelocity.X, LastVelocity.Y, 0)) / Dt : FVector::ZeroVector;
     LastVelocity = F.Velocity;
     const FVector Tip = Way * (G.Of1(&FGait::Lean) * Moving * (1 - Low) * (bBack ? -.4f : 1.f) * (1 - .7f * Shuffle)) + Push.GetSafeNormal() * (FMath::Min(1.f, float(Push.Size()) / 2600) * 7 * (1 - .5f * Aim)) + Way * (5 * Air * Stretch + 13 * Steep);
+    // Вираж: чем быстрее бежит и круче поворачивает, тем сильнее всё тело наклонено внутрь. На прямой наклон уходит сам.
+    const FVector Across = FVector::CrossProduct(FVector::UpVector, Way);
+    const float Curve = F.bGround ? float(FMath::Clamp(Push | Across, -1800., 1800.)) : 0;
+    const FVector Bank = Across * (FMath::RadiansToDegrees(FMath::Atan(Curve / 980)) * .34f * FMath::SmoothStep(220.f, 650.f, Pace) * Moving * (1 - Aim) * (1 - Shuffle));
+    BankX.Step(float(Bank.X), Dt, 7);
+    BankY.Step(float(Bank.Y), Dt, 7);
     LeanX.Step(float(Tip.X), Dt, 11);
     LeanY.Step(float(Tip.Y), Dt, 11);
 
     const FQuat Pelvis = FRotator(0, LegYaw, 0).Quaternion();
     const float ChestYaw = F.Yaw + Chest.At - G.Of1(&FGait::Chest) * Cycle * Firm * (1 - .75f * Aim);
-    const FVector Tilted = FRotator(0, ChestYaw, 0).UnrotateVector(FVector(LeanX.At, LeanY.At, 0));
+    const FVector Tilted = FRotator(0, ChestYaw, 0).UnrotateVector(FVector(LeanX.At + BankX.At, LeanY.At + BankY.At, 0));
     // Присел и целится — спина выпрямляется: приклад у плеча, глаз у прицела. Под низким потолком выпрямиться некуда.
     const float Upright = Aim * Squat * (1 - Duck.At);
     const float Bow = FMath::Lerp(4.5f, 31.f, Squat) - 20 * Upright + G.Part[4] * 5 * Moving * (1 - Upright) + 21 * Duck.At - .55f * Give;
@@ -459,7 +487,30 @@ FObolonRiderPose FObolonWalk::Step(const FFrame& F, FFloor Floor)
     P.Twist = LegYaw + G.Of1(&FGait::Hips) * Cycle * Firm - ChestYaw;
     P.Curl = FMath::Lerp(FMath::Lerp(3.5f, 15.f, Squat), G.Of1(&FGait::Curl), Moving) - 9 * Upright + 5 * Duck.At + .9f * Lungs - .25f * Give + 3 * Air;
     P.Hips = FVector(F.Feet.X, F.Feet.Y, Height + Tall) + Pelvis.RotateVector(FVector(0, (3.1f * Weight.At - G.Of1(&FGait::Sway) * Bearing * Firm) * Ground_, 0))
-        + FVector(LeanX.At, LeanY.At, 0) * (.22 * Ground_) + FRotator(0, F.Yaw, 0).RotateVector(FVector(-9 * Squat + .22f * Give, 0, 0));
+        + (FVector(LeanX.At, LeanY.At, 0) * .22 + FVector(BankX.At, BankY.At, 0) * .85) * Ground_ + FRotator(0, F.Yaw, 0).RotateVector(FVector(-9 * Squat + .22f * Give, 0, 0));
+
+    // ---- Подкат: сидит на согнутой правой, корпус откинут назад, с прицелом почти прямой
+    const float Sits = FMath::Clamp(Slid.At, 0.f, 1.f);
+    const FQuat Lane = FQuat::FindBetweenNormals(FVector::UpVector, F.SlideUp) * FRotator(0, LegYaw, 0).Quaternion();
+    const FVector Seat(F.Feet.X, F.Feet.Y, Height);
+    // Чем быстрее скользит, тем дальше откинут; тормозит — корпус идёт вперёд. Земля чуть подбрасывает и качает.
+    const float Rush = FMath::Clamp((Speed - 280) / 420, 0.f, 1.2f), Shake = Sits * FMath::Clamp(Speed / 600, 0.f, 1.f);
+    auto Rattle = [&](uint32 Seed, float Rate) { return Shake * Wander(Clock * Rate, Seed); };
+    if (Sits > 0)
+    {
+        const FVector Back_ = FRotator(0, ChestYaw, 0).UnrotateVector(Lane.RotateVector(FVector(-1, .18, 0))) * (FMath::Lerp(13.f, 6.f, Aim) + Rush * FMath::Lerp(12.f, 3.f, Aim));
+        const FRotator Leans(-Back_.X + 1.6f * Rattle(71, 9), ChestYaw + 2 * Rattle(72, 5), Back_.Y + 2.4f * Rattle(73, 6));
+        P.Body = FQuat::Slerp(P.Body.Quaternion(), Leans.Quaternion(), Sits).Rotator();
+        P.Curl = FMath::Lerp(P.Curl, FMath::Lerp(19.f, 9.f, Aim), Sits);
+        P.Twist = FMath::Lerp(P.Twist, LegYaw - ChestYaw - 7, Sits);
+        P.Tilt = FMath::Lerp(P.Tilt, 5.f, Sits);
+        P.Hips = FMath::Lerp(P.Hips, Seat + Lane.RotateVector(SlideHips + FVector(0, 0, .5 + .9 * Rattle(74, 11))), double(Sits));
+        P.KneeRight = Lane.RotateVector(FVector(.5, .86, .02)) * Sits;
+        P.KneeLeft = Lane.RotateVector(FVector(.2, -.12, .97)) * Sits;
+    }
+    // Место подошвы в подкате: левая — на пятке, правая — на ребре.
+    const FVector Toward(FMath::Clamp(double(F.SlideAhead) - 14, 40., SlideHeel.X), SlideHeel.Y, SlideHeel.Z);
+    const FVector SlideFoot[] = {Seat + Lane.RotateVector(Toward), Seat + Lane.RotateVector(SlideAnkle + SlideSole().RotateVector(FVector(9, 0, -10.6)))};
 
     // ---- Ноги
     const FQuat Hung = FRotator(0, LegYaw + G.Of1(&FGait::Hips) * Cycle * Firm, 0).Quaternion() * FRotator(0, 0, P.Tilt).Quaternion();
@@ -507,6 +558,21 @@ FObolonRiderPose FObolonWalk::Step(const FFrame& F, FFloor Floor)
             L.Pitch = Damped(L.Pitch, FMath::Lerp(FMath::Lerp(-38.f, -10.f, Falls), FMath::Lerp(-58.f, FMath::Lerp(-14.f, 3.f, Falls), Ahead), Stretch), Dt, 10);
             L.Yaw += YawTo(L.Yaw, LegYaw + 5 * Out) * (1 - FMath::Exp(-12 * Dt));
             L.ToNormal = FVector::UpVector;
+            continue;
+        }
+
+        if (bSlide)
+        {
+            // Стопы едут вместе с телом. Когда подкат кончится, обычный шаг подхватит их отсюда.
+            L.bUp = true;
+            L.U = 0;
+            L.At = FMath::Lerp(SlideFoot[S], L.At + F.Velocity * Dt, double(FMath::Exp(-19 * Dt)));
+            L.Pitch = Damped(L.Pitch, S ? 0 : 47, Dt, 19);
+            L.Yaw += YawTo(L.Yaw, LegYaw + (S ? 20 : -4)) * (1 - FMath::Exp(-19 * Dt));
+            L.ToNormal = F.SlideUp;
+            L.From = L.To = L.At;
+            L.FromYaw = L.ToYaw = L.Yaw;
+            L.FromPitch = L.Pitch;
             continue;
         }
 
@@ -567,7 +633,7 @@ FObolonRiderPose FObolonWalk::Step(const FFrame& F, FFloor Floor)
         {
             const FVector Want = Home(S, F);
             const float WantYaw = F.Yaw + (S ? 13 + 6 * Low : -7 - 3 * Low);
-            const float Rest = S ? -36 * Low : 0; // в приседе правая на носке
+            const float Rest = S ? -36 * Low - 18 * Kneel.At : 0; // в приседе правая на носке
             if (!L.bUp)
             {
                 const FLeg& Other = Legs[1 - S];
@@ -616,7 +682,7 @@ FObolonRiderPose FObolonWalk::Step(const FFrame& F, FFloor Floor)
 
     // ---- Таз опускается, если нога не достаёт до опоры
     float Need = 0;
-    if (F.bGround) for (int32 S = 0; S < 2; ++S)
+    if (F.bGround && !bSlide) for (int32 S = 0; S < 2; ++S)
     {
         const float Lack = Over(S, P.Hips), Soft = Lack < -3 ? 0 : Lack > 3 ? Lack : FMath::Square(Lack + 3) / 12; // колено подходит к прямому плавно
         const float Bears = Legs[S].bUp ? FMath::Max(1 - Smooth(Legs[S].U / .3f), Smooth((Legs[S].U - .6f) / .4f)) : 1.f;
@@ -645,9 +711,14 @@ FObolonRiderPose FObolonWalk::Step(const FFrame& F, FFloor Floor)
         }
         P.Foot(S) = At;
         P.FootTurn(S) = Sole.Rotator();
+        if (S && Sits > 0)
+        {
+            P.Foot(S) = FMath::Lerp(At, SlideFoot[1], double(Sits));
+            P.FootTurn(S) = FQuat::Slerp(Sole, Lane * SlideSole(), Sits).Rotator();
+        }
         // Пальцы остаются на земле, пока пятка поднимается; в переносе расслаблены.
         const float Down = !F.bGround && L.bUp ? .15f : L.bUp ? FMath::Lerp(1.f, .12f, Smooth(L.U / .16f)) : 1.f;
-        P.Toe(S) = FMath::Clamp(-L.Pitch, 0.f, 60.f) * Down;
+        P.Toe(S) = FMath::Clamp(-L.Pitch, 0.f, 60.f) * Down * (1 - Sits);
     }
 
     // ---- Голова: держится ровно и смотрит туда, куда поворачивается тело
@@ -668,6 +739,15 @@ FObolonRiderPose FObolonWalk::Step(const FFrame& F, FFloor Floor)
         ArmPhase = Phase;
     }
     P.Grip = FMath::Lerp(.3f, G.Of1(&FGait::Grip), Moving);
+    // Живой бег не повторяется: каждая рука от шага к шагу идёт чуть шире, дальше или выше прежнего. На спокойном шаге почти незаметно.
+    const float Lively = Moving * (1 - Low) * (.3f * G.Part[0] + G.Part[1] + 1.1f * G.Part[2]);
+    float Open_[2], Swing_[2], Bend_[2];
+    for (int32 S = 0; S < 2; ++S)
+    {
+        Open_[S] = Lively * (4.5f * Wander(Strides * .8 + .5 * S, 11 + S) + 2 * Wander(Strides * 2, 21 + S));
+        Swing_[S] = Lively * (5 * Wander(Strides * 1.1 + .5 * S, 31 + S) + 3 * Wander(Strides * 2, 41 + S));
+        Bend_[S] = Lively * (8 * Wander(Strides * .9 + .5 * S, 51 + S) + 4 * Wander(Strides * 2, 61 + S));
+    }
     const FQuat Trunk = P.Body.Quaternion(), Hang = FRotator(P.Body.Pitch * .45f, ChestYaw, P.Body.Roll * .5f).Quaternion();
     for (int32 S = 0; S < 2; ++S)
     {
@@ -675,6 +755,9 @@ FObolonRiderPose FObolonWalk::Step(const FFrame& F, FFloor Floor)
         float Shoulder = ArmMove * G.Sum([&](const FGait& K) { return Around(K.Arm, At); }) + Loose * (3 + 1.2f * Lungs + 18 * Squat + 2 * Weight.At * Out);
         float Elbow = ArmMove * G.Sum([&](const FGait& K) { return Around(K.Elbow, At); }) + Loose * (17 + 1.5f * Lungs + 44 * Squat);
         float Open = ArmMove * G.Of1(&FGait::Open) + Loose * (9 + .8f * Lungs + 5 * Squat);
+        Shoulder += Swing_[S];
+        Elbow += Bend_[S];
+        Open += Open_[S];
         // Полёт: руки в стороны для равновесия; приземление: опускаются вслед за тазом.
         Shoulder = FMath::Lerp(Shoulder, (S == Lead ? -14.f : 34.f) * Stretch + 14 * (1 - Stretch) + 16 * Up, Air) - .5f * Give * Loose;
         Elbow = FMath::Lerp(Elbow, 48.f, Air) - .9f * Give * Loose;
@@ -687,7 +770,20 @@ FObolonRiderPose FObolonWalk::Step(const FFrame& F, FFloor Floor)
         const FVector Joint = P.Hips + Trunk.RotateVector(FVector(-P.Curl * .35f, Out * 18.7f, 44));
         P.Hand(S) = Joint + Hang.RotateVector(Upper * 30.2 + Fore * 35.6);
         P.HandTurn(S) = (Hang * FRotationMatrix::MakeFromXZ(Fore, Thumb).ToQuat()).Rotator();
+        if (Sits > 0)
+        {
+            // Правая ладонь скользит у земли позади, левая — над коленом, для равновесия.
+            const FVector Spot = Seat + Lane.RotateVector(S ? FVector(-33 + 3 * Rattle(75, 4), 40 + 4 * Rattle(76, 5), 11 + 3 * Rattle(77, 9)) : FVector(18 + 12 * (1 - Rush) + 5 * Rattle(78, 4), -45 + 5 * Rattle(79, 4), 52 + 9 * Rush + 6 * Rattle(80, 5)));
+            const FQuat Palm = Lane * (S ? FRotationMatrix::MakeFromXZ(FVector(-.5, .8, -.2), FVector(-.8, -.5, 0)) : FRotationMatrix::MakeFromXZ(FVector(.93, .12, .1), FVector(-.05, .55, .83))).ToQuat();
+            P.Hand(S) = FMath::Lerp(P.Hand(S), Spot, double(Sits));
+            P.HandTurn(S) = FQuat::Slerp(P.HandTurn(S).Quaternion(), Palm, Sits).Rotator();
+        }
     }
+    P.Grip = FMath::Lerp(P.Grip, .16f, Sits);
+    // Наклон вперёд от самого шага уже есть в клипах: сюда идёт только разгон, торможение и вираж.
+    Carriage = {Phase + ArmLag, Clock, G.Part[0] / FMath::Max(.01f, 1 - Low), G.Part[1] / FMath::Max(.01f, 1 - Low), G.Part[2] / FMath::Max(.01f, 1 - Low), G.Part[3] / FMath::Max(.01f, 1 - Low),
+        Moving, Low, FMath::Clamp(Air, 0.f, 1.f), Smooth(Shuffle * 1.6f), Aloft, Stretch, Lead,
+        FRotator(-(Tilted.X - G.Of1(&FGait::Lean) * Moving * (1 - Low) * (bBack ? -.4f : 1.f) * FMath::Cos(FMath::DegreesToRadians(Chest.At + F.Yaw - float(Way.Rotation().Yaw)))) * .8f + .4f * Give, F.Yaw + Chest.At, Tilted.Y * .8f).Quaternion(), Sits, Strides, {Open_[0], Open_[1]}, {Swing_[0], Swing_[1]}, {Bend_[0], Bend_[1]}};
     // Оружие в руках тяжёлое: от толчков таза отстаёт и ходит вслед за грудью.
     SwayZ = Damped(SwayZ, Bob + .5f * Give, Dt, 13);
     Sway = FVector(.5f * FMath::Abs(Cycle) * Firm, -1.1f * Cycle * Firm, (SwayZ - Bob - .5f * Give) * .55f + .25f * Lungs * Loose);

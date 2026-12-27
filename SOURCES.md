@@ -29,6 +29,10 @@ produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defenc
 - Браузерная версия использует Three.js r172. Текст лицензии MIT находится в [Preview/THREE-LICENSE.txt](Preview/THREE-LICENSE.txt) и в коде демонстрации.
 - Меши, разметка, материалы и шрифтовые вывески построены процедурно. Изображения фасадов сторонних авторов, ресурсы Borderlands или Saints Row и двоичные файлы Unreal Engine не включены. Номинальные цвета и вывески нужны для ориентации. Для внешнего релиза отдельно проверьте права на марки и рекламу.
 
+## Анимация
+
+- `Content/Obolon/Motion/A_*` — 17 клипов из [ALS-Refactored 4.15](https://github.com/Sixze/ALS-Refactored): три подъёма, кувырок, покой, присед, шаг, бег, бег влево и вправо, спринт, разгон, прыжки. Перенесены на скелет `SK_Rider` скриптом [UE_Retarget.py](Tools/Motion/UE_Retarget.py), там же исходные имена. Лицензия репозитория — MIT, текст и авторы: [Docs/Licenses/ALS-Refactored.txt](Docs/Licenses/ALS-Refactored.txt). Текст должен идти вместе с игрой
+
 ## Дополнительные ссылки для версии 0.2
 
 - [SceneTextureId](https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/SceneTextureId?application_version=5.5), [BlendableLocation](https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/BlendableLocation?application_version=5.5) и [MaterialExpressionCustom](https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/MaterialExpressionCustom?application_version=5.5) для графа туши.

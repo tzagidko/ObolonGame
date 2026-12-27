@@ -9,10 +9,12 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/HUD.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerInput.h"
 #include "HAL/FileManager.h"
+#include "HAL/IConsoleManager.h"
 #include "HAL/PlatformMisc.h"
 #include "IImageWrapper.h"
 #include "IImageWrapperModule.h"
@@ -64,12 +66,35 @@ struct FObolonWalkFilm : public FTickableGameObject
     void Key(const FKey& K, bool bDown) const { PC->InputKey(FInputKeyParams(K, bDown ? IE_Pressed : IE_Released, bDown ? 1.0 : 0.0)); }
     void Mouse(float X) const { PC->InputKey(FInputKeyParams(EKeys::MouseX, double(X), 1.f / 60, 1)); }
 
-    void Box(const FVector& Local, const FVector& Size)
+    /** Клавиши по пройденному пути: At здесь — сантиметры от начала вдоль дорожки. */
+    TFunction<void(float)> Along(const TArray<FPress>& Marks)
+    {
+        const TSharedRef<int32> Done = MakeShared<int32>(0);
+        return [this, Marks, Done](float T)
+        {
+            if (T < .05f) *Done = 0;
+            const double X = FRotator(0, Yaw, 0).UnrotateVector(Me()->GetActorLocation() - FVector(City->GetPlaces()[0] * 100, 0)).X;
+            for (; *Done < Marks.Num() && X >= Marks[*Done].At; ++*Done) Key(Marks[*Done].Key, Marks[*Done].bDown);
+        };
+    }
+
+    /** Ровная площадка высоко над улицей: ни бордюров, ни кустов на пути. */
+    void Pad()
+    {
+        const FVector Spot(City->GetPlaces()[0] * 100, Me()->GetActorLocation().Z + 2500);
+        Me()->GetCharacterMovement()->StopMovementImmediately();
+        Me()->SetActorLocation(Spot, false, nullptr, ETeleportType::TeleportPhysics);
+        Box(FVector(3000, 0, -53), FVector(8000, 3000, 100));
+        Me()->SetActorLocation(Spot - FVector(0, 0, 2), false, nullptr, ETeleportType::TeleportPhysics);
+        Me()->ResetView();
+    }
+
+    void Box(const FVector& Local, const FVector& Size, const TCHAR* Shape = TEXT("Cube"))
     {
         const FVector Feet(City->GetPlaces()[0] * 100, Me()->GetActorLocation().Z - 90);
         AStaticMeshActor* A = GetTickableGameObjectWorld()->SpawnActor<AStaticMeshActor>();
         A->SetMobility(EComponentMobility::Movable);
-        A->GetStaticMeshComponent()->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
+        A->GetStaticMeshComponent()->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Engine/BasicShapes/%s.%s"), Shape, Shape)));
         A->SetActorScale3D(Size / 100);
         A->SetActorLocationAndRotation(Feet + FRotator(0, Yaw, 0).RotateVector(Local), FRotator(0, Yaw, 0));
         Props.Add(A);
@@ -104,6 +129,57 @@ struct FObolonWalkFilm : public FTickableGameObject
         Scenes.Add({TEXT("camera_180"), 4.4f, Game, {{1.6f, W, true}, {3.4f, W, false}}, nullptr, Orbit(.62f, 30)});
         Scenes.Add({TEXT("turn_180_side"), 4, Side, {{1.6f, W, true}, {3.f, W, false}}, nullptr, Orbit(.62f, 30)});
         Scenes.Add({TEXT("stairs_side"), 5.5f, Side, {{.5f, W, true}, {3.4f, W, false}}, [this] { for (int32 I = 0; I < 12; ++I) Box(FVector(420 + I * 32 + 500, 0, (I + 1) * 15 - 100), FVector(1000, 300, 200)); }, nullptr});
+        // Связки движений на чистой площадке над городом. Клавиши — по месту героя вдоль дорожки, см: темп меняется, а кадр тот же.
+        const FVector Far(60, -520, 110), Rear(-420, -160, 140);
+        const TArray<TPair<const TCHAR*, FVector>> Eyes = {{TEXT("side"), Far}, {TEXT("back"), Rear}, {TEXT("game"), Game}};
+        auto Course = [&](const FString& Name, float Seconds, const TArray<FPress>& Keys, const TArray<FPress>& Marks, TFunction<void()> Build, const TArray<FString>& Guns)
+        {
+            for (const auto& V : Eyes)
+                Scenes.Add({Name + TEXT("_") + V.Key, Seconds, V.Value, Keys, [this, Build] { Pad(); if (Build) Build(); }, Along(Marks), Guns});
+        };
+        const TArray<FString> Bare = {TEXT("Fists")};
+        // Спринт — низкий подъём — прыжок — захват края в полёте — бег — прыжок вниз — кувырок — спринт.
+        const TArray<FPress> Chain = {{760, Jump, true}, {860, Jump, false}, {1360, Jump, true}, {1450, Jump, false}, {2260, Jump, true}, {2350, Jump, false}, {2830, Low, true}, {2920, Low, false}};
+        auto Blocks = [this] { Box(FVector(1150, 0, 45), FVector(500, 700, 90)); Box(FVector(2000, 0, 125), FVector(600, 700, 250)); };
+        Course(TEXT("flow"), 8.8f, {{.3f, W, true}, {.5f, Run, true}, {8.2f, Run, false}, {8.2f, W, false}}, Chain, Blocks, Bare);
+        Course(TEXT("flowAK"), 8.8f, {{.3f, W, true}, {.5f, Run, true}, {8.2f, Run, false}, {8.2f, W, false}}, Chain, Blocks, {TEXT("AK47")});
+        // Подъёмы трёх высот с бега и с места.
+        for (const float Rise : {70.f, 115.f, 200.f})
+        {
+            Course(FString::Printf(TEXT("climb%.0f"), Rise), 4, {{.3f, W, true}, {3.4f, W, false}}, {{390, Jump, true}, {460, Jump, false}}, [this, Rise] { Box(FVector(500 + 800, 0, Rise / 2), FVector(1600, 700, Rise)); }, Bare);
+            Course(FString::Printf(TEXT("stand%.0f"), Rise), 3.6f, {{.4f, Jump, true}, {.5f, Jump, false}}, {}, [this, Rise] { Box(FVector(60 + 800, 0, Rise / 2), FVector(1600, 700, Rise)); }, Bare);
+        }
+        // Круглая тумба и захват с земли до самого предела.
+        Course(TEXT("climbRound"), 4, {{.3f, W, true}, {2.2f, W, false}}, {{390, Jump, true}, {460, Jump, false}}, [this] { Box(FVector(560, 0, 60), FVector(130, 130, 120), TEXT("Cylinder")); }, Bare);
+        // Кувырок после невысокого прыжка: выход в бег, потом — в присед.
+        Course(TEXT("roll"), 6.4f, {{.3f, W, true}, {.4f, Run, true}, {5.6f, Run, false}, {5.6f, W, false}}, {{700, Jump, true}, {760, Jump, false}, {1120, Low, true}, {1180, Low, false}, {2300, Jump, true}, {2360, Jump, false}, {2720, Low, true}, {3300, Low, false}}, nullptr, Bare);
+        // Подкат: короткий и дальше спринт, потом удержанный — до приседа. С автоматом — с прицелом и огнём.
+        const TArray<FPress> Slides = {{900, Low, true}, {960, Low, false}, {2700, Low, true}}, Sprint = {{.3f, W, true}, {.4f, Run, true}, {6.2f, Run, false}, {6.2f, W, false}, {6.2f, Low, false}};
+        Course(TEXT("slide"), 6.6f, Sprint, Slides, nullptr, Bare);
+        Scenes.Add({TEXT("slide_front"), 6.6f, FVector(430, -200, 40), Sprint, [this] { Pad(); }, Along(Slides), Bare});
+        Course(TEXT("slideBeam"), 4.4f, {{.3f, W, true}, {.4f, Run, true}, {3.9f, Run, false}, {3.9f, W, false}}, {{900, Low, true}, {960, Low, false}}, [this] { Box(FVector(1180, 0, 168), FVector(60, 700, 100)); }, Bare);
+        Course(TEXT("slideAK"), 4.6f, {{.3f, W, true}, {.4f, Run, true}, {1.75f, Aim, true}, {1.95f, EKeys::LeftMouseButton, true}, {2.5f, EKeys::LeftMouseButton, false}, {2.9f, Aim, false}, {4.f, Run, false}, {4.f, W, false}}, {{900, Low, true}, {960, Low, false}}, nullptr, {TEXT("AK47")});
+        // Подъёмы с автоматом: он уходит за спину и возвращается.
+        for (const float Rise : {70.f, 115.f, 200.f})
+            Course(FString::Printf(TEXT("climbAK%.0f"), Rise), 4.4f, {{.3f, W, true}, {3.2f, W, false}}, {{390, Jump, true}, {460, Jump, false}}, [this, Rise] { Box(FVector(500 + 800, 0, Rise / 2), FVector(1600, 700, Rise)); }, {TEXT("AK47")});
+        // Долгий бег и спринт спереди и сзади: видно, как чередуются варианты и расставлены руки.
+        for (const bool bFast : {false, true})
+            for (const auto& V : TArray<TPair<const TCHAR*, FVector>>{{TEXT("front"), FVector(400, -110, 60)}, {TEXT("back"), FVector(-400, 90, 70)}, {TEXT("side"), Far}, {TEXT("game"), Game}})
+                Scenes.Add({FString(bFast ? TEXT("dash_") : TEXT("jog_")) + V.Key, 7.4f, V.Value, bFast ? TArray<FPress>{{.3f, W, true}, {.4f, Run, true}, {7.2f, Run, false}, {7.2f, W, false}} : TArray<FPress>{{.3f, W, true}, {7.2f, W, false}}, [this] { Pad(); }, nullptr, Bare});
+        // Темп: шаг — спринт — бег — шаг — стоп, короткий присед на ходу.
+        const FKey Slow = EKeys::LeftAlt;
+        Course(TEXT("tempo"), 9, {{.3f, Slow, true}, {.3f, W, true}, {2.6f, Slow, false}, {2.6f, Run, true}, {4.4f, Run, false}, {5.3f, Low, true}, {5.7f, Low, false}, {6.5f, Slow, true}, {8.f, W, false}, {8.f, Slow, false}}, {}, nullptr, Bare);
+        Course(TEXT("ways"), 7.2f, {{.3f, W, true}, {1.3f, W, false}, {1.3f, D, true}, {2.4f, D, false}, {2.4f, S, true}, {3.5f, S, false}, {3.5f, A, true}, {4.6f, A, false}, {4.6f, W, true}, {4.6f, Run, true}, {5.4f, D, true}, {6.2f, D, false}, {6.6f, W, false}, {6.6f, Run, false}}, {}, nullptr, Bare);
+        // Вираж на спринте: камера ведёт дугу.
+        for (const auto& V : Eyes) Scenes.Add({FString(TEXT("curve_")) + V.Key, 5, V.Value, {{.3f, W, true}, {.4f, Run, true}, {4.4f, Run, false}, {4.4f, W, false}}, [this] { Pad(); }, [this](float T) { if (T > 1.2f && T < 2.4f) Mouse(9); else if (T > 2.6f && T < 3.8f) Mouse(-9); }, Bare});
+        Course(TEXT("squat"), 5.6f, {{.4f, Low, true}, {2.2f, W, true}, {4.f, W, false}, {4.8f, Low, false}}, {}, nullptr, Bare);
+        Course(TEXT("hop"), 5.2f, {{.4f, Jump, true}, {.5f, Jump, false}, {2.f, W, true}, {4.6f, W, false}}, {{250, Jump, true}, {300, Jump, false}, {640, Jump, true}, {690, Jump, false}}, nullptr, Bare);
+        // Арка на спринте: камера не проходит сквозь перемычку и не прыгает к спине.
+        Course(TEXT("arch"), 4.4f, {{.3f, W, true}, {.4f, Run, true}, {3.8f, Run, false}, {3.8f, W, false}}, {}, [this] { Box(FVector(1200, 0, 290), FVector(80, 700, 140)); for (float Y : {-1.f, 1.f}) Box(FVector(1200, 230 * Y, 110), FVector(80, 240, 220)); }, Bare);
+        Course(TEXT("rollArch"), 4.4f, {{.3f, W, true}, {.4f, Run, true}, {3.8f, Run, false}, {3.8f, W, false}}, {{500, Jump, true}, {560, Jump, false}, {900, Low, true}, {960, Low, false}}, [this] { Box(FVector(1300, 0, 290), FVector(80, 700, 140)); for (float Y : {-1.f, 1.f}) Box(FVector(1300, 230 * Y, 110), FVector(80, 240, 220)); }, Bare);
+        // Косогор: одна стопа выше другой на ходу, стоя и в приседе.
+        Course(TEXT("slope"), 5.4f, {{.3f, W, true}, {2.4f, W, false}, {3.6f, Low, true}, {4.9f, Low, false}}, {}, [this] { Box(FVector(1300, 0, -22), FVector(1600, 600, 100)); Props.Last()->SetActorRotation(FRotator(0, Yaw, 16)); }, Bare);
+        Course(TEXT("stairs"), 4.6f, {{.3f, W, true}, {4.f, W, false}}, {}, [this] { for (int32 I = 0; I < 10; ++I) Box(FVector(420 + I * 34 + 500, 0, (I + 1) * 16 - 100), FVector(1000, 300, 200)); Box(FVector(760 + 900, 0, 60), FVector(1800, 300, 199)); }, Bare);
         // Падения глазами игрока: вперёд и назад, навстречу камере.
         for (const bool bBack : {false, true}) Scenes.Add({bBack ? TEXT("fall_back_game") : TEXT("fall_game"), 11.5f, Game,
             {{1.2f, W, true}, {1.6f, Run, true}, {1.8f, Run, false}, {2.f, Run, true}, {4.1f, Run, false}, {4.1f, W, false}, {9.4f, W, true}, {10.9f, W, false}},

@@ -42,9 +42,15 @@ public:
     /** Насколько плавно камера идёт по ступеням и в присед, 1/с. */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Obolon|Camera", meta=(ClampMin=1)) float StepSpeed = 12;
 
+    /** Отставание от бегущего героя вдоль взгляда: вперёд он чуть уходит от камеры, вбок не смещается. Скорость, с которой камера его догоняет, 1/с, и предел, см. С прицелом его нет. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Obolon|Camera", meta=(ClampMin=1)) float LagSpeed = 8;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Obolon|Camera", meta=(ClampMin=0)) float LagDistance = 65;
+
     // ---- Препятствия. Радиус и канал — ProbeSize и ProbeChannel самого USpringArmComponent.
     /** Как быстро камера отходит, когда место освободилось, 1/с. Приближается она сразу. */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Obolon|Camera", meta=(ClampMin=1)) float RecoverSpeed = 6;
+    /** На сколько секунд вперёд камера смотрит, не упрётся ли она: под арку и к стене она подъезжает заранее, а не рывком. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Obolon|Camera", meta=(ClampMin=0, ClampMax=1)) float Foresee = .35f;
     /** Столб или ствол тоньше этого, см, камеру не притягивает: он перекрывает только середину кадра. */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Obolon|Camera", meta=(ClampMin=0)) float ThinObstacle = 56;
 
@@ -82,7 +88,7 @@ private:
     FVector OffWall(const FVector& From, float Higher) const;
     static constexpr float WallGap = 26; // чуть больше шара, которым UObolonMountComponent::SeesFrom ищет свободную сторону
     /** Укорачивает сразу, удлиняет плавно. */
-    float Ease(float& Cut, float Want, float Free, float Dt, bool bNow) const;
+    float Ease(float& Cut, float Want, float Free, float Dt, bool bNow, float Soon = 0) const;
 
     float Shoulder = 1, Hand = 1; // выбранное плечо и где камера сейчас
     float Level = 0, Low = 0, Aim = 0, UpCut = 0, SideCut = 0, BackCut = 0, Shut = 0;
@@ -90,5 +96,6 @@ private:
     /** Лошадь вплотную сзади: опора поднимается, и камера смотрит поверх неё, а не упирается герою в затылок. */
     float Over = 0;
     FVector LastAt = FVector::ZeroVector, Drift = FVector::ZeroVector; // откуда герой переставлен: остаток пути камеры
+    FVector Trail = FVector::ZeroVector; // отставание от героя на бегу, только вдоль взгляда
     bool bSnap = true, bSlide = false;
 };

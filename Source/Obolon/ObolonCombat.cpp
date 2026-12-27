@@ -29,7 +29,7 @@ UObolonHitZones::UObolonHitZones()
     Multipliers = {{Z::Head, 2.f}, {Z::Neck, 1.5f}, {Z::Chest, 1.f}, {Z::Abdomen, .9f}, {Z::Pelvis, .85f}, {Z::LeftArm, .6f}, {Z::RightArm, .6f},
         {Z::LeftLeg, .65f}, {Z::RightLeg, .65f}, {Z::Hands, .45f}, {Z::Feet, .45f}, {Z::Unknown, 1.f}};
     // Тело SK_Rider: рост 182 см, X вперёд, Z вверх.
-    auto Capsule = [this](const TCHAR* Bone, const TCHAR* Next, float R, const FVector& Shift = FVector::ZeroVector, const FVector& Tip = FVector::ZeroVector)
+    auto Capsule = [this](const TCHAR* Bone, const TCHAR* Next, float R, const FVector& Shift = FVector(0.), const FVector& Tip = FVector(0.))
     {
         FObolonHitBody& B = Bodies.AddDefaulted_GetRef();
         B.Bone = Bone;

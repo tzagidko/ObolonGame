@@ -11,12 +11,16 @@
 #include "ObolonInteraction.h"
 #include "ObolonInteractionUI.h"
 #include "ObolonInterior.h"
+#include "ObolonMantle.h"
 #include "ObolonMap.h"
 #include "ObolonMedicine.h"
 #include "ObolonMelee.h"
+#include "ObolonMotion.h"
 #include "ObolonMount.h"
 #include "ObolonMountComponent.h"
 #include "ObolonProbe.h"
+#include "ObolonRoll.h"
+#include "ObolonSlide.h"
 #include "ObolonStats.h"
 #include "ObolonStatusEffects.h"
 #include "ObolonStealth.h"
@@ -40,6 +44,7 @@
 #include "EnhancedInputSubsystems.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
+#include "HAL/IConsoleManager.h"
 #include "InputAction.h"
 #include "InputMappingContext.h"
 #include "InputModifiers.h"
@@ -49,6 +54,7 @@
 #include "Misc/Parse.h"
 #include "TimerManager.h"
 
+static TAutoConsoleVariable<int32> CVarObolonMoveDebug(TEXT("Obolon.MoveDebug"), 0, TEXT("Состояние пешего движения на экране: темп, действие, нажатый заранее прыжок, причина отказа. 2 — ещё и геометрия подъёма."));
 static constexpr float GunBackTime = .16f; // за сколько оружие доходит до ладони, если редкое движение прервали
 /** У пистолета свои прицеливание, отдача, перезарядка и мягкие переходы. Остальное оружие движется по-своему. */
 static bool IsPistol(const UObolonWeapon* W) { return W && W->GetAnim().Hold == EObolonHold::Pistol; }
@@ -77,6 +83,10 @@ AObolonCharacter::AObolonCharacter()
     Stealth = CreateDefaultSubobject<UObolonStealthComponent>(TEXT("Stealth"));
     Wheel = CreateDefaultSubobject<UObolonWeaponWheelComponent>(TEXT("Wheel"));
     Interaction = CreateDefaultSubobject<UObolonInteractionComponent>(TEXT("Interaction"));
+    Motion = CreateDefaultSubobject<UObolonMotionComponent>(TEXT("Motion"));
+    Mantle = CreateDefaultSubobject<UObolonMantleComponent>(TEXT("Mantle"));
+    Roll = CreateDefaultSubobject<UObolonRollComponent>(TEXT("Roll"));
+    Slide = CreateDefaultSubobject<UObolonSlideComponent>(TEXT("Slide"));
     Mount = CreateDefaultSubobject<UObolonMountComponent>(TEXT("Mount"));
     CreateDefaultSubobject<UNavigationInvokerComponent>(TEXT("LocalNav"));
 
@@ -196,7 +206,7 @@ void AObolonCharacter::SetupPlayerInputComponent(UInputComponent* Input)
     E->BindAction(LookA, ETriggerEvent::Triggered, this, &AObolonCharacter::LookAround);
 
     UInputAction* JumpA = Button(TEXT("IA_Jump"), {EKeys::SpaceBar});
-    E->BindAction(JumpA, ETriggerEvent::Started, this, &ACharacter::Jump);
+    E->BindAction(JumpA, ETriggerEvent::Started, this, &AObolonCharacter::JumpOn);
     E->BindAction(JumpA, ETriggerEvent::Completed, this, &ACharacter::StopJumping);
 
     auto Hold = [&](UInputAction* A, void (AObolonCharacter::*On)(), void (AObolonCharacter::*Off)())
@@ -205,6 +215,7 @@ void AObolonCharacter::SetupPlayerInputComponent(UInputComponent* Input)
         E->BindAction(A, ETriggerEvent::Completed, this, Off);
     };
     Hold(Button(TEXT("IA_Sprint"), {EKeys::LeftShift}), &AObolonCharacter::SprintOn, &AObolonCharacter::SprintOff);
+    Hold(Button(TEXT("IA_Stroll"), {EKeys::LeftAlt}), &AObolonCharacter::StrollOn, &AObolonCharacter::StrollOff);
     Hold(Button(TEXT("IA_Crouch"), {EKeys::C, EKeys::LeftControl}), &AObolonCharacter::CrouchOn, &AObolonCharacter::CrouchOff);
     Hold(Button(TEXT("IA_Fire"), {EKeys::LeftMouseButton}), &AObolonCharacter::FireOn, &AObolonCharacter::FireOff);
     Hold(Button(TEXT("IA_Aim"), {EKeys::RightMouseButton}), &AObolonCharacter::AimOn, &AObolonCharacter::AimOff);
@@ -245,10 +256,108 @@ void AObolonCharacter::Move(const FInputActionValue& Value)
     if (!Mount->IsOnFoot()) return; // раскладка снимается со следующего кадра
     MoveInput = Value.Get<FVector2D>(); // диагональ ограничивает сам CharacterMovement
     if (MoveInput.SizeSquared() < FMath::Square(MoveDeadZone)) MoveInput = FVector2D::ZeroVector;
+    if (Roll->IsActive() || Slide->IsActive()) return; // направление уже выбрано, нажатое пригодится на выходе
     // Куда смотрит камера, туда и вперёд, с первого же кадра. Смещение осмотра уже внутри GetViewRotation(), наклон не нужен.
     const FQuat View = FRotator(0, GetViewRotation().Yaw, 0).Quaternion();
     AddMovementInput(View.GetForwardVector(), MoveInput.Y);
     AddMovementInput(View.GetRightVector(), MoveInput.X);
+}
+
+FVector AObolonCharacter::GetWish() const
+{
+    return MoveInput.IsZero() ? FVector::ZeroVector : FRotator(0, GetViewRotation().Yaw, 0).RotateVector(FVector(MoveInput.Y, MoveInput.X, 0)).GetSafeNormal();
+}
+
+// Сейчас нельзя — нажатие ждёт приземления или конца действия, но недолго.
+void AObolonCharacter::JumpOn()
+{
+    if (IsActing() || Slide->IsActive() || GetCharacterMovement()->IsFalling()) JumpAskedAt = GetWorld()->GetTimeSeconds();
+    else StartJump();
+}
+
+bool AObolonCharacter::AsksJump() const { return GetWorld()->GetTimeSeconds() - JumpAskedAt <= JumpBuffer * 2; }
+
+// Залезает туда, куда идёт, а стоя — куда повёрнут. Края нет — обычный прыжок.
+void AObolonCharacter::StartJump()
+{
+    JumpAskedAt = -10;
+    if (!Mantle->TryStart(WantsMove() ? GetWish() : GetActorForwardVector())) Jump();
+}
+
+// В полёте C просит кувырок на приземлении и ничего больше: ноги не поджимает. На полном спринте — подкат, иначе присед.
+void AObolonCharacter::CrouchOn()
+{
+    bWantsLow = true;
+    if (IsActing() || !Mount->IsOnFoot()) return;
+    if (GetCharacterMovement()->IsFalling()) Roll->Ask();
+    else if (Slide->TryStart()) PlayStep(.6f);
+    else Crouch();
+}
+
+void AObolonCharacter::UnCrouch(bool bClientSimulation)
+{
+    if (bIsCrouched && GetCharacterMovement()->IsFalling()) GetCharacterMovement()->bCrouchMaintainsBaseLocation = true;
+    Super::UnCrouch(bClientSimulation);
+}
+
+void AObolonCharacter::CrouchOff()
+{
+    bWantsLow = false;
+    if (!Roll->IsActive() && !Slide->IsActive()) UnCrouch(); // кувырок и подкат сами решат, встать ли
+}
+
+bool AObolonCharacter::HoldsThing() const
+{
+    const UObolonWeapon* W = Arsenal->GetHandWeapon();
+    return IsGunShown() && W && W->WeaponCategory != EObolonWeaponCategory::Fists;
+}
+
+bool AObolonCharacter::IsActing() const { return Mantle->IsActive() || Roll->IsActive(); }
+
+void AObolonCharacter::EndAction()
+{
+    // Во время действия ждать можно чуть дольше: конец игроку не так очевиден, как касание земли.
+    if (AsksJump()) bJumpNow = true;
+    else if (bWantsLow && !bIsCrouched && !GetCharacterMovement()->IsFalling()) Crouch();
+    JumpAskedAt = -10;
+}
+
+bool AObolonCharacter::IsFacingLook() const { return GunUp() || (Arsenal->GetWeapon() && !bWantsSprint && Arsenal->GetTimeSinceShot() < FaceAfterShot); }
+
+void AObolonCharacter::OnMovementModeChanged(EMovementMode Was, uint8 WasCustom)
+{
+    Super::OnMovementModeChanged(Was, WasCustom);
+    if (Mantle && GetCharacterMovement()->IsFalling()) Mantle->SetTakeoff(GetFeet().Z);
+}
+
+// В воздухе край ловится сам, пока игрок держит на него. На земле выполняется прыжок, нажатый чуть раньше касания.
+void AObolonCharacter::UpdateAir()
+{
+    if (!Mount->IsOnFoot()) { bJumpNow = false; return; }
+    if (GetCharacterMovement()->IsFalling())
+    {
+        if (!IsActing()) UnCrouch(); // приседа в полёте нет, даже если герой сошёл с края пригнувшись
+        if (WantsMove() && !IsActing()) Mantle->TryCatch(GetWish());
+    }
+    else if (bJumpNow && !IsActing())
+    {
+        ++Buffered;
+        StartJump();
+    }
+    bJumpNow = false;
+}
+
+void AObolonCharacter::ShowState() const
+{
+    const UCharacterMovementComponent* M = GetCharacterMovement();
+    static const TCHAR* Climbs[] = {TEXT("-"), TEXT("низкий"), TEXT("средний"), TEXT("высокий")};
+    const double Now = GetWorld()->GetTimeSeconds();
+    const FString Text = FString::Printf(TEXT("%s, %s%s  %.0f из %.0f см/с  взгляд-тело %.0f°\nподъём: %s %.2f  кувырок: %s %.2f  подкат: %s %.2f\nпрыжок заранее: %s  кувырок заказан: %s\nне полез: %s; не кувыркнулся: %s; без подката: %s"),
+        M->IsFalling() ? TEXT("в воздухе") : bIsCrouched ? TEXT("присед") : bSprinting ? TEXT("спринт") : bWantsStroll ? TEXT("шаг") : TEXT("бег"), IsFacingLook() ? TEXT("по взгляду") : TEXT("по ходу"),
+        GetController() && GetController()->IsMoveInputIgnored() ? TEXT(", ввод закрыт") : TEXT(""), GetVelocity().Size2D(), M->GetMaxSpeed(), Look.Offset,
+        Mantle->IsActive() ? Climbs[int32(Mantle->GetKind())] : TEXT("-"), Mantle->GetTime(), Roll->IsActive() ? TEXT("да") : TEXT("-"), Roll->GetTime(), Slide->IsActive() ? TEXT("да") : TEXT("-"), Slide->GetTime(),
+        Now - JumpAskedAt < JumpBuffer ? TEXT("ждёт") : TEXT("-"), Roll->IsAsked() ? TEXT("да") : TEXT("-"), Mantle->GetRefusal(), Roll->GetRefusal(), Slide->GetRefusal());
+    GEngine->AddOnScreenDebugMessage(uint64(GetUniqueID()), 0, FColor::Yellow, Text);
 }
 
 void AObolonCharacter::LookAround(const FInputActionValue& Value)
@@ -275,6 +384,7 @@ void AObolonCharacter::PossessedBy(AController* NewController)
         Arsenal->UseBag(Player->Inventory);
         Player->Inventory->OnChanged.AddUniqueDynamic(this, &AObolonCharacter::ShowThrowables);
         ShowThrowables();
+        Motion->Load();
     }
     ResetView();
 }
@@ -298,7 +408,9 @@ void AObolonCharacter::ReleaseKeys()
     Interaction->StopInteraction();
     Wheel->Close(false);
     MoveInput = FVector2D::ZeroVector;
-    bWantsSprint = bSprinting = false;
+    bWantsSprint = bSprinting = bWantsStroll = bWantsLow = bJumpNow = false;
+    JumpAskedAt = -10;
+    Roll->Forget();
     ReleaseFire();
     StopJumping();
 }
@@ -375,10 +487,16 @@ void AObolonCharacter::Tick(float Dt)
         if (bGunShown && Figure && Figure->FindBone(TEXT("hand_r"), Hand)) Gun->SetWorldTransform(DeadGrip * Hand);
         return;
     }
+    UpdateAir();
     UpdateLook(Dt);
     UpdateSprint(Dt);
     UpdateCamera(Dt);
     UpdateGun(Dt);
+    if (const int32 Debug = CVarObolonMoveDebug.GetValueOnGameThread(); Debug && IsPlayerControlled())
+    {
+        ShowState();
+        if (Debug > 1) Mantle->Draw();
+    }
 }
 
 // Прицел и огонь важнее движения, движение важнее осмотра. Доворот переносит угол из Offset в курс тела, поэтому взгляд в мире стоит на месте.
@@ -389,8 +507,13 @@ void AObolonCharacter::UpdateLook(float Dt)
     if (!C || !Mount->IsOnFoot()) return; // верхом камерой управляет UObolonMountComponent
     FRotator R = C->GetControlRotation();
     const double Pitch = FRotator::NormalizeAxis(R.Pitch), Fits = FMath::Clamp(Pitch, double(CameraArm->MinPitch), double(CameraArm->MaxPitch));
-    const bool bAims = GunUp(), bWalks = !MoveInput.IsZero() && !C->IsMoveInputIgnored();
-    const float Turn = bAims ? Look.Align(Dt, AimTurnRate, AimTurnSpeed) : bWalks ? Look.Follow(Dt, MoveTurnRate, MoveTurnSpeed) : Look.Settle(Dt);
+    const bool bAims = GunUp(), bSlides = Slide->IsActive(), bWalks = bSlides || (WantsMove() && !C->IsMoveInputIgnored() && !IsActing()), bAir = GetCharacterMovement()->IsFalling();
+    // По ходу: лицом туда, куда нажато. Мечется влево-вправо — не вертится, а переступает приставным шагом.
+    if (bAims || IsFacingLook()) Look.Goal = 0;
+    else if (bSlides) Look.Goal = FMath::FindDeltaAngleDegrees(float(Slide->GetWay().Rotation().Yaw), float(GetViewRotation().Yaw));
+    else if (bWalks) Look.Goal = -FMath::RadiansToDegrees(FMath::Atan2(float(MoveInput.X), float(MoveInput.Y)));
+    const float Calm = 1 - .75f * Walk.GetCarriage().Shuffle;
+    const float Turn = bAims ? Look.Align(Dt, AimTurnRate, AimTurnSpeed) : bWalks ? Look.Follow(Dt, bAir ? AirTurnRate : MoveTurnRate, (bAir ? AirTurnSpeed : MoveTurnSpeed) * Calm) : IsActing() ? 0 : Look.Settle(Dt);
     bTurning = bAims || bWalks;
     if (Turn != 0 || Pitch != Fits)
     {
@@ -410,7 +533,7 @@ void AObolonCharacter::UpdateSprint(float Dt)
 {
     UCharacterMovementComponent* M = GetCharacterMovement();
     const bool bGround = M->IsMovingOnGround();
-    const bool bCan = bWantsSprint && MoveInput.Y > 0.1f && !bIsCrouched && !Arsenal->WantsAim() && !WantsFire() && !Melee->IsStriking() && !Throwing->IsAiming() && !Medicine->IsBusy() && !Effects->IsStunned();
+    const bool bCan = bWantsSprint && WantsMove() && !bIsCrouched && !Arsenal->WantsAim() && !WantsFire() && !Melee->IsStriking() && !Throwing->IsAiming() && !Medicine->IsBusy() && !Effects->IsStunned();
     // В воздухе бег можно сохранить или отпустить, но не начать.
     if (!bCan) bSprinting = false;
     else if (!bSprinting && bGround) bSprinting = Stats->GetStamina() >= SprintMinStamina;
@@ -425,14 +548,15 @@ void AObolonCharacter::UpdateSprint(float Dt)
     if (Medicine->IsBusy()) Scale *= Medicine->MoveScale;
     if (Effects->IsStunned()) Scale *= .35f;
     const float Heavy = Arsenal->GetHandWeapon() ? 1 - .02f * FMath::Max(0.f, Arsenal->GetRuntime().Weight - 4) : 1;
-    M->MaxWalkSpeed = Scale * (bSprinting ? SprintSpeed * Heavy : Arsenal->IsAiming() ? Arsenal->GetRuntime().AimSpeed : Melee->IsBlocking() || Throwing->IsAiming() ? WalkSpeed * .7f : WalkSpeed);
+    if (Roll->IsActive() || Slide->IsActive() || ((Roll->IsRising() || Slide->IsRising()) && bIsCrouched && !bWantsLow)) return; // скоростью управляют кувырок и подкат
+    M->MaxWalkSpeed = Scale * (bSprinting ? SprintSpeed * Heavy : Arsenal->IsAiming() ? Arsenal->GetRuntime().AimSpeed : Melee->IsBlocking() || Throwing->IsAiming() ? WalkSpeed * .7f : bWantsStroll ? StrollSpeed : WalkSpeed);
     M->MaxWalkSpeedCrouched = Scale * CrouchSpeed;
 }
 
 void AObolonCharacter::UpdateCamera(float Dt)
 {
     const float Aim = FMath::SmoothStep(0.f, 1.f, Arsenal->GetAimAlpha());
-    LookFOV = FMath::FInterpTo(LookFOV, bSprinting ? SprintFOV : BaseFOV, Dt, 8);
+    LookFOV = FMath::FInterpTo(LookFOV, bSprinting || (bWantsSprint && (IsActing() || Slide->IsActive())) ? SprintFOV : BaseFOV, Dt, 8);
     Camera->SetFieldOfView(Arsenal->IsGun() ? FMath::Lerp(LookFOV, Arsenal->GetRuntime().AimFOV, Aim) : LookFOV);
 
     // Приземление: пружина, которую толкает скорость падения. Малые шаги не дают ей взорваться на низком FPS.
@@ -453,6 +577,10 @@ void AObolonCharacter::Landed(const FHitResult& Hit)
     if (GetVelocity().Z < -200) PlayStep(.7f);
     LandSpeed -= FMath::Min(-GetVelocity().Z, 1200.f) * LandKick;
     Walk.Land(float(-GetVelocity().Z));
+    // Просят сразу два действия: первым — прыжок, потом кувырок, иначе мягкое приземление. Второе нажатие при этом гаснет.
+    if (GetWorld()->GetTimeSeconds() - JumpAskedAt <= JumpBuffer) { bJumpNow = true; Roll->Forget(); }
+    else if (!Roll->TryStart(GetVelocity()) && bWantsLow && !bIsCrouched) Crouch();
+    JumpAskedAt = -10;
 }
 
 // На земле капсула при приседе сдвигается целиком. Возвращаем глаза на место и плавно ведём их в UpdateCamera.
@@ -530,12 +658,23 @@ void AObolonCharacter::ViewFrom(float Yaw)
     Look.Orbit(FMath::FindDeltaAngleDegrees(float(GetControlRotation().Yaw), Yaw));
 }
 
+void AObolonCharacter::TurnBody(float Degrees)
+{
+    AController* C = GetController();
+    if (!C || Degrees == 0) return;
+    FRotator R = C->GetControlRotation();
+    R.Yaw += Degrees;
+    C->SetControlRotation(R);
+    FaceRotation(R);
+    Look.Orbit(-Degrees);
+}
+
 void AObolonCharacter::ViewBack(float Dt) { Look.Return(Dt, CameraArm->ReturnTime); }
 
 bool AObolonCharacter::WantsFire() const { return bFirePending || Arsenal->IsTriggerDown(); }
 // После выстрела герой ещё мгновение смотрит туда, куда стрелял.
 bool AObolonCharacter::GunUp() const { return Arsenal->GetWeapon() && !Wheel->IsOpen() && (Melee->IsStriking() || Throwing->IsAiming() || Throwing->IsTossing() || Arsenal->WantsAim() || WantsFire() || Arsenal->GetTimeSinceShot() < .35f); }
-bool AObolonCharacter::IsFreeLook() const { return Mount->IsOnFoot() && MoveInput.IsZero() && !GunUp(); }
+bool AObolonCharacter::IsFreeLook() const { return Mount->IsOnFoot() && MoveInput.IsZero() && !GunUp() && !IsActing() && !Slide->IsActive(); }
 
 // ---------------------------------------------------------------- Тело
 
@@ -580,8 +719,12 @@ bool AObolonCharacter::PoseBody(FObolonRiderPose& P)
         F.Aim = FMath::SmoothStep(0.f, 1.f, GunReady);
         F.Pitch = float(FRotator::NormalizeAxis(GetViewRotation().Pitch)) * (1 - FMath::Min(1.f, FMath::Abs(Look.Offset) / 70)); // осмотр со стороны головой не водит
         F.Dt = float(Now - WalkedAt);
-        F.bGround = !M->IsFalling();
+        F.bGround = !M->IsFalling() && !Mantle->IsHanging();
         F.bCrouch = bIsCrouched;
+        F.bSlide = Slide->IsActive();
+        F.SlideWay = Slide->GetWay();
+        F.SlideUp = Slide->GetSlope();
+        F.SlideAhead = Slide->GetAhead();
         F.Low = Mount->GetRecover();
         F.bEasyArms = IsPistol(Arsenal->GetHandWeapon());
         WalkedAt = Now;
@@ -603,7 +746,7 @@ bool AObolonCharacter::PoseBody(FObolonRiderPose& P)
             return true;
         });
         // Звук — ровно в касание стопы. В воздухе и верхом стопы земли не касаются.
-        if (Walk.TakeSteps() > 0 && M->IsMovingOnGround()) PlayStep(bIsCrouched ? .18f : bSprinting ? .6f : .38f);
+        if (Walk.TakeSteps() > 0 && M->IsMovingOnGround() && !IsActing() && !Slide->IsActive()) PlayStep(bIsCrouched ? .18f : bSprinting ? .6f : .38f);
         WalkFeet = Feet;
     }
     P = WalkPose;
@@ -624,13 +767,23 @@ bool AObolonCharacter::PoseBody(FObolonRiderPose& P)
         // Чем заняты руки: сменилось — новое движение начинается оттуда, где они сейчас. За новым оружием рука доходит раньше, чем оно сойдёт с места.
         const bool bEquip = Arsenal->GetEquipLeft() > 0;
         const uint32 Doing = HashCombine(GetTypeHash(W) + GetTypeHash(Arsenal->GetHandItem().InstanceID), GetTypeHash(int32(Arsenal->IsReloading()) + 2 * Trick));
-        // Мягко — у пистолета и когда меняют на него или с него.
-        Settle.Apply(P, Yaw, Doing, bSamePose ? 0 : PoseDt, !bPistol && !C.bSoft ? 0 : bEquip ? FMath::Clamp(W->EquipTime * .75f, .2f, .3f) : .28f, !bEquip);
+        // Мягко — у пистолета, когда меняют на него или с него и когда руки остались пустыми: рука возвращается из-за спины, а не оказывается внизу сразу.
+        const bool bEmpty = W->WeaponCategory == EObolonWeaponCategory::Fists;
+        Settle.Apply(P, Yaw, Doing, bSamePose ? 0 : PoseDt, !bPistol && !C.bSoft && !bEmpty ? 0 : bEquip ? FMath::Clamp(W->EquipTime * .75f, .2f, .3f) : .28f, !bEquip);
     }
     else { Held = ObolonRider::FHeld(); Settle.Reset(); }
     if (Medicine->GetWeight() > 0) ObolonRider::Treat(P, Yaw, Medicine->GetTime(), Medicine->GetWeight());
     if (const double Part = (GetWorld()->GetTimeSeconds() - ReachAt) / ReachTime; Part > 0 && Part < 1) ObolonRider::Reach(P, ReachPoint, Yaw, FMath::Sin(float(Part) * PI), bLeftReach);
     if (const FVector Push = Combat->GetFlinch(); !Push.IsNearlyZero(.01)) ObolonRider::Flinch(P, Push);
+
+    // Свободные руки и корпус — из записанных движений. Лечится, тянется к предмету или дерётся — снова расчёт.
+    if (!bSamePose && Figure)
+    {
+        const bool bReaches = GetWorld()->GetTimeSeconds() - ReachAt < ReachTime;
+        const bool bFree = !HoldsThing() && !Interaction->IsInteracting() && !bReaches && Medicine->GetWeight() <= 0 && !Melee->IsStriking() && !Melee->IsBlocking() && Mount->GetRecover() <= 0 && Settle.GetLeft() <= 0;
+        FreeArms = FMath::FInterpConstantTo(FreeArms, bFree ? 1 - FMath::SmoothStep(0.f, .3f, GunReady) : 0, PoseDt, bFree ? 4 : 9);
+        Motion->Mix(Walk, FMath::SmoothStep(0.f, 1.f, FreeArms), Figure->Mix);
+    }
 
     if (Torch->IsVisible())
     {
@@ -650,7 +803,8 @@ bool AObolonCharacter::PoseBody(FObolonRiderPose& P)
 // Стреляет, заряжает и считает разброс UObolonArsenal. Здесь только кнопки и то, как оружие выглядит в руках.
 void AObolonCharacter::FireOn()
 {
-    if (Wheel->IsOpen()) return;
+    if (Wheel->IsOpen() || IsActing()) return;
+    Mantle->GiveBack();
     if (Medicine->IsBusy()) { Medicine->Cancel(); return; }
     if (Arsenal->IsMelee()) { Melee->Press(); return; }
     if (Arsenal->IsThrown()) { Throwing->Press(); return; }
@@ -669,6 +823,8 @@ void AObolonCharacter::FireOff()
 
 void AObolonCharacter::AimOn()
 {
+    if (IsActing()) return;
+    Mantle->GiveBack();
     if (Wheel->IsOpen()) { Wheel->Close(false); return; }
     if (Medicine->IsBusy()) { Medicine->Cancel(); return; }
     if (Arsenal->IsThrown()) { Throwing->Cancel(); return; }
@@ -798,6 +954,7 @@ ObolonRider::FCarry AObolonCharacter::GetCarry() const
     const float Away = Arsenal->IsStowing() ? Arsenal->GetStow() : 1 - Arsenal->GetDraw();
     C.bSoft = Away > 0 && (Arsenal->IsStowing() ? IsPistol(Arsenal->GetWeapon()) : bAfterPistol);
     C.bPlace = Away > 0 && Arsenal->GetHandPlace() != EObolonWeaponPlace::Pack && Equipment->FindPlace(Arsenal->GetHandPlace(), W, C.Place);
+    C.bBack = Arsenal->GetHandPlace() == EObolonWeaponPlace::Primary || Arsenal->GetHandPlace() == EObolonWeaponPlace::Secondary;
     if (C.bPlace) C.Away = Away;
     else if (W->WeaponCategory != EObolonWeaponCategory::Fists) C.Raise = Away;
     if (Melee->IsStriking()) { C.Blow = Melee->GetBlow(); C.BlowAt = Melee->GetBlowAt(); }
@@ -1035,6 +1192,9 @@ void AObolonCharacter::Die()
 {
     if (bDying) return;
     bDying = true;
+    Mantle->Stop();
+    Roll->Stop();
+    Slide->Stop();
     Mount->Abort();
     bSprinting = false;
     ReleaseKeys();

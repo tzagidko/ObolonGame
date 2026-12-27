@@ -8,6 +8,7 @@
 #include "ObolonWorldTypes.h"
 #include "ObolonMount.generated.h"
 
+class UAnimSequence;
 class UMaterialInterface;
 class UObolonMountComponent;
 class UPoseableMeshComponent;
@@ -67,6 +68,39 @@ namespace ObolonShape
     OBOLON_API UStaticMeshComponent* Add(AActor* Owner, USceneComponent* Parent, int32 Type, const FVector& At, const FVector& Size, uint32 RGB, const FRotator& Turn = FRotator::ZeroRotator);
 }
 
+/** Корпус и руки из нескольких записанных клипов сразу: доли приводятся к единице. Клипы — на скелете этой же модели. */
+struct FObolonBodyMix
+{
+    struct FPart { const UAnimSequence* Motion; float Time, Weight; };
+    TArray<FPart, TInlineAllocator<12>> Parts;
+    /** Куда в мире обращён человек из клипов: X вперёд. Наклон в вираж уже здесь. */
+    FQuat Facing = FQuat::Identity;
+    /** 0 — расчётная поза, 1 — корпус и руки целиком из клипов. */
+    float Part = 0;
+    /** Поверх клипов, градусов: рука шире в сторону, дальше вперёд, сильнее согнута в локте. */
+    float Open[2] = {0, 0}, Swing[2] = {0, 0}, Bend[2] = {0, 0};
+};
+
+/** Записанное движение всего тела поверх расчётной позы. */
+struct FObolonBodyClip
+{
+    const UAnimSequence* Motion = nullptr; // хранит тот, кто его показывает
+    float Time = 0;
+    /** 0 — расчётная поза, 1 — клип. */
+    float Weight = 0;
+    /** Начало клипа в мире. */
+    FTransform At;
+    /** Точки, куда приходят запястья, в мире, и насколько. */
+    FVector Wrist[2] = {FVector::ZeroVector, FVector::ZeroVector};
+    float Pull[2] = {0, 0};
+    /** Земля под телом: запястья ниже неё не уходят. */
+    FPlane Floor = FPlane(FVector::ZeroVector, FVector::ZeroVector);
+    /** В правой руке оружие: её пальцы остаются сжатыми. */
+    bool bArmed = false;
+    /** Насколько правая рука остаётся за расчётом: она ещё убирает оружие за спину. */
+    float Busy = 0;
+};
+
 /**
  * Тело игрока: модель со скелетом, а пока её не импортировали — примитивы. Одна и та же модель пешком (фигура на AObolonCharacter)
  * и в седле (фигура на транспорте). Позу спрашивает у того, кто её показал, в конце кадра, когда персонаж и транспорт уже сдвинулись,
@@ -97,6 +131,8 @@ public:
     bool IsShown() const { return bShown; }
     /** Поза, поставленная последней, в мире. */
     const FObolonRiderPose& GetPose() const { return Last; }
+    /** Где в клипе таз в эту секунду: от начала клипа, в его осях (Y вперёд). */
+    FVector GetClipPelvis(const UAnimSequence* Motion, float Time) const;
     /** Кулак S там, где он оказался: место — середина ладони, поворот — как FObolonRiderPose::HandTurn. */
     FTransform GetPalm(int32 S) const;
     /** Кончик пальца в мире: 0 — большой, 1 — указательный. */
@@ -113,6 +149,10 @@ public:
     /** Поставить заново в этом же кадре, если поза изменилась. */
     void Refresh() { if (Source && !Rag.IsActive()) Update(0); }
     void Pose(const FObolonRiderPose& P);
+    /** Клип на этот кадр. Ставят до конца кадра, снимают, когда он кончился. */
+    FObolonBodyClip Clip;
+    /** Корпус и руки на этот кадр поверх расчётной позы. Таз и ноги остаются расчётными. */
+    FObolonBodyMix Mix;
     bool IsSkinned() const { return Body != nullptr; }
     /** Наибольший промах ладоней и подошв мимо целей в этом кадре, см. */
     float GetMiss() const { return Miss; }
@@ -134,6 +174,27 @@ private:
     bool Bind(USkeletalMesh* Model);
     void Reveal(bool bOn);
     void Tumble(float Dt);
+    /** Корпус и руки Rig — из смеси клипов. */
+    void Dress();
+    /**
+     * Часть пути от одного поворота к другому. Между позами плеча бывает и больше половины оборота, поэтому сторона выбирается в начале перехода
+     * и до конца не меняется: иначе рука посреди движения перескочила бы на другую дорогу. bFresh — переход только начался.
+     */
+    struct FTurnPath
+    {
+        FQuat Was[FObolonRiderRig::Count];
+        bool bFresh = true;
+        FQuat Step(int32 K, const FQuat& From, const FQuat& To, float Part)
+        {
+            FQuat By = To * From.Inverse();
+            if ((bFresh ? By.W : By | Was[K]) < 0) By = By * -1.;
+            Was[K] = By;
+            return FQuat::SlerpFullPath(FQuat::Identity, By, Part) * From;
+        }
+    };
+    FTurnPath MixPath, BusyPath;
+    /** Rig — из клипа, с его весом. */
+    void Play(const FVector& Origin);
     /** Кости модели — по Rig. */
     void Skin(const FVector& Origin);
     void Limb(int32 First, const FVector& A, const FVector& B, float Upper, float Lower, const FVector& Bend);

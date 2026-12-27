@@ -35,7 +35,7 @@ UObolonEquipmentComponent::UObolonEquipmentComponent()
 {
     PrimaryComponentTick.bCanEverTick = false;
     // Оси: X вперёд, Y вправо, Z вверх от подошв. Суставы SK_Rider: таз 93, грудь 134, шея 145, голова 155 см.
-    auto Put = [this](const TCHAR* Name, const TCHAR* Bone, const FVector& At, const FRotator& Turn = FRotator::ZeroRotator)
+    auto Put = [this](const TCHAR* Name, const TCHAR* Bone, const FVector& At, const FRotator& Turn = FRotator(0.))
     {
         FObolonBodyPoint& P = Points.Add(Name);
         P.Bone = Bone;
