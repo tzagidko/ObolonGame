@@ -85,7 +85,7 @@ void FObolonWalkGrid::Start(UWorld* InWorld, const FBox& Bounds, const TArray<FV
     // Живое и ездящее в сетку не попадает: оно уйдёт, а сетка останется.
     for (TActorIterator<APawn> It(InWorld); It; ++It) if (Box.ExpandBy(500).IsInsideXY(It->GetActorLocation())) Ignored.Add(*It);
     for (TActorIterator<AObolonDoor> It(InWorld); It; ++It)
-        if (Box.ExpandBy(200).IsInsideXY(It->GetActorLocation()) && CanPass(**It)) { float Wide = 0; Ignored.Add(*It); Doors.Add(*It); Throats.Add(It->GetMiddle(Wide)); }
+        if (Box.ExpandBy(200).IsInsideXY(It->GetActorLocation()) && CanPass(**It)) { float Wide = 0; Ignored.Add(*It); Doors.Add(*It); Throats.Add({It->GetMiddle(Wide), It->GetActorRightVector().GetSafeNormal2D()}); }
     FVector At;
     // Проба достаёт на полметра вниз от своей высоты: с шестидесяти она до ровной земли не доходила, и сетка росла только оттуда, где под точкой ступенька.
     for (const FVector& S : Seeds) if (Find(S, 60) == INDEX_NONE && (Probe(S.X, S.Y, S.Z + 30, At) || Probe(S.X, S.Y, S.Z + 60, At))) Add(At);
@@ -126,11 +126,14 @@ void FObolonWalkGrid::Dump(const FString& File) const
 bool FObolonWalkGrid::ProbeNear(double X, double Y, double Z, FVector& Out) const
 {
     if (Probe(X, Y, Z, Out)) return true;
-    const FVector P(X, Y, Z);
-    if (!Throats.ContainsByPredicate([&](const FVector& T) { return FMath::Abs(T.Z - Z) < 150 && FVector::DistSquared2D(T, P) < FMath::Square(130.); })) return false;
-    for (const double D : {7., 14.})
-        for (const FVector2D& W : {FVector2D(D, 0), FVector2D(-D, 0), FVector2D(0, D), FVector2D(0, -D)})
-            if (Probe(X, Y, Z, Out, W.X, W.Y)) return true;
+    // Ровно на середину прохода, а не куда влезет: у петель стоит открытая створка.
+    for (const FThroat& T : Throats)
+    {
+        const FVector D = FVector(X, Y, Z) - T.Middle;
+        const double Aside = D | T.Side;
+        if (FMath::Abs(D.Z) > 150 || FMath::Abs(Aside) > Cell * .5 + .5 || FMath::Abs(D | FVector(-T.Side.Y, T.Side.X, 0)) > 100) continue;
+        if (Probe(X, Y, Z, Out, -Aside * T.Side.X, -Aside * T.Side.Y)) return true;
+    }
     return false;
 }
 
@@ -153,9 +156,20 @@ bool FObolonWalkGrid::Probe(double X, double Y, double Z, FVector& Out, double D
         if (FMath::Max(Hit.Normal.Z, Hit.ImpactNormal.Z) < .64) return false;
         Out = FVector(X, Y, Hit.Location.Z - Half);
         // Капсула повисла на кромке: под серединой пола нет, значит, это край мешков или обрыв, а не ступенька. Пройти там человек не сможет.
-        // Шариком, а не лучом: в проёме между комнатами пол расходится сантиметров на двенадцать, и порог на таком стыке становился стеной.
-        FHitResult Floor;
-        return W->SweepSingleByChannel(Floor, Out + FVector(0, 0, 20), Out - FVector(0, 0, 26), FQuat::Identity, ECC_Pawn, FCollisionShape::MakeSphere(8), Q);
+        // Капсула могла повиснуть на кромке. Кромка до сорока сантиметров над полом — бордюр или ступень крыльца, туда шагают; выше — табурет, стол, мешки: места там нет.
+        auto Floor = [&](double Ax, double Ay, double& Height)
+        {
+            FHitResult F;
+            const FVector At = Out + FVector(Ax, Ay, 0);
+            const bool bHit = W->SweepSingleByChannel(F, At + FVector(0, 0, 20), At - FVector(0, 0, 41), FQuat::Identity, ECC_Pawn, FCollisionShape::MakeSphere(4), Q);
+            Height = F.Location.Z - 4;
+            return bHit;
+        };
+        double Under = 0;
+        if (Floor(0, 0, Under)) return Hit.ImpactPoint.Z - Under <= 40;
+        // В проёме между комнатами пол расходится сантиметров на двенадцать: такая щель — тоже пол, если он вровень с обеих сторон.
+        auto Level = [&](double Ax, double Ay) { double Height = 0; return Floor(Ax, Ay, Height) && FMath::Abs(Height - Out.Z) <= 6; };
+        return (Level(10, 0) && Level(-10, 0)) || (Level(0, 10) && Level(0, -10));
     }
     return false;
 }
@@ -190,7 +204,7 @@ void FObolonWalkGrid::Expand(int32 I)
         int32 J = InColumn(C, P.Z, Climb);
         FVector At;
         if (J == INDEX_NONE && ProbeNear(C.X * Cell, C.Y * Cell, P.Z, At)) J = InColumn(C, At.Z, 8) != INDEX_NONE ? InColumn(C, At.Z, 8) : Add(At);
-        if (J == INDEX_NONE) continue;
+        if (J == INDEX_NONE || FMath::Abs(Nodes[J].P.Z - P.Z) > 42) continue;
         Nodes[I].Next[K] = J;
         Nodes[J].Next[K < 4 ? (K + 2) % 4 : 4 + (K - 4 + 2) % 4] = I;
     }
@@ -318,6 +332,8 @@ bool FObolonWalkGrid::IsStraight(int32 A, int32 B) const
         const FVector P = FMath::Lerp(From, To, double(I) / N);
         const int32 J = InColumn(ColumnOf(P), Z, Climb);
         if (J == INDEX_NONE) return false;
+        // Сдвинутую точку в дверях не срезать: мимо неё косяк.
+        if (J != A && J != B && FMath::Max(FMath::Abs(Nodes[J].P.X - ColumnOf(P).X * Cell), FMath::Abs(Nodes[J].P.Y - ColumnOf(P).Y * Cell)) > 3) return false;
         Z = Nodes[J].P.Z;
     }
     return FMath::Abs(Z - To.Z) <= Climb;

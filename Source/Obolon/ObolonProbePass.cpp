@@ -179,7 +179,12 @@ void AObolonProbe::PassFit(FPass& P)
                     if (Free(At + Side * Off)) { Path.Add(At + Side * Off); Reach.Add(12); break; }
             }
         }
-        Path.Add(P.Path[I]);
+        // Сама точка вплотную к столбу: встать рядом с ней, где герой помещается.
+        FVector Here = P.Path[I];
+        if (!Free(Here))
+            for (int32 K = 0; K < 24; ++K)
+                if (const FVector To = P.Path[I] + FRotator(0, K % 8 * 45, 0).Vector() * (K / 8 * 10 + 10); Free(To)) { Here = To; break; }
+        Path.Add(Here);
         Reach.Add(P.Reach[I]);
     }
     P.Path = MoveTemp(Path);
@@ -252,7 +257,6 @@ bool AObolonProbe::PassFight(FPass& P, bool bAuto)
 {
     const float Dt = GetWorld()->GetDeltaSeconds();
     AObolonCharacter* Who = Me();
-    if (P.Off > 0) { P.Off = 0; PassKey(P, P.Side, false); }
     const FVector Eye = Who->GetPawnViewLocation();
     AObolonGuard* Next = nullptr;
     AObolonGuard* Spot = nullptr;
@@ -265,6 +269,15 @@ bool AObolonProbe::PassFight(FPass& P, bool bAuto)
         if (D < Near) { Near = D; Next = *It; }
         Hot += D < 2500 && ObolonYard::ModeOf(*It) == EObolonGuardMode::Fight;
         if (D < NearSeen && D < 3500 && ObolonCombat::IsClear(GetWorld(), Eye, It->GetChest(), Who, *It)) { NearSeen = D; Spot = *It; }
+    }
+    // Отходил от столба, в который упёрся: увидел врага — бросить это, нет — отойти до конца.
+    if (P.Off > 0)
+    {
+        P.Off = Spot ? 0 : P.Off - Dt;
+        PassKey(P, EKeys::W, false);
+        PassKey(P, P.Side, P.Off > 0);
+        P.Repath = 0;
+        if (P.Off > 0) return false;
     }
     P.Lowest = FMath::Min(P.Lowest, Who->Stats->GetHealth());
     P.Calm = Who->Stats->GetHealth() < P.Health - .5f ? 0 : P.Calm + Dt;

@@ -98,7 +98,9 @@ private:
     bool Probe(double X, double Y, double Z, FVector& Out, double Dx = 0, double Dy = 0) const;
     /** То же, но у двери точка может сдвинуться внутри своей клетки: в проёме человеку остаётся сантиметров тридцать, и мимо середины шаг сетки промахивается. */
     bool ProbeNear(double X, double Y, double Z, FVector& Out) const;
-    TArray<FVector> Throats;
+    /** Проёмы дверей: середина и направление поперёк прохода. */
+    struct FThroat { FVector Middle, Side; };
+    TArray<FThroat> Throats;
     bool IsStraight(int32 A, int32 B) const;
     static FIntPoint ColumnOf(const FVector& P) { return FIntPoint(FMath::RoundToInt(P.X / Cell), FMath::RoundToInt(P.Y / Cell)); }
     TArray<FNode> Nodes;

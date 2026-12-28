@@ -1,4 +1,4 @@
-// Остальные аванпосты: -ProbePart=Outposts. Пилот проходит бот (ObolonProbeOutpost.cpp), здесь для мест 2–5 проверяется то, без чего пройти нельзя:
+// Все пять аванпостов: -ProbePart=Outposts, один — ещё и -ProbePlace=OP3. Пилот к тому же проходит бот (ObolonProbeOutpost.cpp). Здесь проверяется то, без чего пройти нельзя:
 //   люди стоят там, где поставлены; до их постов, ящиков, дверей и люков можно дойти с улицы; ценное заперто, ключ у старшего; после зачистки место отдано игроку.
 #include "ObolonProbePass.h"
 #include "Obolon.h"
@@ -16,6 +16,7 @@ namespace ObolonPlaces
     struct FSite { const TCHAR* Id; const TCHAR* Zone; const TCHAR* Dot; FVector2D Street; float Yaw; FVector2D Breach; };
     // Улица — в двадцати метрах от ворот, лицом к ним.
     static const FSite Sites[] = {
+        {TEXT("OP1"), TEXT("OP1.Zone"), TEXT("OP1."), FVector2D(-404, 137), -90, FVector2D(-390.6, 103)},
         {TEXT("OP2"), TEXT("OP2.Zone"), TEXT("OP2."), FVector2D(185, -624), -90, FVector2D(195.2, -667)},
         {TEXT("OP3"), TEXT("OP3.Zone"), TEXT("OP3."), FVector2D(650, 825), 180, FVector2D(626.2, 814)},
         {TEXT("OP4"), TEXT("OP4.Zone"), TEXT("OP4."), FVector2D(-241, -597), 180, FVector2D(-267.5, -612)},
@@ -97,7 +98,7 @@ void AObolonProbe::AddPlaceChecks()
                 return D.Size2D() <= Flat && FMath::Abs(D.Z) <= Up_ ? FString() : FString::Printf(TEXT("%.0f см, по высоте %.0f, встал в %s"), D.Size2D(), D.Z, *Path.Last().ToCompactString());
             };
             if (Z && FParse::Param(FCommandLine::Get(), TEXT("DumpGrid"))) Z->GetGrid().Dump(FPaths::ProjectSavedDir() / FString::Printf(TEXT("Grid_%s.txt"), S.Id));
-            const bool bTower = FCString::Strcmp(S.Id, TEXT("OP5")) == 0, bCellar = FCString::Strcmp(S.Id, TEXT("OP4")) == 0;
+            const bool bTower = FCString::Strcmp(S.Id, TEXT("OP5")) == 0, bCellar = FCString::Strcmp(S.Id, TEXT("OP4")) == 0 || FCString::Strcmp(S.Id, TEXT("OP1")) == 0;
             const TArray<const TCHAR*> Behind = bTower ? TArray<const TCHAR*>{TEXT("Box.T.Ammo"), TEXT("Box.T.Main"), TEXT("Rack"), TEXT("Armor"), TEXT("Hatch.In")} : bCellar ? TArray<const TCHAR*>{TEXT("Box.Main"), TEXT("Hatch.In")} : TArray<const TCHAR*>();
             for (const FObolonCellObject* O : List)
             {
