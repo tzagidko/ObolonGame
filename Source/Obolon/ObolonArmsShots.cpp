@@ -34,6 +34,7 @@
 #include "ObolonHome.h"
 #include "ObolonInteract.h"
 #include "NiagaraSystem.h"
+#include "ObolonMotion.h"
 #include "PhysicalMaterials/PhysicalMaterial.h"
 #include "Tickable.h"
 #include "UnrealClient.h"
@@ -166,6 +167,36 @@ struct FObolonArmsShots : public FTickableGameObject
                 Add(FString::Printf(TEXT("Body_%s_left"), S.Name), LeftBack, FVector(0, 0, 105), .2f);
                 Add(FString::Printf(TEXT("Body_%s_crouch"), S.Name), Back, FVector(0, 0, 75), .7f, [this] { Key(EKeys::LeftControl, true); });
                 Add(FString(), Back, Body, .5f, [this] { Key(EKeys::LeftControl, false); });
+            }
+            Add(FString(), Back, Body, .1f, [this] { Wear({}); });
+        }
+        if (Part(TEXT("Rear")))
+        {
+            // Со спины — каждое сочетание брони и рюкзака, пары стволов по кругу; у каждого сочетания две пары, одна из них с обрезом.
+            struct FTop { const TCHAR* Key; TArray<FName> Value; };
+            struct FPack { const TCHAR* Key; FName Value; };
+            const TArray<FTop> Tops = {{TEXT("Coat"), {}}, {TEXT("Light"), {TEXT("VestLight")}}, {TEXT("Home"), {TEXT("VestHomemade")}}, {TEXT("Heavy"), {TEXT("VestHeavy"), TEXT("Helmet")}}, {TEXT("Jacket"), {TEXT("Jacket")}}, {TEXT("Cape"), {TEXT("CapeHood")}}};
+            const TArray<FPack> Packs = {{TEXT("none"), NAME_None}, {TEXT("small"), TEXT("BackpackSmall")}, {TEXT("big"), TEXT("Backpack")}};
+            static const TCHAR* Pairs[][2] = {{TEXT("AK47"), TEXT("Kar98k")}, {TEXT("Hopak"), TEXT("VulkanM")}, {TEXT("Kar98k"), TEXT("Saiga")}, {TEXT("VulkanM"), TEXT("AK47")}, {TEXT("Saiga"), TEXT("Hopak")}};
+            static const TCHAR* Others[] = {TEXT("Kar98k"), TEXT("AK47"), TEXT("Saiga"), TEXT("VulkanM"), TEXT("Hopak")};
+            int32 N = 0;
+            for (const FTop& T : Tops) for (const FPack& B : Packs)
+            {
+                for (int32 K = 0; K < 2; ++K)
+                {
+                    const TCHAR* First = K ? TEXT("SawedOff") : Pairs[N % 5][0];
+                    const TCHAR* Second = K ? Others[N % 5] : Pairs[N % 5][1];
+                    TArray<FName> Gear = T.Value;
+                    if (!B.Value.IsNone()) Gear.Add(B.Value);
+                    Add(FString::Printf(TEXT("Rear_%02d%d_%s_%s_%s+%s"), N, K, T.Key, B.Key, First, Second), K ? LeftBack : Back, FVector(0, 0, 105), 1.f, [this, Gear, First, Second]
+                    {
+                        Empty();
+                        Wear(Gear);
+                        for (const TCHAR* Id : {First, Second}) Me()->Arsenal->AddInstance(Make(Id, 92), false);
+                        Me()->Arsenal->EquipSpecial(nullptr);
+                    });
+                }
+                ++N;
             }
             Add(FString(), Back, Body, .1f, [this] { Wear({}); });
         }
@@ -523,7 +554,46 @@ struct FObolonArmsShots : public FTickableGameObject
                 });
             Add(FString(), Front, Body, .2f, [this] { Frame.Reset(); });
         }
+        if (Part(TEXT("People")))
+        {
+            // Все типы людей в ряд: лица, вещи и силуэт. Группа из восьми — нет ли одинаковых, видна ли роль издалека.
+            static const TCHAR* Roles[] = {TEXT("Guard"), TEXT("Sentry"), TEXT("Fighter"), TEXT("Stormer"), TEXT("Marksman"), TEXT("Marauder"), TEXT("Boss")};
+            Add(FString(), Front, Body, 5.f, [this] { Empty(); City->PlaceOnFoot(Me(), FVector2D(116, 33), 90); Me()->SetActorHiddenInGame(true); });
+            for (const TCHAR* R : Roles)
+            {
+                const FString N = FString::Printf(TEXT("People_%s"), R);
+                Add(N + TEXT("_1front"), FVector(255, 90, 62), FVector(0, 0, 8), 1.6f, [this, R] { Clear(); Frame = Man(R, TEXT(""), FVector(0, 0, 88), 0); });
+                Add(N + TEXT("_2back"), FVector(-235, 130, 62), FVector(0, 0, 8), .2f);
+                Add(N + TEXT("_3face"), FVector(76, 26, 76), FVector(0, 0, 73), .2f);
+            }
+            static const TCHAR* Band[] = {TEXT("Sentry"), TEXT("Fighter"), TEXT("Marauder"), TEXT("Boss"), TEXT("Stormer"), TEXT("Marksman"), TEXT("Fighter"), TEXT("Sentry")};
+            static const TCHAR* Looks[] = {TEXT("0 0"), TEXT("0 0"), TEXT("0 0"), TEXT("0 0"), TEXT("0 0"), TEXT("0 0"), TEXT("1 1"), TEXT("2 1")};
+            Add(TEXT("People_group_near"), FVector(620, 0, 170), FVector(0, 0, 100), 1.6f, [this] { Clear(); Frame.Reset(); for (int32 I = 0; I < 8; ++I) Man(Band[I], Looks[I], FVector((I % 2) * -60, -315 + I * 90, 88), 0); });
+            Add(TEXT("People_group_back"), FVector(-620, 0, 170), FVector(0, 0, 100), .3f);
+            Add(TEXT("People_group_40m"), FVector(2300, 0, 190), FVector(0, 0, 100), .5f);
+            Add(FString(), Front, Body, .2f, [this] { Clear(); Me()->SetActorHiddenInGame(false); });
+        }
         Add(FString(), Front, Body, .3f);
+    }
+
+    /** Человек по описанию DA_NPC_*, без разума: стоит, где поставили. Место — в осях героя. */
+    AActor* Man(const TCHAR* Npc, const TCHAR* Picks, const FVector& Where, float Yaw)
+    {
+        const FTransform Base(FRotator(0, Me()->GetActorRotation().Yaw, 0), Me()->GetActorLocation() - FVector(0, 0, 88));
+        FObolonCellObject O;
+        O.ObjectId = FName(*FString::Printf(TEXT("Shots.%s.%d"), Npc, Stand.Num()));
+        O.Params = {{TEXT("Npc"), Npc}, {TEXT("Look"), Picks}};
+        O.Transform = FTransform(Base.GetRotation() * FRotator(0, Yaw, 0).Quaternion(), Base.TransformPosition(Where));
+        AObolonGuard* G = GetTickableGameObjectWorld()->SpawnActorDeferred<AObolonGuard>(AObolonGuard::StaticClass(), O.Transform, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+        G->AutoPossessAI = EAutoPossessAI::Disabled;
+        G->Setup(O);
+        G->FinishSpawning(O.Transform);
+        // Без зоны охранник спит и не виден.
+        G->Appear(true);
+        G->SetActorLocationAndRotation(O.Transform.GetLocation(), O.Transform.Rotator(), false, nullptr, ETeleportType::TeleportPhysics);
+        G->Motion->Load();
+        Stand.Add(G);
+        return G;
     }
 
     void Hang(const FObolonWeaponInstance& Item, const FVector& Where)

@@ -362,7 +362,10 @@ void UObolonArsenal::Shoot()
             LastRecord = (LastRecord + FMath::RandRange(1, N)) % (N + 1);
             if (LastRecord && Set->MoreShots[LastRecord - 1]) Shot = Set->MoreShots[LastRecord - 1];
         }
-        if (Shot) Fx->Play(Shot, Muzzle, 1);
+        // Дальний и ближний на границе звучат вместе: перехода не слышно.
+        const float Gone = Set->Far && !Runtime.bSuppressed ? Fx->GetListenerOff(Muzzle) : 0;
+        if (Shot && Gone < 7500) Fx->Play(Shot, Muzzle, 1);
+        if (Gone > 3500) Fx->PlayFar(Set->Far, Muzzle, FMath::GetMappedRangeValueClamped(FVector2f(3500, 7000), FVector2f(.15f, 1), Gone));
         if (!Runtime.bSuppressed) if (USoundBase* Tail = Fx->IsInside(Muzzle) ? Set->TailInside.Get() : Set->TailOutside.Get()) Fx->Play(Tail, Muzzle, .8f);
     }
     else if (W->FireSound) Fx->Play(W->FireSound, Muzzle, 1);
@@ -449,6 +452,8 @@ void UObolonArsenal::Swap(int32 Index, UObolonWeapon* NewSpecial)
     Runtime = FObolonWeaponRuntimeStats::Compute(W, I ? *I : FObolonWeaponInstance());
     DrawFull = Runtime.EquipTime;
     const float Away = bStow ? HandWeapon->GetAnim().HolsterTime : Stowing;
+    // Из-за спины к бедру рука идёт дольше, чем от груди.
+    if (Away > 0 && HandWeapon && HandWeapon->GetAnim().Hold != EObolonHold::Pistol && HandWeapon->IsGun() && W->GetAnim().Hold == EObolonHold::Pistol) DrawFull += .16f;
     EquipFull = EquipLeft = DrawFull + Away;
     EquipWait = 0;
     NextShot = 0;
@@ -633,7 +638,7 @@ void UObolonArsenal::TickComponent(float Dt, ELevelTick Type, FActorComponentTic
     {
         EquipWait = 0;
         const bool bWas = IsStowing();
-        EquipLeft = FMath::Max(0.f, EquipLeft - Dt);
+        EquipLeft = FMath::Max(0.f, EquipLeft - Dt * GetHaste());
         if (bWas && !IsStowing()) ShowHand();
     }
     if (ReloadLeft > 0)

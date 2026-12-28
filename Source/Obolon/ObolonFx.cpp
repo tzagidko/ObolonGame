@@ -1,5 +1,6 @@
 ﻿#include "ObolonFx.h"
 #include "ObolonInterior.h"
+#include "ObolonWeapon.h"
 #include "Components/DecalComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
@@ -12,6 +13,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInterface.h"
 #include "Sound/SoundAttenuation.h"
+#include "TimerManager.h"
 #include "Sound/SoundBase.h"
 
 namespace ObolonFx
@@ -46,10 +48,10 @@ AObolonFx::AObolonFx()
     Mesh->SetCastShadow(false);
     Mesh->SetCanEverAffectNavigation(false);
     Mesh->NumCustomDataFloats = 3; // цвет
-    for (auto* Slot : {&Shells, &Balls})
+    for (const TCHAR* Name : {TEXT("ShellPistol"), TEXT("ShellAuto"), TEXT("ShellRifle"), TEXT("ShellShot"), TEXT("Balls")})
     {
-        *Slot = CreateDefaultSubobject<UInstancedStaticMeshComponent>(Slot == &Shells ? TEXT("Shells") : TEXT("Balls"));
-        UInstancedStaticMeshComponent* C = *Slot;
+        auto* C = CreateDefaultSubobject<UInstancedStaticMeshComponent>(Name);
+        if (Shells.Num() < 4) Shells.Add(C); else Balls = C;
         C->SetupAttachment(Mesh);
         C->SetMobility(EComponentMobility::Movable);
         C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -78,15 +80,22 @@ void AObolonFx::BeginPlay()
     // Крошка освещена улицей, искры светятся сами: M_Bits решает по яркости цвета.
     UMaterialInterface* Chips = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Weapons/Materials/M_Bits.M_Bits"), nullptr, LOAD_NoWarn | LOAD_Quiet);
     Mesh->SetMaterial(0, Chips ? Chips : LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Weapons/M_Fx.M_Fx")));
-    Shells->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder")));
-    Shells->SetMaterial(0, Mesh->GetMaterial(0));
+    const TCHAR* Cases[] = {TEXT("Pistol"), TEXT("Auto"), TEXT("Rifle"), TEXT("Shot")};
+    for (int32 I = 0; I < Shells.Num(); ++I)
+    {
+        UStaticMesh* Case = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Weapons/Meshes/Guns/SM_Case_%s.SM_Case_%s"), Cases[I], Cases[I]));
+        if (!Case) UE_LOG(LogTemp, Error, TEXT("ObolonFx: no model of the spent case %s"), Cases[I]);
+        Shells[I]->SetStaticMesh(Case);
+    }
     UStaticMesh* Puff = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Weapons/Meshes/Throw/SM_Puff.SM_Puff"), nullptr, LOAD_NoWarn | LOAD_Quiet);
     Balls->SetStaticMesh(Puff ? Puff : LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere")));
     Balls->SetMaterial(0, LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Weapons/Materials/M_Smoke.M_Smoke"), nullptr, LOAD_NoWarn | LOAD_Quiet));
     if (!Balls->GetMaterial(0) || Balls->GetMaterial(0)->GetName() != TEXT("M_Smoke")) Balls->SetMaterial(0, Mesh->GetMaterial(0));
     Hole = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Weapons/M_BulletHole.M_BulletHole"));
     Scorch = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Weapons/Materials/M_Scorch.M_Scorch"), nullptr, LOAD_NoWarn | LOAD_Quiet);
-    ShellSound = LoadObject<USoundBase>(nullptr, TEXT("/Game/Weapons/Sounds/S_Shell.S_Shell"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+    for (const TCHAR* Kind : {TEXT("Shell"), TEXT("Hull")})
+        for (const TCHAR* On : {TEXT("Concrete"), TEXT("Metal"), TEXT("Wood"), TEXT("Ground")})
+            ShellSounds.Add(LoadObject<USoundBase>(nullptr, *FString::Printf(TEXT("/Game/Weapons/Sounds/S_%s%s.S_%s%s"), Kind, On, Kind, On), nullptr, LOAD_NoWarn | LOAD_Quiet));
     for (const TCHAR* Name : ObolonFx::SurfaceNames) Knocks.Add(LoadObject<USoundBase>(nullptr, *FString::Printf(TEXT("/Game/Weapons/Sounds/S_Hit%s.S_Hit%s"), Name, Name), nullptr, LOAD_NoWarn | LOAD_Quiet));
     ImpactSound = LoadObject<USoundBase>(nullptr, TEXT("/Game/Weapons/Sounds/S_Impact.S_Impact"));
     Falloff = NewObject<USoundAttenuation>(this);
@@ -95,6 +104,14 @@ void AObolonFx::BeginPlay()
     Near = NewObject<USoundAttenuation>(this);
     Near->Attenuation.AttenuationShapeExtents = FVector(140, 0, 0);
     Near->Attenuation.FalloffDistance = 2200;
+    Away = NewObject<USoundAttenuation>(this);
+    Away->Attenuation.AttenuationShapeExtents = FVector(6000, 0, 0);
+    Away->Attenuation.FalloffDistance = 42000;
+    Away->Attenuation.bAttenuateWithLPF = true;
+    Away->Attenuation.LPFRadiusMin = 7000;
+    Away->Attenuation.LPFRadiusMax = 40000;
+    Away->Attenuation.LPFFrequencyAtMin = 16000;
+    Away->Attenuation.LPFFrequencyAtMax = 1800;
 
     // Пылинка перед игроком заранее собирает шейдер искр.
     if (const APlayerController* PC = GetWorld()->GetFirstPlayerController())
@@ -207,19 +224,34 @@ bool AObolonFx::IsInside(FVector At) const
     return GetWorld()->LineTraceSingleByChannel(Hit, At, At + FVector(0, 0, 900), ECC_Visibility, FCollisionQueryParams(TEXT("ObolonRoof"), false));
 }
 
-void AObolonFx::Shell(FVector At, FVector Velocity, FRotator Turn, float Length, bool bPlastic)
+EObolonCase AObolonFx::CaseOf(const UObolonWeapon* W)
+{
+    const FName Ammo = W ? W->GetAmmoType() : NAME_None;
+    return Ammo == TEXT("AmmoShell") ? EObolonCase::Shot : Ammo == TEXT("AmmoHeavy") ? EObolonCase::Rifle : Ammo == TEXT("AmmoPistol") || Ammo == TEXT("AmmoMagnum") ? EObolonCase::Pistol : EObolonCase::Auto;
+}
+
+void AObolonFx::Shell(FVector At, FVector Velocity, const FQuat& Gun, EObolonCase Kind)
 {
     if (Casings.Num() >= ObolonFx::MaxShells) Casings.RemoveAt(0);
     FCasing C;
     C.Pos = At;
     C.Velocity = Velocity;
-    C.Rotation = Turn;
+    C.Rotation = (Gun * FQuat(FVector::YAxisVector, UE_HALF_PI)).Rotator(); // ось гильзы — вдоль ствола
     C.Spin = FRotator(FMath::FRandRange(-900.f, 900.f), FMath::FRandRange(-500.f, 500.f), 0);
-    C.Length = Length;
-    C.bPlastic = bPlastic;
+    C.Kind = Kind;
     // Пол меряется один раз: дальше гильза считает отскок сама.
     FHitResult Hit;
-    C.Floor = GetWorld()->LineTraceSingleByChannel(Hit, At, At + Velocity * .3f - FVector(0, 0, 500), ECC_Visibility, FCollisionQueryParams(TEXT("ObolonShell"), false)) ? float(Hit.ImpactPoint.Z) : float(At.Z) - 500;
+    FCollisionQueryParams Q(TEXT("ObolonShell"), true); // по треугольникам: иначе покрытия не узнать
+    Q.bReturnPhysicalMaterial = Q.bReturnFaceIndex = true;
+    C.Floor = GetWorld()->LineTraceSingleByChannel(Hit, At, At + Velocity * .3f - FVector(0, 0, 500), ECC_Visibility, Q) ? float(Hit.ImpactPoint.Z) : float(At.Z) - 500;
+    if (Hit.bBlockingHit)
+        switch (SurfaceOf(Hit))
+        {
+        case EObolonSurface::Metal: case EObolonSurface::Armor: C.On = 1; break;
+        case EObolonSurface::Wood: C.On = 2; break;
+        case EObolonSurface::Ground: case EObolonSurface::Sand: case EObolonSurface::Water: case EObolonSurface::Cloth: case EObolonSurface::Flesh: C.On = 3; break;
+        default: break;
+        }
     Casings.Add(C);
 }
 
@@ -298,41 +330,56 @@ void AObolonFx::TickDrops(float Dt)
     }
 }
 
+// Копии двигаем на месте: очистка и новая укладка каждый кадр пересоздавала бы меш целиком. Лишние копии ждут с нулевым размером.
+static void Lay(UInstancedStaticMeshComponent* C, TArray<FTransform>& Where)
+{
+    if (Where.IsEmpty()) { if (C->GetInstanceCount()) C->ClearInstances(); return; }
+    const FTransform Spare(FQuat::Identity, Where[0].GetLocation(), FVector::ZeroVector);
+    if (const int32 Lacks = Where.Num() - C->GetInstanceCount(); Lacks > 0)
+    {
+        TArray<FTransform> More;
+        More.Init(Spare, FMath::DivideAndRoundUp(Lacks, 16) * 16);
+        C->AddInstances(More, false, true, false);
+    }
+    while (Where.Num() < C->GetInstanceCount()) Where.Add(Spare);
+    C->BatchUpdateInstancesTransforms(0, Where, true, false, true); // false: с true движок пересоздал бы меш
+}
+
 void AObolonFx::TickShells(float Dt)
 {
-    if (Casings.IsEmpty() && Shells->GetInstanceCount() == 0) return;
-    TArray<FTransform> Where;
-    TArray<FLinearColor> Colors;
+    TArray<FTransform> Where[4];
+    bool bMoved[4] = {};
+    const float Thick[] = {.5f, .57f, .6f, 1.12f}; // полтолщины: на ней гильза лежит
     for (int32 I = Casings.Num() - 1; I >= 0; --I)
     {
         FCasing& C = Casings[I];
-        if ((C.Age += Dt) > 9) { Casings.RemoveAt(I); continue; }
+        if ((C.Age += Dt) > 9) { bMoved[int32(C.Kind)] = true; Casings.RemoveAt(I); continue; }
+        bMoved[int32(C.Kind)] |= !C.bRest || C.Age > 8.3f; // лежащие никуда не денутся, пока не начнут таять
         if (!C.bRest)
         {
             C.Velocity.Z -= 980 * Dt;
             C.Pos += C.Velocity * Dt;
             C.Rotation += C.Spin * Dt;
-            const float Low = C.Floor + C.Length * .14f;
+            const float Low = C.Floor + Thick[int32(C.Kind)];
             if (C.Pos.Z < Low)
             {
                 C.Pos.Z = Low;
                 const bool bFirst = C.Velocity.Z < -120;
-                if (bFirst && ShellSound) Play(ShellSound, C.Pos, C.bPlastic ? .12f : .22f, true);
+                const bool bPlastic = C.Kind == EObolonCase::Shot;
+                if (bFirst) if (USoundBase* Ring = ShellSounds[C.On + (bPlastic ? 4 : 0)]) Play(Ring, C.Pos, (bPlastic ? .16f : .24f) * FMath::Min(1.f, float(-C.Velocity.Z) / 260), true);
                 C.Velocity = FVector(C.Velocity.X * .45, C.Velocity.Y * .45, -C.Velocity.Z * .32);
                 C.Spin = C.Spin * .5f;
                 if (!bFirst) { C.bRest = true; C.Rotation = FRotator(90, C.Rotation.Yaw, 0); }
             }
         }
         const float Fade = FMath::Clamp((9 - C.Age) / .6f, 0.f, 1.f);
-        Where.Emplace(C.Rotation, C.Pos, FVector(C.Length * .27f, C.Length * .27f, C.Length) / 100 * Fade);
-        Colors.Add(C.bPlastic ? FLinearColor(.42f, .03f, .02f) : FLinearColor(.62f, .36f, .09f));
+        Where[int32(C.Kind)].Emplace(C.Rotation, C.Pos, FVector(Fade));
     }
-    Shells->ClearInstances();
-    Shells->AddInstances(Where, false, true, false);
-    for (int32 I = 0; I < Colors.Num(); ++I)
+    for (int32 I = 0; I < 4; ++I)
     {
-        const float RGB[] = {Colors[I].R, Colors[I].G, Colors[I].B};
-        Shells->SetCustomData(I, MakeArrayView(RGB, 3), I == Colors.Num() - 1);
+        const int32 N = Where[I].Num();
+        if (bMoved[I] || N != Laid[I]) Lay(Shells[I], Where[I]);
+        Laid[I] = N;
     }
 }
 
@@ -442,12 +489,11 @@ void AObolonFx::TickPuffs(float Dt)
         Where.Emplace(FRotator(P.Phase * 70 - 35, P.Phase * 1080 + P.Age * 8, 0), P.Pos, FVector(Size, Size, Size * .86f) * 1.12f);
         Colors.Add(P.Color);
     }
-    Balls->ClearInstances();
-    Balls->AddInstances(Where, false, true, false);
+    Lay(Balls, Where);
     for (int32 I = 0; I < Colors.Num(); ++I)
     {
         const float RGB[] = {Colors[I].R, Colors[I].G, Colors[I].B};
-        Balls->SetCustomData(I, MakeArrayView(RGB, 3), I == Colors.Num() - 1);
+        Balls->SetCustomData(I, MakeArrayView(RGB, 3), false);
     }
 }
 
@@ -488,6 +534,26 @@ void AObolonFx::Play(USoundBase* Sound, FVector At, float Volume, bool bNear)
     if (Sound) UGameplayStatics::PlaySoundAtLocation(this, Sound, At, Volume, FMath::FRandRange(0.95f, 1.05f), 0, bNear ? Near : Falloff);
 }
 
+float AObolonFx::GetListenerOff(FVector At) const
+{
+    const APlayerController* PC = GetWorld()->GetFirstPlayerController();
+    FVector Ear, Front, Right;
+    if (!PC) return 0;
+    PC->GetAudioListenerPosition(Ear, Front, Right);
+    return float(FVector::Dist(Ear, At));
+}
+
+void AObolonFx::PlayFar(USoundBase* Sound, FVector At, float Volume)
+{
+    if (!Sound) return;
+    ++Fars;
+    FTimerHandle Later;
+    GetWorldTimerManager().SetTimer(Later, FTimerDelegate::CreateWeakLambda(this, [this, Sound = TWeakObjectPtr<USoundBase>(Sound), At, Volume]
+    {
+        if (Sound.IsValid()) UGameplayStatics::PlaySoundAtLocation(this, Sound.Get(), At, Volume, FMath::FRandRange(.96f, 1.04f), 0, Away);
+    }), FMath::Max(.001f, GetListenerOff(At) / 34300), false);
+}
+
 void AObolonFx::Tick(float Dt)
 {
     Super::Tick(Dt);
@@ -520,11 +586,10 @@ void AObolonFx::Tick(float Dt)
         }
         Colors.Add(B.Color);
     }
-    Mesh->ClearInstances();
-    Mesh->AddInstances(Where, false, true, false);
+    Lay(Mesh, Where);
     for (int32 I = 0; I < Colors.Num(); ++I)
     {
         const float RGB[] = {Colors[I].R, Colors[I].G, Colors[I].B};
-        Mesh->SetCustomData(I, MakeArrayView(RGB, 3), I == Colors.Num() - 1);
+        Mesh->SetCustomData(I, MakeArrayView(RGB, 3), false);
     }
 }

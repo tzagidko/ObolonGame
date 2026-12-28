@@ -33,6 +33,30 @@ produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defenc
 
 - `Content/Obolon/Motion/A_*` — 17 клипов из [ALS-Refactored 4.15](https://github.com/Sixze/ALS-Refactored): три подъёма, кувырок, покой, присед, шаг, бег, бег влево и вправо, спринт, разгон, прыжки. Из прыжков игра берёт только долгое падение (`A_Jump_Loop`), остальное в воздухе считает код. Перенесены на скелет `SK_Rider` скриптом [UE_Retarget.py](Tools/Motion/UE_Retarget.py), там же исходные имена. Лицензия репозитория — MIT, текст и авторы: [Docs/Licenses/ALS-Refactored.txt](Docs/Licenses/ALS-Refactored.txt). Текст должен идти вместе с игрой
 
+## Модели оружия
+
+Все модели стволов, магазинов, гильз, ножей, ремней и кобур построены кодом: `Tools/Weapons/m_guns.py`, `m_parts.py`, `m_kits.py`. Чужих моделей среди них нет.
+
+## Звуки оружия
+
+- [The Free Firearm Sound Library](https://opengameart.org/content/the-free-firearm-sound-library), CC0. Записи: Ben Jaszczak, Brian Nelson, Kevin Heras, Matthew Nanney. Выстрелы:
+
+| В игре | Запись |
+|---|---|
+| АК-47 | AK-47, 7,62 × 39 |
+| Вулкан-М | AR-15, 5,56 |
+| Beretta | Walther PPQ, 9 мм |
+| Сайга | Benelli Nova, 12 калибр |
+| Обрез | Mossberg 190, 12 калибр |
+| Kar98k | Мосин, 7,62 × 54 |
+| Гопак | СКС, 7,62 × 39, приглушён обработкой |
+| Затвор Kar98k, стволы обреза | Winchester Model 12 |
+
+- «ak47 Kalashnikov 7.62x39 mm fully and semi automatic with pof ammunition test trial firing», канал Desert Shooting Club, YouTube, 12 января 2024 года. Затвор, магазин и щелчки АК-47; из них же, с другой высотой тона, механика остальных стволов. Лицензия и ссылка пока не вписаны: их должен дать владелец проекта.
+- Револьвер, маузер C96 и ПМ: три видеоролика, названия в `SourceArt/Weapons/Stage5/manifest.json`. Creative Commons. Авторы и ссылки пока не вписаны.
+
+Точное место каждого отрезка в исходной записи — в `SourceArt/Weapons/Stage6/manifest.json`.
+
 ## Дополнительные ссылки для версии 0.2
 
 - [SceneTextureId](https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/SceneTextureId?application_version=5.5), [BlendableLocation](https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/BlendableLocation?application_version=5.5) и [MaterialExpressionCustom](https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/MaterialExpressionCustom?application_version=5.5) для графа туши.

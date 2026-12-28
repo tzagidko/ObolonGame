@@ -10,6 +10,7 @@
 #include "ObolonCombat.h"
 #include "ObolonGuard.h"
 #include "ObolonMedicine.h"
+#include "ObolonMenu.h"
 #include "ObolonThrow.h"
 #include "ObolonFx.h"
 #include "ObolonInterior.h"
@@ -32,9 +33,44 @@ DEFINE_LOG_CATEGORY_STATIC(LogObolonExplore, Log, All);
 
 // ---------------------------------------------------------------- Предметы
 
+const FObolonItemDefinition* UObolonItemSet::Find(FName Id) const
+{
+    // Cache indices only. Editor changes can move rows or reallocate the array.
+    if (const int32* Index = ById.Find(Id))
+        if (Items.IsValidIndex(*Index) && Items[*Index].ItemID == Id) return &Items[*Index];
+    const int32 Index = Items.IndexOfByPredicate([Id](const FObolonItemDefinition& Row) { return Row.ItemID == Id; });
+    if (Index != INDEX_NONE)
+    {
+        ById.Add(Id, Index);
+        return &Items[Index];
+    }
+    // Older market tables predate outposts. Imported rows always take precedence.
+    static const TArray<FObolonItemDefinition> Keys = [] {
+        TArray<FObolonItemDefinition> Rows;
+        const TCHAR* Names[] = { TEXT("Богатирська"), TEXT("Героїв Дніпра"), TEXT("Івасюка"), TEXT("метро «Героїв Дніпра»"), TEXT("Прирічна") };
+        for (const TCHAR* Name : Names)
+        {
+            FObolonItemDefinition& Row = Rows.AddDefaulted_GetRef();
+            Row.ItemID = FName(*FString::Printf(TEXT("KeyVault%d"), Rows.Num()));
+            Row.DisplayName = FText::FromString(FString(TEXT("Ключ від сховища: ")) + Name);
+            Row.Category = TEXT("Ключі");
+            Row.Sound = TEXT("TakeKey");
+            Row.Weight = .05f;
+            Row.ItemSize = 0;
+            Row.MaxStack = 1;
+            Row.bUnique = true;
+        }
+        return Rows;
+    }();
+    return Keys.FindByPredicate([Id](const FObolonItemDefinition& Row) { return Row.ItemID == Id; });
+}
+
 const UObolonItemSet* UObolonItemSet::Get()
 {
-    return LoadObject<UObolonItemSet>(nullptr, TEXT("/Game/Obolon/Interiors/Data/DA_Items.DA_Items"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+    static TWeakObjectPtr<UObolonItemSet> Cached;
+    if (UObolonItemSet* Set = Cached.Get()) return Set;
+    Cached = LoadObject<UObolonItemSet>(nullptr, TEXT("/Game/Obolon/Interiors/Data/DA_Items.DA_Items"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+    return Cached.Get();
 }
 
 const UObolonLootTable* UObolonLootTable::Get(FName Name)
@@ -109,7 +145,7 @@ FText ObolonText::Item(FName Id, int32 Count)
 {
     const UObolonItemSet* Set = UObolonItemSet::Get();
     const FObolonItemDefinition* D = Set ? Set->Find(Id) : nullptr;
-    const FString Name = D ? D->DisplayName.ToString() : Id.ToString();
+    const FString Name = D ? D->DisplayName.ToString() : Id.ToString().StartsWith(TEXT("Ammo")) ? ObolonWeaponText::Ammo(Id).ToString() : Id.ToString();
     return FText::FromString(Count > 1 ? FString::Printf(TEXT("%s ×%d"), *Name, Count) : Name);
 }
 
@@ -169,6 +205,8 @@ void AObolonPlayer::PlayerTick(float Dt)
     ReturnToSaddle();
     if (auto* Points = UObolonCheckpointSubsystem::Get(this); Points && Points->IsWaiting()) { Points->Run(this); return; }
     if (bPanel) { RunPanel(); return; }
+    // В редакторе Esc останавливает игру, поэтому меню там на F10.
+    if (WasInputKeyJustPressed(EKeys::F10) || WasInputKeyJustPressed(EKeys::Gamepad_Special_Right) || (!GIsEditor && WasInputKeyJustPressed(EKeys::Escape))) { OpenPanel(AObolonMenu::Get(GetWorld())); return; }
     // Пешком Tab — у кругового меню: короткое нажатие оно возвращает сюда (UObolonWeaponWheelComponent::OnTap).
     const AObolonCharacter* Walker = Cast<AObolonCharacter>(GetPawn());
     if (WasInputKeyJustPressed(EKeys::Tab) && !(Walker && Walker->Mount->IsOnFoot())) ToggleInventory();
@@ -275,7 +313,7 @@ void AObolonPlayer::RunPanel()
     const AObolonCharacter* Who = Cast<AObolonCharacter>(GetPawn());
     const AActor* Source = PanelSource.Get();
     // Объект выгружен, игрок умер или его перенесли: окно закрывается само.
-    if (!Source || !Who || Who != PanelPawn.Get() || Who->Stats->IsDead() || (Source != this && FVector::DistSquared(Who->GetActorLocation(), Source->GetActorLocation()) > FMath::Square(600))) { ClosePanel(); return; }
+    if (!Source || !Who || Who != PanelPawn.Get() || Who->Stats->IsDead() || (Source != this && !Source->IsA<AObolonMenu>() && FVector::DistSquared(Who->GetActorLocation(), Source->GetActorLocation()) > FMath::Square(600))) { ClosePanel(); return; }
     if (GFrameCounter == PanelFrame || !Panel) return;
     const auto& Set = UObolonInteractionSettings::Get();
     auto Any = [this](std::initializer_list<FKey> List) { for (const FKey& K : List) if (WasInputKeyJustPressed(K)) return true; return false; };

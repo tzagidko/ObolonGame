@@ -1,5 +1,5 @@
 ﻿# Снимает героя с оружием, экипировкой и меню в окне игры. Результат: Saved\ArmsShots, сводные листы — sheet_<часть>.jpg
-#   Tools\ArmsShots.ps1 -Only Hold,Aim,Reload,Body,Blow,Wear,Screen,Room,Guard,Fx,Bag,Smoke,Pinch,Ring,Seat
+#   Tools\ArmsShots.ps1 -Only Hold,Aim,Reload,Body,Rear,Blow,Wear,Screen,Room,Guard,People,Fx,Bag,Smoke,Pinch,Ring,Seat
 param([string[]]$Only = @())
 $ErrorActionPreference = 'Stop'
 $Only = @($Only -split ',' | Where-Object { $_ })   # -File передаёт список одной строкой
@@ -13,4 +13,6 @@ $p = Start-Process (Join-Path $engine 'Engine\Binaries\Win64\UnrealEditor.exe') 
     "`"$(Join-Path $root 'Obolon.uproject')`"", '/Game/Maps/Obolon_Test', '-game', '-ObolonArmsShots', "-ArmsOnly=$tag", '-windowed', '-ResX=1280', '-ResY=720',
     '-nosound', '-unattended', '-benchmark', '-fps=60', '-ObolonSlot=Probe', "-LOG=ArmsShots$($Only -join '').log")
 if (-not $p.WaitForExit(420000)) { $p.Kill(); Write-Host 'Timeout. See Saved\Logs\ArmsShots*.log'; exit 1 }
-& (Join-Path $root '.venv\Scripts\python.exe') (Join-Path $PSScriptRoot 'arms_sheets.py') $Only
+$python = Join-Path $root '.venv\Scripts\python.exe'
+if (-not (Test-Path $python)) { $python = 'python' }
+& $python (Join-Path $PSScriptRoot 'arms_sheets.py') $Only

@@ -158,7 +158,8 @@ class Gun(Model):
         """Screw on both sides: a rim, a flat head and a slot that never points the same way."""
         for sg in (1, -1):
             self.cyl((x, sg * (y - .1), z), (x, sg * (y + h * .6), z), r, r, 12, 'metal', col, (0, 0), wear=.6); self.cyl((x, sg * (y + h * .6), z), (x, sg * (y + h), z), r, r * .8, 12, 'metal', col, wear=1.)
-            self.box((x, sg * (y + h), z), (r * 1.5, .03, r * .34), 'paint', '17181d', pitch=self.r.uniform(-80, 80), b=.005, wear=0.)
+            a = math.radians(self.r.uniform(-80, 80)); c, s, u, v = math.cos(a), math.sin(a), r * .74, r * .17
+            q = [(x + p * c - k * s, sg * (y + h + .012), z + p * s + k * c) for p, k in ((-u, -v), (u, -v), (u, v), (-u, v))][::-sg]; self.face(q, [(p[0], p[2]) for p in q], 'paint', '17181d', [(0, sg, 0)] * 4, wear=0.)
 
     def both(self, f):
         for sg in (1, -1): f(sg)

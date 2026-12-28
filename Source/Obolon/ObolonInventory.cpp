@@ -66,23 +66,25 @@ int32 UObolonInventory::Room(FName Id) const
 {
     if (Id.IsNone()) return 0;
     const FObolonItemDefinition* D = Define(Id);
-    const int32 Size = SizeOf(Id), Stack = StackOf(Id);
+    const int32 Size = D ? D->ItemSize : 1, Stack = D ? FMath::Max(1, D->MaxStack) : 1;
     if (Size <= 0) return FMath::Max(0, 9999 - Has(Id));
     if (bUnlimited) return 9999;
     int32 N = 0;
     for (const FObolonStack& S : Stacks) if (S.ItemID == Id) N += FMath::Max(0, Stack - S.Count);
-    for (const EObolonPocket P : PocketOrder) if (Fits(Id, P) && (D || P != EObolonPocket::Rig)) N += GetFree(P) / Size * Stack;
+    for (const EObolonPocket P : PocketOrder) if (D && D->bBulky ? P == EObolonPocket::Pack : P != EObolonPocket::Rig || (D && D->bRig)) N += GetFree(P) / Size * Stack;
     return N;
 }
 
 int32 UObolonInventory::Put(FName Id, int32 Count)
 {
     const FObolonItemDefinition* D = Define(Id);
-    const int32 Size = SizeOf(Id), Stack = Size > 0 ? StackOf(Id) : 9999;
+    const int32 Size = D ? D->ItemSize : 1;
+    const int32 Stack = Size > 0 ? (D ? FMath::Max(1, D->MaxStack) : 1) : 9999;
     int32 Left = Count;
     for (FObolonStack& S : Stacks)
     {
-        if (S.ItemID != Id || Left <= 0) continue;
+        if (Left <= 0) break;
+        if (S.ItemID != Id) continue;
         const int32 N = FMath::Clamp(Stack - S.Count, 0, Left);
         S.Count += N;
         Left -= N;

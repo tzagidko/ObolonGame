@@ -15,6 +15,9 @@ ITEMS = (('Water', 'Питна вода', 'Їжа', 6, 'SM_Item_Water'), ('Canne
          ('Coupon', 'Талон обміну', 'Гроші', 99, 'SM_Item_Coupon'), ('KeyWarehouse', 'Ключ від складу на подвір’ї', 'Ключі', 1, 'SM_Item_Key'),
          ('CigObrii', 'Сигарети «Обрій»', 'Сигарети', 20, 'SM_Cig_Pack_Obrii'), ('CigKashtan', 'Сигарети «Каштан»', 'Сигарети', 20, 'SM_Cig_Pack_Kashtan'), ('CigTuman', 'Сигарети «Туман»', 'Сигарети', 20, 'SM_Cig_Pack_Tuman'), ('Lighter', 'Запальничка', 'Обладнання', 1, 'SM_Lighter'),
          ('Ring', 'Золота каблучка', 'Цінне', 5, 'SM_Item_Ring'), ('Camera', 'Плівковий фотоапарат', 'Цінне', 1, 'SM_Item_Camera'), ('Coins', 'Срібні монети', 'Цінне', 10, 'SM_Item_Coins'))
+# the outposts: the boss of each one carries the key of its vault
+VAULTS = ('Богатирська', 'Героїв Дніпра', 'Івасюка', 'метро «Героїв Дніпра»', 'Прирічна')
+ITEMS += tuple(('KeyVault%d' % (k + 1), 'Ключ від сховища: ' + n, 'Ключі', 1, 'SM_Item_Key') for k, n in enumerate(VAULTS))
 # id: (weight of one in kg, price in coupons, sound of taking it, description)
 MORE = dict(Water=(1., 3, 'TakeBottle', 'Пляшка чистої води.'), Canned=(.4, 4, 'TakeMetal', 'Банка тушкованого м’яса. Термін давно минув, але банка ціла.'), Bandage=(.05, 3, 'TakeSoft', 'Стерильний бинт у паперовій обгортці.'), Battery=(.05, 2, 'TakeSoft', 'Пара пальчикових батарейок.'), Flashlight=(.3, 12, 'Take', 'Кишеньковий ліхтарик.'),
             KeyTech=(.03, 0, 'TakeKey', 'Ключ із биркою «Техн.».'), KeyFlat=(.03, 0, 'TakeKey', 'Ключ із номером квартири на бирці.'), KeyHome=(.05, 0, 'TakeKey', 'Зв’язка: домофон, замок, комірка.'), KeyMarket=(.03, 0, 'TakeKey', 'Ключ від закритої секції ринку.'), KeyPlaza=(.03, 0, 'TakeKey', 'Ключ персоналу торгового центру.'), KeyWarehouse=(.04, 0, 'TakeKey', 'Важкий ключ від навісного замка.'),
@@ -30,6 +33,9 @@ CELLS = dict(Water=(2, 1, 0, 0), Canned=(1, 2, 0, 0), Bandage=(1, 3, 0, 1), Medk
 # Rounds are things now: id: (name, in one cell, kg of one, coupons for one, picture)
 ROUNDS = dict(AmmoPistol=('Пістолетні набої', 30, .010, 1, 'SM_AmmoBox'), AmmoMagnum=('Револьверні набої', 30, .020, 2, 'SM_AmmoBox'), AmmoRifle=('Автоматні набої', 30, .016, 1, 'SM_AmmoBox'), AmmoLight=('Малокаліберні набої', 30, .011, 1, 'SM_AmmoBox'),
               AmmoShell=('Набої для дробовика', 10, .040, 2, 'SM_AmmoShells'), AmmoHeavy=('Гвинтівкові набої', 20, .026, 2, 'SM_AmmoBox'))
+MORE.update({'KeyVault%d' % (k + 1): (.05, 0, 'TakeKey', 'Важкий ключ зі знаком «Рейджленду». Такий носить тільки старший.') for k in range(5)})
+CELLS.update({'KeyVault%d' % (k + 1): (0, 1, 0, 0) for k in range(len(VAULTS))})
+UNIQUE.update('KeyVault%d' % (k + 1) for k in range(len(VAULTS)))
 # (item, weight, from, to); what a place would really hold
 LOOT = dict(Flat=(1, 3, (('Canned', 3, 1, 2), ('Water', 3, 1, 1), ('Bandage', 1, 1, 1), ('Battery', 2, 1, 2), ('Electronics', .6, 1, 1), ('Watch', .06, 1, 1))), Kitchen=(1, 3, (('Canned', 5, 1, 3), ('Water', 4, 1, 2), ('Battery', .5, 1, 1))), Pharmacy=(1, 3, (('Bandage', 6, 1, 3), ('Water', 2, 1, 1), ('Battery', .5, 1, 1))),
             Grocery=(1, 3, (('Canned', 6, 1, 3), ('Water', 5, 1, 2), ('Battery', 1, 1, 2))), Electro=(1, 3, (('Electronics', 5, 1, 3), ('Battery', 4, 1, 3), ('Metal', 1, 1, 1))), Hardware=(1, 3, (('Metal', 5, 1, 4), ('Tools', 3, 1, 1), ('Battery', 2, 1, 2), ('Electronics', 1, 1, 1))), Office=(1, 2, (('Battery', 3, 1, 2), ('Electronics', 2, 1, 1), ('Water', 2, 1, 1))),
@@ -41,6 +47,11 @@ EXTRA = dict(Flat=(('Coupon', 1.5, 1, 5), ('Tape', .7, 1, 1), ('CigObrii', .5, 3
 
 
 TABLES = os.environ.get('OBOLON_TABLES') == '1'   # only the item and loot tables: the sounds stay as they are
+
+# The outposts: what a place gives depends on its kind. Ammo goes to the pouches, not to the bag
+AMMO = (('AmmoShell', 4, 2, 6), ('AmmoPistol', 4, 6, 14), ('AmmoRifle', 3, 6, 15), ('AmmoLight', 2, 8, 20))
+LOOT.update(OutBarrack=(1, 3, (*AMMO, ('Bandage', 3, 1, 2), ('Canned', 2, 1, 2), ('Medkit', .6, 1, 1), ('Coupon', 1.5, 2, 8))), OutConcrete=(1, 3, (*AMMO, ('Bandage', 2, 1, 2), ('Metal', 1, 1, 3), ('GrenadeFrag', .4, 1, 1), ('Coupon', 1.5, 3, 10))),
+            OutYard=(2, 4, (*AMMO, ('AmmoHeavy', 1, 3, 8), ('Medkit', 1, 1, 1), ('Bandage', 2, 1, 3), ('GrenadeFrag', .7, 1, 1), ('GrenadeSmoke', .7, 1, 1), ('Coupon', 2, 5, 15))), OutMed=(1, 3, (('Bandage', 6, 1, 3), ('Medkit', 1.6, 1, 1), ('Water', 2, 1, 1))))
 
 
 def asset(name, where, cls, factory):
@@ -67,13 +78,21 @@ def sounds():
 
 
 def main():
-    n = 0 if TABLES else sounds()
-    for k, name in enumerate(() if TABLES else ('Concrete', 'Wood', 'Metal', 'Tile', 'Glass', 'Linoleum', 'Carpet', 'Debris')):
+    n = 0
+    if not TABLES: n = sounds(); rooms()
+    tables(n)
+
+
+def rooms():
+    for k, name in enumerate(('Concrete', 'Wood', 'Metal', 'Tile', 'Glass', 'Linoleum', 'Carpet', 'Debris')):
         p, _ = asset('PM_' + name, AUDIO, u.PhysicalMaterial, u.PhysicalMaterialFactoryNew()); p.set_editor_property('surface_type', getattr(u.PhysicalSurface, 'SURFACE_TYPE%d' % (k + 1))); E.save_loaded_asset(p, False)
     for name, v in ({} if TABLES else dict(Room=dict(density=.9, diffusion=.9, gain=.22, decay_time=.45, late_gain=.5, reflections_gain=.3), Hall=dict(density=1., diffusion=1., gain=.3, decay_time=1.9, late_gain=1., reflections_gain=.12), Stairwell=dict(density=1., diffusion=.75, gain=.34, decay_time=2.6, late_gain=1.3, reflections_gain=.2), Basement=dict(density=1., diffusion=.6, gain=.32, decay_time=1.6, late_gain=1.1, reflections_gain=.3, gain_hf=.6))).items():
         r, _ = asset('RV_' + name, AUDIO, u.ReverbEffect, u.ReverbEffectFactory())
         for a, b in v.items(): r.set_editor_property(a, b)
         E.save_loaded_asset(r, False)
+
+
+def tables(n):
     d, new = data('DA_Items', u.ObolonItemSet)
     rows = list(d.get_editor_property('items')); have = {str(q.get_editor_property('item_id')) for q in rows}; changed = False
     for i, title, cat, stack, mesh in ITEMS:   # rows edited in the editor stay as they are

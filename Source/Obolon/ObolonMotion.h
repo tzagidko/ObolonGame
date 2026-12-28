@@ -15,7 +15,7 @@ enum class EObolonMotion : uint8 { MantleHigh, MantleLowLeft, MantleLowRight, Ro
  * Хранит клипы и подмешивает их к расчётной походке. Стопы, таз и опору по-прежнему ведёт FObolonWalk: у него нет скольжения.
  * Из клипов берутся корпус и руки, пока они свободны: одна фаза на всех, поэтому рука идёт навстречу ноге при любой скорости.
  * Бег не крутит один клип: каждые несколько шагов он плавно сменяется другим вариантом, а руки ходят чуть по-разному (FObolonWalk::FCarriage).
- * С оружием в руках руки и грудь остаются за ObolonRider::Carry.
+ * С оружием в руках руки остаются за ObolonRider::Carry, а покачивание груди в шаг и на бегу берётся из тех же клипов (Sway).
  */
 UCLASS(ClassGroup=(Obolon))
 class OBOLON_API UObolonMotionComponent : public UActorComponent
@@ -38,7 +38,12 @@ public:
     void Load();
     /** Доли клипов на этот кадр. Free — насколько свободны руки, 0–1. */
     void Mix(const FObolonWalk& Walk, float Free, FObolonBodyMix& Out) const;
+    /** Поворот груди от её среднего положения в этой фазе шага, как в записи: для рук, занятых оружием. Part — насколько его брать, 0–1. */
+    FRotator Sway(const FObolonWalk& Walk, float& Part) const;
 
 private:
+    /** Грудь клипа по фазам шага: рыскание, крен и наклон относительно середины. Пусто — клип не шаг. */
+    TArray<TArray<FRotator>> Chest;
+    void ReadChest(const UAnimSequence* Clip, TArray<FRotator>& Out) const;
     UPROPERTY(Transient) TArray<TObjectPtr<UAnimSequence>> Clips;
 };

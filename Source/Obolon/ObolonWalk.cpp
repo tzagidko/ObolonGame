@@ -1080,6 +1080,7 @@ FObolonRiderPose FObolonWalk::Step(const FFrame& F, FFloor Floor)
     Carriage = {Phase + ArmLag.At, Clock, Arms.Part[0] / FMath::Max(.01f, 1 - Low), Arms.Part[1] / FMath::Max(.01f, 1 - Low), Arms.Part[2] / FMath::Max(.01f, 1 - Low), Arms.Part[3] / FMath::Max(.01f, 1 - Low),
         Swings, Low, Hop, Smooth(Shuffle * 1.6f), Long,
         FRotator(-Pushed.X * .8f + .4f * Give, F.Yaw + Chest.At, Pushed.Y * .8f).Quaternion(), Sits, Strides, {Open_[0], Open_[1]}, {Swing_[0], Swing_[1]}, {Bend_[0], Bend_[1]}, HopOpen, HopSwing, HopBend};
+    Carriage.Chest = -G.Of1(&FGait::Chest) * Cycle * Firm * (1 - .75f * Aim);
     // Оружие в руках тяжёлое: от толчков таза отстаёт и ходит вслед за грудью.
     SwayZ = Damped(SwayZ, Bob + .5f * Give, Dt, 13);
     Sway = FVector(.5f * FMath::Abs(Cycle) * Firm, -1.1f * Cycle * Firm, (SwayZ - Bob - .5f * Give) * .55f + .25f * Lungs * Loose);

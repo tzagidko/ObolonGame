@@ -1,6 +1,7 @@
 // Проверка охраны склада: -ProbePart=Stealth — патруль, зрение, слух, отвлечение, предупреждение;
 // -ProbePart=Raid — бой, потеря из виду, тело, сохранение, выгрузка ячейки. Описание: Docs/Tests/StealthTests.md.
 #include "ObolonProbe.h"
+#include "ObolonVoice.h"
 #include "Obolon.h"
 #include "ObolonCharacter.h"
 #include "ObolonCheckpoint.h"
@@ -8,6 +9,7 @@
 #include "ObolonExplore.h"
 #include "ObolonGuard.h"
 #include "ObolonInteract.h"
+#include "ObolonMount.h"
 #include "ObolonStats.h"
 #include "ObolonStatusEffects.h"
 #include "ObolonStealth.h"
@@ -30,18 +32,20 @@ namespace ObolonProbeGuard
         return nullptr;
     }
     static AObolonGuardZone* Zone(UWorld* W) { return AObolonGuardZone::Find(W, TEXT("WHS.Yard.Zone")); }
+    /** Охрана склада: рядом стоит большой двор, его люди здесь не в счёт. */
+    static bool Here(const AObolonGuard* G) { return G && G->GetId().ToString().StartsWith(TEXT("WHS.")); }
     static AActor* Thing(UWorld* W, const TCHAR* Id) { auto* R = W->GetSubsystem<UObolonWorldRegistrySubsystem>(); return R ? R->GetCellObjectActor(FName(Id)) : nullptr; }
     static const TCHAR* ModeName(EObolonGuardMode M) { static const TCHAR* N[] = {TEXT("патруль"), TEXT("проверка"), TEXT("поиск"), TEXT("предупреждение"), TEXT("бой"), TEXT("укрытие")}; return N[int32(M)]; }
     static EObolonGuardMode ModeOf(const AObolonGuard* G) { return G && G->GetBrain() ? G->GetBrain()->GetMode() : EObolonGuardMode::Patrol; }
     static FString Modes(UWorld* W)
     {
         FString Out;
-        for (TActorIterator<AObolonGuard> It(W); It; ++It) Out += FString::Printf(TEXT("%s%s %s"), Out.IsEmpty() ? TEXT("") : TEXT(", "), *It->GetId().ToString().Replace(TEXT("WHS.Yard.Guard."), TEXT("")), It->IsDead() ? TEXT("мёртв") : !It->IsAwake() ? TEXT("спит") : ModeName(ModeOf(*It)));
+        for (TActorIterator<AObolonGuard> It(W); It; ++It) if (Here(*It)) Out += FString::Printf(TEXT("%s%s %s"), Out.IsEmpty() ? TEXT("") : TEXT(", "), *It->GetId().ToString().Replace(TEXT("WHS.Yard.Guard."), TEXT("")), It->IsDead() ? TEXT("мёртв") : !It->IsAwake() ? TEXT("спит") : ModeName(ModeOf(*It)));
         return Out;
     }
-    static int32 CountMode(UWorld* W, EObolonGuardMode M) { int32 N = 0; for (TActorIterator<AObolonGuard> It(W); It; ++It) N += !It->IsDead() && It->IsAwake() && ModeOf(*It) == M; return N; }
-    static void Calm(UWorld* W) { for (TActorIterator<AObolonGuard> It(W); It; ++It) if (!It->IsDead()) It->Recall(); }
-    struct FGuardMem { TMap<FName, FVector> From; TMap<FName, float> Far; FVector At = FVector::ZeroVector; float A = 0, B = 0; int32 N = 0, M = 0; bool bOk = false; double Near = 1e9; FString Text; };
+    static int32 CountMode(UWorld* W, EObolonGuardMode M) { int32 N = 0; for (TActorIterator<AObolonGuard> It(W); It; ++It) if (Here(*It)) N += !It->IsDead() && It->IsAwake() && ModeOf(*It) == M; return N; }
+    static void Calm(UWorld* W) { for (TActorIterator<AObolonGuard> It(W); It; ++It) if (Here(*It)) if (!It->IsDead()) It->Recall(); }
+    struct FGuardMem { TMap<FName, FVector> From; TMap<FName, float> Far; FVector At = FVector::ZeroVector; float A = 0, B = 0, Real = 0; int32 N = 0, M = 0; bool bOk = false; double Near = 1e9; FString Text; };
 }
 using namespace ObolonProbeGuard;
 
@@ -52,12 +56,12 @@ void AObolonProbe::AddStealthChecks()
     auto Put = [this, Ready](double X, double Y, float Yaw) { Then([this, X, Y, Yaw] { City->PlaceOnFoot(Me(), FVector2D(X, Y), Yaw); }, Ready); };
     // За бочкой у западного забора: отсюда двора не видно.
     Then([this] { City->SetHours(12); City->PlaceOnFoot(Me(), FVector2D(99.4, 24.8), 0); Me()->Arsenal->Stow(TEXT("Probe"), true); }, Ready);
-    Then([] {}, [this](float T) { const AObolonGuardZone* Z = Zone(GetWorld()); int32 N = 0; for (TActorIterator<AObolonGuard> It(GetWorld()); It; ++It) N += It->IsAwake(); return (Z && Z->IsReady() && N >= 5) || Late(T); });
+    Then([] {}, [this](float T) { const AObolonGuardZone* Z = Zone(GetWorld()); int32 N = 0; for (TActorIterator<AObolonGuard> It(GetWorld()); It; ++It) if (Here(*It)) N += It->IsAwake(); return (Z && Z->IsReady() && N >= 5) || Late(T); });
     Then([this, Mem]
     {
         AObolonGuardZone* Z = Zone(GetWorld());
         int32 N = 0, Awake = 0, Armed = 0;
-        for (TActorIterator<AObolonGuard> It(GetWorld()); It; ++It) { ++N; Awake += It->IsAwake(); Armed += It->Arsenal->GetWeapon() && It->Arsenal->IsBlocked(); Mem->From.Add(It->GetId(), It->GetActorLocation()); Mem->Far.Add(It->GetId(), 0); }
+        for (TActorIterator<AObolonGuard> It(GetWorld()); It; ++It) if (Here(*It)) { ++N; Awake += It->IsAwake(); Armed += It->Arsenal->GetWeapon() && It->Arsenal->IsBlocked(); Mem->From.Add(It->GetId(), It->GetActorLocation()); Mem->Far.Add(It->GetId(), 0); }
         Check(TEXT("Охрана: сетка путей готова, все на постах"), Z && Z->IsReady() && N == 5 && Awake == 5, FString::Printf(TEXT("%d человек, проснулись %d, мест в сетке %d"), N, Awake, Z ? Z->GetGrid().Num() : 0));
         Check(TEXT("Спокойная охрана ходит с убранным оружием"), Armed == N, FString::Printf(TEXT("%d из %d"), Armed, N));
         const FVector Deck(11260, 4530, City->GroundZ(FVector2D(112.6, 45.3)) + 120);
@@ -66,14 +70,14 @@ void AObolonProbe::AddStealthChecks()
     // Маршруты: каждый ходит свой.
     Then([] {}, [this, Mem](float T)
     {
-        for (TActorIterator<AObolonGuard> It(GetWorld()); It; ++It) if (float* F = Mem->Far.Find(It->GetId())) *F = FMath::Max(*F, float(FVector::Dist2D(It->GetActorLocation(), Mem->From[It->GetId()])));
+        for (TActorIterator<AObolonGuard> It(GetWorld()); It; ++It) if (Here(*It)) if (float* F = Mem->Far.Find(It->GetId())) *F = FMath::Max(*F, float(FVector::Dist2D(It->GetActorLocation(), Mem->From[It->GetId()])));
         return T > 45;
     });
     Then([this, Mem]
     {
         FString Out;
         bool bOk = true;
-        for (TActorIterator<AObolonGuard> It(GetWorld()); It; ++It) { const int32 S = It->GetBrain()->GetStops(); bOk &= S >= 2 && Mem->Far[It->GetId()] > 180; Out += FString::Printf(TEXT("%s: %d ост., %.0f м; "), *It->GetId().ToString().RightChop(15), S, Mem->Far[It->GetId()] / 100); }
+        for (TActorIterator<AObolonGuard> It(GetWorld()); It; ++It) if (Here(*It)) { const int32 S = It->GetBrain()->GetStops(); bOk &= S >= 2 && Mem->Far[It->GetId()] > 180; Out += FString::Printf(TEXT("%s: %d ост., %.0f м; "), *It->GetId().ToString().RightChop(15), S, Mem->Far[It->GetId()] / 100); }
         Check(TEXT("Пять независимых маршрутов"), bOk, Out);
         Check(TEXT("Прохожий за забором никого не тревожит"), CountMode(GetWorld(), EObolonGuardMode::Patrol) == 5, Modes(GetWorld()));
         // Брошенная банка: у южной стены, игрок за забором.
@@ -90,7 +94,7 @@ void AObolonProbe::AddStealthChecks()
     }, [this, Mem](float T)
     {
         const AObolonGuard* G = Guard(GetWorld(), TEXT("Yard"));
-        for (TActorIterator<AObolonGuard> It(GetWorld()); It; ++It) if (ModeOf(*It) == EObolonGuardMode::Curious) { Mem->bOk = true; Mem->Near = FMath::Min(Mem->Near, FVector::Dist2D(It->GetActorLocation(), Mem->At)); }
+        for (TActorIterator<AObolonGuard> It(GetWorld()); It; ++It) if (Here(*It)) if (ModeOf(*It) == EObolonGuardMode::Curious) { Mem->bOk = true; Mem->Near = FMath::Min(Mem->Near, FVector::Dist2D(It->GetActorLocation(), Mem->At)); }
         return (Mem->bOk && Mem->Near < 350 && T > 3) || T > 25 || !G;
     });
     Then([this, Mem]
@@ -181,7 +185,7 @@ void AObolonProbe::AddStealthChecks()
     Then([this, Mem]
     {
         int32 N = 0, Wrong = 0;
-        for (TActorIterator<AObolonGuard> It(GetWorld()); It; ++It) if (ModeOf(*It) == EObolonGuardMode::Search) { ++N; Wrong += FVector::Dist2D(It->GetBrain()->GetInterest(), Me()->GetActorLocation()) < 900; }
+        for (TActorIterator<AObolonGuard> It(GetWorld()); It; ++It) if (Here(*It)) if (ModeOf(*It) == EObolonGuardMode::Search) { ++N; Wrong += FVector::Dist2D(It->GetBrain()->GetInterest(), Me()->GetActorLocation()) < 900; }
         Check(TEXT("Ищут там, где слышали, а не там, где игрок"), N >= 2 && !Wrong, FString::Printf(TEXT("ищут %d, угадали игрока %d"), N, Wrong));
         Calm(GetWorld());
         UGameplayStatics::DeleteGameInSlot(UObolonCheckpointSubsystem::SlotName(), 0);
@@ -193,7 +197,7 @@ void AObolonProbe::AddRaidChecks()
     TSharedRef<FGuardMem> Mem = MakeShared<FGuardMem>();
     auto Ready = [this](float T) { return (!City->IsHolding() && T > .8f) || Late(T); };
     Then([this] { City->SetHours(12); City->PlaceOnFoot(Me(), FVector2D(99.4, 24.8), 0); }, Ready);
-    Then([] {}, [this](float T) { const AObolonGuardZone* Z = Zone(GetWorld()); int32 N = 0; for (TActorIterator<AObolonGuard> It(GetWorld()); It; ++It) N += It->IsAwake(); return (Z && Z->IsReady() && N >= 5) || Late(T); });
+    Then([] {}, [this](float T) { const AObolonGuardZone* Z = Zone(GetWorld()); int32 N = 0; for (TActorIterator<AObolonGuard> It(GetWorld()); It; ++It) if (Here(*It)) N += It->IsAwake(); return (Z && Z->IsReady() && N >= 5) || Late(T); });
     Then([this] { AObolonPlayer::Get(this)->SaveGame(); }, [](float T) { return T > .3f; });
     // Скрытный удар: охранник не видел, кто.
     Then([this, Mem]
@@ -225,12 +229,21 @@ void AObolonProbe::AddRaidChecks()
     {
         Mem->A = FMath::Min(Mem->A, Me()->Stats->GetHealth());
         Mem->N = FMath::Max(Mem->N, CountMode(GetWorld(), EObolonGuardMode::Fight));
+        if (const AObolonGuardZone* Z = Zone(GetWorld())) Mem->M = FMath::Max(T < .2f ? 0 : Mem->M, Z->CountShooters());
         if (Me()->Stats->GetHealth() < 60) { Me()->Stats->Refill(); Me()->Effects->Clear(); Mem->B += 40; }
-        return T > 14;
+        // Прячутся и стреляют очередями: четырнадцать секунд могут пройти и без попадания, полминуты на виду — уже нет.
+        Mem->Real = T;
+        return T > (Mem->A < 100 ? 14 : 30);
     });
     Then([this, Mem]
     {
-        Check(TEXT("Бой: стреляют и попадают, но не мгновенно"), Mem->N >= 1 && Mem->A < 100 && Mem->B < 200 * Mem->N, FString::Printf(TEXT("в бою до %d, урон за 14 с около %.0f"), Mem->N, Mem->B + 100 - Me()->Stats->GetHealth()));
+        Check(TEXT("Бой: стреляют и попадают, но не мгновенно"), Mem->N >= 1 && Mem->A < 100 && Mem->B < 200 * Mem->N, FString::Printf(TEXT("в бою до %d, урон за %.0f с около %.0f"), Mem->N, Mem->Real, Mem->B + 100 - Me()->Stats->GetHealth()));
+        AObolonGuardBrain::FDeeds All;
+        for (TActorIterator<AObolonGuard> It(GetWorld()); It; ++It) if (Here(*It))
+            if (const AObolonGuardBrain* B = It->GetBrain()) { const auto& D = B->GetDeeds(); All.Covers += D.Covers; All.Moves += D.Moves; All.Flanks += D.Flanks; All.Hops += D.Hops; All.Rolls += D.Rolls; All.Heals += D.Heals; }
+        const AObolonGuardZone* Z = Zone(GetWorld());
+        Check(TEXT("В бою прячутся и меняют место, стреляют не все сразу"), All.Covers > 0 && All.Moves > 0 && Mem->M <= 3, FString::Printf(TEXT("мест у укрытий %d, низких преград %d; занято укрытий %d, перебежек %d, заходов сбоку %d, перелезли %d, кувырков %d, перевязок %d; одновременно стреляли до %d"),
+            Z ? const_cast<AObolonGuardZone*>(Z)->GetGrid().GetCovers().Num() : 0, Z ? const_cast<AObolonGuardZone*>(Z)->GetGrid().CountHops() : 0, All.Covers, All.Moves, All.Flanks, All.Hops, All.Rolls, All.Heals, Mem->M));
         Me()->Stats->Refill();
         Me()->Effects->Clear();
         City->PlaceOnFoot(Me(), FVector2D(99.4, 24.8), 0);
@@ -243,9 +256,44 @@ void AObolonProbe::AddRaidChecks()
         const AObolonGuard* G = Guard(GetWorld(), TEXT("South"));
         UObolonWeapon* W = UObolonGearLibrary::Get()->FindWeapon(TEXT("GrenadeFrag"));
         Mem->N = 0;
+        // Свои пули в бою их задевают: раненого граната добьёт, а дальше они нужны живыми.
+        Mem->Text.Reset();
+        for (TActorIterator<AObolonGuard> It(GetWorld()); It; ++It) if (Here(*It)) { Mem->Text += FString::Printf(TEXT(" %.0f"), It->Stats->GetHealth()); It->Stats->Refill(); }
         if (G && W) { Mem->At = G->GetActorLocation(); AObolonThrown::Launch(W, Me(), Mem->At + G->GetActorForwardVector() * 130 + FVector(0, 0, 40), FVector(0, 0, -50)); }
     }, [this, Mem](float T) { Mem->N |= CountMode(GetWorld(), EObolonGuardMode::Evade) > 0; Mem->A = FVector::Dist2D(Guard(GetWorld(), TEXT("South"))->GetActorLocation(), Mem->At); return T > 2.5f; });
-    Then([this, Mem] { Check(TEXT("От гранаты убегают"), Mem->N && Mem->A > 250, FString::Printf(TEXT("за 2,5 с — %.1f м"), Mem->A / 100)); Calm(GetWorld()); }, [](float T) { return T > 3; });
+    Then([this, Mem] { Check(TEXT("От гранаты убегают"), Mem->N && Mem->A > 250, FString::Printf(TEXT("за 2,5 с — %.1f м; здоровье до неё:%s"), Mem->A / 100, *Mem->Text)); for (TActorIterator<AObolonThrown> It(GetWorld()); It; ++It) It->Destroy(); Calm(GetWorld()); }, [this](float T) { const AObolonGuard* G = Guard(GetWorld(), TEXT("South")); return T > 3 && (!G || !G->IsDown() || T > 9); });
+    // Взрыв рядом сбивает с ног: падает, встаёт и снова на ходу.
+    Then([this, Mem]
+    {
+        AObolonGuard* G = Guard(GetWorld(), TEXT("South"));
+        Mem->B = 1e6f;
+        Mem->bOk = false;
+        if (!G) return;
+        G->Stats->Refill(); // граната из прошлого шага могла его задеть
+        FObolonStrike S;
+        S.Damage = 30;
+        S.Kind = EObolonDamageKind::Blast;
+        S.Bleed = 0;
+        S.Direction = FVector(1, 0, 0);
+        ObolonCombat::Deliver(G, S, nullptr);
+    }, [this, Mem](float T)
+    {
+        const AObolonGuard* G = Guard(GetWorld(), TEXT("South"));
+        FTransform Head;
+        if (G && G->IsDown() && G->GetFigure()->FindBone(TEXT("head"), Head)) Mem->B = FMath::Min(Mem->B, float(Head.GetLocation().Z - (G->GetActorLocation().Z - 88)));
+        Mem->bOk |= G && G->IsDown();
+        return (Mem->bOk && G && !G->IsDown()) || T > 8;
+    });
+    Then([] {}, [](float T) { return T > 2; });
+    Then([this, Mem]
+    {
+        const AObolonGuard* G = Guard(GetWorld(), TEXT("South"));
+        FTransform Head;
+        const bool bHead = G && G->GetFigure()->FindBone(TEXT("head"), Head);
+        const double Tall = bHead ? Head.GetLocation().Z - (G->GetActorLocation().Z - 88) : 0;
+        Check(TEXT("Взрыв сбивает с ног, потом охранник встаёт"), Mem->bOk && Mem->B < 90 && G && !G->IsDown() && !G->IsDead() && Tall > 120, FString::Printf(TEXT("голова опускалась до %.0f см, теперь %.0f см, %s"), Mem->B, Tall, G ? ModeName(ModeOf(G)) : TEXT("нет")));
+        Calm(GetWorld());
+    }, [](float T) { return T > 3; });
     // Смерть охранника: оружие одно и то же и лежит на земле, тело находят.
     Then([this, Mem]
     {
@@ -254,7 +302,8 @@ void AObolonProbe::AddRaidChecks()
         Mem->N = 0;
         for (TActorIterator<AObolonPickup> It(GetWorld()); It; ++It) Mem->N += It->bDropped;
         if (!G) return;
-        if (const FObolonWeaponInstance* I = G->Arsenal->GetItem()) Mem->Text = I->InstanceID.ToString();
+        // Спокойный носит его за спиной: в руках может быть пусто.
+        if (G->Arsenal->GetSlots().Num()) Mem->Text = G->Arsenal->GetSlots()[0].Item.InstanceID.ToString();
         FObolonStrike S;
         S.Damage = 500;
         S.Kind = EObolonDamageKind::Bullet;
@@ -267,25 +316,38 @@ void AObolonProbe::AddRaidChecks()
         const AObolonGuard* G = Guard(GetWorld(), TEXT("Lookout"));
         int32 Same = 0, N = 0;
         for (TActorIterator<AObolonPickup> It(GetWorld()); It; ++It) { N += It->bDropped; Same += It->Item.InstanceID.ToString() == Mem->Text; }
-        Check(TEXT("Убитый роняет своё оружие, один экземпляр"), G && G->IsDead() && Same == 1 && N == Mem->N + 1 && !G->Arsenal->GetItem(), FString::Printf(TEXT("на земле %d"), Same));
+        Check(TEXT("Убитый роняет своё оружие, один экземпляр"), G && G->IsDead() && Same == 1 && N == Mem->N + 1 && !G->Arsenal->GetSlots().Num(), FString::Printf(TEXT("на земле %d, всего брошено %d"), Same, N - Mem->N));
         // Уйти далеко, пока ячейка не выгрузится, и вернуться: мёртвый остаётся мёртвым.
         City->PlaceOnFoot(Me(), City->GetPlaces()[1], 0);
     }, [this, Ready](float T) { return (Ready(T) && !Guard(GetWorld(), TEXT("Lookout"))) || Late(T); });
-    Then([this] { City->PlaceOnFoot(Me(), FVector2D(99.4, 24.8), 0); }, [this, Ready](float T) { int32 N = 0; for (TActorIterator<AObolonGuard> It(GetWorld()); It; ++It) N += It->IsAwake(); return (Ready(T) && N >= 4) || Late(T); });
+    Then([this] { City->PlaceOnFoot(Me(), FVector2D(99.4, 24.8), 0); }, [this, Ready](float T) { int32 N = 0; for (TActorIterator<AObolonGuard> It(GetWorld()); It; ++It) if (Here(*It)) N += It->IsAwake(); return (Ready(T) && N >= 4) || Late(T); });
     Then([this]
     {
         const AObolonGuard* G = Guard(GetWorld(), TEXT("Lookout"));
         int32 N = 0;
-        for (TActorIterator<AObolonGuard> It(GetWorld()); It; ++It) ++N;
+        for (TActorIterator<AObolonGuard> It(GetWorld()); It; ++It) if (Here(*It)) N += It->GetId().ToString().StartsWith(TEXT("WHS."));
         Check(TEXT("После выгрузки и возвращения: мёртвый мёртв, остальные на местах"), G && G->IsDead() && N == 5, Modes(GetWorld()));
         AObolonPlayer::Get(this)->LoadGame();
-    }, [this, Ready](float T) { int32 N = 0; for (TActorIterator<AObolonGuard> It(GetWorld()); It; ++It) N += It->IsAwake(); return (Ready(T) && N >= 5) || (T > 20 && Late(T)); });
+    }, [this, Ready](float T) { int32 N = 0; for (TActorIterator<AObolonGuard> It(GetWorld()); It; ++It) if (Here(*It)) N += It->IsAwake(); return (Ready(T) && N >= 5) || (T > 20 && Late(T)); });
     Then([this]
     {
         int32 N = 0, Dead = 0, Drops = 0;
-        for (TActorIterator<AObolonGuard> It(GetWorld()); It; ++It) { ++N; Dead += It->IsDead(); }
+        for (TActorIterator<AObolonGuard> It(GetWorld()); It; ++It) if (Here(*It)) if (It->GetId().ToString().StartsWith(TEXT("WHS."))) { ++N; Dead += It->IsDead(); }
         for (TActorIterator<AObolonPickup> It(GetWorld()); It; ++It) Drops += It->bDropped;
         Check(TEXT("Загрузка до боя: все пятеро живы, лишнего оружия нет"), N == 5 && !Dead && !Drops, FString::Printf(TEXT("%s; на земле %d"), *Modes(GetWorld()), Drops));
+        // За весь налёт: говорили, одну и ту же строку подряд не повторяли, при занятой группе молчали.
+        const auto* V = UObolonVoices::Get(this);
+        TMap<FString, FString> Was;
+        int32 Twice = 0;
+        if (V) for (const FString& L : V->GetLog())
+        {
+            FString Set, Line;
+            L.Split(TEXT("_"), &Set, &Line, ESearchCase::CaseSensitive, ESearchDir::FromEnd);
+            FString& Last = Was.FindOrAdd(Set);
+            Twice += Last == Line;
+            Last = Line;
+        }
+        Check(TEXT("Голоса: говорят, подряд не повторяются, в группе говорит один"), V && V->GetSpoken() > 3 && !Twice, FString::Printf(TEXT("сказано %d, из них записью %d, промолчали из-за другого %d, повторов подряд %d, случаев %d"), V ? V->GetSpoken() : 0, V ? V->GetVoiced() : 0, V ? V->GetHeldBack() : 0, Twice, Was.Num()));
         for (const FString& S : {AObolonPlayer::GetSlot(), UObolonCheckpointSubsystem::SlotName()}) UGameplayStatics::DeleteGameInSlot(S, 0);
     }, [](float) { return true; });
 }

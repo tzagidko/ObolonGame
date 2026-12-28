@@ -3,6 +3,7 @@
 #include "ObolonCharacter.h"
 #include "ObolonExplore.h"
 #include "ObolonFx.h"
+#include "ObolonGuard.h"
 #include "ObolonHorse.h"
 #include "ObolonInteract.h"
 #include "ObolonInteraction.h"
@@ -227,8 +228,45 @@ FVector UObolonRiderFigure::GetHead() const
 
 void UObolonRiderFigure::TickComponent(float Dt, ELevelTick Type, FActorComponentTickFunction* Fn)
 {
+    double Player = 0;
+    const FObolonGuardCost Cost(bThrift ? FObolonGuardCost::Pose : Player);
     Super::TickComponent(Dt, Type, Fn);
+    Owed += Dt;
+    if (const float Wait = bThrift && Body && !Rag.IsActive() && Blend >= 1 ? GetWait() : 0; Owed + Dt * .5f < Wait)
+    {
+        // Между позами тело и оружие едут за капсулой как есть; тело, которого не видно, ждёт следующей позы.
+        if (!bRests) { BodyAt = Body->GetComponentLocation(); TowAt = Tow.IsValid() ? Tow->GetComponentLocation() : FVector::ZeroVector; Moved = FVector::ZeroVector; }
+        bRests = true;
+        if (const FVector Now = GetOwner() ? GetOwner()->GetActorLocation() - OwnerAt : FVector::ZeroVector; !Now.Equals(Moved, .1))
+        {
+            Moved = Now;
+            if (Wait < .1f) Body->SetWorldLocation(BodyAt + Moved);
+            if (Tow.IsValid()) Tow->SetWorldLocation(TowAt + Moved);
+        }
+        return;
+    }
+    Dt = Owed;
+    Owed = 0;
+    bRests = false;
     Update(Dt);
+    if (bThrift && GetOwner()) OwnerAt = GetOwner()->GetActorLocation();
+}
+
+float UObolonRiderFigure::GetWait()
+{
+    static const bool bBlind = FParse::Param(FCommandLine::Get(), TEXT("ObolonThrift"));
+    bUnseen = false;
+    const APlayerController* PC = GetWorld()->GetFirstPlayerController();
+    if (!PC || !PC->PlayerCameraManager) return 0;
+    // В прицеле далёкий так же велик, как близкий без него.
+    const double Far = FVector::Dist(PC->PlayerCameraManager->GetCameraLocation(), Last.Hips) * FMath::Tan(FMath::DegreesToRadians(PC->PlayerCameraManager->GetFOVAngle() * .5)) / .84;
+    Away = Far;
+    if (Far < 600) return 0;
+    bUnseen = bBlind || (FApp::CanEverRender() && GetWorld()->GetTimeSeconds() - Body->GetLastRenderTimeOnScreen() > .3f);
+    if (bUnseen) return Body->WasRecentlyRendered(.3f) ? .05f : .12f;
+    // Идущий шагом и стоящий на двадцати метрах и тридцать поз в секунду выглядят так же, бегущему нужно больше.
+    const bool bRuns = GetOwner() && GetOwner()->GetVelocity().SizeSquared2D() > 250 * 250;
+    return Far > 8000 ? .05f : Far > (bRuns ? 4500 : 2200) ? .033f : 0;
 }
 
 void UObolonRiderFigure::Update(float Dt)
@@ -260,6 +298,7 @@ void UObolonRiderFigure::Update(float Dt)
         Off = bHideByBody ? FMath::PointDistToSegment(Eye, Skull + FVector(0, 0, 10), Last.Hips) : FVector::Dist(Eye, Skull);
     }
     Reveal(Off > (bShown || !bHideByBody ? HideNear : HideNear + 8)); // запас, чтобы у стены не мигала
+    TRACE_CPUPROFILER_EVENT_SCOPE(ObPoseGun);
     if (OnPosed) OnPosed(*this);
 }
 
@@ -585,6 +624,34 @@ void UObolonRiderFigure::Play(const FVector& Origin)
     Last.Hips = Origin + Rig.PelvisAt;
 }
 
+void UObolonRiderFigure::Clear(float Dt)
+{
+    using R = FObolonRiderRig;
+    const FQuat Chest = Rig.Turn[R::Spine3] * Rig.GetRestBody();
+    const FVector Ahead = Chest.GetAxisX(), Right = Chest.GetAxisY();
+    auto Point = [&](const FVector& At, int32 Bone) { return Rig.At[Bone] + Rig.Turn[Bone].RotateVector(Rig.GetRestBody().RotateVector(At) - Rig.Rest[Bone]); };
+    for (int32 S = 0; S < 2; ++S)
+    {
+        const FVector Arm = Rig.At[R::UpperArm + S * R::Side], Elbow = Rig.At[R::LowerArm + S * R::Side], Hand = Rig.At[R::Hand + S * R::Side], Out = ((S ? Right : -Right) + Ahead * .9).GetSafeNormal(); // локоть уходит наружу и вперёд: назад рука отмахивает короче
+        float Want = 0;
+        if (Free > 0) for (const FBar& B : Bars)
+        {
+            const FVector From = Point(B.From, B.Bone), To = Point(B.To, B.Bone);
+            for (int32 I = 0; I < 9; ++I)
+            {
+                const FVector At = I < 4 ? FMath::Lerp(Arm, Elbow, .55 + I * .15) : FMath::Lerp(Elbow, Hand, (I - 3) / 5.);
+                const FVector Off = At - FMath::ClosestPointOnSegment(At, From, To);
+                const double Along = Off | Out, Lack = B.Near * B.Near - Off.SizeSquared();
+                if (Lack <= 0 || Along < -B.Near * .9) continue;
+                Want = FMath::Max(Want, float((FMath::Sqrt(Along * Along + Lack) - Along) / FMath::Max(20., FVector::Dist(At, Arm))));
+            }
+        }
+        Want = FMath::Min(Want, .42f) * Free;
+        if (Dt > 0) Spread[S] = FMath::FInterpTo(Spread[S], Want, Dt, Want > Spread[S] ? 24.f : 7.f);
+        if (Spread[S] > .002f) Rig.Spread(S, ((Elbow - Arm) ^ Out).GetSafeNormal(UE_SMALL_NUMBER, Ahead), Spread[S]);
+    }
+}
+
 void UObolonRiderFigure::Pose(const FObolonRiderPose& P, float Dt)
 {
     Last = P;
@@ -592,15 +659,17 @@ void UObolonRiderFigure::Pose(const FObolonRiderPose& P, float Dt)
     {
         const FVector Origin = P.Hips - Rig.Rest[FObolonRiderRig::Pelvis];
         Body->SetWorldLocationAndRotation(Origin, FQuat::Identity);
-        Rig.Solve(P, Origin, Dt);
+        { TRACE_CPUPROFILER_EVENT_SCOPE(ObPoseSolve); Rig.Solve(P, Origin, Dt); }
         if (Mix.Part > 0) Dress();
         MixPath.bFresh = Mix.Part <= 0 || Mix.Part >= 1; // до следующего перехода сторона снова ближайшая
         bTwoChests = false;
         if (Clip.Motion && Clip.Weight > 0) Play(Origin);
         if (Blend < 1) Rig.BlendFrom(Before, BeforeAt - Origin + (Anchor.IsValid() ? Anchor->GetActorLocation() - AnchorAt : FVector::ZeroVector), FMath::SmoothStep(0.f, 1.f, Blend));
-        Skin(Origin);
+        { TRACE_CPUPROFILER_EVENT_SCOPE(ObPoseClear); Clear(Dt); }
+        { TRACE_CPUPROFILER_EVENT_SCOPE(ObPoseSkin); Skin(Origin); }
         // Меряем по костям движка, а не по расчёту.
         Miss = 0;
+        if (bThrift) return;
         if (Clip.Motion && Clip.Weight > 0) return; // тело ведёт клип, цели позы ни при чём
         for (int32 S = 0; S < 2; ++S)
         {

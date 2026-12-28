@@ -12,6 +12,9 @@ class USoundBase;
 UENUM(BlueprintType)
 enum class EObolonSurface : uint8 { Concrete, Asphalt, Metal, Wood, Glass, Ground, Sand, Water, Armor, Flesh, Cloth };
 
+/** Вид гильзы: пистолетная, автоматная, винтовочная, дробовая. */
+enum class EObolonCase : uint8 { Pistol, Auto, Rifle, Shot };
+
 /** Эффекты на весь уровень: трассеры, искры, дым, следы и звук. Создаётся сам при первом обращении. */
 UCLASS(NotPlaceable, Transient)
 class OBOLON_API AObolonFx : public AActor
@@ -29,7 +32,9 @@ public:
     /** Звук удара о покрытие: пули, ножа, упавшей гранаты. */
     void Knock(EObolonSurface Surface, FVector At, float Volume);
     /** Гильза: вылетает, стукается о землю At + Floor и лежит несколько секунд. */
-    void Shell(FVector At, FVector Velocity, FRotator Turn, float Length, bool bPlastic);
+    void Shell(FVector At, FVector Velocity, const FQuat& Gun, EObolonCase Kind);
+    /** Какая гильза у патронов этого оружия. */
+    static EObolonCase CaseOf(const class UObolonWeapon* W);
     /** Пустой магазин: выпал из рукояти оттуда, где был, стукнулся о землю, полежал на боку и пропал. Of — магазин в оружии. */
     void DropMagazine(const class UStaticMeshComponent* Of, FVector Velocity);
     /** Взрыв: вспышка, осколки, столб дыма и след на земле. */
@@ -52,12 +57,17 @@ public:
     void Smoke(FVector At, FVector Drift, float Size);
     /** Звук в точке мира. Затихает с расстоянием, высота тона чуть меняется. */
     void Play(USoundBase* Sound, FVector At, float Volume, bool bNear = false);
+    /** Дальний выстрел: доходит со скоростью звука, чем дальше, тем глуше. */
+    void PlayFar(USoundBase* Sound, FVector At, float Volume);
+    /** Сколько до слушателя, см. */
+    float GetListenerOff(FVector At) const;
     /** Затухание звуков от предметов: слышно метров на двадцать. */
     USoundAttenuation* GetNear() const { return Near; }
 
     int32 NumBits() const { return Bits.Num(); }
     int32 NumMarks() const { return Marks.Num(); }
     int32 NumShells() const { return Casings.Num(); }
+    int32 NumFar() const { return Fars; }
     int32 NumPuffs() const { return Puffs.Num(); }
     int32 NumDrops() const { return Fallen.Num(); }
     EObolonSurface GetLastSurface() const { return LastSurface; }
@@ -83,8 +93,10 @@ private:
     {
         FVector Pos, Velocity;
         FRotator Rotation, Spin;
-        float Length = 4, Age = 0, Floor = 0;
-        bool bPlastic = false, bRest = false;
+        EObolonCase Kind = EObolonCase::Auto;
+        float Age = 0, Floor = 0;
+        int32 On = 0; // на что упала: ShellSounds
+        bool bRest = false;
     };
     struct FPuff { FVector Pos; float Size, Age, Life, Phase; FLinearColor Color; float Rise; FVector Drift = FVector::ZeroVector; };
     struct FDrop
@@ -100,16 +112,19 @@ private:
     void TickPuffs(float Dt);
     void Light(FVector At, FLinearColor Color, float Power, float Reach, float Seconds);
     TArray<FCasing> Casings;
+    int32 Laid[4] = {}; // сколько гильз каждого вида разложено сейчас
     TArray<FPuff> Puffs;
     TArray<FDrop> Fallen;
     /** Модели лежащих магазинов. Их немного, и они служат по кругу. */
     UPROPERTY() TArray<TObjectPtr<class UStaticMeshComponent>> Magazines;
-    UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Shells;
+    /** По одному на каждый вид гильзы: SM_Case_*, модели из Tools/Weapons/m_parts.py. */
+    UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> Shells;
     UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Balls;
     UPROPERTY() TObjectPtr<class UPointLightComponent> Glow;
     UPROPERTY() TArray<TObjectPtr<USoundBase>> Knocks;
     UPROPERTY() TObjectPtr<UMaterialInterface> Scorch;
-    UPROPERTY() TObjectPtr<USoundBase> ShellSound;
+    /** Звон гильзы: бетон, металл, дерево, земля; дальше то же для пластиковой гильзы дробовика. */
+    UPROPERTY() TArray<TObjectPtr<USoundBase>> ShellSounds;
     float GlowLeft = 0, GlowFull = 1, GlowPower = 0;
     EObolonSurface LastSurface = EObolonSurface::Concrete;
     UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Mesh;
@@ -117,6 +132,8 @@ private:
     UPROPERTY() TObjectPtr<USoundBase> ImpactSound;
     UPROPERTY() TObjectPtr<USoundAttenuation> Falloff;
     UPROPERTY() TObjectPtr<USoundAttenuation> Near;
+    UPROPERTY() TObjectPtr<USoundAttenuation> Away;
+    int32 Fars = 0;
     TArray<FBit> Bits;
     TArray<TWeakObjectPtr<UDecalComponent>> Marks;
 };

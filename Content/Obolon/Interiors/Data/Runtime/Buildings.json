@@ -4156,5 +4156,177 @@
    "Z": 672
   },
   "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "OP1",
+  "SourceOSMID": "",
+  "SectionOSMIDs": [],
+  "RegionID": "Outposts",
+  "CellID": {
+   "X": 5,
+   "Y": 9
+  },
+  "DisplayName": "Бетонний будинок біля Богатирської",
+  "AccessType": "Full",
+  "BuildingType": "Industrial",
+  "FloorCount": 2,
+  "AccessibleFloors": [
+   1,
+   2
+  ],
+  "EntranceIDs": [
+   "OP1.Hatch"
+  ],
+  "InteriorData": [
+   "OP1.House"
+  ],
+  "bRoofAccessible": true,
+  "bHasBasement": true,
+  "DamageState": "Fortified",
+  "DiscoveryID": "D.OP1",
+  "Location": {
+   "X": -40500,
+   "Y": 10000,
+   "Z": 664
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "OP2",
+  "SourceOSMID": "",
+  "SectionOSMIDs": [],
+  "RegionID": "Outposts",
+  "CellID": {
+   "X": 8,
+   "Y": 4
+  },
+  "DisplayName": "Барак біля Героїв Дніпра",
+  "AccessType": "Full",
+  "BuildingType": "Industrial",
+  "FloorCount": 2,
+  "AccessibleFloors": [
+   1,
+   2
+  ],
+  "EntranceIDs": [
+   "OP2.Hatch"
+  ],
+  "InteriorData": [
+   "OP2.Barrack"
+  ],
+  "bRoofAccessible": true,
+  "bHasBasement": true,
+  "DamageState": "Fortified",
+  "DiscoveryID": "D.OP2",
+  "Location": {
+   "X": 18500,
+   "Y": -65600,
+   "Z": 630
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "OP5",
+  "SourceOSMID": "",
+  "SectionOSMIDs": [],
+  "RegionID": "Outposts",
+  "CellID": {
+   "X": 10,
+   "Y": 7
+  },
+  "DisplayName": "Великий двір біля Прирічної",
+  "AccessType": "Full",
+  "BuildingType": "Industrial",
+  "FloorCount": 2,
+  "AccessibleFloors": [
+   1,
+   2
+  ],
+  "EntranceIDs": [
+   "OP5.Hatch"
+  ],
+  "InteriorData": [
+   "OP5.Tower",
+   "OP5.Barrack",
+   "OP5.Garage"
+  ],
+  "bRoofAccessible": true,
+  "bHasBasement": true,
+  "DamageState": "Fortified",
+  "DiscoveryID": "D.OP5",
+  "Location": {
+   "X": 47450,
+   "Y": -9550,
+   "Z": 595
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "OP3",
+  "SourceOSMID": "",
+  "SectionOSMIDs": [],
+  "RegionID": "Outposts",
+  "CellID": {
+   "X": 11,
+   "Y": 13
+  },
+  "DisplayName": "Барак біля проспекту Івасюка",
+  "AccessType": "Full",
+  "BuildingType": "Industrial",
+  "FloorCount": 2,
+  "AccessibleFloors": [
+   1,
+   2
+  ],
+  "EntranceIDs": [
+   "OP3.Hatch"
+  ],
+  "InteriorData": [
+   "OP3.Barrack"
+  ],
+  "bRoofAccessible": true,
+  "bHasBasement": true,
+  "DamageState": "Fortified",
+  "DiscoveryID": "D.OP3",
+  "Location": {
+   "X": 61600,
+   "Y": 82500,
+   "Z": 681
+  },
+  "DiscoveryRadius": 0.0
+ },
+ {
+  "BuildingID": "OP4",
+  "SourceOSMID": "",
+  "SectionOSMIDs": [],
+  "RegionID": "Outposts",
+  "CellID": {
+   "X": 6,
+   "Y": 4
+  },
+  "DisplayName": "Бетонний будинок біля метро «Героїв Дніпра»",
+  "AccessType": "Full",
+  "BuildingType": "Industrial",
+  "FloorCount": 2,
+  "AccessibleFloors": [
+   1,
+   2
+  ],
+  "EntranceIDs": [
+   "OP4.Hatch"
+  ],
+  "InteriorData": [
+   "OP4.House"
+  ],
+  "bRoofAccessible": true,
+  "bHasBasement": true,
+  "DamageState": "Fortified",
+  "DiscoveryID": "D.OP4",
+  "Location": {
+   "X": -27400,
+   "Y": -59700,
+   "Z": 662
+  },
+  "DiscoveryRadius": 0.0
  }
 ]

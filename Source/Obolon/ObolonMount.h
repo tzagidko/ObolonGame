@@ -161,6 +161,20 @@ public:
     /** Вешает модель на кость в этой точке. Дальше она едет вместе с телом сама и пропадает вместе с ним. */
     bool Carry(USceneComponent* What, FName Bone, const FTransform& At) const;
     UPoseableMeshComponent* GetBody() const { return Body; }
+    /**
+     * Чужое тело: пока его не видно, поза считается восемь раз в секунду, видна одна тень — двадцать, далеко — тридцать или двадцать.
+     * Часы шага у позы свои, поэтому шаг не сбивается.
+     * Тело игрока так не делает никогда.
+     */
+    bool bThrift = false;
+    /** Что едет вместе с телом между позами: оружие в руках. */
+    TWeakObjectPtr<USceneComponent> Tow;
+    /** В этом кадре поза осталась прежней. */
+    bool IsResting() const { return bRests; }
+    /** На экране его нет, и он не рядом. Без окна видно всех; с ключом -ObolonThrift не видно никого дальше шести метров — для проверок. */
+    bool IsUnseen() const { return bUnseen; }
+    /** Чужое тело дальше восьми метров: ремню и оружию за спиной хватает десяти раз в секунду, между ними они едут вместе с телом. */
+    bool IsFar() const { return bThrift && Away > 800; }
     /** Поставить заново в этом же кадре, если поза изменилась. */
     void Refresh() { if (Source && !Rag.IsActive()) Update(0); }
     void Pose(const FObolonRiderPose& P, float Dt);
@@ -170,6 +184,11 @@ public:
     FObolonBodyClip Clip;
     /** Корпус и руки на этот кадр поверх расчётной позы. Таз и ноги остаются расчётными. */
     FObolonBodyMix Mix;
+    /** Оружие на теле, которое руки обходят: отрезки в осях тела, за какой костью ходят и насколько близко к ним рука. Free — насколько руки ничем не заняты. */
+    struct FBar { FVector From, To; int32 Bone = FObolonRiderRig::Spine3; float Near = 9; };
+    TArray<FBar, TInlineAllocator<6>> Bars;
+    float Free = 0;
+    float GetSpread(int32 S) const { return Spread[S]; }
     bool IsSkinned() const { return Body != nullptr; }
     /** Наибольший промах ладоней и подошв мимо целей в этом кадре, см. */
     float GetMiss() const { return Miss; }
@@ -210,6 +229,9 @@ private:
         }
     };
     FTurnPath MixPath;
+    /** Отводит руки от Bars; Spread — на сколько радиан сейчас. */
+    void Clear(float Dt);
+    float Spread[2] = {0, 0};
     /** Насколько рука, убравшая оружие, отстоит от клипа: плечо от груди, дальше кость от кости. Отклонение просто тает, поэтому дорога у руки одна. */
     FQuat BusyOff[FObolonRiderRig::Count];
     bool bBusyFresh = true;
@@ -237,6 +259,12 @@ private:
     UPROPERTY(Transient) TObjectPtr<UPoseableMeshComponent> Body;
     /** Один кадр: поза, кости, видимость. */
     void Update(float Dt);
+    /** Сколько секунд поза может подождать: 0 — считать каждый кадр. */
+    float GetWait();
+    float Owed = 0;
+    double Away = 0; // до камеры, с поправкой на прицел
+    FVector OwnerAt = FVector::ZeroVector, BodyAt = FVector::ZeroVector, TowAt = FVector::ZeroVector, Moved = FVector::ZeroVector;
+    bool bRests = false, bUnseen = false;
     TWeakObjectPtr<const UObject> Driver;
     FSource Source;
     FObolonRiderRig Rig, Before; // Before — поза, от которой идёт переход

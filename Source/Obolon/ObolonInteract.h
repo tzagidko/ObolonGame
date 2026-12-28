@@ -128,11 +128,15 @@ public:
     UFUNCTION(BlueprintPure, Category="Obolon") EObolonDoorState GetState() const { return State; }
     /** Где сейчас створки. */
     FBox GetLeafBounds() const;
+    /** Середина проёма у пола и его ширина: створка может быть открыта. */
+    FVector GetMiddle(float& OutWidth) const;
     /** Закрыта, но питания нет: не открыть, пока его не дадут. */
     UFUNCTION(BlueprintPure, Category="Obolon") bool LacksPower() const;
     /** Открывает, даже если дверь ведёт в помещение, которое ещё не готово: вызывает вход, когда всё загружено. */
     void OpenFor(const AActor* User);
     void Shut();
+    /** Рядом взорвалось. Дверь с Blast=1 вышибает, даже запертую; это навсегда. */
+    void Blasted(const FVector& At);
     /** Открывается только кнопкой или рычагом. */
     bool IsRemote() const { return bRemote; }
     FName GetId() const { return DoorID; }
@@ -160,7 +164,9 @@ protected:
     float Width = 90, Height = 210, Angle = 95, Alpha = 0, Waited = 0, MeshZ = 1, Speed = 1.6f, Hold = 0, Auto = 0, Axis = 95;
     FString ShutName;
     int32 Side = 1, FixedSide = 0, Pauses = 0;
-    bool bUnlocked = false, bOneSide = false, bTouched = false, bRemote = false;
+    bool bUnlocked = false, bOneSide = false, bTouched = false, bRemote = false, bBreaks = false;
+    /** Насколько распахнута выбитая. */
+    static constexpr float Torn = .82f;
     FTimerHandle AutoTimer;
 };
 
@@ -257,6 +263,8 @@ public:
     EObolonContainerState GetState() const { return State; }
     const TMap<FName, int32>& GetItems() const { return Items; }
     FName GetId() const { return ContainerID; }
+    /** Рядом взорвалось: у ящика с Blast=1 сорвало замок. */
+    void Blasted(const FVector& At);
 
 private:
     void Pose();
@@ -270,7 +278,7 @@ private:
     FRotator LidTurn = FRotator::ZeroRotator;
     EObolonContainerState State = EObolonContainerState::Closed;
     float Alpha = 0, Hold = 0;
-    bool bUnlocked = false, bCache = false, bTouched = false;
+    bool bUnlocked = false, bCache = false, bTouched = false, bBreaks = false;
 };
 
 /**
@@ -376,8 +384,9 @@ private:
     FText Title;
     /** Воет: шум, который слышит охрана, пока устройство работает (сигнализация). */
     FTimerHandle Howl;
-    float Spin = 0, Turn = 0, Rate = 0, Noise = 0;
-    bool bOn = false, bUse = false, bTouched = false, bGlow = false;
+    float Spin = 0, Turn = 0, Rate = 0, Noise = 0, Bright = 0;
+    /** bFlame — огонь: Part — пламя, гаснет вместе со светом, свет дрожит. */
+    bool bOn = false, bUse = false, bTouched = false, bGlow = false, bFlame = false;
 };
 
 /**
@@ -409,6 +418,35 @@ private:
     bool bDown = false;
 };
 
+/** Торговая точка: пробное окно с ассортиментом. Настоящая торговля подключится через Shop (будущий ассет магазина). Params: Mesh, Name, ShopType, Items, Closed=1, Shop, Size. */
+UCLASS(NotPlaceable)
+class OBOLON_API AObolonTradePoint : public AActor, public IObolonUsable, public IObolonCellActor, public IObolonPanelSource
+{
+    GENERATED_BODY()
+public:
+    AObolonTradePoint();
+    virtual void Setup(const FObolonCellObject& Object) override;
+    virtual void LoadCellState(const FObolonCellObjectState& State) override;
+    virtual void SaveCellState(FObolonCellObjectState& State) const override;
+    virtual void OnUsed_Implementation(AActor* User) override;
+    virtual void GetInteractionData(const AActor* User, FObolonInteractionData& Data) const override;
+    virtual void FillPage(FObolonPanelPage& Page) const override;
+    virtual bool Pick(int32 Column, FName Row, bool bAll, AActor* User) override;
+    /** Купить за талоны: деньги и товар меняются вместе или никак. */
+    UFUNCTION(BlueprintCallable, Category="Obolon") bool Buy(FName Item);
+    UFUNCTION(BlueprintPure, Category="Obolon") bool IsAvailable() const { return bAvailable; }
+    const TMap<FName, int32>& GetStock() const { return Stock; }
+    /** Ссылка на будущую систему торговли; пока не используется. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon") TSoftObjectPtr<UDataAsset> Shop;
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon") FName ShopType;
+private:
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> Body;
+    FName PointID, After;
+    FText Title;
+    TMap<FName, int32> Stock;
+    bool bAvailable = true, bTouched = false;
+};
+
 /** Постоянное хранилище. Предмет переходит между сумкой и хранилищем за одно действие: ровно столько, сколько принято. Params: Mesh, Lid, LidAt, LidTurn, LidMove, Name, Items, Slots, Sound. */
 UCLASS(NotPlaceable)
 class OBOLON_API AObolonStorage : public AActor, public IObolonUsable, public IObolonCellActor, public IObolonPanelSource
@@ -432,7 +470,8 @@ private:
     void SetOpen(bool bOpen);
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Body;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Lid;
-    FName StorageID;
+    /** After — зона охраны: пока она не зачищена, место чужое. */
+    FName StorageID, After;
     FText Title;
     FString SoundName;
     FVector LidAt = FVector::ZeroVector, LidMove = FVector::ZeroVector;
@@ -467,7 +506,7 @@ private:
     void Wake();
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Body;
     TWeakObjectPtr<AObolonCharacter> Sleeper;
-    FName PointID;
+    FName PointID, After;
     FText Title;
     float Heal = 12, Hold = 1, Asleep = 0;
     bool bSafe = true;

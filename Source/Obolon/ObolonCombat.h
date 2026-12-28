@@ -149,6 +149,8 @@ public:
     const TArray<FObolonDamageReport>& GetRecent() const { return Recent; }
     /** Куда качнуло тело от последних попаданий, в мире; длина 0–1. */
     FVector GetFlinch() const;
+    /** Куда пришлось последнее попадание: рука отдёргивается, нога подгибается. */
+    EObolonHitZone GetFlinchZone() const { return FlinchZone; }
     const UObolonHitZones* GetZones() const { return Zones ? Zones.Get() : UObolonHitZones::GetDefaultZones(); }
     int32 GetHits() const { return Hits; }
     int32 GetDeaths() const { return Deaths; }
@@ -173,6 +175,7 @@ private:
     float Dealt = 0;
     FVector Flinch = FVector::ZeroVector;
     double FlinchAt = -100;
+    EObolonHitZone FlinchZone = EObolonHitZone::Unknown;
     int32 Hits = 0, Deaths = 0;
 };
 

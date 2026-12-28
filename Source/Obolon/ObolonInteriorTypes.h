@@ -158,7 +158,10 @@ class OBOLON_API UObolonItemSet : public UDataAsset
     GENERATED_BODY()
 public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Obolon") TArray<FObolonItemDefinition> Items;
-    const FObolonItemDefinition* Find(FName Id) const { return Items.FindByPredicate([Id](const FObolonItemDefinition& D) { return D.ItemID == Id; }); }
+    const FObolonItemDefinition* Find(FName Id) const;
+private:
+    mutable TMap<FName, int32> ById;
+public:
     static const UObolonItemSet* Get();
 };
 

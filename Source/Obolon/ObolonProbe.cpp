@@ -70,6 +70,7 @@ void AObolonProbe::BeginPlay()
     if (FParse::Param(FCommandLine::Get(), TEXT("ProbeHands"))) { AddHandChecks(); return; }
     if (FParse::Param(FCommandLine::Get(), TEXT("ProbeMantle"))) { AddMantleChecks(); return; }
     if (FParse::Param(FCommandLine::Get(), TEXT("ProbeSlide"))) { AddSlideChecks(); return; }
+    if (FParse::Param(FCommandLine::Get(), TEXT("ProbeCarry"))) { AddCarryChecks(); return; }
     AddWeaponChecks();
     AddChecks();
     AddViewChecks();
@@ -249,7 +250,9 @@ void AObolonProbe::AddWeaponChecks()
     }, [Gun](float) { return Gun()->GetWeapon() != nullptr; });
 
     // Мишень в полутора метрах: голова на 163 см, тело ниже.
-    Wait(0.6f, [this, Look] { Layout(0, 0); Place(-7000); Dummy->SetActorLocation(FVector(-6850, 0, PadTop)); Look(100); });
+    // Стрелять можно, когда оружие уже в руках: доставание у каждого своё.
+    auto Drawn = [Gun](float Least) { return [Gun, Least](float T) { return T >= Least && Gun()->GetEquipLeft() <= 0; }; };
+    Then([this, Look] { Layout(0, 0); Place(-7000); Dummy->SetActorLocation(FVector(-6850, 0, PadTop)); Look(100); }, Drawn(.6f));
     Then([this, Fire] { Fire(true); bAir = false; Count = 0; }, [this, Fx](float T) { bAir |= Me()->IsFlashing(); Count = FMath::Max(Count, Fx()->NumBits()); return T >= 0.05f; });
     Wait(0.3f, [this, Gun, Fx, Fire]
     {
@@ -373,7 +376,7 @@ void AObolonProbe::AddWeaponChecks()
         Pickup->FinishSpawning(At);
         Key(EKeys::W, true);
     });
-    Wait(0.7f, [this, Gun, Look]
+    Then([this, Gun, Look]
     {
         Check(TEXT("Подбор с земли"), Gun()->GetSlots().Num() == 2 && Gun()->GetWeapon() == Pickup->Weapon && Pickup->IsHidden(), Gun()->GetWeapon()->DisplayName.ToString());
         // Герой ещё в зоне подбора: она невидимая и камеру держать не должна.
@@ -383,7 +386,7 @@ void AObolonProbe::AddWeaponChecks()
         Dummy->SetActorLocation(FVector(-6850, 0, PadTop));
         Dummy->Stats->Refill();
         Look(100);
-    });
+    }, Drawn(.7f));
     Wait(1, [this, Gun, Fire] { Count = Gun()->GetShotCount(); Fire(true); });
     Wait(0.1f, [this, Gun, Fire]
     {
@@ -478,7 +481,7 @@ void AObolonProbe::Finish()
 {
     SetActorTickEnabled(false);
     Check(TEXT("Все шаги пройдены"), Index == Steps.Num(), FString::Printf(TEXT("%d из %d"), Index, Steps.Num()));
-    if (!City && !District && !FParse::Param(FCommandLine::Get(), TEXT("ProbeMantle")) && !FParse::Param(FCommandLine::Get(), TEXT("ProbeSlide")) && !FParse::Param(FCommandLine::Get(), TEXT("ProbeView")) && !FParse::Param(FCommandLine::Get(), TEXT("ProbeHands")))
+    if (!City && !District && !FParse::Param(FCommandLine::Get(), TEXT("ProbeMantle")) && !FParse::Param(FCommandLine::Get(), TEXT("ProbeSlide")) && !FParse::Param(FCommandLine::Get(), TEXT("ProbeView")) && !FParse::Param(FCommandLine::Get(), TEXT("ProbeHands")) && !FParse::Param(FCommandLine::Get(), TEXT("ProbeCarry")))
     {
     Check(TEXT("Предел пропасти с шага"), WalkGap > 0, FString::Printf(TEXT("%.0f см"), WalkGap));
     Check(TEXT("Предел пропасти с бега"), SprintGap > WalkGap, FString::Printf(TEXT("%.0f см"), SprintGap));

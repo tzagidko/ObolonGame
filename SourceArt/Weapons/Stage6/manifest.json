@@ -1,0 +1,483 @@
+{
+ "raw": "mono PCM16 48000 Hz",
+ "ready": "mono PCM16 44100 Hz",
+ "clips": [
+  {
+   "file": "Raw/AK47/S_AK47_Fire_01.wav",
+   "source": "The Free Firearm Sound Library / AK-47/C_28P.wav",
+   "source_start": 0.608,
+   "source_end": 2.811,
+   "duration": 2.203,
+   "gain_db": -0.84,
+   "note": "АК-47, 7,62×39, рядом, правый канал"
+  },
+  {
+   "file": "Raw/AK47/S_AK47_Fire_02.wav",
+   "source": "The Free Firearm Sound Library / AK-47/C_28P.wav",
+   "source_start": 3.254,
+   "source_end": 5.457,
+   "duration": 2.203,
+   "gain_db": -0.59,
+   "note": "АК-47, 7,62×39, рядом, левый канал"
+  },
+  {
+   "file": "Raw/AK47/S_AK47_Fire_03.wav",
+   "source": "The Free Firearm Sound Library / AK-47/C_28P.wav",
+   "source_start": 6.018,
+   "source_end": 8.221,
+   "duration": 2.203,
+   "gain_db": -0.52,
+   "note": "АК-47, 7,62×39, рядом, правый канал"
+  },
+  {
+   "file": "Raw/AK47/S_AK47_Fire_04.wav",
+   "source": "The Free Firearm Sound Library / AK-47/C_28P.wav",
+   "source_start": 9.153,
+   "source_end": 11.356,
+   "duration": 2.203,
+   "gain_db": -0.52,
+   "note": "АК-47, 7,62×39, рядом, левый канал"
+  },
+  {
+   "file": "Raw/AK47/S_AK47_Far_01.wav",
+   "source": "The Free Firearm Sound Library / AK-47/C_31P.wav",
+   "source_start": 0.335,
+   "source_end": 3.838,
+   "duration": 3.503,
+   "gain_db": -1.02,
+   "note": "АК-47, издали, левый канал"
+  },
+  {
+   "file": "Raw/AK47/S_AK47_Far_02.wav",
+   "source": "The Free Firearm Sound Library / AK-47/C_31P.wav",
+   "source_start": 4.398,
+   "source_end": 7.901,
+   "duration": 3.503,
+   "gain_db": -1.01,
+   "note": "АК-47, издали, левый канал"
+  },
+  {
+   "file": "Raw/VulkanM/S_VulkanM_Fire_01.wav",
+   "source": "The Free Firearm Sound Library / AR-15/D_32P.wav",
+   "source_start": 0.701,
+   "source_end": 2.904,
+   "duration": 2.203,
+   "gain_db": -0.97,
+   "note": "AR-15, 5,56×45, рядом, правый канал"
+  },
+  {
+   "file": "Raw/VulkanM/S_VulkanM_Fire_02.wav",
+   "source": "The Free Firearm Sound Library / AR-15/D_32P.wav",
+   "source_start": 5.644,
+   "source_end": 7.847,
+   "duration": 2.203,
+   "gain_db": -0.69,
+   "note": "AR-15, 5,56×45, рядом, правый канал"
+  },
+  {
+   "file": "Raw/VulkanM/S_VulkanM_Far_01.wav",
+   "source": "The Free Firearm Sound Library / AR-15/D_24P.wav",
+   "source_start": 0.546,
+   "source_end": 3.549,
+   "duration": 3.003,
+   "gain_db": -0.91,
+   "note": "AR-15, издали, левый канал"
+  },
+  {
+   "file": "Raw/VulkanM/S_VulkanM_Far_02.wav",
+   "source": "The Free Firearm Sound Library / AR-15/D_24P.wav",
+   "source_start": 3.907,
+   "source_end": 6.485,
+   "duration": 2.579,
+   "gain_db": -0.99,
+   "note": "AR-15, издали, левый канал"
+  },
+  {
+   "file": "Raw/Beretta/S_Beretta_Fire_01.wav",
+   "source": "The Free Firearm Sound Library / Walther PPQ/X_39P.wav",
+   "source_start": 1.404,
+   "source_end": 3.407,
+   "duration": 2.003,
+   "gain_db": -0.99,
+   "note": "Walther PPQ, 9 мм, рядом, правый канал"
+  },
+  {
+   "file": "Raw/Beretta/S_Beretta_Fire_02.wav",
+   "source": "The Free Firearm Sound Library / Walther PPQ/X_39P.wav",
+   "source_start": 6.441,
+   "source_end": 8.444,
+   "duration": 2.003,
+   "gain_db": -0.98,
+   "note": "Walther PPQ, 9 мм, рядом, правый канал"
+  },
+  {
+   "file": "Raw/Beretta/S_Beretta_Fire_03.wav",
+   "source": "The Free Firearm Sound Library / Walther PPQ/X_39P.wav",
+   "source_start": 10.657,
+   "source_end": 12.66,
+   "duration": 2.003,
+   "gain_db": -0.56,
+   "note": "Walther PPQ, 9 мм, рядом, левый канал"
+  },
+  {
+   "file": "Raw/Beretta/S_Beretta_Far_01.wav",
+   "source": "The Free Firearm Sound Library / Walther PPQ/X_31P.wav",
+   "source_start": 1.082,
+   "source_end": 4.085,
+   "duration": 3.003,
+   "gain_db": -1.29,
+   "note": "Walther PPQ, издали, левый канал"
+  },
+  {
+   "file": "Raw/Beretta/S_Beretta_Far_02.wav",
+   "source": "The Free Firearm Sound Library / Walther PPQ/X_31P.wav",
+   "source_start": 5.24,
+   "source_end": 8.243,
+   "duration": 3.003,
+   "gain_db": -1.21,
+   "note": "Walther PPQ, издали, левый канал"
+  },
+  {
+   "file": "Raw/Saiga/S_Saiga_Fire_01.wav",
+   "source": "The Free Firearm Sound Library / Nova/O_21P.wav",
+   "source_start": 0.428,
+   "source_end": 2.631,
+   "duration": 2.203,
+   "gain_db": -0.57,
+   "note": "Benelli Nova, 12 калибр, рядом, правый канал"
+  },
+  {
+   "file": "Raw/Saiga/S_Saiga_Fire_02.wav",
+   "source": "The Free Firearm Sound Library / Nova/O_21P.wav",
+   "source_start": 3.462,
+   "source_end": 5.665,
+   "duration": 2.203,
+   "gain_db": -0.8,
+   "note": "Benelli Nova, 12 калибр, рядом, правый канал"
+  },
+  {
+   "file": "Raw/Saiga/S_Saiga_Far_01.wav",
+   "source": "The Free Firearm Sound Library / Nova/O_17P.wav",
+   "source_start": 0.69,
+   "source_end": 3.493,
+   "duration": 2.803,
+   "gain_db": -2.07,
+   "note": "Benelli Nova, издали, левый канал"
+  },
+  {
+   "file": "Raw/Saiga/S_Saiga_Far_02.wav",
+   "source": "The Free Firearm Sound Library / Nova/O_17P.wav",
+   "source_start": 3.704,
+   "source_end": 6.507,
+   "duration": 2.803,
+   "gain_db": -1.25,
+   "note": "Benelli Nova, издали, левый канал"
+  },
+  {
+   "file": "Raw/SawedOff/S_SawedOff_Fire_01.wav",
+   "source": "The Free Firearm Sound Library / Mossberg/N_30P.wav",
+   "source_start": 1.693,
+   "source_end": 4.096,
+   "duration": 2.403,
+   "gain_db": -0.7,
+   "note": "Mossberg 190, 12 калибр, рядом, правый канал"
+  },
+  {
+   "file": "Raw/SawedOff/S_SawedOff_Fire_02.wav",
+   "source": "The Free Firearm Sound Library / Mossberg/N_30P.wav",
+   "source_start": 4.957,
+   "source_end": 7.36,
+   "duration": 2.403,
+   "gain_db": -1.09,
+   "note": "Mossberg 190, 12 калибр, рядом, правый канал"
+  },
+  {
+   "file": "Raw/SawedOff/S_SawedOff_Far_01.wav",
+   "source": "The Free Firearm Sound Library / Mossberg/N_26P.wav",
+   "source_start": 0.783,
+   "source_end": 3.786,
+   "duration": 3.003,
+   "gain_db": -1.35,
+   "note": "Mossberg 190, издали, левый канал"
+  },
+  {
+   "file": "Raw/SawedOff/S_SawedOff_Far_02.wav",
+   "source": "The Free Firearm Sound Library / Mossberg/N_26P.wav",
+   "source_start": 4.571,
+   "source_end": 7.574,
+   "duration": 3.003,
+   "gain_db": -1.42,
+   "note": "Mossberg 190, издали, левый канал"
+  },
+  {
+   "file": "Raw/SawedOff/S_SawedOff_Far_03.wav",
+   "source": "The Free Firearm Sound Library / Mossberg/N_26P.wav",
+   "source_start": 7.944,
+   "source_end": 10.947,
+   "duration": 3.003,
+   "gain_db": -1.38,
+   "note": "Mossberg 190, издали, левый канал"
+  },
+  {
+   "file": "Raw/Kar98k/S_Kar98k_Fire_01.wav",
+   "source": "The Free Firearm Sound Library / Mosin Nagant/M_21P.wav",
+   "source_start": 1.031,
+   "source_end": 3.534,
+   "duration": 2.503,
+   "gain_db": -0.6,
+   "note": "Мосин, 7,62×54, рядом, правый канал"
+  },
+  {
+   "file": "Raw/Kar98k/S_Kar98k_Fire_02.wav",
+   "source": "The Free Firearm Sound Library / Mosin Nagant/M_21P.wav",
+   "source_start": 5.017,
+   "source_end": 7.52,
+   "duration": 2.503,
+   "gain_db": -0.78,
+   "note": "Мосин, 7,62×54, рядом, правый канал"
+  },
+  {
+   "file": "Raw/Kar98k/S_Kar98k_Fire_03.wav",
+   "source": "The Free Firearm Sound Library / Mosin Nagant/M_21P.wav",
+   "source_start": 9.153,
+   "source_end": 11.656,
+   "duration": 2.503,
+   "gain_db": -0.96,
+   "note": "Мосин, 7,62×54, рядом, правый канал"
+  },
+  {
+   "file": "Raw/Kar98k/S_Kar98k_Fire_04.wav",
+   "source": "The Free Firearm Sound Library / Mosin Nagant/M_21P.wav",
+   "source_start": 14.134,
+   "source_end": 16.637,
+   "duration": 2.503,
+   "gain_db": -0.65,
+   "note": "Мосин, 7,62×54, рядом, правый канал"
+  },
+  {
+   "file": "Raw/Kar98k/S_Kar98k_Far_01.wav",
+   "source": "The Free Firearm Sound Library / Mosin Nagant/M_26P.wav",
+   "source_start": 1.135,
+   "source_end": 4.638,
+   "duration": 3.503,
+   "gain_db": -1.54,
+   "note": "Мосин, издали, левый канал"
+  },
+  {
+   "file": "Raw/Kar98k/S_Kar98k_Far_02.wav",
+   "source": "The Free Firearm Sound Library / Mosin Nagant/M_26P.wav",
+   "source_start": 6.102,
+   "source_end": 9.605,
+   "duration": 3.503,
+   "gain_db": -1.12,
+   "note": "Мосин, издали, левый канал"
+  },
+  {
+   "file": "Raw/Kar98k/S_Kar98k_Far_03.wav",
+   "source": "The Free Firearm Sound Library / Mosin Nagant/M_26P.wav",
+   "source_start": 10.74,
+   "source_end": 14.243,
+   "duration": 3.503,
+   "gain_db": -1.54,
+   "note": "Мосин, издали, левый канал"
+  },
+  {
+   "file": "Raw/Hopak/S_Hopak_Fire_01.wav",
+   "source": "The Free Firearm Sound Library / SKS/U_14P.wav",
+   "source_start": 3.574,
+   "source_end": 5.577,
+   "duration": 2.003,
+   "gain_db": -0.8,
+   "note": "СКС, 7,62×39, рядом, без глушителя, левый канал"
+  },
+  {
+   "file": "Raw/Hopak/S_Hopak_Fire_02.wav",
+   "source": "The Free Firearm Sound Library / SKS/U_14P.wav",
+   "source_start": 6.752,
+   "source_end": 8.755,
+   "duration": 2.003,
+   "gain_db": -0.85,
+   "note": "СКС, 7,62×39, рядом, без глушителя, левый канал"
+  },
+  {
+   "file": "Raw/Hopak/S_Hopak_Fire_03.wav",
+   "source": "The Free Firearm Sound Library / SKS/U_14P.wav",
+   "source_start": 10.208,
+   "source_end": 12.211,
+   "duration": 2.003,
+   "gain_db": -0.84,
+   "note": "СКС, 7,62×39, рядом, без глушителя, левый канал"
+  },
+  {
+   "file": "Raw/C96/S_C96_Alt_01.wav",
+   "source": "The Free Firearm Sound Library / PPSh/P_30P.wav",
+   "source_start": 0.966,
+   "source_end": 2.969,
+   "duration": 2.003,
+   "gain_db": -0.81,
+   "note": "ППШ одиночными, 7,62×25, рядом, левый канал"
+  },
+  {
+   "file": "Raw/C96/S_C96_Alt_02.wav",
+   "source": "The Free Firearm Sound Library / PPSh/P_30P.wav",
+   "source_start": 4.384,
+   "source_end": 6.387,
+   "duration": 2.003,
+   "gain_db": -0.68,
+   "note": "ППШ одиночными, 7,62×25, рядом, левый канал"
+  },
+  {
+   "file": "Raw/C96/S_C96_Alt_03.wav",
+   "source": "The Free Firearm Sound Library / PPSh/P_30P.wav",
+   "source_start": 8.24,
+   "source_end": 10.243,
+   "duration": 2.003,
+   "gain_db": -1.12,
+   "note": "ППШ одиночными, 7,62×25, рядом, левый канал"
+  },
+  {
+   "file": "Raw/Revolver/S_Revolver_Alt_01.wav",
+   "source": "The Free Firearm Sound Library / Smith & Wesson 642/V_27P.wav",
+   "source_start": 0.802,
+   "source_end": 2.805,
+   "duration": 2.003,
+   "gain_db": -0.46,
+   "note": "S&W 642, .38 Special, рядом, правый канал"
+  },
+  {
+   "file": "Raw/Revolver/S_Revolver_Alt_02.wav",
+   "source": "The Free Firearm Sound Library / Smith & Wesson 642/V_27P.wav",
+   "source_start": 6.216,
+   "source_end": 8.219,
+   "duration": 2.003,
+   "gain_db": -0.49,
+   "note": "S&W 642, .38 Special, рядом, правый канал"
+  },
+  {
+   "file": "Raw/Makarov/S_Makarov_Alt_01.wav",
+   "source": "The Free Firearm Sound Library / Bersa/F_47P.wav",
+   "source_start": 0.331,
+   "source_end": 2.334,
+   "duration": 2.003,
+   "gain_db": -1.01,
+   "note": "Bersa, .380 ACP, рядом, правый канал"
+  },
+  {
+   "file": "Raw/Makarov/S_Makarov_Alt_02.wav",
+   "source": "The Free Firearm Sound Library / Bersa/F_47P.wav",
+   "source_start": 4.406,
+   "source_end": 6.409,
+   "duration": 2.003,
+   "gain_db": -1.02,
+   "note": "Bersa, .380 ACP, рядом, правый канал"
+  },
+  {
+   "file": "Raw/Mechanics/S_Shotgun_Action_01.wav",
+   "source": "The Free Firearm Sound Library / Model 12/K_22P.wav",
+   "source_start": 3.15,
+   "source_end": 3.62,
+   "duration": 0.47,
+   "gain_db": 28.97,
+   "note": "Winchester Model 12, механика"
+  },
+  {
+   "file": "Raw/Mechanics/S_Shotgun_Action_02.wav",
+   "source": "The Free Firearm Sound Library / Model 12/K_22P.wav",
+   "source_start": 4.12,
+   "source_end": 5.05,
+   "duration": 0.93,
+   "gain_db": 19.14,
+   "note": "Winchester Model 12, механика"
+  },
+  {
+   "file": "Raw/AK47/S_AK47_Bolt_01.wav",
+   "source": "Desert Shooting Club, ak47 Kalashnikov 7.62x39 mm (YouTube, 12.01.2024)",
+   "source_start": 72.17,
+   "source_end": 72.74,
+   "duration": 0.57,
+   "gain_db": 0.12,
+   "note": "затвор назад и вперёд"
+  },
+  {
+   "file": "Raw/AK47/S_AK47_Bolt_02.wav",
+   "source": "Desert Shooting Club, ak47 Kalashnikov 7.62x39 mm (YouTube, 12.01.2024)",
+   "source_start": 50.2,
+   "source_end": 51.05,
+   "duration": 0.85,
+   "gain_db": 2.07,
+   "note": "затвор, другой стрелок"
+  },
+  {
+   "file": "Raw/AK47/S_AK47_Bolt_03.wav",
+   "source": "Desert Shooting Club, ak47 Kalashnikov 7.62x39 mm (YouTube, 12.01.2024)",
+   "source_start": 359.21,
+   "source_end": 359.66,
+   "duration": 0.45,
+   "gain_db": 0.44,
+   "note": "затвор, близко и громко"
+  },
+  {
+   "file": "Raw/AK47/S_AK47_Handle_01.wav",
+   "source": "Desert Shooting Club, ak47 Kalashnikov 7.62x39 mm (YouTube, 12.01.2024)",
+   "source_start": 359.66,
+   "source_end": 360.14,
+   "duration": 0.48,
+   "gain_db": -0.82,
+   "note": "возня с оружием, близко"
+  },
+  {
+   "file": "Raw/AK47/S_AK47_Mag_01.wav",
+   "source": "Desert Shooting Club, ak47 Kalashnikov 7.62x39 mm (YouTube, 12.01.2024)",
+   "source_start": 98.9,
+   "source_end": 99.075,
+   "duration": 0.175,
+   "gain_db": 0.64,
+   "note": "магазин"
+  },
+  {
+   "file": "Raw/AK47/S_AK47_Mag_02.wav",
+   "source": "Desert Shooting Club, ak47 Kalashnikov 7.62x39 mm (YouTube, 12.01.2024)",
+   "source_start": 73.86,
+   "source_end": 74.08,
+   "duration": 0.22,
+   "gain_db": -1.09,
+   "note": "щелчок у магазина"
+  },
+  {
+   "file": "Raw/AK47/S_AK47_Click_01.wav",
+   "source": "Desert Shooting Club, ak47 Kalashnikov 7.62x39 mm (YouTube, 12.01.2024)",
+   "source_start": 298.69,
+   "source_end": 298.86,
+   "duration": 0.17,
+   "gain_db": 9.11,
+   "note": "одиночный щелчок"
+  },
+  {
+   "file": "Raw/AK47/S_AK47_Click_02.wav",
+   "source": "Desert Shooting Club, ak47 Kalashnikov 7.62x39 mm (YouTube, 12.01.2024)",
+   "source_start": 308.59,
+   "source_end": 308.86,
+   "duration": 0.27,
+   "gain_db": 9.01,
+   "note": "одиночный щелчок со звоном"
+  },
+  {
+   "file": "Raw/AK47/S_AK47_Click_03.wav",
+   "source": "Desert Shooting Club, ak47 Kalashnikov 7.62x39 mm (YouTube, 12.01.2024)",
+   "source_start": 403.53,
+   "source_end": 404.14,
+   "duration": 0.61,
+   "gain_db": 5.76,
+   "note": "серия лёгких щелчков"
+  },
+  {
+   "file": "Raw/AK47/S_AK47_Clack_01.wav",
+   "source": "Desert Shooting Club, ak47 Kalashnikov 7.62x39 mm (YouTube, 12.01.2024)",
+   "source_start": 363.83,
+   "source_end": 364.2,
+   "duration": 0.37,
+   "gain_db": 4.19,
+   "note": "двойной металлический удар"
+  }
+ ]
+}

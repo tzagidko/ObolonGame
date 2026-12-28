@@ -5,7 +5,7 @@ from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 src, out = sys.argv[sys.argv.index('--') + 1:]
 pack = np.load(src)
-MATS = ['Env', 'Signs', 'Foliage', 'Glow', 'Int', 'IntWindow', 'IntGlass', 'IntSigns', 'IntShaft', 'Weapon', 'Sticker']   # as in kit.py
+MATS = ['Env', 'Signs', 'Foliage', 'Glow', 'Int', 'IntWindow', 'IntGlass', 'IntSigns', 'IntShaft', 'Weapon', 'Sticker', 'OutSigns', 'OutFlag', 'OutStencil']   # as in kit.py
 rng = np.random.default_rng(7)
 DIRS = rng.normal(size=(28, 3)); DIRS /= np.linalg.norm(DIRS, axis=1, keepdims=True)
 

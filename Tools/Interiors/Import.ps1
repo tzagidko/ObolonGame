@@ -1,6 +1,7 @@
 ﻿# Материалы, модели, звуки и таблицы помещений в /Game/Obolon/Interiors. Без окна. Перед запуском закройте редактор с этим проектом.
 #   Tools\Interiors\Import.ps1                    всё
 #   Tools\Interiors\Import.ps1 -Step Meshes -Only Sofa,Door
+#   Tools\Interiors\Import.ps1 -Step Tables      только предметы и таблицы лута, звуки не трогает
 # Модели идут в четыре процесса: каждый сохраняет свои файлы. Логи: Saved\Logs\Int*.log
 param([ValidateSet('All', 'Materials', 'Meshes', 'Assets', 'Tables', 'House', 'Vendor', 'Smoking')][string]$Step = 'All', [string[]]$Only = @(), [int]$Jobs = 4)
 $ErrorActionPreference = 'Stop'

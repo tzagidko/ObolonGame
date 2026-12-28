@@ -45,6 +45,10 @@ private:
     FString NoteText;
     FLinearColor NoteColor = FLinearColor::White;
     double NoteUntil = 0, NoteFrom = 0;
+    /** Сигналы к глазу: мягкий — насторожились, резкий — обнаружен. */
+    void Warn();
+    uint8 WasAlert = 0;
+    double SoftAt = -100, SharpAt = -100;
     int32 WasAmmo = -1, WasWear = -1;
     FGuid WasItem;
     TMap<FGuid, int32> GearWear;

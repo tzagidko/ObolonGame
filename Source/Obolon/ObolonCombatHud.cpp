@@ -18,6 +18,7 @@
 #include "Camera/CameraComponent.h"
 #include "Engine/World.h"
 #include "Kismet/GameplayStatics.h"
+#include "Sound/SoundBase.h"
 
 using namespace ObolonPen;
 
@@ -173,6 +174,22 @@ void UObolonCombatHudWidget::Compare(const AObolonCharacter& P)
     for (auto It = Seen.CreateIterator(); It; ++It) if (!P.Effects->Has(It.Key())) It.RemoveCurrent();
 }
 
+// Звучит в голове, а не из места: это подсказка игроку, как и сам глаз.
+void UObolonCombatHudWidget::Warn()
+{
+    const auto* Stealth = GetWorld()->GetSubsystem<UObolonStealthSubsystem>();
+    const uint8 Alert = Stealth ? uint8(Stealth->GetAlert()) : 0;
+    const double Now = GetWorld()->GetTimeSeconds();
+    const bool bSharp = Alert == uint8(EObolonAlert::Alarmed) && WasAlert != Alert, bSoft = Alert > 0 && WasAlert == 0;
+    WasAlert = Alert;
+    // Рядом с тревогой мягкий сигнал лишний, а у края зрения глаз мигает — чаще раза в несколько секунд не напоминает.
+    double& At = bSharp ? SharpAt : SoftAt;
+    if ((!bSharp && !bSoft) || Now - At < (bSharp ? 6 : 4)) return;
+    At = Now;
+    if (USoundBase* S = LoadObject<USoundBase>(nullptr, bSharp ? TEXT("/Game/Obolon/NPC/Voices/S_Signal_Spotted.S_Signal_Spotted") : TEXT("/Game/Obolon/NPC/Voices/S_Signal_Notice.S_Signal_Notice"), nullptr, LOAD_NoWarn | LOAD_Quiet))
+        UGameplayStatics::PlaySound2D(this, S, bSharp ? .75f : .55f);
+}
+
 void UObolonCombatHudWidget::NativeTick(const FGeometry& G, float Dt)
 {
     Super::NativeTick(G, Dt);
@@ -185,6 +202,7 @@ void UObolonCombatHudWidget::NativeTick(const FGeometry& G, float Dt)
     Hurt = FMath::Max(0.f, Hurt - Dt * 1.6f);
     Trail = Trail > Health ? FMath::Max(Health, Trail - Dt * 38) : Health;
     Compare(*P);
+    Warn();
 
     auto* Icons = UObolonWeaponIcons::Get(this);
     const UObolonWeapon* W = P->Arsenal->GetWeapon();

@@ -224,6 +224,8 @@ public:
     void HideBody();
     /** Броня и убранное оружие — на той фигуре, которую сейчас видно. */
     void DressBody();
+    /** Не игрок: позу можно считать реже, а оружие и камеру не возить за капсулой каждый шаг. */
+    void SpareBody();
     UObolonWeaponDisplayComponent* GetGun() const { return Gun; }
     /** Тянется правой рукой к точке: подбор, стойка, верстак. */
     void ReachFor(const FVector& Point, float Seconds = .55f);
@@ -275,6 +277,7 @@ public:
     void PlayStep(float Volume, const FVector* At = nullptr);
     FName GetStepSurface() const { return StepSurface; }
     bool HasTorchOn() const;
+    void SetTorch(bool bOn);
     /** Пешая раскладка клавиш. Выключение отпускает всё, что было зажато. */
     void SetFootControls(bool bOn);
 
@@ -283,7 +286,16 @@ protected:
     /** Через две секунды после смерти. Игрок возвращается к контрольной точке, NPC остаётся лежать. */
     virtual void AfterDeath();
     UFUNCTION() virtual void Die();
+    /** Поза на этот кадр. */
+    /** Чьё это тело: модель на скелете SK_Rider. */
+    virtual TSoftObjectPtr<class USkeletalMesh> GetModel() const;
+    virtual bool PoseBody(FObolonRiderPose& P);
+    /** Тело обмякло и падает по физике, оружие остаётся в кисти. Recollect — тело снова ведёт поза, переход Seconds секунд. */
+    bool GoLimp(const FVector& Velocity, const FVector& Spin);
+    void Recollect(float Seconds);
+    bool IsLimp() const { return bLimp; }
     bool bDying = false;
+    bool bLimp = false;
 
 private:
     void Move(const FInputActionValue& Value);
@@ -327,9 +339,10 @@ private:
     void ShowShot();
     void ShowGun(bool bOn);
     /** Поза пешей фигуры на этот кадр. false — героя не видно. */
-    bool PoseBody(FObolonRiderPose& P);
     /** Кисть уже на месте: оружие ложится в неё. */
     void HoldGun();
+    void LaySling();
+    double SlungAt = 0;
     bool GunUp() const;
     FVector GetFeet() const;
     UFUNCTION() void Used(AActor* Target, FName ObjectID);
@@ -386,7 +399,6 @@ private:
     /** Редкое движение прервали, пока оружие было не в кулаке: оно доходит до ладони отсюда. */
     FTransform GunFrom;
     float GunBack = 0, PoseDt = 0, FreeArms = 0;
-    bool bAfterPistol = false; // это оружие достали вместо пистолета
     bool bAfterEmpty = false; // до него в руках ничего не было
     FVector PosedFeet = FVector::ZeroVector; // где стоял герой, когда тело ставили в позу
     int32 Trick = 0, LastTrick = 0;

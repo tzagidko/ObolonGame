@@ -1,0 +1,479 @@
+{
+ "units": "игровые метры, план города 1:2; x — восток, y — юг, начало у «Мінської»; box и polygon — [x0, y0, x1, y1] и список точек",
+ "note": "Расстановка черновая. Мелкие предметы окружения (лампы, скамейки) не учтены.",
+ "warning_band_m": 10,
+ "chase_m": 40,
+ "outposts": [
+  {
+   "id": 1,
+   "order": 1,
+   "type": "concrete",
+   "name": "Бетонный дом, пилот",
+   "center": [
+    -405.0,
+    100.0
+   ],
+   "fence": {
+    "kind": "barbed_wire",
+    "polygon": [
+     [
+      -392.0,
+      84.0
+     ],
+     [
+      -392.0,
+      116.0
+     ],
+     [
+      -418.0,
+      116.0
+     ],
+     [
+      -418.0,
+      84.0
+     ]
+    ]
+   },
+   "gate": {
+    "at": [
+     -405,
+     116
+    ],
+    "width": 5.2
+   },
+   "ground_height_m": {
+    "min": 6.63,
+    "max": 6.79
+   },
+   "enemies": [
+    6,
+    8
+   ],
+   "distance_to_nearest_building_m": 6.6,
+   "distance_to_school_or_kindergarten_m": 38,
+   "objects": [
+    {
+     "kind": "concrete_house",
+     "box": [
+      -406.0,
+      87.0,
+      -395.0,
+      101.0
+     ]
+    },
+    {
+     "kind": "container",
+     "box": [
+      -412.25,
+      85.0,
+      -409.75,
+      91.0
+     ]
+    },
+    {
+     "kind": "container",
+     "box": [
+      -401.0,
+      108.75,
+      -395.0,
+      111.25
+     ]
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "order": 2,
+   "type": "barrack",
+   "name": "Барак",
+   "center": [
+    185.0,
+    -656.0
+   ],
+   "fence": {
+    "kind": "palisade",
+    "polygon": [
+     [
+      199.0,
+      -668.0
+     ],
+     [
+      199.0,
+      -644.0
+     ],
+     [
+      171.0,
+      -644.0
+     ],
+     [
+      171.0,
+      -668.0
+     ]
+    ]
+   },
+   "gate": {
+    "at": [
+     185,
+     -644
+    ],
+    "width": 5.2
+   },
+   "ground_height_m": {
+    "min": 6.35,
+    "max": 6.63
+   },
+   "enemies": [
+    4,
+    6
+   ],
+   "distance_to_nearest_building_m": 8.4,
+   "distance_to_school_or_kindergarten_m": 44,
+   "objects": [
+    {
+     "kind": "barrack",
+     "box": [
+      176.0,
+      -665.0,
+      192.0,
+      -656.0
+     ]
+    },
+    {
+     "kind": "wreck",
+     "box": [
+      175.9,
+      -651.0,
+      180.1,
+      -649.0
+     ]
+    }
+   ]
+  },
+  {
+   "id": 3,
+   "order": 4,
+   "type": "barrack",
+   "name": "Барак",
+   "center": [
+    616.0,
+    825.0
+   ],
+   "fence": {
+    "kind": "palisade",
+    "polygon": [
+     [
+      630.0,
+      813.0
+     ],
+     [
+      630.0,
+      837.0
+     ],
+     [
+      602.0,
+      837.0
+     ],
+     [
+      602.0,
+      813.0
+     ]
+    ]
+   },
+   "gate": {
+    "at": [
+     630,
+     825
+    ],
+    "width": 5.2
+   },
+   "ground_height_m": {
+    "min": 6.64,
+    "max": 7.17
+   },
+   "enemies": [
+    4,
+    6
+   ],
+   "distance_to_nearest_building_m": 13.8,
+   "distance_to_school_or_kindergarten_m": 55,
+   "objects": [
+    {
+     "kind": "barrack",
+     "box": [
+      607.0,
+      816.0,
+      623.0,
+      825.0
+     ]
+    },
+    {
+     "kind": "wreck",
+     "box": [
+      606.9,
+      830.0,
+      611.1,
+      832.0
+     ]
+    }
+   ]
+  },
+  {
+   "id": 4,
+   "order": 5,
+   "type": "concrete",
+   "name": "Бетонный дом",
+   "center": [
+    -274.0,
+    -597.0
+   ],
+   "fence": {
+    "kind": "barbed_wire",
+    "polygon": [
+     [
+      -261.0,
+      -613.0
+     ],
+     [
+      -261.0,
+      -581.0
+     ],
+     [
+      -287.0,
+      -581.0
+     ],
+     [
+      -287.0,
+      -613.0
+     ]
+    ]
+   },
+   "gate": {
+    "at": [
+     -261,
+     -597
+    ],
+    "width": 5.2
+   },
+   "ground_height_m": {
+    "min": 6.63,
+    "max": 6.88
+   },
+   "enemies": [
+    6,
+    8
+   ],
+   "distance_to_nearest_building_m": 5.1,
+   "distance_to_school_or_kindergarten_m": 46,
+   "objects": [
+    {
+     "kind": "concrete_house",
+     "box": [
+      -284.5,
+      -608.0,
+      -273.5,
+      -594.0
+     ]
+    },
+    {
+     "kind": "container",
+     "box": [
+      -271.0,
+      -587.75,
+      -265.0,
+      -585.25
+     ]
+    },
+    {
+     "kind": "container",
+     "box": [
+      -266.75,
+      -611.0,
+      -264.25,
+      -605.0
+     ]
+    }
+   ]
+  },
+  {
+   "id": 5,
+   "order": 3,
+   "type": "yard",
+   "name": "Большой двор",
+   "center": [
+    474.5,
+    -95.5
+   ],
+   "fence": {
+    "kind": "palisade",
+    "polygon": [
+     [
+      451.0,
+      -110.5
+     ],
+     [
+      470.0,
+      -111.5
+     ],
+     [
+      481.0,
+      -117.5
+     ],
+     [
+      499.0,
+      -110.5
+     ],
+     [
+      499.5,
+      -75.0
+     ],
+     [
+      460.0,
+      -73.5
+     ],
+     [
+      449.5,
+      -82.0
+     ]
+    ]
+   },
+   "gate": {
+    "at": [
+     485,
+     -74.4
+    ],
+    "width": 5.2
+   },
+   "ground_height_m": {
+    "min": 6.03,
+    "max": 6.42
+   },
+   "enemies": [
+    8,
+    12
+   ],
+   "distance_to_nearest_building_m": 3.8,
+   "distance_to_school_or_kindergarten_m": 46,
+   "objects": [
+    {
+     "kind": "five_storey",
+     "box": [
+      453.5,
+      -106.0,
+      462.5,
+      -88.0
+     ]
+    },
+    {
+     "kind": "barrack",
+     "box": [459.0, -86.5, 475.0, -77.5]
+    },
+    {
+     "kind": "garages_4",
+     "box": [
+      490.5,
+      -104.0,
+      496.5,
+      -88.0
+     ]
+    },
+    {
+     "kind": "tower",
+     "box": [
+      479.5,
+      -114.0,
+      482.5,
+      -111.0
+     ]
+    },
+    {
+     "kind": "tower",
+     "box": [
+      494.5,
+      -80.0,
+      497.5,
+      -77.0
+     ]
+    },
+    {
+     "kind": "tower",
+     "box": [
+      452.7,
+      -84.7,
+      455.7,
+      -81.7
+     ]
+    },
+    {
+     "kind": "container",
+     "box": [
+      475.0,
+      -98.25,
+      481.0,
+      -95.75
+     ]
+    },
+    {
+     "kind": "container",
+     "box": [
+      469.75,
+      -107.0,
+      472.25,
+      -101.0
+     ]
+    },
+    {
+     "kind": "wreck",
+     "box": [
+      477.9,
+      -88.0,
+      482.1,
+      -86.0
+     ]
+    }
+   ]
+  }
+ ],
+ "spare": [
+  {
+   "center": [
+    410,
+    464
+   ],
+   "size": [
+    32,
+    26
+   ],
+   "fits": [
+    "concrete",
+    "barrack"
+   ]
+  },
+  {
+   "center": [
+    213,
+    401
+   ],
+   "size": [
+    32,
+    26
+   ],
+   "fits": [
+    "concrete",
+    "barrack"
+   ]
+  },
+  {
+   "center": [
+    -195,
+    163
+   ],
+   "size": [
+    24,
+    28
+   ],
+   "fits": [
+    "barrack"
+   ]
+  }
+ ]
+}

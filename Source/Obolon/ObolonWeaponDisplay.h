@@ -4,6 +4,8 @@
 #include "ObolonWeaponInstance.h"
 #include "ObolonWeaponDisplay.generated.h"
 
+class UObolonRiderFigure;
+class UObolonSling;
 class UStaticMeshComponent;
 
 /**
@@ -41,6 +43,12 @@ public:
     void MoveAction(float Cycle, float Open = 0);
     /** Где ладонь берётся за затвор пистолета: задний верх кожуха. */
     FVector GetRack() const;
+    /** Рукоять затвора длинного оружия при таком ходе; ось, на которой у обреза падают стволы. */
+    FVector GetKnob(float Open) const;
+    FVector GetHinge() const;
+    /** Пустая обойма в направляющих: видна, пока затвор её не сбросит. */
+    void ShowSpent(bool bOn);
+    const UStaticMeshComponent* GetSpent() const { return Spent; }
     /** Фонарик и лазер на оружии. */
     void SetDevice(bool bOn);
     bool HasDevice() const;
@@ -52,6 +60,14 @@ public:
     const TArray<UStaticMeshComponent*> GetParts() const;
     /** Габариты в осях компонента. */
     FBox GetBox() const;
+    /** Габариты без модификаций. */
+    const FBox& GetBare() const { return Bare; }
+    /** Антабки: у ствола и у приклада, в осях компонента. false — ремня у оружия нет. */
+    bool FindSling(FTransform& Front, FTransform& Rear) const;
+    /** Кладёт ремень на этот кадр, см. UObolonSling::Lay. */
+    void LaySling(const UObolonRiderFigure* Man, TConstArrayView<FVector> Worn, float On, float Dt);
+    void HideSling();
+    const UObolonSling* GetSling() const { return Sling; }
 
 protected:
     virtual void OnComponentDestroyed(bool bDestroyingHierarchy) override;
@@ -64,11 +80,14 @@ private:
     UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Base;
     UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Magazine;
     UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Action;
+    UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Spent;
     UPROPERTY(Transient) TObjectPtr<class USpotLightComponent> Lamp;
     UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Ray;
     FObolonWeaponInstance Item;
     FTransform MagazineAt, ActionAt;
+    UPROPERTY(Transient) TObjectPtr<UObolonSling> Sling;
     float MuzzleShift = 0;
+    FBox Bare = FBox(ForceInit);
     /** Магазин — отдельная обойма: на готовом оружии её нет. */
     bool bLoose = false;
     bool bDevice = false;

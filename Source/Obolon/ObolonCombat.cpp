@@ -1,10 +1,12 @@
 #include "ObolonCombat.h"
 #include "ObolonEquipment.h"
+#include "ObolonInteract.h"
 #include "ObolonMount.h"
 #include "ObolonSmoking.h"
 #include "ObolonStats.h"
 #include "ObolonStatusEffects.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "GameFramework/Controller.h"
 #include "GameFramework/Pawn.h"
 #include "Kismet/GameplayStatics.h"
@@ -245,6 +247,7 @@ void UObolonCombatComponent::Receive(FObolonStrike Strike, AActor* By)
         const FVector Way = Strike.Direction.GetSafeNormal2D();
         Flinch = (GetFlinch() + Way * FMath::Clamp(R.Final / 40 * Strike.Push, .15f, 1.f)).GetClampedToMaxSize(1);
         FlinchAt = Now;
+        FlinchZone = R.Zone;
         Recent.RemoveAll([Now](const FObolonDamageReport& Old) { return Now - Old.Time > 3; });
         if (Recent.Num() >= 8) Recent.RemoveAt(0);
         Recent.Add(R);
@@ -347,6 +350,12 @@ int32 ObolonCombat::Blast(UWorld* World, const FVector& At, float Damage, float 
         S.Hit.ImpactPoint = Middle;
         Deliver(Who, S, By);
         ++N;
+    }
+    // Настоящий взрыв вышибает запертые двери и срывает замки там, где это задумано (Params: Blast).
+    if (Damage >= 60)
+    {
+        for (TActorIterator<AObolonDoor> It(World); It; ++It) It->Blasted(At);
+        for (TActorIterator<AObolonLootContainer> It(World); It; ++It) It->Blasted(At);
     }
     return N;
 }

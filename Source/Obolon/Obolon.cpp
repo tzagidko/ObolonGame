@@ -5,6 +5,7 @@
 #include "ObolonHome.h"
 #include "ObolonInterior.h"
 #include "ObolonLandmarks.h"
+#include "ObolonMenu.h"
 #include "ObolonMount.h"
 #include "ObolonMountComponent.h"
 #include "ObolonProbe.h"
@@ -668,6 +669,19 @@ void AObolonCity::EndPlay(const EEndPlayReason::Type Reason)
     Super::EndPlay(Reason);
 }
 
+void AObolonCity::SetInk(float Pen, bool bHatch)
+{
+    if (!Ink) return;
+    if (InkLines)
+    {
+        float Usual = 1.16f;
+        InkLines->Parent->GetScalarParameterValue(FName(TEXT("InkWidth")), Usual);
+        InkLines->SetScalarParameterValue(TEXT("InkWidth"), Usual * Pen);
+        Ink->Settings.AddBlendable(InkLines, Pen > 0 ? 1 : 0);
+    }
+    if (InkTone) Ink->Settings.AddBlendable(InkTone, bHatch ? 1 : 0);
+}
+
 bool AObolonCity::Allows(FVector2D P) const
 {
     return !(ReadGrid(P) & 0xe000) && InsideArea(P) && !(EnvironmentAssets.Num() && ObolonEnv::InOpening(P, .35));
@@ -688,15 +702,15 @@ void AObolonCity::BeginPlay()
     Fill->SetRealTimeCapture(true);
     Fill->SetIntensity(1.25f);
     Fill->RegisterComponent();
-    // Тушь поверх готового кадра: одна на город, поэтому действует и пешком, и в машине, и верхом.
-    if (UMaterialInterface* Look = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/CityMaterials/M_ObolonInk.M_ObolonInk")))
-    {
-        Ink = AddComp<UPostProcessComponent>(this, Base);
-        Ink->bUnbound = true;
-        Ink->Settings.AddBlendable(Look, 1);
-        Ink->RegisterComponent();
-    }
-    else UE_LOG(LogTemp, Warning, TEXT("M_ObolonInk is missing. Run Tools/UE_Materials.py."));
+    // Тушь: одна на город, поэтому действует и пешком, и в машине, и верхом. Линии рисуются до сглаживания, тон и штриховка — поверх готового кадра.
+    auto Look = [](const TCHAR* Name) { return LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/CityMaterials/%s.%s"), Name, Name)); };
+    InkTone = Look(TEXT("M_ObolonInk"));
+    if (UMaterialInterface* Lines = Look(TEXT("M_ObolonInkLines"))) InkLines = UMaterialInstanceDynamic::Create(Lines, this);
+    if (!InkTone || !InkLines) UE_LOG(LogTemp, Warning, TEXT("M_ObolonInk or M_ObolonInkLines is missing. Run Tools/BuildMaterials.ps1 -Script UE_Ink.py."));
+    Ink = AddComp<UPostProcessComponent>(this, Base);
+    Ink->bUnbound = true;
+    Ink->RegisterComponent();
+    UObolonVideo::Get().Apply(this);
     FParse::Value(FCommandLine::Get(), TEXT("ObolonHour="), Hours); // время суток для снимков, 0..24
     UpdateSun();
     Supply();

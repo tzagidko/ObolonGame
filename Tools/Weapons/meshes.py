@@ -1,11 +1,11 @@
-"""Builds weapons, attachments and gear and hands them to Blender for shading and FBX export.
+"""Builds weapons, attachments and gear and hands them to Blender for shading and FBX export; without Blender Tools/Env/fbx_export.py writes the same files.
     .venv/Scripts/python.exe Tools/Weapons/meshes.py [part of a name ...] [--sheet FILE.jpg]
 Result: SourceArt/Weapons/Meshes/<Category>/<name>.fbx and Tools/Weapons/meshes.json (size, triangles, sockets).
 --sheet draws side and three-quarter views instead of the export: a quick look without the engine.
 --icons draws SourceArt/Weapons/Icons/T_Icon_<weapon>.png from the same models: pictures for the wheel and the lists.
 """
 import os, subprocess, tempfile, time
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from wkit import *
 import m_guns, m_kits, m_parts
 ROOT = HERE.parents[1]
@@ -43,6 +43,11 @@ def main():
         info[n] = dict(cat=cat, size=[round(float(v), 2) for v in hi - lo], min=[round(float(v), 2) for v in lo], max=[round(float(v), 2) for v in hi], tris=int((d['count'] - 2).sum()), mats=[kit.MATS[k] for k in sorted(set(d['mat'].tolist()))], sockets={k: [round(q, 2) for q in v] for k, v in m.sockets.items()})
     if not sheet: file.write_text(json.dumps(dict(sorted(info.items())), indent=0, ensure_ascii=False), encoding='utf8')
     n = min(6, len(jobs)); t = time.time()
+    if not os.path.exists(BLENDER):
+        if sheet: sys.exit('--sheet and --icons need Blender: ' + BLENDER)
+        import fbx_export
+        with ProcessPoolExecutor(max(1, n)) as pool: done = len(list(pool.map(fbx_export.run, [(c, k, d, str(OUT), True) for c, k, d in jobs])))
+        print(f'{done} models, {sum(info[k]["tris"] for k in names)} triangles, {time.time() - t:.0f} s, without Blender'); return
     with tempfile.TemporaryDirectory() as tmp:
         def run(k):
             pack = {f'{c}|{name}|{key}': v for c, name, d in jobs[k::n] for key, v in d.items()}

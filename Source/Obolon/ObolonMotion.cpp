@@ -41,7 +41,62 @@ void UObolonMotionComponent::Load()
         if (Clip) Clip->WaitOnExistingCompression(); // новый клип редактор ещё сжимает, и до конца сжатия поза была бы исходной
 #endif
         Clips.Add(Clip);
+        const EObolonMotion What = EObolonMotion(Clips.Num() - 1);
+        const bool bStep = What == EObolonMotion::Walk || What == EObolonMotion::CrouchWalk || What == EObolonMotion::Run || What == EObolonMotion::RunLeft || What == EObolonMotion::RunRight || What == EObolonMotion::Sprint || What == EObolonMotion::SprintStart;
+        ReadChest(bStep ? Clip : nullptr, Chest.AddDefaulted_GetRef());
     }
+}
+
+// Левый и правый шаг — зеркальные, поэтому середина груди — на полпути между этой фазой и той, что через полцикла. От неё и отсчитан поворот.
+void UObolonMotionComponent::ReadChest(const UAnimSequence* Clip, TArray<FRotator>& Out) const
+{
+    const USkeleton* Bones = Clip ? Clip->GetSkeleton() : nullptr;
+    if (!Bones) return;
+    const FReferenceSkeleton& Ref = Bones->GetReferenceSkeleton();
+    TArray<int32, TInlineAllocator<8>> Line;
+    for (int32 B = Ref.FindBoneIndex(TEXT("spine_03")); B != INDEX_NONE; B = Ref.GetParentIndex(B)) Line.Insert(B, 0);
+    if (!Line.Num()) return;
+    constexpr int32 Steps = 32;
+    const FQuat Front = FRotator(0, -90, 0).Quaternion(); // скелет смотрит вдоль Y
+    TArray<FQuat, TInlineAllocator<Steps>> At;
+    for (int32 I = 0; I < Steps; ++I)
+    {
+        FQuat Whole = FQuat::Identity;
+        for (const int32 B : Line)
+        {
+            FTransform T = Ref.GetRefBonePose()[B];
+            Clip->GetBoneTransform(T, FSkeletonPoseBoneIndex(B), double(Clip->GetPlayLength()) * I / Steps, false);
+            Whole = Whole * T.GetRotation();
+        }
+        At.Add(Whole.GetNormalized());
+    }
+    for (int32 I = 0; I < Steps; ++I)
+    {
+        const FQuat Middle = FQuat::Slerp(At[I], At[(I + Steps / 2) % Steps], .5);
+        Out.Add((Front * (At[I] * Middle.Inverse()) * Front.Inverse()).Rotator());
+    }
+}
+
+FRotator UObolonMotionComponent::Sway(const FObolonWalk& Walk, float& Part) const
+{
+    FObolonBodyMix Now;
+    Mix(Walk, 1, Now);
+    Part = Now.Part;
+    FRotator Sum = FRotator::ZeroRotator;
+    float Whole = 0;
+    for (const auto& P : Now.Parts)
+    {
+        Whole += P.Weight;
+        const int32 I = Clips.IndexOfByPredicate([&](const UAnimSequence* Clip) { return Clip == P.Motion; });
+        if (!Chest.IsValidIndex(I) || !Chest[I].Num()) continue; // стоит: качать нечего
+        const TArray<FRotator>& Table = Chest[I];
+        const float X = P.Time / FMath::Max(.01f, P.Motion->GetPlayLength()) * Table.Num();
+        const int32 K = FMath::FloorToInt(X);
+        Sum += FMath::Lerp(Table[K % Table.Num()], Table[(K + 1) % Table.Num()], X - K) * P.Weight;
+    }
+    if (Whole > .01f) return Sum * (1 / Whole);
+    Part = 0; // клипов нет, как у охраны: грудь качает расчёт
+    return FRotator::ZeroRotator;
 }
 
 void UObolonMotionComponent::Mix(const FObolonWalk& Walk, float Free, FObolonBodyMix& Out) const
