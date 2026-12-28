@@ -76,7 +76,7 @@ void AObolonVendor::BeginPlay()
     Figure = NewObject<UObolonRiderFigure>(this);
     Figure->SetupAttachment(GetRootComponent());
     Figure->RegisterComponent();
-    Figure->Build(GetDefault<UObolonMountSeat>()->RiderMesh);
+    Figure->Build(Profile && !Profile->Body.IsNull() ? Profile->Body : GetDefault<UObolonMountSeat>()->RiderMesh);
     Figure->Hide(); // новая фигура считается видимой; покажет её Tick, когда герой рядом
     Look = GetActorRotation();
     ShowGoods();

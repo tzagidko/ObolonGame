@@ -28,7 +28,9 @@ try:
         m = E.load_asset('/Game/Weapons/Meshes/Gear/' + mesh)
         if not m: bad.append(mesh); continue
         look.append(fill(u.ObolonGearPart(), mesh=m, point=point))
-    who = fill(data('DA_Vendor_MinskyMarket', u.ObolonVendorProfile), title=D['title'], hello=D['hello'], stock=stock, prices=prices, look=look, wears=D['wears'], counter=u.Vector(*D['counter'])); E.save_loaded_asset(who, False)
+    body = E.load_asset(D['body'])
+    if not body: bad.append(D['body'])
+    who = fill(data('DA_Vendor_MinskyMarket', u.ObolonVendorProfile), title=D['title'], hello=D['hello'], stock=stock, prices=prices, body=body, look=look, wears=D['wears'], counter=u.Vector(*D['counter'])); E.save_loaded_asset(who, False)
     path = DST + '/BP_Vendor_MinskyMarket'
     if E.does_asset_exist(path): bp = E.load_asset(path)
     else: f = u.BlueprintFactory(); f.set_editor_property('parent_class', u.ObolonVendor); bp = tools.create_asset('BP_Vendor_MinskyMarket', DST, None, f)

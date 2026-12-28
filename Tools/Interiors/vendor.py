@@ -36,7 +36,7 @@ STOCK = (
 PRICES = dict(Makarov=70, Beretta=105, Revolver=95, C96=110, SawedOff=120, Saiga=230, VulkanM=260, AK47=280, Hopak=320, Kar98k=240, ArmyKnife=28, KitchenKnife=10, CardKnife=18,
               CigObrii=.4, CigKashtan=.6, CigTuman=1., Lighter=4)
 SHARE, SHARE_OF, REFUSES = .4, {'Цінне': .8}, ['Гроші', 'Ключі']
-PROFILE = dict(title='Торговец', hello='Смотри, что лежит. Беру часы, платы, оружие.', look=[('SM_Gear_KnitHat', 'Helmet'), ('SM_Gear_Beard', 'Mask'), ('SM_Gear_ApronTop', 'Armor_Chest'), ('SM_Gear_ApronSkirt', 'Belt')], wears=[], counter=((CX0 - FEET[0]) * 100, 0., TOP * 100))
+PROFILE = dict(title='Торговец', hello='Смотри, что лежит. Беру часы, платы, оружие.', body='/Game/Obolon/Interiors/Vendor/SK_Vendor', look=[], wears=[], counter=((CX0 - FEET[0]) * 100, 0., TOP * 100))
 
 
 def plain(r):

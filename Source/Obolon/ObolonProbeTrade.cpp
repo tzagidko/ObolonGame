@@ -8,6 +8,8 @@
 #include "ObolonInventory.h"
 #include "ObolonMount.h"
 #include "ObolonVendor.h"
+#include "Components/PoseableMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
 #include "ObolonWeapon.h"
 #include "ObolonWorldRegistrySubsystem.h"
 #include "EngineUtils.h"
@@ -57,6 +59,10 @@ void AObolonProbe::AddTradeChecks()
         const bool bBody = V->GetFigure() && V->GetFigure()->IsShown() && V->GetFigure()->FindBone(TEXT("head"), Head);
         const FVector Off = Head.GetLocation() - V->GetActorLocation();
         Check(TEXT("Торговец один, стоит за прилавком и виден"), Many == 1 && bBody && Off.Size2D() < 60 && Off.Z > 120 && Off.Z < 185, FString::Printf(TEXT("%d, голова %s"), Many, *Off.ToCompactString()));
+        // Своя модель на скелете героя: другой скелет сломал бы позы.
+        const auto* Own = V->GetFigure() && V->GetFigure()->GetBody() ? Cast<USkeletalMesh>(V->GetFigure()->GetBody()->GetSkinnedAsset()) : nullptr;
+        const USkeletalMesh* Hero = GetDefault<UObolonMountSeat>()->RiderMesh.LoadSynchronous();
+        Check(TEXT("Торговец — отдельная модель на скелете героя"), Own && Hero && Own != Hero && Own->GetSkeleton() == Hero->GetSkeleton() && Own->GetMaterials().Num() == 2, Own ? Own->GetPathName() : TEXT("модели нет"));
         const UObolonVendorPrices& Cost = *V->Profile->Prices;
         TSet<EObolonGoodsKind> Kinds;
         FString Bad;

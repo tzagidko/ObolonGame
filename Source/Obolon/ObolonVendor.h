@@ -10,6 +10,7 @@ class AObolonCharacter;
 class UCapsuleComponent;
 class UObolonRiderFigure;
 class UObolonWeaponDisplayComponent;
+class USkeletalMesh;
 
 /** Раздел прилавка. */
 UENUM(BlueprintType)
@@ -78,6 +79,8 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon") FText Hello;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon") TObjectPtr<UObolonVendorStock> Stock;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon") TObjectPtr<UObolonVendorPrices> Prices;
+    /** Кто это: модель на SK_Rider_Skeleton, позы у неё те же. Пусто — модель героя. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Look") TSoftObjectPtr<USkeletalMesh> Body;
     /** Во что одет: экипировка по GearID и отдельные модели на точках тела (UObolonEquipmentComponent::Points). */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Look") TArray<FName> Wears;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Look") TArray<FObolonGearPart> Look;
@@ -97,7 +100,7 @@ struct FObolonVendorSaveState
 };
 
 /**
- * Единственный торговец игры: Минский рынок. Настоящий человек за прилавком, а не окно в стене: та же фигура, что у героя, смотрит на подошедшего.
+ * Единственный торговец игры: Минский рынок. Настоящий человек за прилавком, а не окно в стене: своя модель (SK_Vendor) на скелете героя, смотрит на подошедшего.
  * Товар лежит на прилавке и висит на стене моделями из ассортимента. Чем и почём торгует — в данных (BP_Vendor_MinskyMarket → DA_Vendor → DA_Stock, DA_Prices).
  * Убить его нельзя: другого торговца в игре нет. Описание: Docs/Market/Vendor.md.
  */

@@ -13,6 +13,29 @@
 
 Убить торговца нельзя: другого в игре нет.
 
+## Как он выглядит
+
+Молодой парень: русые кудри с короткими висками, прямые густые брови, широкое лицо, лёгкая улыбка, чёрная футболка, две серебряные цепочки. Рост 180 см.
+
+- Модель `SK_Vendor` собрана на скелете героя (`SK_Rider_Skeleton`), поэтому позы, моргание и жесты у них общие. Кисти рук, штаны и ботинки взяты у героя, остальное своё: голова, волосы, шея, руки, футболка, цепочки. Модель героя не менялась.
+- Текстура нарисованная, без фотографий: её целиком рисует `vendor_skin.py`.
+- Другого торговца делает поле `Body` в профиле. Если оно пустое, берётся модель героя, а одежду и волосы задают `Look` и `Wears`.
+
+| Что | Файл |
+|---|---|
+| Форма: лицо, волосы, одежда | `Tools/Interiors/vendor_body.py`, нужен Blender |
+| Раскраска | `Tools/Interiors/vendor_skin.py` |
+| Перенос в движок | `Tools/Interiors/UE_IntVendorBody.py`, входит в `Import.ps1 -Step Vendor` |
+| Исходники | `SourceArt/Interiors/Vendor/SK_Vendor.fbx`, `T_Vendor.png` |
+
+Поменяли форму или цвет — запустите по порядку:
+
+```powershell
+& "C:\Program Files\Blender Foundation\Blender 5.0\blender.exe" -b --factory-startup -noaudio -P Tools\Interiors\vendor_body.py -- --full
+.venv\Scripts\python.exe Tools\Interiors\vendor_skin.py
+powershell -File Tools\Interiors\Import.ps1 -Step Vendor
+```
+
 ## Цены
 
 | Что | Правило |
@@ -38,9 +61,10 @@
 | Ассет, `/Game/Obolon/Interiors/Vendor` | Класс | Что внутри |
 |---|---|---|
 | `BP_Vendor_MinskyMarket` | `AObolonVendor` | сам торговец, ссылается на профиль |
-| `DA_Vendor_MinskyMarket` | `UObolonVendorProfile` | имя, приветствие, одежда, край прилавка |
+| `DA_Vendor_MinskyMarket` | `UObolonVendorProfile` | имя, приветствие, модель (`Body`), одежда, край прилавка |
 | `DA_Stock_MinskyMarket` | `UObolonVendorStock` | 53 строки: раздел, ID, сколько раз можно купить (0 — всегда есть), сколько штук за раз, состояние, места на прилавке |
 | `DA_Prices_MinskyMarket` | `UObolonVendorPrices` | цены, доля выкупа, чего не берёт |
+| `SK_Vendor`, `M_Vendor`, `T_Vendor` | модель, материал, текстура 2048 | как он выглядит |
 
 Товар лежит на прилавке и висит на стене настоящими моделями. Купили последний — модель исчезает.
 
@@ -50,7 +74,7 @@
 powershell -File Tools\Interiors\Import.ps1 -Step Vendor
 ```
 
-Она перезаписывает четыре ассета. Если их правили руками в редакторе, перенесите правки в `vendor.py`.
+Она перезаписывает эти ассеты. Если их правили руками в редакторе, перенесите правки в `vendor.py`.
 
 ## Место
 
@@ -65,5 +89,5 @@ powershell -File Tools\Interiors\Import.ps1 -Step Vendor
 
 ## Проверки
 
-- `Tools\MeasureJump.ps1 -City -Only Trade` — ассеты, цены, покупка, полные карманы, продажа, выкуп того же экземпляра, отказ от ключей, сохранение.
+- `Tools\MeasureJump.ps1 -City -Only Trade` — ассеты, своя модель на скелете героя, цены, покупка, полные карманы, продажа, выкуп того же экземпляра, отказ от ключей, сохранение.
 - `Tools\Interiors\Check.ps1 -Only H5` — то же обычными кнопками в окне и обход прилавка кругом.

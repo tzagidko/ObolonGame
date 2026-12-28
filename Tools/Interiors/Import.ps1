@@ -35,8 +35,8 @@ if ($Step -in 'All', 'Meshes') {
 if ($Step -in 'All', 'Assets', 'Tables') { $env:OBOLON_TABLES = $(if ($Step -eq 'Tables') { '1' } else { '' }); Read-Result (Start-Script 'UE_IntAssets.py' 'IntAssets') 'IntAssets' }
 # House — BP_Pryrichna19_Building: дом героя одним предметом для редактора
 if ($Step -in 'All', 'House') { & (Join-Path $root '.venv\Scripts\python.exe') (Join-Path $PSScriptRoot 'house_bp.py'); Read-Result (Start-Script 'UE_IntHouse.py' 'IntHouse') 'IntHouse' }
-# Vendor — BP_Vendor_MinskyMarket и его данные: DA_Vendor, DA_Stock, DA_Prices (из vendor.py)
-if ($Step -in 'All', 'Vendor') { & (Join-Path $root '.venv\Scripts\python.exe') (Join-Path $PSScriptRoot 'vendor.py'); Read-Result (Start-Script 'UE_IntVendor.py' 'IntVendor') 'IntVendor' }
+# Vendor — модель торговца SK_Vendor (её файлы делают vendor_body.py и vendor_skin.py), BP_Vendor_MinskyMarket и его данные: DA_Vendor, DA_Stock, DA_Prices (из vendor.py)
+if ($Step -in 'All', 'Vendor') { Read-Result (Start-Script 'UE_IntVendorBody.py' 'IntVendorBody') 'IntVendorBody'; & (Join-Path $root '.venv\Scripts\python.exe') (Join-Path $PSScriptRoot 'vendor.py'); Read-Result (Start-Script 'UE_IntVendor.py' 'IntVendor') 'IntVendor' }
 # Smoking — DA_CigaretteThrowSettings, BP_CigaretteProjectile и NS_CigaretteSmoke
 if ($Step -in 'All', 'Smoking') { Read-Result (Start-Script 'UE_Smoking.py' 'IntSmoking') 'IntSmoking' }
 if ($fail) { Write-Host 'FAIL  см. Saved\Logs\Int*.log'; exit 1 }
