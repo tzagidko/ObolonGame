@@ -475,7 +475,7 @@ void AObolonTradePoint::FillPage(FObolonPanelPage& Page) const
     const UObolonItemSet* Set = UObolonItemSet::Get();
     const int32 Have = Bag ? Bag->Has(Money) : 0;
     Page.Title = Title;
-    Page.Text = T(TEXT("Проверочный прилавок: обмен на талоны"));
+    Page.Text = T(TEXT("Припасы за талоны"));
     Page.Foot = FText::FromString(FString::Printf(TEXT("Талонов: %d"), Have));
     Page.Verb = T(TEXT("Взять"));
     Page.Heads[0] = T(TEXT("Товар"));

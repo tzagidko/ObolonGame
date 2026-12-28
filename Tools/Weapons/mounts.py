@@ -178,7 +178,7 @@ def main():
     # The sawed-off hangs on the pelvis, and that is where it was modelled; what is worn above it may push it back
     low = coat(); belt = lay(low, P('Belt'), 101.); U = dict(Hip=belt, Vest_Hip=np.maximum(np.maximum(belt, lay(low, P('VestHomemade'))), lay(low, P('VestLight'))), Heavy_Hip=np.maximum(belt, lay(low, P('VestHeavy')))); U['Pack_Hip'] = np.maximum(U['Vest_Hip'], lay(low, P('Backpack')))
     for w, S in U.items(): x, z, (y, h) = HIP; cost, F, at, lean, g = rest(S, guns['SawedOff'], x, z, (y, h - 4 * (w == 'Pack_Hip'))); put('SawedOff', w, None, F, at, lean, cost)
-    for s, way in ((1, 'Pack_First'), (-1, 'Pack_Second')): S = beside(P('BackpackSmall'), s); need = [-(gap(S, aside(guns[i] @ turn(*out[i][way]['turn']) + out[i][way]['at'], s)).min() + 1.) for i in GUNS[:5]]; print('small rucksack %-12s moves the guns %.1f..%.1f cm' % (way, min(need), max(need)))
+    for size, s, way in (('Small', 1, 'Pack_First'), ('Small', -1, 'Pack_Second'), ('Large', 1, 'Pack_First'), ('Large', -1, 'Pack_Second')): S = beside(P('Backpack' + size), s); need = [-(gap(S, aside(guns[i] @ turn(*out[i][way]['turn']) + out[i][way]['at'], s)).min() + 1.) for i in GUNS[:5]]; print('%s rucksack %-12s moves the guns %.1f..%.1f cm' % (size.lower(), way, min(need), max(need)))
     for n, T in thin.items(): need = [-(gap(T, guns[i] @ turn(*out[i][w]['turn']) + out[i][w]['at']).min() + 1.2) for i in GUNS[:5] for w in ('Back_First', 'Back_Second')]; print('%-14s moves the guns %.1f..%.1f cm' % (n, min(need), max(need)))
     slings(out, P)
     (HERE / 'mounts.json').write_text(json.dumps(out, indent=0), encoding='utf8'); return out, guns

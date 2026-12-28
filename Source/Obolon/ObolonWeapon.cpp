@@ -453,7 +453,12 @@ void UObolonArsenal::Swap(int32 Index, UObolonWeapon* NewSpecial)
     DrawFull = Runtime.EquipTime;
     const float Away = bStow ? HandWeapon->GetAnim().HolsterTime : Stowing;
     // Из-за спины к бедру рука идёт дольше, чем от груди.
-    if (Away > 0 && HandWeapon && HandWeapon->GetAnim().Hold != EObolonHold::Pistol && HandWeapon->IsGun() && W->GetAnim().Hold == EObolonHold::Pistol) DrawFull += .16f;
+    if (Away > 0 && HandWeapon && HandWeapon->IsGun() && W->IsGun())
+    {
+        const bool bWasPistol = HandWeapon->GetAnim().Hold == EObolonHold::Pistol, bPistol = W->GetAnim().Hold == EObolonHold::Pistol;
+        if (bPistol && !bWasPistol) DrawFull += .16f;
+        else if (bWasPistol && !bPistol) DrawFull += .08f; // от кобуры за спину — тоже не ближний путь
+    }
     EquipFull = EquipLeft = DrawFull + Away;
     EquipWait = 0;
     NextShot = 0;

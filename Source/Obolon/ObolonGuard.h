@@ -4,6 +4,7 @@
 #include "BehaviorTree/BTTaskNode.h"
 #include "BehaviorTree/Decorators/BTDecorator_BlackboardBase.h"
 #include "BehaviorTree/Tasks/BTTask_MoveTo.h"
+#include "Navigation/PathFollowingComponent.h"
 #include "ObolonCharacter.h"
 #include "ObolonCombat.h"
 #include "ObolonInteract.h"
@@ -102,6 +103,11 @@ private:
     struct FThroat { FVector Middle, Side; };
     TArray<FThroat> Throats;
     bool IsStraight(int32 A, int32 B) const;
+    /** Где сейчас стоят открытые створки: сетка строилась без них. Пройти там можно, но в обход лучше. */
+    void LookAtLeaves();
+    TSet<int32> Swung;
+    TArray<uint8> LeafWas;
+    int32 LeafOf = 0; // сколько было точек, когда на створки смотрели
     static FIntPoint ColumnOf(const FVector& P) { return FIntPoint(FMath::RoundToInt(P.X / Cell), FMath::RoundToInt(P.Y / Cell)); }
     TArray<FNode> Nodes;
     TMultiMap<FIntPoint, int32> Columns;
@@ -278,6 +284,8 @@ public:
     const TArray<FStop>& GetRoute() const { return Route; }
     AObolonGuardBrain* GetBrain() const;
     AObolonGuardZone* GetZone() const { return Zone.Get(); }
+    /** Загрузка сохранения ставит место заново, а нетронутого охранника оставляет: он находит новое. */
+    AObolonGuardZone* FindZone();
     FName GetId() const { return GuardID; }
     bool IsDead() const { return bDying; }
     bool IsAwake() const { return bAwake; }
@@ -366,13 +374,24 @@ private:
     int32 Lame = -1;
 };
 
+/** Ведёт по пути. От движкового отличается одним: дошёл ли — сверяет с концом пути. */
+UCLASS()
+class UObolonGuardFeet : public UPathFollowingComponent
+{
+    GENERATED_BODY()
+public:
+    UObolonGuardFeet();
+    /** Тот же поход другой дорогой: задание не прерывается. */
+    void Renew(const TArray<FVector>& Points);
+};
+
 /** Голова охранника: восприятие, память, решения. Дерево поведения выбирает по доске, что делать, и вызывает Begin и Run. */
 UCLASS()
 class OBOLON_API AObolonGuardBrain : public AAIController
 {
     GENERATED_BODY()
 public:
-    AObolonGuardBrain();
+    AObolonGuardBrain(const FObjectInitializer& Init);
     virtual void Tick(float Dt) override;
     virtual void OnPossess(APawn* Who) override;
     virtual void OnUnPossess() override;
@@ -486,7 +505,10 @@ private:
     /** Идёт, а с места не сходит: разойтись со встречным в узком месте или бросить эту дорогу. */
     void Unjam(float Dt);
     TWeakObjectPtr<AObolonGuard> Passing;
-    float Jam = 0, PassFor = 0;
+    /** Дверь открылась и встала поперёк пути: тот же конец, путь заново. */
+    void Reroute();
+    TWeakObjectPtr<class AObolonDoor> JamLeaf;
+    float Jam = 0, PassFor = 0, LeafFor = 0;
     float HopFor = 0;
     double HitAt = -100;
 };

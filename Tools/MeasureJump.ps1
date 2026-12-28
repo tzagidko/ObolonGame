@@ -13,6 +13,7 @@ param([switch]$City, [string[]]$Only = @(), [switch]$View, [switch]$Hands, [swit
 $parts = 'City', 'Scooter', 'Horse', 'Hitching', 'Parking', 'Terrain', 'Climb', 'Armory', 'Combat', 'Death', 'Stealth', 'Raid', 'Pass', 'Bag', 'Trade', 'Smoke', 'Outpost', 'OutpostNight', 'OutpostDay', 'Outposts'
 $Only = @($Only -split ',' | Where-Object { $_ })   # -File передаёт список одной строкой
 if (-not $Only.Count) { $Only = $parts }
+$parts += 'OldSave'   # сама не запускается: нужна копия записи игрока, Saved\SaveGames\ProbeOldSave_Checkpoint.sav
 foreach ($o in $Only) { if ($o -notin $parts) { Write-Host "Нет такой части: $o. Есть: $($parts -join ', ')"; exit 1 } }
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 $ErrorActionPreference = 'Stop'

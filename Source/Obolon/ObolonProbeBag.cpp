@@ -1,6 +1,7 @@
 // Проверка инвентаря этапа 7: ячейки, стопки, рюкзаки, разгрузка, вес, вещи на земле, сохранение и старые записи.
 // Часть: -ProbePart=Bag (Tools\MeasureJump.ps1 -City -Only Bag).
 #include "ObolonProbe.h"
+#include "ObolonCheckpoint.h"
 #include "Obolon.h"
 #include "ObolonCharacter.h"
 #include "ObolonEquipment.h"
@@ -377,5 +378,50 @@ void AObolonProbe::AddBagChecks()
         for (const auto& X : TMap<FName, int32>{{TEXT("AmmoRifle"), 60}, {TEXT("Bandage"), 2}, {TEXT("Canned"), 2}, {TEXT("Water"), 2}, {TEXT("CigObrii"), 20}, {TEXT("Lighter"), 1}}) Want.FindOrAdd(X.Key) += X.Value;
         const FString Lost = Differs(Want, Have);
         Check(TEXT("Старая запись: дома в шкафу лежит отложенное и то, что было там сначала"), Live && Mem->Things.Num() && Lost.IsEmpty() && Live->GetInside().Gear.Num() >= 2, Lost.IsEmpty() ? FString::Printf(TEXT("видов отложено %d"), Mem->Things.Num()) : Lost);
+    }, Ready);
+}
+
+void AObolonProbe::AddOldSaveChecks()
+{
+    TSharedRef<FBagMem> Mem = MakeShared<FBagMem>();
+    TSharedRef<FVector> Feet = MakeShared<FVector>(FVector::ZeroVector);
+    auto Ready = [this](float T) { return (!City->IsHolding() && T > 1.5f) || Late(T); };
+    const FString File = UObolonCheckpointSubsystem::SlotName();
+    Then([this, Mem, Feet, File]
+    {
+        const auto* Save = Cast<UObolonSave>(UGameplayStatics::LoadGameFromSlot(File, 0));
+        if (!Save) { Check(TEXT("Запись игрока читается"), false, File); return; }
+        auto Gear = [&](const FObolonGearItem& G) { ++Mem->Things.FindOrAdd(G.GearID); for (const FObolonPacked& K : G.Inside) ObolonProbeBag::Count(K, Mem->Things); };
+        for (const FObolonStack& S : Save->Stacks) Mem->Things.FindOrAdd(S.ItemID) += S.Count;
+        for (const FObolonSlot& S : Save->Weapons) ++Mem->Things.FindOrAdd(S.Item.WeaponID);
+        for (const FObolonGearItem& G : Save->Gear) Gear(G);
+        for (const FObolonGearItem& G : Save->Worn) Gear(G);
+        Mem->N = Save->Dropped.Num();
+        *Feet = Save->Feet;
+        Check(TEXT("Запись игрока открывается"), Save->bCells && UObolonCheckpointSubsystem::Get(this)->Load(), FString::Printf(TEXT("предметов города %d, стволов %d, стопок %d, надето %d, брошено %d"),
+            Save->Objects.Num(), Save->Weapons.Num(), Save->Stacks.Num(), Save->Worn.Num(), Save->Dropped.Num()));
+    }, Ready);
+    Then([this, Mem, Feet]
+    {
+        TMap<FName, int32> Have;
+        const UObolonInventory* Bag = AObolonPlayer::Get(this)->Inventory;
+        auto Gear = [&](const FObolonGearItem& G) { ++Have.FindOrAdd(G.GearID); for (const FObolonPacked& K : G.Inside) ObolonProbeBag::Count(K, Have); };
+        for (const FObolonStack& S : Bag->GetStacks()) Have.FindOrAdd(S.ItemID) += S.Count;
+        for (const FObolonSlot& S : Bag->GetWeapons()) ++Have.FindOrAdd(S.Item.WeaponID);
+        for (const FObolonGearItem& G : Bag->GetGear()) Gear(G);
+        for (const FObolonGearItem& G : Me()->Equipment->GetItems()) Gear(G);
+        int32 Lying = 0;
+        for (TActorIterator<AObolonPickup> It(GetWorld()); It; ++It) Lying += It->bDropped && !It->IsActorBeingDestroyed();
+        const FString Lost = Differs(Mem->Things, Have);
+        Check(TEXT("Запись игрока: все вещи на месте"), Lost.IsEmpty() && Lying == Mem->N, Lost.IsEmpty() ? FString::Printf(TEXT("видов %d, на земле %d из %d"), Have.Num(), Lying, Mem->N) : Lost);
+        const double Off = FVector::Dist(Me()->GetFeet(), *Feet);
+        Check(TEXT("Запись игрока: герой там, где сохранился"), Off < 100 && !Me()->Stats->IsDead(), FString::Printf(TEXT("%.0f см"), Off));
+        Mem->Things = Census(Me());
+        Check(TEXT("Запись игрока: сохраняется заново и открывается"), AObolonPlayer::Get(this)->SaveGame() && AObolonPlayer::Get(this)->LoadGame(), TEXT("да"));
+    }, Ready);
+    Then([this, Mem]
+    {
+        const FString Lost = Differs(Mem->Things, Census(Me()));
+        Check(TEXT("Запись игрока: во второй раз ничего не пропало"), Lost.IsEmpty(), Lost.IsEmpty() ? FString::Printf(TEXT("видов %d"), Mem->Things.Num()) : Lost);
     }, Ready);
 }

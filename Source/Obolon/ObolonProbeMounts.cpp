@@ -827,6 +827,7 @@ void AObolonProbe::AddMountChecks()
     if (Part(TEXT("Armory"))) AddArmoryChecks();
     if (Part(TEXT("Combat"))) AddCombatChecks();
     if (Part(TEXT("Bag"))) AddBagChecks();
+    if (FString One; FParse::Value(FCommandLine::Get(), TEXT("ProbePart="), One) && One == TEXT("OldSave")) AddOldSaveChecks(); // только по просьбе: нужен файл
     if (Part(TEXT("Trade"))) AddTradeChecks();
     if (Part(TEXT("Smoke"))) AddSmokeChecks();
     if (Part(TEXT("Death"))) AddDeathChecks();

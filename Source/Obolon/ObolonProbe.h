@@ -80,6 +80,8 @@ private:
     void AddCombatChecks();
     // Этап 7 (ObolonProbeBag.cpp): ячейки, рюкзаки, вес, старые записи.
     void AddBagChecks();
+    /** Запись игрока из прежней сборки: копия лежит в Saved/SaveGames/ProbeOldSave_Checkpoint.sav. */
+    void AddOldSaveChecks();
     // Торговец Минского рынка (ObolonProbeTrade.cpp).
     void AddTradeChecks();
     void AddSmokeChecks();

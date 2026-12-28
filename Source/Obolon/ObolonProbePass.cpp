@@ -69,7 +69,9 @@ bool AObolonProbe::PassWalk(FPass& P, const FVector& Goal, bool bRun, float Reac
     }
     AObolonGuardZone* Z = ObolonYard::Zone(GetWorld());
     if (!Z) return false;
-    if ((P.Repath -= Dt) <= 0 || !Goal.Equals(P.Goal, 1))
+    // Путь пройден, а цель дальше края сетки: идти прямо. Новый путь оттуда ведёт назад, на край, а с тяжёлым грузом остаток за полторы секунды не пройти.
+    const bool bTail = P.Path.Num() > 0 && P.Point >= P.Path.Num() && P.Still < 1;
+    if (((P.Repath -= Dt) <= 0 && !bTail) || !Goal.Equals(P.Goal, 1))
     {
         P.Goal = Goal;
         P.Repath = 1.5f;
@@ -147,6 +149,15 @@ bool AObolonProbe::PassWalk(FPass& P, const FVector& Goal, bool bRun, float Reac
         // Прыжок не помог (или занёс на ящик в углу) — отойти: назад, влево, вправо.
         if (FVector::Dist2D(Feet, P.JamAt) > 120) P.Jams = 0;
         if (!P.Jams++) P.JamAt = Feet;
+        if (UE_LOG_ACTIVE(LogTemp, Verbose))
+        {
+            FString Row;
+            for (int32 I = 0; I < P.Path.Num(); ++I) Row += FString::Printf(TEXT("%s%.1f,%.1f,%.1f/%.0f"), I == P.Point ? TEXT(" >") : TEXT(" "), P.Path[I].X / 100, P.Path[I].Y / 100, P.Path[I].Z / 100, P.Reach[I]);
+            FHitResult Hit;
+            const FVector At = Me()->GetActorLocation();
+            GetWorld()->SweepSingleByChannel(Hit, At, At + Way * 40, FQuat::Identity, ECC_Pawn, Me()->GetCapsuleComponent()->GetCollisionShape(-1), FCollisionQueryParams(TEXT("ObolonWalk"), false, Me()));
+            UE_LOG(LogTemp, Verbose, TEXT("Walk: stands %d at %s, goal %s, before %s.%s, path%s"), P.Jams, *Feet.ToCompactString(), *Goal.ToCompactString(), *GetNameSafe(Hit.GetActor()), *GetNameSafe(Hit.GetComponent()), *Row);
+        }
         if (P.Jams % 2) PassTap(P, EKeys::SpaceBar);
         else { const FKey Sides[] = {EKeys::S, EKeys::A, EKeys::D}; P.Side = Sides[(P.Jams / 2 - 1) % 3]; P.Off = .9f; }
         P.Still = .1f;
@@ -227,7 +238,9 @@ bool AObolonProbe::PassUse(FPass& P, AActor* A)
     for (int32 I = 0; I < (A->IsA<AObolonDoor>() ? Parts.Num() : FMath::Min(1, Parts.Num())); ++I)
         if (const double D = Parts[I] ? FVector::Dist2D(Parts[I]->Bounds.Origin, Me()->GetActorLocation()) : 1e9; D < Best) { Best = D; Look = Parts[I]->Bounds.Origin; }
     // Тело лежит не там, где его застали: смотреть надо на него, а не на место смерти.
-    if (const AObolonGuard* Dead = Cast<AObolonGuard>(A)) if (FTransform Hips; Dead->GetFigure() && Dead->GetFigure()->FindBone(TEXT("pelvis"), Hips)) Look = Hips.GetLocation();
+    // Своё оружие он роняет и на себя: тогда под взглядом оно, а не тело, — посмотреть на голову или на ноги.
+    static const TCHAR* Bones[] = {TEXT("pelvis"), TEXT("head"), TEXT("foot_r")};
+    if (const AObolonGuard* Dead = Cast<AObolonGuard>(A)) if (FTransform Part; Dead->GetFigure() && Dead->GetFigure()->FindBone(Bones[int32(P.Miss) % 3], Part)) Look = Part.GetLocation();
     Me()->LookAt(Look);
     if (Me()->FindUsable() != A) { PassKey(P, EKeys::E, false); return false; }
     // Нажать, подержать, отпустить — и снова, если дело не кончилось одним разом.
@@ -246,10 +259,22 @@ void AObolonProbe::PassTake(FPass& P, AActor* A, const FVector& At, float Reach)
     // Рядом, а в руки не даётся: шесть секунд подходить всё ближе с разных сторон, потом начать сначала.
     if (bNear && (P.Miss += Dt) > 6) P.Miss = 0;
     if (!PassWalk(P, At, false, FMath::Max(46.f, Reach - P.Miss * 25))) return;
-    if (PassUse(P, A)) { P.Miss = FMath::Max(0.f, P.Miss - Dt * 1.2f); return; }
+    if (PassUse(P, A)) { P.Miss = FMath::Max(0.f, P.Miss - Dt); return; } // видно — не искать дальше: иначе взгляд прыгает с головы на пояс и обыск каждый раз рвётся
     if (float(GetWorld()->GetTimeSeconds()) < P.Told + 2) return;
     P.Told = float(GetWorld()->GetTimeSeconds());
-    UE_LOG(LogTemp, Verbose, TEXT("Take: %s at %.0f cm, sees %s, busy %d %d"), *A->GetName(), FVector::Dist2D(Me()->GetActorLocation(), At), *GetNameSafe(Me()->FindUsable()), Me()->Medicine->IsBusy(), int32(Me()->Interaction->GetState()));
+    if (!UE_LOG_ACTIVE(LogTemp, Verbose)) return;
+    FString Why;
+    for (const TCHAR* Bone : {TEXT("pelvis"), TEXT("head"), TEXT("foot_r")})
+    {
+        FTransform Part;
+        const AObolonGuard* Dead = Cast<AObolonGuard>(A);
+        if (!Dead || !Dead->GetFigure() || !Dead->GetFigure()->FindBone(Bone, Part)) continue;
+        FHitResult Hit;
+        const bool bHit = GetWorld()->LineTraceSingleByChannel(Hit, Me()->GetPawnViewLocation(), Part.GetLocation(), ECC_Visibility, FCollisionQueryParams(TEXT("ObolonTake"), false, Me()));
+        Why += FString::Printf(TEXT(" %s %s behind %s.%s"), Bone, *Part.GetLocation().ToCompactString(), bHit ? *GetNameSafe(Hit.GetActor()) : TEXT("-"), bHit ? *GetNameSafe(Hit.GetComponent()) : TEXT("-"));
+    }
+    UE_LOG(LogTemp, Verbose, TEXT("Take: %s at %.0f cm from %s, sees %s, busy %d %d;%s"), *A->GetName(), FVector::Dist2D(Me()->GetActorLocation(), At), *Me()->GetPawnViewLocation().ToCompactString(), *GetNameSafe(Me()->FindUsable()),
+        Me()->Medicine->IsBusy(), int32(Me()->Interaction->GetState()), *Why);
 }
 
 /** Бой: true — живых не осталось. */
@@ -280,6 +305,8 @@ bool AObolonProbe::PassFight(FPass& P, bool bAuto)
         if (P.Off > 0) return false;
     }
     P.Lowest = FMath::Min(P.Lowest, Who->Stats->GetHealth());
+    P.Heals += Who->Medicine->IsBusy() && !P.bBusy;
+    P.bBusy = Who->Medicine->IsBusy();
     P.Calm = Who->Stats->GetHealth() < P.Health - .5f ? 0 : P.Calm + Dt;
     P.Health = Who->Stats->GetHealth();
     if ((P.Waited += Dt) > 2)
@@ -314,18 +341,23 @@ bool AObolonProbe::PassFight(FPass& P, bool bAuto)
     }
     if (!P.Flee.IsZero()) { P.Flee = FVector::ZeroVector; PassKey(P, EKeys::W, false); PassKey(P, EKeys::LeftShift, false); }
     // Рядом никого не видно, а здоровья мало — перевязаться прямо здесь; после боя — тоже.
-    const bool bHurt = Who->Stats->GetHealth() < 80 && P.Heals < 12 && !Spot;
+    const UObolonInventory* Bag = AObolonPlayer::Get(this)->Inventory;
+    const bool bBleeds = Who->Effects->Has(ObolonEffect::Bleeding) || Who->Effects->Has(ObolonEffect::HeavyBleeding);
+    auto Helps = [&](const TCHAR* Id) { return Bag->Has(Id) > 0 && Who->Medicine->Helps(Id); };
+    const bool bCan = Who->Medicine->IsBusy() || Helps(TEXT("Bandage")) || Helps(TEXT("Medkit"));
+    const bool bHurt = (Who->Stats->GetHealth() < 80 || bBleeds) && !Spot && bCan;
     // Но не там, где по нему только что попали: враг выглянет снова.
     if (!Next || (bHurt && Near > (Who->Stats->GetHealth() < 60 ? 700 : 450) && P.Calm > 2.5f))
     {
         for (const FKey& K : {EKeys::LeftMouseButton, EKeys::RightMouseButton, EKeys::W, EKeys::S}) PassKey(P, K, false);
         if (!bHurt) return !Who->Medicine->IsBusy();
-        if (!Who->Medicine->IsBusy() && (P.Beat += Dt) > .4f) { P.Beat = 0; PassTap(P, EKeys::V); ++P.Heals; }
+        if (!Who->Medicine->IsBusy() && (P.Beat += Dt) > .4f) { P.Beat = 0; PassTap(P, EKeys::H); }
         return false;
     }
     UObolonArsenal* A = Who->Arsenal;
     // Плохо дело — за ближайшее укрытие, перевязаться.
-    if (Who->Stats->GetHealth() < 60 && !P.bBack && P.Heals < 7 && (P.Stand -= Dt) <= 0) { P.bBack = true; P.Beat = 0; if (!PassCover(P.Cover)) P.Cover = FVector(ObolonYard::Now.Behind * 100, City->GroundZ(ObolonYard::Now.Behind)); }
+    if (!bCan) P.bBack = false;
+    if (Who->Stats->GetHealth() < 60 && !P.bBack && P.Heals < 7 && bCan && (P.Stand -= Dt) <= 0) { P.bBack = true; P.Beat = 0; if (!PassCover(P.Cover)) P.Cover = FVector(ObolonYard::Now.Behind * 100, City->GroundZ(ObolonYard::Now.Behind)); }
     if (P.bBack && Spot && NearSeen < 600 && !Who->Medicine->IsBusy()) { P.bBack = false; P.Stand = 4; } // враг вплотную: спиной не поворачиваться
     if (P.bBack || Who->Medicine->IsBusy())
     {
@@ -334,7 +366,7 @@ bool AObolonProbe::PassFight(FPass& P, bool bAuto)
         if (Who->Stats->GetHealth() > 80) { P.bBack = false; return false; }
         if (!PassWalk(P, P.Cover, true, 45)) return false;
         if (Spot && NearSeen < 1200) { P.bBack = false; P.Stand = 4; return false; } // нашли и здесь: отбиваться
-        if ((P.Beat += Dt) > .3f) { P.Beat = 0; PassTap(P, EKeys::V); ++P.Heals; if (P.Heals >= 7) P.bBack = false; }
+        if ((P.Beat += Dt) > .3f) { P.Beat = 0; PassTap(P, EKeys::H); if (P.Heals >= 7) P.bBack = false; }
         return false;
     }
     // Передышка — дозарядить, а не идти к следующему с пятью патронами.
@@ -347,7 +379,7 @@ bool AObolonProbe::PassFight(FPass& P, bool bAuto)
         return false;
     }
     if (Spot != P.Foe.Get()) { P.Foe = Spot; P.Seen = P.Idle = P.Step = 0; PassKey(P, EKeys::LeftMouseButton, false); }
-    if (Spot) P.Hold = 0;
+    if (Spot) P.Hold = FMath::Max(0.f, P.Hold - Dt * 2); // мелькнул в проёме — ещё не повод ждать заново
     else if (Hot > 1 && (P.Hold += Dt) < 7)
     {
         // Идут вдвоём и больше: не лезть навстречу, а ждать на месте, пока выйдут под прицел.

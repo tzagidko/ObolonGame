@@ -332,6 +332,7 @@ bool FObolonWalkGrid::IsStraight(int32 A, int32 B) const
         const FVector P = FMath::Lerp(From, To, double(I) / N);
         const int32 J = InColumn(ColumnOf(P), Z, Climb);
         if (J == INDEX_NONE) return false;
+        if (J != A && J != B && Swung.Contains(J)) return false;
         // Сдвинутую точку в дверях не срезать: мимо неё косяк.
         if (J != A && J != B && FMath::Max(FMath::Abs(Nodes[J].P.X - ColumnOf(P).X * Cell), FMath::Abs(Nodes[J].P.Y - ColumnOf(P).Y * Cell)) > 3) return false;
         Z = Nodes[J].P.Z;
@@ -339,11 +340,32 @@ bool FObolonWalkGrid::IsStraight(int32 A, int32 B) const
     return FMath::Abs(Z - To.Z) <= Climb;
 }
 
+void FObolonWalkGrid::LookAtLeaves()
+{
+    TArray<uint8> Now;
+    for (const auto& D : Doors) Now.Add(!D.IsValid() ? 255 : D->GetState() == EObolonDoorState::Open || D->GetState() == EObolonDoorState::Broken ? 1 + uint8(D->GetState()) : 0);
+    if (Now == LeafWas && LeafOf == Nodes.Num()) return;
+    LeafWas = MoveTemp(Now);
+    LeafOf = Nodes.Num();
+    Swung.Reset();
+    for (int32 I = 0; I < Doors.Num(); ++I)
+    {
+        if (LeafWas[I] == 0 || LeafWas[I] == 255) continue;
+        const FBox B = Doors[I]->GetLeafBounds().ExpandBy(Radius + Cell);
+        const FIntPoint Lo = ColumnOf(B.Min), Hi = ColumnOf(B.Max);
+        for (int32 X = Lo.X; X <= Hi.X; ++X)
+            for (int32 Y = Lo.Y; Y <= Hi.Y; ++Y)
+                for (auto It = Columns.CreateConstKeyIterator(FIntPoint(X, Y)); It; ++It)
+                    if (Doors[I]->TouchesLeaf(At(It.Value()), Radius + 8, Half * 2)) Swung.Add(It.Value());
+    }
+}
+
 bool FObolonWalkGrid::FindPath(const FVector& From, const FVector& To, TArray<FVector>& Out, bool bPartial, TArray<FHop>* Over)
 {
     Out.Reset();
     if (Over) Over->Reset();
     if (!bReady) return false;
+    LookAtLeaves();
     const int32 A = Find(From, 160), B = Find(To, 260, 220);
     if (A == INDEX_NONE || (B == INDEX_NONE && !bPartial)) return false;
     const FVector Aim = B == INDEX_NONE ? To : At(B);
@@ -383,7 +405,7 @@ bool FObolonWalkGrid::FindPath(const FVector& From, const FVector& To, TArray<FV
             if (J == INDEX_NONE) continue;
             int32 Free = 0;
             for (const int32 N : Nodes[J].Next) Free += N != INDEX_NONE;
-            const float C = Cost[O.I] + (K < 4 ? Cell : Cell * 1.4142f) * (Free < 8 ? 1.35f : 1); // вдоль стены не жмётся
+            const float C = Cost[O.I] + (K < 4 ? Cell : Cell * 1.4142f) * (Free < 8 ? 1.35f : 1) * (Swung.Contains(J) ? 12 : 1); // вдоль стены не жмётся, сквозь открытую створку не идёт
             if (Seen[J] == Stamp && Cost[J] <= C) continue;
             Seen[J] = Stamp;
             Cost[J] = C;
@@ -704,6 +726,14 @@ void AObolonGuard::Appear(bool bOn)
     SetActorEnableCollision(bOn);
 }
 
+AObolonGuardZone* AObolonGuard::FindZone()
+{
+    if (ZoneID.IsNone() || bDying) return nullptr;
+    Zone = AObolonGuardZone::Find(this, ZoneID);
+    if (Zone.IsValid()) Zone->Join(this);
+    return Zone.Get();
+}
+
 void AObolonGuard::Recall()
 {
     if (bDying) return;
@@ -979,7 +1009,22 @@ void AObolonGuard::AfterDeath()
 
 // ---------------------------------------------------------------- Голова
 
-AObolonGuardBrain::AObolonGuardBrain()
+/**
+ * Движок сверяет «дошёл ли» не с концом пути, а с концом текущего отрезка. С большим запасом («подойти на двенадцать метров») путь с углом кончался,
+ * не начавшись, и охранник каждый кадр просил его заново, стоя на месте. Этот флаг и нужен только тем, кто идёт за движущимся.
+ */
+UObolonGuardFeet::UObolonGuardFeet() { bMoveToGoalOnLastSegment = false; }
+
+void UObolonGuardFeet::Renew(const TArray<FVector>& Points)
+{
+    if (!Path.IsValid() || Status != EPathFollowingStatus::Moving || Points.Num() < 2) return;
+    TArray<FNavPathPoint>& P = Path->GetPathPoints();
+    P.Reset();
+    for (const FVector& V : Points) P.Add(FNavPathPoint(V));
+    HandlePathUpdateEvent();
+}
+
+AObolonGuardBrain::AObolonGuardBrain(const FObjectInitializer& Init) : Super(Init.SetDefaultSubobjectClass<UObolonGuardFeet>(TEXT("PathFollowingComponent")))
 {
     PrimaryActorTick.bCanEverTick = true;
     bSetControlRotationFromPawnOrientation = false;
@@ -1401,7 +1446,17 @@ void AObolonGuardBrain::OpenDoors()
         if (Off < 105 && D->GetState() != EObolonDoorState::Closed) Back = Off > 5 ? FVector(FVector2D(P) - On, 0).GetSafeNormal() : -Way;
     }
     if (bWait && !bPaused) PauseMove(GetCurrentMoveRequestID());
-    else if (!bWait && bPaused) ResumeMove(GetCurrentMoveRequestID());
+    else if (!bWait && bPaused) { ResumeMove(GetCurrentMoveRequestID()); Reroute(); } // створка встала — может быть, как раз поперёк пути
+}
+
+void AObolonGuardBrain::Reroute()
+{
+    UObolonGuardFeet* Feet = Cast<UObolonGuardFeet>(GetPathFollowingComponent());
+    AObolonGuardZone* Zone = Me->GetZone();
+    if (!Feet || !Zone || Feet->GetStatus() != EPathFollowingStatus::Moving || !Feet->GetPath().IsValid() || Feet->GetPath()->GetPathPoints().Num() < 2) return;
+    TArray<FVector> Points;
+    const bool bHops = !Over.IsEmpty();
+    if (Zone->GetGrid().FindPath(Me->GetActorLocation() - FVector(0, 0, Me->GetSimpleCollisionHalfHeight()), Feet->GetPath()->GetPathPoints().Last().Location, Points, true, bHops ? &Over : nullptr)) Feet->Renew(Points);
 }
 
 void AObolonGuardBrain::Think(float Dt)
@@ -1551,6 +1606,13 @@ void AObolonGuardBrain::Unjam(float Dt)
         if (G && FVector::Dist2D(G->GetActorLocation(), Me->GetActorLocation()) < 60 && !G->IsDead()) PassFor = .3f; // ещё не разошлись
         else { Me->MoveIgnoreActorRemove(G); if (G) G->MoveIgnoreActorRemove(Me); Passing = nullptr; }
     }
+    // Открытая створка прижала к стене: отпускает она так же, когда он от неё отошёл.
+    if (LeafFor > 0 && (LeafFor -= Dt) <= 0)
+    {
+        AObolonDoor* D = JamLeaf.Get();
+        if (D && D->GetLeafBounds().ExpandBy(45).IsInside(Me->GetActorLocation())) LeafFor = .3f;
+        else { Me->MoveIgnoreActorRemove(D); JamLeaf = nullptr; }
+    }
     if (!Me->IsAwake() || Me->Mantle->IsActive() || GetMoveStatus() != EPathFollowingStatus::Moving || Me->GetVelocity().SizeSquared2D() > 400) { Jam = 0; return; }
     const float Was = Jam;
     Jam += Dt;
@@ -1564,8 +1626,26 @@ void AObolonGuardBrain::Unjam(float Dt)
                 It->MoveIgnoreActorAdd(Me);
                 break;
             }
+    if (Was < 1.5f && Jam >= 1.5f && LeafFor <= 0)
+        for (TActorIterator<AObolonDoor> It(GetWorld()); It; ++It)
+            if (It->GetState() == EObolonDoorState::Open && It->GetLeafBounds().ExpandBy(50).IsInside(Me->GetActorLocation()))
+            {
+                JamLeaf = *It;
+                LeafFor = 1.5f;
+                Me->MoveIgnoreActorAdd(*It);
+                break;
+            }
     if (Jam < 4) return;
-    UE_LOG(LogTemp, Verbose, TEXT("ObolonGuard: %s jammed at %s, goal %s"), *Me->GetId().ToString(), *Me->GetActorLocation().ToCompactString(), *Goal.ToCompactString());
+    if (UE_LOG_ACTIVE(LogTemp, Verbose))
+    {
+        const FVector At = Me->GetActorLocation(), Next = GetPathFollowingComponent() ? GetPathFollowingComponent()->GetCurrentTargetLocation() : Goal;
+        TArray<FHitResult> Hits;
+        FComponentQueryParams Skip(TEXT("ObolonJam"), Me);
+        GetWorld()->ComponentSweepMulti(Hits, Me->GetCapsuleComponent(), At, At + (Next - At).GetSafeNormal2D() * 40, Me->GetCapsuleComponent()->GetComponentQuat(), Skip);
+        FString By;
+        for (const FHitResult& H : Hits) By += FString::Printf(TEXT(" %s.%s at %s%s"), *GetNameSafe(H.GetActor()), *GetNameSafe(H.GetComponent()), *H.ImpactPoint.ToCompactString(), H.bStartPenetrating ? TEXT(" inside") : TEXT(""));
+        UE_LOG(LogTemp, Verbose, TEXT("ObolonGuard: %s jammed at %s, goal %s, next %s, blocked by%s"), *Me->GetId().ToString(), *At.ToCompactString(), *Goal.ToCompactString(), *Next.ToCompactString(), By.IsEmpty() ? TEXT(" nothing") : *By);
+    }
     Jam = 0;
     if (Mode == EObolonGuardMode::Patrol && !Me->GetRoute().IsEmpty()) Stop = (Stop + 1) % Me->GetRoute().Num();
     StopMovement();
@@ -1585,6 +1665,7 @@ void AObolonGuardBrain::Tick(float Dt)
         const float Step = FMath::Min(Since, .5f);
         Since = 0;
         AObolonGuardZone* Zone = Me->GetZone();
+        if (!Zone && (Zone = Me->FindZone()) != nullptr && Zone->IsOutpost()) SetMode(Mode); // без места он невидимка: ни думать, ни показаться
         const APlayerController* PC = GetWorld()->GetFirstPlayerController();
         const APawn* P = PC ? PC->GetPawn() : nullptr;
         const double OffSq = P && (Me->IsAwake() || Me->GetRoute().IsValidIndex(Me->First)) ? FVector::DistSquared(P->GetActorLocation(), Me->IsAwake() ? Me->GetActorLocation() : Me->GetRoute()[Me->First].At) : 1e30;

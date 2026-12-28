@@ -44,25 +44,7 @@ const FObolonItemDefinition* UObolonItemSet::Find(FName Id) const
         ById.Add(Id, Index);
         return &Items[Index];
     }
-    // Older market tables predate outposts. Imported rows always take precedence.
-    static const TArray<FObolonItemDefinition> Keys = [] {
-        TArray<FObolonItemDefinition> Rows;
-        const TCHAR* Names[] = { TEXT("Богатирська"), TEXT("Героїв Дніпра"), TEXT("Івасюка"), TEXT("метро «Героїв Дніпра»"), TEXT("Прирічна") };
-        for (const TCHAR* Name : Names)
-        {
-            FObolonItemDefinition& Row = Rows.AddDefaulted_GetRef();
-            Row.ItemID = FName(*FString::Printf(TEXT("KeyVault%d"), Rows.Num()));
-            Row.DisplayName = FText::FromString(FString(TEXT("Ключ від сховища: ")) + Name);
-            Row.Category = TEXT("Ключі");
-            Row.Sound = TEXT("TakeKey");
-            Row.Weight = .05f;
-            Row.ItemSize = 0;
-            Row.MaxStack = 1;
-            Row.bUnique = true;
-        }
-        return Rows;
-    }();
-    return Keys.FindByPredicate([Id](const FObolonItemDefinition& Row) { return Row.ItemID == Id; });
+    return nullptr;
 }
 
 const UObolonItemSet* UObolonItemSet::Get()

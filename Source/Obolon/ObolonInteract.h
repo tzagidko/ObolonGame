@@ -128,6 +128,8 @@ public:
     UFUNCTION(BlueprintPure, Category="Obolon") EObolonDoorState GetState() const { return State; }
     /** Где сейчас створки. */
     FBox GetLeafBounds() const;
+    /** Стоящий здесь заденет створку? В отличие от GetLeafBounds — по самой створке, как бы она ни была повёрнута. */
+    bool TouchesLeaf(const FVector& Feet, float Radius, float Tall) const;
     /** Середина проёма у пола и его ширина: створка может быть открыта. */
     FVector GetMiddle(float& OutWidth) const;
     /** Закрыта, но питания нет: не открыть, пока его не дадут. */

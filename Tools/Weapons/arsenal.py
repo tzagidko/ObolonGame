@@ -103,7 +103,7 @@ GEAR = {
  'Mask': dict(name='Маска с фильтром', slot='FACE', parts=[('SM_Gear_Mask', 'Mask')], durability=0, protection=0., zones=[], mass=.3, visible=.95),
  'Gloves': dict(name='Кожаные перчатки', slot='HANDS', parts=[('SM_Gear_GloveL', 'Glove_L'), ('SM_Gear_GloveR', 'Glove_R')], durability=30, protection=.10, zones=['HANDS'], kinds=dict(SOFT, BLADE=2.), mass=.3),
  'KneePads': dict(name='Наколенники', slot='LEGS', parts=[('SM_Gear_Knee', 'Knee_L'), ('SM_Gear_Knee', 'Knee_R')], durability=50, protection=.15, zones=['LEFT_LEG', 'RIGHT_LEG'], kinds=dict(SOFT, FALL=2.), mass=1.2, stamina=1.02),
- 'BackpackSmall': dict(name='Маленький рюкзак', slot='BACK', parts=[('SM_Gear_BackpackSmall', 'Backpack')], durability=0, protection=0., zones=[], mass=.8, extra=6, carry='Pack', thick=-3.3),
+ 'BackpackSmall': dict(name='Маленький рюкзак', slot='BACK', parts=[('SM_Gear_BackpackSmall', 'Backpack')], durability=0, protection=0., zones=[], mass=.8, extra=6, carry='Pack', thick=-2.6),
  'BackpackLarge': dict(name='Большой рюкзак', slot='BACK', parts=[('SM_Gear_BackpackLarge', 'Backpack')], durability=0, protection=0., zones=[], mass=3.2, move=.98, stamina=1.05, extra=14, carry='Pack', thick=7),
  'Rig': dict(name='Разгрузочный жилет', slot='RIG', parts=[('SM_Gear_Rig', 'Armor_Chest')], durability=0, protection=0., zones=[], mass=1.1, extra=4, thick=1),
  'Backpack': dict(name='Обычный рюкзак', slot='BACK', parts=[('SM_Gear_Backpack', 'Backpack')], durability=0, protection=0., zones=[], mass=2, move=.99, stamina=1.03, extra=10, carry='Pack'),

@@ -49,7 +49,7 @@ namespace ObolonOutpost
 void AObolonProbe::AddOutpostChecks(const TCHAR* Way)
 {
     using namespace ObolonOutpost;
-    struct FMemory { double Real = 0; int32 Rounds = 0, Aid = 0, Spent = 0, Used = 0, N = 0; float A = 0, B = 0; bool bOk = false; };
+    struct FMemory { double Real = 0; int32 Rounds = 0, Aid = 0, Spent = 0, Used = 0, N = 0; float A = 0, B = 0; bool bOk = false; TMap<FName, int32> Left; };
     TSharedRef<FMemory> Mem = MakeShared<FMemory>();
     auto Bag = [this] { return AObolonPlayer::Get(this)->Inventory; };
     auto Here = [this] { return FVector2D(Me()->GetActorLocation()) / 100; };
@@ -60,20 +60,31 @@ void AObolonProbe::AddOutpostChecks(const TCHAR* Way)
         const AObolonGuardZone* Z = Zone(GetWorld());
         return (!City->IsHolding() && T > 1.5f && Z && Z->IsReady() && (Z->IsCleared() || (Alive && Awake >= Alive - 1)) && Thing(GetWorld(), Main)) || Late(T);
     };
-    auto Arm = [this, Bag](const TCHAR* Id, bool bMore = true)
+    // Груз со склада и второй автомат в карманы брюк не поместятся: без рюкзака и разгрузки сюда не ходят.
+    auto Wear = [this](std::initializer_list<const TCHAR*> Ids)
     {
+        TArray<FObolonGearItem> Items;
+        for (const TCHAR* G : Ids) if (const UObolonArmor* Armor = UObolonGearLibrary::Get()->FindArmor(FName(G))) Items.Add(FObolonGearItem::Make(Armor));
+        Me()->Equipment->SetItems(Items);
+    };
+    auto Arm = [this, Bag, Wear](const TCHAR* Id, bool bMore = true)
+    {
+        if (bMore) Wear({TEXT("VestLight"), TEXT("Helmet"), TEXT("Jacket"), TEXT("Rig"), TEXT("BackpackLarge")}); // сначала места, потом вещи
         UObolonWeapon* W = UObolonGearLibrary::Get()->FindWeapon(FName(Id));
         Me()->Arsenal->AddInstance(FObolonWeaponInstance::Make(W, 95), true);
         if (!bMore) return; // второй ствол стреляет тем же патроном, а лишнее заняло бы место для добычи
         Bag()->AddRounds(W->AmmoType, 180, 240);
         Bag()->Add(TEXT("Bandage"), 5);
         Bag()->Add(TEXT("Medkit"), 3);
-        TArray<FObolonGearItem> Items;
-        for (const TCHAR* G : {TEXT("VestLight"), TEXT("Helmet")}) if (const UObolonArmor* Armor = UObolonGearLibrary::Get()->FindArmor(FName(G))) Items.Add(FObolonGearItem::Make(Armor));
-        Me()->Equipment->SetItems(Items);
     };
     auto Again = [this, Ready] { Then([this] { ReleaseAll(); AObolonPlayer::Get(this)->LoadGame(); }, Ready); };
-    auto Took = [this] { const auto* C = Cast<AObolonLootContainer>(Thing(GetWorld(), Main)); return C && (C->GetState() == EObolonContainerState::Open || C->GetState() == EObolonContainerState::Empty || C->GetState() == EObolonContainerState::Searched) && C->GetItems().IsEmpty(); };
+    // Карманы не бездонные, а в ящике кроме награды лежит ещё и случайное: груз взят, когда ящик открыт и ничего из остатка больше не помещается.
+    // Талоны места не занимают, поэтому нетронутый ящик этому условию не отвечает никогда.
+    auto Rest = [this] { const auto* C = Cast<AObolonLootContainer>(Thing(GetWorld(), Main)); return C ? C->GetItems() : TMap<FName, int32>(); };
+    auto Opened = [this] { const auto* C = Cast<AObolonLootContainer>(Thing(GetWorld(), Main)); return C && (C->GetState() == EObolonContainerState::Open || C->GetState() == EObolonContainerState::Empty || C->GetState() == EObolonContainerState::Searched); };
+    auto Took = [this, Bag, Rest, Opened] { if (!Opened()) return false; for (const auto& P : Rest()) if (Bag()->Room(P.Key) > 0) return false; return true; };
+    auto Same = [Mem, Rest, Opened] { return Opened() && Rest().OrderIndependentCompareEqual(Mem->Left); }; // остаток ждёт там, где его оставили
+    auto Say = [Rest] { FString Out; for (const auto& P : Rest()) Out += FString::Printf(TEXT(" %s:%d"), *P.Key.ToString(), P.Value); return Out.IsEmpty() ? FString(TEXT(" ничего")) : Out; };
 
     // ---- Правила места.
     Then([this, Mem] { Now = Pilot; Mem->Real = FPlatformTime::Seconds(); City->SetHours(12); City->PlaceOnFoot(Me(), Street, -90); Me()->Arsenal->Stow(TEXT("Probe"), true); }, Ready);
@@ -126,13 +137,23 @@ void AObolonProbe::AddOutpostChecks(const TCHAR* Way)
         Check(TEXT("Пока место занято, хранилище, отдых и обмен закрыты"), Mem->N == 3, FString::Printf(TEXT("закрыто %d из 3"), Mem->N));
         Check(TEXT("Свет держится на щитке и генераторе: без любого из них гаснет всё"), Dark(this, Pilot.Guards), TEXT("щиток, генератор"));
         AObolonPlayer::Get(this)->SaveGame();
+        // Поднятая и забытая тревога: такое место загрузка ставит заново, а нетронутых людей оставляет.
+        if (Z) Z->Resent();
+    }, [](float T) { return T > .3f; });
+    Again();
+    Then([this]
+    {
+        AObolonGuardZone* Z = Zone(GetWorld());
+        int32 N = 0;
+        for (TActorIterator<AObolonGuard> It(GetWorld()); It; ++It) N += Ours(*It) && Z && It->GetZone() == Z && Z->GetGuards().Contains(*It);
+        Check(TEXT("После загрузки место помнит всех своих людей, а они его"), N == People, FString::Printf(TEXT("%d из %d"), N, People));
     }, [](float T) { return T > .3f; });
 
     // ---- 1. Тихо, днём, без оружия в руках: пролом, люк, хранилище и обратно.
     if (!*Way)
     {
         TSharedRef<FPass> P = MakeShared<FPass>();
-        Then([this] { City->PlaceOnFoot(Me(), East, 180); }, Ready);
+        Then([this, Wear] { Wear({TEXT("Jacket"), TEXT("Backpack")}); City->PlaceOnFoot(Me(), East, 180); }, Ready);
         Then([this, P] { Key(EKeys::C, true); }, [this, P, Here, Took](float T)
         {
             PassFrame(*P);
@@ -196,14 +217,14 @@ void AObolonProbe::AddOutpostChecks(const TCHAR* Way)
             default: return (P->Stand += W->GetDeltaSeconds()) > 1 && PassGo(*P, East, false);
             }
         });
-        Then([this, P, Here, Took]
+        Then([this, P, Here, Took, Say]
         {
             ReleaseAll();
             int32 Alive = 0, Awake = 0;
             Tally(GetWorld(), Alive, Awake, P->bAlarm);
             const auto* D = Cast<AObolonDoor>(Thing(GetWorld(), Vault));
             Check(TEXT("Тихо: сейф взят через люк, стальная дверь не тронута, тревоги не было"), P->Stage == 6 && Took() && Off(Here()) && !P->bAlarm && Alive == People && D && D->GetState() == EObolonDoorState::Locked && P->Lowest > 99,
-                FString::Printf(TEXT("наибольшее внимание %.0f из 100, прятался %d, этап %d, место %.1f %.1f, живых %d, ящик %s"), P->Worst, P->Hides, P->Stage, Here().X, Here().Y, Alive, Took() ? TEXT("пуст") : TEXT("полон")));
+                FString::Printf(TEXT("наибольшее внимание %.0f из 100, прятался %d, этап %d, место %.1f %.1f, живых %d, груз %s, в ящике осталось:%s"), P->Worst, P->Hides, P->Stage, Here().X, Here().Y, Alive, Took() ? TEXT("взят") : TEXT("не взят"), *Say()));
         }, [](float T) { return T > .5f; });
     }
 
@@ -211,10 +232,17 @@ void AObolonProbe::AddOutpostChecks(const TCHAR* Way)
     for (const bool bNight : {true, false})
     {
         if (FCString::Strcmp(Way, bNight ? TEXT("Night") : TEXT("Day"))) continue;
-        Again();
         TSharedRef<FPass> P = MakeShared<FPass>();
-        Then([this, Mem, bNight, Arm, Bag]
+        // Погиб — загрузить и попробовать снова, как всякий игрок, но не больше двух раз. Застрял или не успел — это уже ошибка, её не повторяют.
+        TSharedRef<int32> Deaths = MakeShared<int32>(0);
+        TSharedRef<bool> bOver = MakeShared<bool>(false);
+        for (int32 Try = 0; Try < 3; ++Try)
         {
+        Then([this, bOver] { if (*bOver) return; ReleaseAll(); AObolonPlayer::Get(this)->LoadGame(); }, [Ready, bOver](float T) { return *bOver || Ready(T); });
+        Then([this, P, Mem, bNight, Arm, Bag, bOver]
+        {
+            if (*bOver) return;
+            *P = FPass();
             City->SetHours(bNight ? 1 : 12);
             City->PlaceOnFoot(Me(), bNight ? Ambush + FVector2D(5, 3) : Street, bNight ? 180 : -90);
             Me()->Arsenal->Unstow(TEXT("Probe"));
@@ -223,9 +251,10 @@ void AObolonProbe::AddOutpostChecks(const TCHAR* Way)
             if (bNight) Arm(TEXT("Hopak"), false);
             Me()->Stats->Refill();
             Mem->Rounds = Rounds(Bag()) + Loaded(Me()); Mem->Aid = Aid(Bag());
-        }, Ready);
-        Then([this, P, bNight] { P->Stage = bNight ? 8 : 2; if (bNight) Key(EKeys::C, true); }, [this, P, Mem, bNight, Took, Here, Bag](float T)
+        }, [Ready, bOver](float T) { return *bOver || Ready(T); });
+        Then([this, P, bNight, bOver] { if (*bOver) return; P->Stage = bNight ? 8 : 2; if (bNight) Key(EKeys::C, true); }, [this, P, Mem, bNight, Took, Here, Bag, bOver](float T)
         {
+            if (*bOver) return true;
             PassFrame(*P);
             UWorld* W = GetWorld();
             if (Me()->Stats->GetHealth() <= 0 || T > 560 || (P->Stage != 8 && P->IsStuck(Me()->GetActorLocation(), T, 45))) return true; // в засаде стоят и не застряв
@@ -329,13 +358,24 @@ void AObolonProbe::AddOutpostChecks(const TCHAR* Way)
             default: return PassGo(*P, Street, false);
             }
         });
-        Then([this, Mem, P, bNight, Here, Took, Bag]
+        Then([this, P, Deaths, bOver]
+        {
+            if (*bOver) return;
+            *bOver = Me()->Stats->GetHealth() > 0;
+            if (*bOver) return;
+            int32 Alive = 0, Awake = 0;
+            Tally(GetWorld(), Alive, Awake, P->bAlarm);
+            UE_LOG(LogTemp, Display, TEXT("Outpost: death %d, %d left alive"), ++*Deaths, Alive);
+        }, [bOver](float T) { return *bOver || T > .5f; });
+        }
+        Then([this, Mem, P, bNight, Here, Took, Bag, Rest, Say, Deaths]
         {
             ReleaseAll();
             int32 Alive = 0, Awake = 0;
             Tally(GetWorld(), Alive, Awake, P->bAlarm);
-            const FString Note = FString::Printf(TEXT("темно %d, выбита %d, живых %d, здоровье %.0f (меньше всего %.0f), перезарядок %d, лечился %d, этап %d, место %.1f %.1f; в бою ушло патронов %d, бинтов и аптечек %d, с добычей вышло %+d и %+d"), P->Hides, int32(P->Loads), Alive, Me()->Stats->GetHealth(), P->Lowest, P->Loads, P->Heals, P->Stage, Here().X, Here().Y, Mem->Spent, Mem->Used, Rounds(Bag()) + Loaded(Me()) - Mem->Rounds, Aid(Bag()) - Mem->Aid);
+            const FString Note = FString::Printf(TEXT("гибелей до этого %d, темно %d, выбита %d, живых %d, здоровье %.0f (меньше всего %.0f), перезарядок %d, лечился %d, этап %d, место %.1f %.1f; в бою ушло патронов %d, бинтов и аптечек %d, с добычей вышло %+d и %+d"), FMath::Min(*Deaths, 2), P->Hides, int32(P->Loads), Alive, Me()->Stats->GetHealth(), P->Lowest, P->Loads, P->Heals, P->Stage, Here().X, Here().Y, Mem->Spent, Mem->Used, Rounds(Bag()) + Loaded(Me()) - Mem->Rounds, Aid(Bag()) - Mem->Aid) + TEXT("; груз ") + (Took() ? TEXT("взят") : TEXT("не взят")) + TEXT(", в ящике осталось:") + Say();
             const bool bOk = !Alive && Me()->Stats->GetHealth() > 0 && Took() && Off(Here());
+            Mem->Left = Rest();
             if (bNight) Check(TEXT("Смешанно: ночью, начал тихо, потом бой, дверь выбита взрывом, груз взят"), bOk && P->Loads, Note);
             else Check(TEXT("Открытый бой: этажи пройдены, ключ снят со старшего, груз взят"), bOk && Bag()->Has(VaultKey), Note);
         }, [](float T) { return T > .5f; });
@@ -347,7 +387,7 @@ void AObolonProbe::AddOutpostChecks(const TCHAR* Way)
             Mem->bOk = !Thing(GetWorld(), Main) && AObolonGuardZone::IsFree(this, FName(Pilot.Zone));
             City->PlaceOnFoot(Me(), Street, -90);
         }, [this](float T) { return (!City->IsHolding() && T > 3 && Thing(GetWorld(), Main)) || Late(T); });
-        Then([this, Mem, Took]
+        Then([this, Mem, Same, Say]
         {
             int32 Alive = 0, Awake = 0, Open = 0; bool bAlarm = false;
             Tally(GetWorld(), Alive, Awake, bAlarm);
@@ -358,14 +398,14 @@ void AObolonProbe::AddOutpostChecks(const TCHAR* Way)
                 Open += D.bEnabled && !D.InteractionID.IsNone();
             }
             const AObolonGuard* B = Man(GetWorld(), Boss);
-            Check(TEXT("Зачищенное остаётся своим: уехал и вернулся, врагов нет, хранилище, отдых и обмен открыты"), Mem->bOk && !Alive && Open == 3 && Took() && B && B->IsSearched(), FString::Printf(TEXT("издали %s, живых %d, открыто %d из 3, старший %s"), Mem->bOk ? TEXT("свободно") : TEXT("занято"), Alive, Open, B && B->IsSearched() ? TEXT("обыскан") : TEXT("не обыскан")));
+            Check(TEXT("Зачищенное остаётся своим: уехал и вернулся, врагов нет, хранилище, отдых и обмен открыты"), Mem->bOk && !Alive && Open == 3 && Same() && B && B->IsSearched(), FString::Printf(TEXT("издали %s, живых %d, открыто %d из 3, старший %s, в ящике осталось:%s"), Mem->bOk ? TEXT("свободно") : TEXT("занято"), Alive, Open, B && B->IsSearched() ? TEXT("обыскан") : TEXT("не обыскан"), *Say()));
         }, [](float T) { return T > .3f; });
             Again();
-        Then([this, Took]
+        Then([this, Same, Say]
         {
             int32 Alive = 0, Awake = 0; bool bAlarm = false;
             Tally(GetWorld(), Alive, Awake, bAlarm);
-            Check(TEXT("После загрузки сохранения место всё так же зачищено"), !Alive && Took() && AObolonGuardZone::IsFree(this, FName(Pilot.Zone)), FString::Printf(TEXT("живых %d"), Alive));
+            Check(TEXT("После загрузки сохранения место всё так же зачищено"), !Alive && Same() && AObolonGuardZone::IsFree(this, FName(Pilot.Zone)), FString::Printf(TEXT("живых %d, в ящике осталось:%s"), Alive, *Say()));
         }, [](float T) { return T > .3f; });
     }
     Then([this]

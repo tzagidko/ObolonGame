@@ -19,6 +19,7 @@ struct AObolonProbe::FPass
     TWeakObjectPtr<AObolonGuard> Foe;
     int32 Leg = 0; // какой отрезок обхода
     int32 Point = 0, Stage = 0, Loads = 0, Heals = 0, Hides = 0, Cans = 0;
+    bool bBusy = false; // перевязывается: Heals считает перевязки, а не нажатия
     /** Ни шага и ни одного нового этапа дольше Long секунд: застрял, ждать нечего. */
     bool IsStuck(const FVector& At, float T, float Long)
     {

@@ -218,22 +218,10 @@ void UObolonEquipmentComponent::Recount()
         VisibilityScale *= A->VisibilityScale;
         Cost *= A->StaminaScale;
         Mass += A->Mass;
-        FName Carry = A->Carry;
-        float Offset = A->Thickness;
-        // Before reimport the market gear has absolute offsets and no Carry field.
-        if (Carry.IsNone())
-        {
-            if (A->GearID == TEXT("BackpackSmall")) { Carry = Ways[3]; Offset = -3.3f; }
-            else if (A->GearID == TEXT("BackpackLarge")) { Carry = Ways[3]; Offset = 7.f; }
-            else if (A->GearID == TEXT("Backpack")) { Carry = Ways[3]; Offset = 0; }
-            else if (A->GearID == TEXT("VestHeavy")) { Carry = Ways[2]; Offset = 0; }
-            else if (A->GearID == TEXT("VestLight")) { Carry = Ways[1]; Offset = -1.4f; }
-            else if (A->GearID == TEXT("VestHomemade")) { Carry = Ways[1]; Offset = 0; }
-        }
-        Thickness += Offset;
-        for (int32 I = Rank + 1; I < 4; ++I) if (Carry == Ways[I]) Rank = I;
+        Thickness += A->Thickness;
+        for (int32 I = Rank + 1; I < 4; ++I) if (A->Carry == Ways[I]) Rank = I;
         // Поясницу закрывает только большой рюкзак: под малым обрез висит по жилету.
-        for (int32 I = Under + 1; I < 4; ++I) if (Carry == Ways[I] && (I < 3 || Offset >= 0)) Under = I;
+        for (int32 I = Under + 1; I < 4; ++I) if (A->Carry == Ways[I] && (I < 3 || A->Thickness >= 0)) Under = I;
     }
     Way = Ways[Rank];
     HipWay = FName(Ways[Under].ToString() + TEXT("_Hip"));

@@ -207,6 +207,22 @@ FBox AObolonDoor::GetLeafBounds() const
     return B.IsValid ? B : FBox(GetActorLocation(), GetActorLocation());
 }
 
+bool AObolonDoor::TouchesLeaf(const FVector& Feet, float Radius, float Tall) const
+{
+    for (const auto& C : Leaves)
+    {
+        if (!C || !C->GetStaticMesh() || C->GetCollisionEnabled() == ECollisionEnabled::NoCollision) continue;
+        const FBox Box = C->GetStaticMesh()->GetBoundingBox();
+        const FTransform& T = C->GetComponentTransform();
+        for (const float Up : {Radius, Tall * .5f, Tall - Radius})
+        {
+            const FVector P = Feet + FVector(0, 0, Up);
+            if (FVector::DistSquared2D(T.TransformPosition(Box.GetClosestPointTo(T.InverseTransformPosition(P))), P) < FMath::Square(Radius) && FMath::Abs(T.TransformPosition(Box.GetClosestPointTo(T.InverseTransformPosition(P))).Z - P.Z) < Radius) return true;
+        }
+    }
+    return false;
+}
+
 bool AObolonDoor::Blocks(float At) const
 {
     // Там, где створка окажется, стоит персонаж или машина?
