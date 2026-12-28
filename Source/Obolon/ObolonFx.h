@@ -12,6 +12,9 @@ class USoundBase;
 UENUM(BlueprintType)
 enum class EObolonSurface : uint8 { Concrete, Asphalt, Metal, Wood, Glass, Ground, Sand, Water, Armor, Flesh, Cloth };
 
+/** Вид гильзы: пистолетная, автоматная, винтовочная, дробовая. */
+enum class EObolonCase : uint8 { Pistol, Auto, Rifle, Shot };
+
 /** Эффекты на весь уровень: трассеры, искры, дым, следы и звук. Создаётся сам при первом обращении. */
 UCLASS(NotPlaceable, Transient)
 class OBOLON_API AObolonFx : public AActor
@@ -29,7 +32,9 @@ public:
     /** Звук удара о покрытие: пули, ножа, упавшей гранаты. */
     void Knock(EObolonSurface Surface, FVector At, float Volume);
     /** Гильза: вылетает, стукается о землю At + Floor и лежит несколько секунд. */
-    void Shell(FVector At, FVector Velocity, FRotator Turn, float Length, bool bPlastic);
+    void Shell(FVector At, FVector Velocity, const FQuat& Gun, EObolonCase Kind);
+    /** Какая гильза у патронов этого оружия. */
+    static EObolonCase CaseOf(const class UObolonWeapon* W);
     /** Пустой магазин: выпал из рукояти оттуда, где был, стукнулся о землю, полежал на боку и пропал. Of — магазин в оружии. */
     void DropMagazine(const class UStaticMeshComponent* Of, FVector Velocity);
     /** Взрыв: вспышка, осколки, столб дыма и след на земле. */
@@ -86,9 +91,10 @@ private:
     {
         FVector Pos, Velocity;
         FRotator Rotation, Spin;
-        float Length = 4, Age = 0, Floor = 0;
+        EObolonCase Kind = EObolonCase::Auto;
+        float Age = 0, Floor = 0;
         int32 On = 0; // на что упала: ShellSounds
-        bool bPlastic = false, bRest = false;
+        bool bRest = false;
     };
     struct FPuff { FVector Pos; float Size, Age, Life, Phase; FLinearColor Color; float Rise; };
     struct FDrop
@@ -108,7 +114,8 @@ private:
     TArray<FDrop> Fallen;
     /** Модели лежащих магазинов. Их немного, и они служат по кругу. */
     UPROPERTY() TArray<TObjectPtr<class UStaticMeshComponent>> Magazines;
-    UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Shells;
+    /** По одному на каждый вид гильзы: SM_Case_*, модели из Tools/Weapons/m_parts.py. */
+    UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> Shells;
     UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Balls;
     UPROPERTY() TObjectPtr<class UPointLightComponent> Glow;
     UPROPERTY() TArray<TObjectPtr<USoundBase>> Knocks;

@@ -57,8 +57,10 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Load", meta=(ClampMin=1)) float StaminaScale = 1;
     /** Рюкзак: сколько мест для вещей и оружия добавляет. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Load") int32 ExtraSlots = 0;
-    /** Насколько оружие на спине отодвигается от тела, см. */
-    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Load") float Thickness = 0;
+    /** Как с этой вещью носят длинное оружие: Pack — сбоку от рюкзака, Heavy, Vest — поверх жилета. Пусто — вещь этого не меняет. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Load") FName Carry;
+    /** Тонкая вещь (куртка, плащ): насколько оружие отодвигается от тела, см. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Load") float Thickness = 0; // меньше нуля — рюкзак уже обычного
     /** Насколько труднее заметить в темноте: маскировка. 1 — без разницы. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Load") float VisibilityScale = 1;
 };
@@ -125,7 +127,7 @@ public:
     int32 GetExtraSlots() const { return ExtraSlots; }
 
     /** Фигура, на которой сейчас всё висит: пешая или в седле. На прежней не остаётся ничего. */
-    void Dress(UObolonRiderFigure* Figure);
+    void Dress(UObolonRiderFigure* Figure, bool bSeat = false);
     /** Вещи и места для оружия сняты с пальто героя. Тело потоньше притягивает их к себе: доли глубины и ширины. Вызывать до первого Dress. */
     void Fit(float Depth, float Width);
     UObolonRiderFigure* GetFigure() const { return Figure.Get(); }
@@ -136,9 +138,20 @@ public:
     /** Какие гранаты есть: первые две висят на поясе спереди. */
     void ShowThrowables(const TArray<UObolonWeapon*>& Kinds);
     /** Место оружия на теле в мире: рукоять и поворот. false — тела нет. */
-    bool FindPlace(EObolonWeaponPlace Place, const UObolonWeapon* Weapon, FTransform& Out) const;
+    bool FindPlace(EObolonWeaponPlace Place, const UObolonWeaponDisplayComponent* Model, FTransform& Out) const;
+    /** Висит у левого бока, если стоять ровно. */
+    bool HangsLeft(EObolonWeaponPlace Place, const UObolonWeaponDisplayComponent* Model) const;
+    /** Как лежит на теле ремень этого оружия, от приклада к стволу, в мире. false — у рюкзака и на поясе он тела не касается. */
+    bool FindStrap(EObolonWeaponPlace Place, const UObolonWeaponDisplayComponent* Model, TArray<FVector>& Out) const;
+    /** Носят ли так за спиной, а не на поясе. */
+    static bool IsBack(EObolonWeaponPlace Place) { return Place == EObolonWeaponPlace::Primary || Place == EObolonWeaponPlace::Secondary; }
+    /** Back, Vest, Heavy или Pack: решает надетое. */
+    FName GetWay() const { return Way; }
+    const TArray<TObjectPtr<UStaticMeshComponent>>& GetModels() const { return Models; }
     bool FindPoint(FName Point, FTransform& Out) const;
     UObolonWeaponDisplayComponent* GetShown(EObolonWeaponPlace Place) const { return Shown.FindRef(Place); }
+    /** На сколько градусов ствол за спиной отведён от таза и ног. */
+    float GetRoom(EObolonWeaponPlace Place) const { return IsBack(Place) ? Room[Place == EObolonWeaponPlace::Secondary] : 0; }
     /** Сколько моделей этого экземпляра на теле: 0 или 1. */
     int32 CountShown(const FGuid& Id) const;
     int32 CountGearMeshes() const { return Models.Num(); }
@@ -148,6 +161,7 @@ public:
 protected:
     virtual void BeginPlay() override;
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
+    virtual void TickComponent(float Dt, ELevelTick Type, FActorComponentTickFunction* Fn) override;
 
 private:
     void Recount();
@@ -155,7 +169,17 @@ private:
     void UpdateWear();
     /** Место точки в осях кости и сама кость. */
     bool Attach(USceneComponent* What, FName Point, const FTransform& Extra = FTransform::Identity) const;
-    FTransform PlaceOffset(EObolonWeaponPlace Place, const UObolonWeapon* Weapon) const;
+    /** Оружие на теле: за какой костью ходит, где висит в покое и вокруг чего качается. */
+    struct FPlaced { FName Bone; FTransform At; FVector Top = FVector::ZeroVector, Away = FVector(-1, 0, 0); float Length = 0, Usual = 0; const struct FObolonMount* Mount = nullptr; bool bSwings = false; };
+    bool PlaceOf(EObolonWeaponPlace Place, const UObolonWeaponDisplayComponent* Model, FPlaced& Out) const;
+    /** То же с качанием и отступив от ног. */
+    FTransform Swung(const FPlaced& P, EObolonWeaponPlace Place) const;
+    /** Крепление этого оружия в этом месте; Key — какое именно. */
+    const struct FObolonMount* MountOf(EObolonWeaponPlace Place, const UObolonWeapon* W, FName& Key) const;
+    void LaySlings(float Dt);
+    void PutModel(EObolonWeaponPlace Place, UObolonWeaponDisplayComponent* Model) const;
+    /** На сколько градусов отвести ствол, чтобы он не вошёл в таз и ноги. */
+    float FindRoom(const FPlaced& P, const FTransform& Chest) const;
     UPROPERTY(Transient) TMap<EObolonGearSlot, FObolonGearItem> Worn;
     UPROPERTY(Transient) TMap<EObolonWeaponPlace, TObjectPtr<UObolonWeaponDisplayComponent>> Shown;
     UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> Models;
@@ -172,6 +196,13 @@ private:
     UStaticMeshComponent* MakePart(UStaticMesh* Mesh) const;
     UPROPERTY(Transient) TObjectPtr<UObolonStats> Stats;
     float MoveScale = 1, Mass = 0, VisibilityScale = 1, Thickness = 0;
+    FName Way = TEXT("Back"), HipWay = TEXT("Back_Hip");
+    FVector Build = FVector::OneVector; // тело потоньше: глубина и ширина
+    bool bSeated = false;
+    /** Качание: вбок вдоль спины и от спины, градусы; Room — отступ от ног у каждого своего места. */
+    float Side = 0, SideRate = 0, Lift = 0, LiftRate = 0, Room[2] = {0, 0};
+    FVector SwingAt = FVector::ZeroVector, SwingRate = FVector::ZeroVector, SwingPush = FVector::ZeroVector;
+    bool bSwinging = false;
     int32 ExtraSlots = 0;
 };
 

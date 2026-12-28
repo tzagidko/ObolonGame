@@ -315,6 +315,7 @@ private:
     /** Поза пешей фигуры на этот кадр. false — героя не видно. */
     /** Кисть уже на месте: оружие ложится в неё. */
     void HoldGun();
+    void LaySling();
     bool GunUp() const;
     FVector GetFeet() const;
     /** Сколько герой ещё проедет по земле, если направление отпустили, см. */
@@ -371,7 +372,6 @@ private:
     /** Редкое движение прервали, пока оружие было не в кулаке: оно доходит до ладони отсюда. */
     FTransform GunFrom;
     float GunBack = 0, PoseDt = 0, FreeArms = 0;
-    bool bAfterPistol = false; // это оружие достали вместо пистолета
     bool bAfterEmpty = false; // до него в руках ничего не было
     FVector PosedFeet = FVector::ZeroVector; // где стоял герой, когда тело ставили в позу
     int32 Trick = 0, LastTrick = 0;

@@ -164,6 +164,36 @@ struct FObolonArmsShots : public FTickableGameObject
             }
             Add(FString(), Back, Body, .1f, [this] { Wear({}); });
         }
+        if (Part(TEXT("Rear")))
+        {
+            // Со спины — каждое сочетание брони и рюкзака, пары стволов по кругу; у каждого сочетания две пары, одна из них с обрезом.
+            struct FTop { const TCHAR* Key; TArray<FName> Value; };
+            struct FPack { const TCHAR* Key; FName Value; };
+            const TArray<FTop> Tops = {{TEXT("Coat"), {}}, {TEXT("Light"), {TEXT("VestLight")}}, {TEXT("Home"), {TEXT("VestHomemade")}}, {TEXT("Heavy"), {TEXT("VestHeavy"), TEXT("Helmet")}}, {TEXT("Jacket"), {TEXT("Jacket")}}, {TEXT("Cape"), {TEXT("CapeHood")}}};
+            const TArray<FPack> Packs = {{TEXT("none"), NAME_None}, {TEXT("small"), TEXT("BackpackSmall")}, {TEXT("big"), TEXT("Backpack")}};
+            static const TCHAR* Pairs[][2] = {{TEXT("AK47"), TEXT("Kar98k")}, {TEXT("Hopak"), TEXT("VulkanM")}, {TEXT("Kar98k"), TEXT("Saiga")}, {TEXT("VulkanM"), TEXT("AK47")}, {TEXT("Saiga"), TEXT("Hopak")}};
+            static const TCHAR* Others[] = {TEXT("Kar98k"), TEXT("AK47"), TEXT("Saiga"), TEXT("VulkanM"), TEXT("Hopak")};
+            int32 N = 0;
+            for (const FTop& T : Tops) for (const FPack& B : Packs)
+            {
+                for (int32 K = 0; K < 2; ++K)
+                {
+                    const TCHAR* First = K ? TEXT("SawedOff") : Pairs[N % 5][0];
+                    const TCHAR* Second = K ? Others[N % 5] : Pairs[N % 5][1];
+                    TArray<FName> Gear = T.Value;
+                    if (!B.Value.IsNone()) Gear.Add(B.Value);
+                    Add(FString::Printf(TEXT("Rear_%02d%d_%s_%s_%s+%s"), N, K, T.Key, B.Key, First, Second), K ? LeftBack : Back, FVector(0, 0, 105), 1.f, [this, Gear, First, Second]
+                    {
+                        Empty();
+                        Wear(Gear);
+                        for (const TCHAR* Id : {First, Second}) Me()->Arsenal->AddInstance(Make(Id, 92), false);
+                        Me()->Arsenal->EquipSpecial(nullptr);
+                    });
+                }
+                ++N;
+            }
+            Add(FString(), Back, Body, .1f, [this] { Wear({}); });
+        }
         if (Part(TEXT("Blow")))
         {
             struct FBlow { const TCHAR* Id; bool bHeavy; };

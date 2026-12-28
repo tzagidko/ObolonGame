@@ -101,10 +101,10 @@ def mechanics():
     s = S(.42, 761); [(s.noise(t, .02, .35, 500, 2600), s.tone(t, .02, .2, 420)) for t in (.03, .12)]; raw(s, .0, AK + 'Click_03', .2, .7, .2, .4); s.out('S_SawedOff_Out', 0, .42)
     s = S(.52, 762); [(s.slide(t, .07, .3, 400, 2600), raw(s, t + .07, AK + 'Mag_02', .8, .72 + .05 * k)) for k, t in enumerate((.0, .22))]; s.out('S_SawedOff_In', 0, .55)
     s = S(.5, 763); s.slide(0, .08, .2, 200, 1500); raw(s, .05, SG + '02', 1., .68, .16, .4); s.tone(.08, .03, .5, 125); s.out('S_SawedOff_Close', 0, .85)
-    # Taking a long gun off the back and putting it away: cloth, the sling swivel, the hand on the handguard. Heavier guns sound lower and slower
-    for k, (i, (p, d)) in enumerate(dict(AK47=(1., .3), VulkanM=(1.18, .26), Saiga=(.9, .33), SawedOff=(1.05, .2), Hopak=(.84, .36), Kar98k=(.76, .38)).items()):
-        s = S(.72, 770 + k); s.slide(0, d, .5, 250, 2200 * p); raw(s, d * .45, AK + 'Click_03', .22, 1.25 * p, .0, .3, 300); raw(s, d, AK + 'Handle_01', .75, p, .05 if k % 2 else .16, .42); s.out(f'S_{i}_Draw', 0, .42)
-        s = S(.72, 780 + k); raw(s, 0, AK + 'Handle_01', .4, p * .94, .2, .42); s.slide(.08, d * 1.15, .55, 200, 1700 * p); raw(s, d + .1, AK + 'Click_02', .45, p * .86, 0, .2, 200); s.noise(d + .1, .03, .35, 120, 900); s.out(f'S_{i}_Holster', 0, .36)
+    # Taking a long gun off the back and putting it away, in step with ObolonDraw.cpp: the hand gets there, the carabiner opens, the sling rubs over the cloth, the other hand catches the handguard. Heavier guns sound lower
+    for k, (i, (p, d)) in enumerate(dict(AK47=(1., .8), VulkanM=(1.18, .72), Saiga=(.9, .82), SawedOff=(1.05, .6), Hopak=(.84, .86), Kar98k=(.76, .9)).items()):
+        s = S(d + .5, 770 + k); s.slide(d * .06, d * .22, .22, 300, 1500); raw(s, d * .3, AK + 'Click_03', .5, 1.5 * p, .0, .3, 300); s.tone(d * .31, .02, .12, 2900 * p); s.slide(d * .33, d * .4, .5, 250, 2200 * p); raw(s, d * .8, AK + 'Handle_01', .75, p, .05 if k % 2 else .16, .42); s.out(f'S_{i}_Draw', 0, .42)
+        h = d * .8; s = S(h + .4, 780 + k); raw(s, 0, AK + 'Handle_01', .4, p * .94, .2, .42); s.slide(h * .25, h * .5, .55, 200, 1700 * p); s.noise(h * .8, .03, .35, 120, 900); raw(s, h * .88, AK + 'Click_02', .5, p * 1.3, 0, .2, 200); s.tone(h * .89, .02, .12, 2500 * p); s.out(f'S_{i}_Holster', 0, .36)
 
 
 # A case hits the floor: brass rings on concrete and steel, knocks on wood, hardly speaks on soil. The plastic hull of a shotgun only clicks
@@ -150,8 +150,9 @@ def main():
     def bolt(s, t0): s.click(t0, .6, 1000); s.slide(t0 + .06, .14, .5, 700, 4200); s.click(t0 + .2, .7, 620); s.slide(t0 + .34, .14, .5, 700, 4200); s.click(t0 + .5, .9, 780); s.click(t0 + .58, .5, 1200)
     s = S(.8, 321); bolt(s, .02); s.out('S_Kar98k_Bolt', 0, .65); s = S(.34, 322); s.click(.01, .6, 1000); s.slide(.05, .14, .5, 700, 4200); s.click(.2, .7, 620); s.out('S_Kar98k_Open', 0, .6); s = S(.2, 323); s.slide(0, .12, .4); s.out('S_Kar98k_Out', 0, .35)
     s = S(.5, 324); [s.click(.05 + .05 * j, .45, 1300 - 60 * j) for j in range(5)]; s.slide(.02, .3, .35, 600, 3600); s.out('S_Kar98k_In', 0, .6); s = S(.45, 325); s.slide(0, .14, .5, 700, 4200); s.click(.15, .9, 780); s.click(.23, .5, 1200); s.out('S_Kar98k_Close', 0, .7)
-    for n, d, p in (('Pistol', .16, 0), ('Long', .3, 520)):
-        s = S(.42, 401); s.slide(0, d, .5, 300, 2400); s.click(d, .5, p or 1300, .7); s.out(f'S_Draw_{n}', 0, .4); s = S(.42, 402); s.slide(0, d, .5, 250, 1700); s.noise(d, .02, .5, 200, 1200); s.out(f'S_Holster_{n}', 0, .35)
+    # The snap of the holster strap, then the leather; back in — the leather first
+    s = S(.55, 401); s.noise(.075, .004, .8, 1500, 7000); s.tone(.075, .008, .35, 1900); s.slide(.13, .16, .5, 300, 2400); s.out('S_Draw_Pistol', 0, .4); s = S(.6, 402); s.slide(.1, .24, .5, 250, 1700); s.noise(.36, .02, .4, 200, 1200); s.noise(.4, .005, .9, 1200, 6000); s.tone(.4, .01, .4, 1500); s.out('S_Holster_Pistol', 0, .35)
+    s = S(.42, 401); s.slide(0, .3, .5, 300, 2400); s.click(.3, .5, 520, .7); s.out('S_Draw_Long', 0, .4); s = S(.42, 402); s.slide(0, .3, .5, 250, 1700); s.noise(.3, .02, .5, 200, 1200); s.out('S_Holster_Long', 0, .35)
     s = S(.25, 403); s.slide(0, .16, .5, 400, 3200); s.out('S_Holster_Knife', 0, .28)
     for k, (i, f, d, ring) in enumerate((('ArmyKnife', 900, .2, 1700), ('KitchenKnife', 1300, .16, 2600), ('CardKnife', 2100, .1, 3600))):
         s = S(d + .08, 410 + k); s.slide(0, d, 1, f * .5, f * 2.6); s.out(f'S_{i}_Swing', 0, .5); s = S(.24, 420 + k); s.noise(0, .02, 1, 150, 1500); s.noise(.004, .03, .5, 1200, 6000); s.tone(0, .02, .5, 140, 90); s.out(f'S_{i}_Hit', 1.5, .7)

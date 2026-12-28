@@ -585,6 +585,34 @@ void UObolonRiderFigure::Play(const FVector& Origin)
     Last.Hips = Origin + Rig.PelvisAt;
 }
 
+void UObolonRiderFigure::Clear(float Dt)
+{
+    using R = FObolonRiderRig;
+    const FQuat Chest = Rig.Turn[R::Spine3] * Rig.GetRestBody();
+    const FVector Ahead = Chest.GetAxisX(), Right = Chest.GetAxisY();
+    auto Point = [&](const FVector& At, int32 Bone) { return Rig.At[Bone] + Rig.Turn[Bone].RotateVector(Rig.GetRestBody().RotateVector(At) - Rig.Rest[Bone]); };
+    for (int32 S = 0; S < 2; ++S)
+    {
+        const FVector Arm = Rig.At[R::UpperArm + S * R::Side], Elbow = Rig.At[R::LowerArm + S * R::Side], Hand = Rig.At[R::Hand + S * R::Side], Out = ((S ? Right : -Right) + Ahead * .9).GetSafeNormal(); // локоть уходит наружу и вперёд: назад рука отмахивает короче
+        float Want = 0;
+        if (Free > 0) for (const FBar& B : Bars)
+        {
+            const FVector From = Point(B.From, B.Bone), To = Point(B.To, B.Bone);
+            for (int32 I = 0; I < 9; ++I)
+            {
+                const FVector At = I < 4 ? FMath::Lerp(Arm, Elbow, .55 + I * .15) : FMath::Lerp(Elbow, Hand, (I - 3) / 5.);
+                const FVector Off = At - FMath::ClosestPointOnSegment(At, From, To);
+                const double Along = Off | Out, Lack = B.Near * B.Near - Off.SizeSquared();
+                if (Lack <= 0 || Along < -B.Near * .9) continue;
+                Want = FMath::Max(Want, float((FMath::Sqrt(Along * Along + Lack) - Along) / FMath::Max(20., FVector::Dist(At, Arm))));
+            }
+        }
+        Want = FMath::Min(Want, .42f) * Free;
+        if (Dt > 0) Spread[S] = FMath::FInterpTo(Spread[S], Want, Dt, Want > Spread[S] ? 24.f : 7.f);
+        if (Spread[S] > .002f) Rig.Spread(S, ((Elbow - Arm) ^ Out).GetSafeNormal(UE_SMALL_NUMBER, Ahead), Spread[S]);
+    }
+}
+
 void UObolonRiderFigure::Pose(const FObolonRiderPose& P, float Dt)
 {
     Last = P;
@@ -598,6 +626,7 @@ void UObolonRiderFigure::Pose(const FObolonRiderPose& P, float Dt)
         bTwoChests = false;
         if (Clip.Motion && Clip.Weight > 0) Play(Origin);
         if (Blend < 1) Rig.BlendFrom(Before, BeforeAt - Origin + (Anchor.IsValid() ? Anchor->GetActorLocation() - AnchorAt : FVector::ZeroVector), FMath::SmoothStep(0.f, 1.f, Blend));
+        Clear(Dt);
         Skin(Origin);
         // Меряем по костям движка, а не по расчёту.
         Miss = 0;

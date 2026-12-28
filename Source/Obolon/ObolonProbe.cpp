@@ -68,6 +68,7 @@ void AObolonProbe::BeginPlay()
     if (FParse::Param(FCommandLine::Get(), TEXT("ProbeHands"))) { AddHandChecks(); return; }
     if (FParse::Param(FCommandLine::Get(), TEXT("ProbeMantle"))) { AddMantleChecks(); return; }
     if (FParse::Param(FCommandLine::Get(), TEXT("ProbeSlide"))) { AddSlideChecks(); return; }
+    if (FParse::Param(FCommandLine::Get(), TEXT("ProbeCarry"))) { AddCarryChecks(); return; }
     AddWeaponChecks();
     AddChecks();
     AddViewChecks();
@@ -475,7 +476,7 @@ void AObolonProbe::Finish()
 {
     SetActorTickEnabled(false);
     Check(TEXT("Все шаги пройдены"), Index == Steps.Num(), FString::Printf(TEXT("%d из %d"), Index, Steps.Num()));
-    if (!City && !District && !FParse::Param(FCommandLine::Get(), TEXT("ProbeMantle")) && !FParse::Param(FCommandLine::Get(), TEXT("ProbeSlide")) && !FParse::Param(FCommandLine::Get(), TEXT("ProbeView")) && !FParse::Param(FCommandLine::Get(), TEXT("ProbeHands")))
+    if (!City && !District && !FParse::Param(FCommandLine::Get(), TEXT("ProbeMantle")) && !FParse::Param(FCommandLine::Get(), TEXT("ProbeSlide")) && !FParse::Param(FCommandLine::Get(), TEXT("ProbeView")) && !FParse::Param(FCommandLine::Get(), TEXT("ProbeHands")) && !FParse::Param(FCommandLine::Get(), TEXT("ProbeCarry")))
     {
     Check(TEXT("Предел пропасти с шага"), WalkGap > 0, FString::Printf(TEXT("%.0f см"), WalkGap));
     Check(TEXT("Предел пропасти с бега"), SprintGap > WalkGap, FString::Printf(TEXT("%.0f см"), SprintGap));

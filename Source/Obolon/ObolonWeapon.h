@@ -7,6 +7,7 @@
 #include "ObolonDummy.h"
 #include "ObolonWeaponInstance.h"
 #include "ObolonWorldTypes.h"
+#include "ObolonSling.h"
 #include "ObolonWeapon.generated.h"
 
 class UObolonInventory;
@@ -155,6 +156,17 @@ struct FObolonThrowStats
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Throw") float Stun = 0;
 };
 
+/** Место оружия на теле. */
+USTRUCT(BlueprintType)
+struct FObolonMount
+{
+    GENERATED_BODY()
+    /** Рукоять и поворот в осях стоящего человека: X вперёд, Y вправо, Z от земли, см. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon") FTransform At;
+    /** Где ремень лежит на теле, от приклада к стволу, в тех же осях. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon") TArray<FVector> Strap;
+};
+
 /**
  * Файл настроек оружия. Новая пушка — новый файл этого типа, код для неё не нужен:
  * Content Browser, правая кнопка, Miscellaneous, Data Asset, ObolonWeapon. Готовые лежат в /Game/Weapons.
@@ -237,6 +249,8 @@ public:
     /** Модель. Её сокеты — точки: Grip_Left, Magazine, Action, Muzzle, Sight, Stock, ShellEject, Rail, Device. Ноль модели — правая ладонь. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Look") TSoftObjectPtr<UStaticMesh> WeaponMesh;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Look") TSoftObjectPtr<UStaticMesh> MagazineMesh;
+    /** Пустая обойма, если она остаётся в направляющих и падает, когда закрывают затвор. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Look") TSoftObjectPtr<UStaticMesh> EmptyMesh;
     /** Подвижная часть: затвор, кожух, барабан. Ход и поворот — в осях модели. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Look") TSoftObjectPtr<UStaticMesh> ActionMesh;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Look") FVector ActionTravel = FVector(-4, 0, 0);
@@ -245,8 +259,17 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Look") FRotator ActionOpen = FRotator::ZeroRotator;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Look") FVector ActionPivot = FVector::ZeroVector;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Look") TSoftObjectPtr<UTexture2D> WeaponIcon;
-    /** Сдвиг на спине или в кобуре, в осях модели. */
+    /** Сдвиг в кобуре, в осях модели. На спине — только если для этого способа нет места в Mounts. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Look") FTransform BodyOffset;
+    /**
+     * Где висит на теле, для каждого способа своё: Back, Vest, Heavy, Pack (налегке, поверх жилета, поверх тяжёлого, сбоку от рюкзака) + _First или _Second,
+     * Hip — поперёк поясницы. Расчёт: Tools/Weapons/mounts.py; править можно прямо здесь.
+     */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Look") TMap<FName, FObolonMount> Mounts;
+    /** Кобура под этот пистолет. Пусто — общая, UObolonEquipmentComponent::HolsterMesh. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Look") TSoftObjectPtr<UStaticMesh> HolsterMesh;
+    /** Ремень между антабками Sling_Front и Sling_Rear. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Look") EObolonSlingLook Sling = EObolonSlingLook::None;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Look") TObjectPtr<UObolonWeaponAnimSet> AnimationSet;
     /** Прежний способ: модель из простых фигур. Читается, если WeaponMesh пуст. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Look") TArray<FObolonPart> Parts;
@@ -382,6 +405,14 @@ public:
     /** Прежнее оружие ещё в руке и едет на место: 0–1; доставание нового: 0–1. */
     bool IsStowing() const { return EquipLeft > DrawFull; }
     float GetStow() const { return IsStowing() ? 1 - (EquipLeft - DrawFull) / FMath::Max(.01f, EquipFull - DrawFull) : 0; }
+    float GetDrawTime() const { return DrawFull; }
+    /** Во сколько раз быстрее достаёт и убирает: зажат огонь или прицел. */
+    float GetHaste() const
+    {
+        // Короткое движение и так быстрое: ускоренное вровень с длинным, оно рвало бы руку с места.
+        const float Long = IsStowing() ? EquipFull - DrawFull : DrawFull;
+        return bAim || bTrigger ? FMath::GetMappedRangeValueClamped(FVector2f(.4f, .7f), FVector2f(1.3f, 1.6f), Long) : 1;
+    }
     float GetDraw() const { return IsStowing() ? 0 : DrawFull > 0 ? 1 - FMath::Clamp(EquipLeft / DrawFull, 0.f, 1.f) : 1; }
     /** Откуда достают то, что сейчас в кисти, и куда его уберут. Pack — из рюкзака. */
     EObolonWeaponPlace GetHandPlace() const { return HandPlace; }

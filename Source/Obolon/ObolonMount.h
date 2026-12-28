@@ -170,6 +170,11 @@ public:
     FObolonBodyClip Clip;
     /** Корпус и руки на этот кадр поверх расчётной позы. Таз и ноги остаются расчётными. */
     FObolonBodyMix Mix;
+    /** Оружие на теле, которое руки обходят: отрезки в осях тела, за какой костью ходят и насколько близко к ним рука. Free — насколько руки ничем не заняты. */
+    struct FBar { FVector From, To; int32 Bone = FObolonRiderRig::Spine3; float Near = 9; };
+    TArray<FBar, TInlineAllocator<6>> Bars;
+    float Free = 0;
+    float GetSpread(int32 S) const { return Spread[S]; }
     bool IsSkinned() const { return Body != nullptr; }
     /** Наибольший промах ладоней и подошв мимо целей в этом кадре, см. */
     float GetMiss() const { return Miss; }
@@ -210,6 +215,9 @@ private:
         }
     };
     FTurnPath MixPath;
+    /** Отводит руки от Bars; Spread — на сколько радиан сейчас. */
+    void Clear(float Dt);
+    float Spread[2] = {0, 0};
     /** Насколько рука, убравшая оружие, отстоит от клипа: плечо от груди, дальше кость от кости. Отклонение просто тает, поэтому дорога у руки одна. */
     FQuat BusyOff[FObolonRiderRig::Count];
     bool bBusyFresh = true;

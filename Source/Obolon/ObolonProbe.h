@@ -97,6 +97,10 @@ private:
     /** Разбег из From, C на отметке Press: коротко или до конца. Each — каждый кадр подката, Watch — сколько смотреть после нажатия, с. */
     struct FSlideTry { float From = -4000, Press = -2600, Watch = 2.6f; bool bHold = false, bSprint = true, bFlat = true; TFunction<void()> Ready; TFunction<void(const FSlideSeen&)> Each; };
     void AddSlideChecks();
+    // Оружие за спиной: зазор до тела и вещей (ObolonProbeCarry.cpp).
+    void AddCarryChecks();
+    // Доставание и убирание, часть той же проверки (ObolonProbeDraw.cpp).
+    void AddDrawChecks();
     void AddSlide(const FString& Name, const FSlideTry& Try, TFunction<bool(const FSlideSeen&, FString&)> Ok);
     /** Подъём с оружием: двуручное уходит за спину и возвращается, одноручное остаётся в руке. */
     void AddLongGun(const FString& Id, float Rise, bool bRun, bool bTwoHands);
@@ -117,6 +121,8 @@ private:
     bool PassWalk(FPass& P, const FVector& Goal, bool bRun, float Reach);
     /** Аванпост тремя способами и его правила (ObolonProbeOutpost.cpp). */
     void AddOutpostChecks(const TCHAR* Way);
+    /** Остальные четыре аванпоста: всё стоит, везде можно дойти, зачистка отдаёт место (ObolonProbePlaces.cpp). */
+    void AddPlaceChecks();
     bool PassUse(FPass& P, AActor* A);
     /** Подойти и пустить в дело. Не достать — подойти ещё ближе: вещь может лежать на лестнице или за ящиком. */
     void PassTake(FPass& P, AActor* A, const FVector& At, float Reach);

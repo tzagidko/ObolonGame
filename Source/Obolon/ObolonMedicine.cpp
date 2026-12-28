@@ -129,10 +129,10 @@ void UObolonMedicineComponent::TickComponent(float Dt, ELevelTick Type, FActorCo
     {
         // Помешали: сел на транспорт, упал, оглушён.
         if (!P->Mount->IsOnFoot() || P->Stats->IsDead() || P->Effects->IsStunned()) Cancel();
-        // Сначала руки освобождаются от оружия.
-        else if (P->Arsenal->GetEquipLeft() <= 0 && (Time += Dt) >= Full) Finish();
+        // Сначала руки освобождаются от оружия. Пока одна заканчивает его убирать, другая уже достаёт бинт.
+        else if ((!P->Arsenal->IsStowing() || P->Arsenal->GetStow() > .5f) && (Time += Dt) >= Full && P->Arsenal->GetEquipLeft() <= 0) Finish();
     }
-    const bool bHands = IsBusy() && P && P->Arsenal->GetEquipLeft() <= 0;
+    const bool bHands = IsBusy() && P && !P->Arsenal->IsStowing();
     Weight = FMath::FInterpConstantTo(Weight, bHands ? 1.f : 0.f, Dt, 5);
     if (!IsBusy() && Weight <= 0) SetComponentTickEnabled(false);
 }

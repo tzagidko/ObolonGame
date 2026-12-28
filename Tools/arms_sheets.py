@@ -7,7 +7,7 @@ parts = {}
 for f in sorted(D.glob('*_*.png')): parts.setdefault(f.stem.split('_')[0], []).append(f)
 for part, files in parts.items():
     if len(sys.argv) > 1 and not any(part.startswith(a) for a in sys.argv[1:]): continue
-    wide = part in ('Wear', 'Screen', 'Room', 'Guard', 'Fx'); w, h, n = (960, 540, 2) if wide else (400, 460, 6 if part == 'Reload' else 5)
+    wide = part in ('Wear', 'Screen', 'Room', 'Guard', 'Fx'); w, h, n = (960, 540, 2) if wide else (400, 460, 6 if part in ('Reload', 'Rear') else 5)
     s = Image.new('RGB', (w * n, h * -(-len(files) // n)), 'white')
     for i, f in enumerate(files):
         im = Image.open(f).convert('RGB')

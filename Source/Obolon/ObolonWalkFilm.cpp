@@ -27,7 +27,9 @@
 #include "Misc/Paths.h"
 #include "Modules/ModuleManager.h"
 #include "Obolon.h"
+#include "ObolonArmory.h"
 #include "ObolonCharacter.h"
+#include "ObolonEquipment.h"
 #include "ObolonHorse.h"
 #include "ObolonMantle.h"
 #include "ObolonMount.h"
@@ -337,6 +339,39 @@ struct FObolonWalkFilm : public FTickableGameObject
         TArray<FPress> Tall = {{.3f, Aim, true}};
         for (float T : {1.4f, 2.4f, 3.6f, 4.6f}) Click(Tall, T, Fire);
         for (const auto& V : TArray<TPair<const TCHAR*, FVector>>{{TEXT("right"), Right}, {TEXT("game"), Game}}) Scenes.Add({FString::Printf(TEXT("pitch_%s"), V.Key), 5.5f, V.Value, Tall, nullptr, [this](float T) { FRotator R = PC->GetControlRotation(); R.Pitch = 62 * FMath::Sin(T * 1.3f); PC->SetControlRotation(R); }, {TEXT("Makarov")}});
+        // Достаёт и убирает: draw_coat, draw_vest, draw_pack (две пары длинных), draw_hip (обрез), draw_belt (пистолеты и нож). Первое, убрал, второе, убрал, смена без паузы.
+        {
+            struct FKit { const TCHAR* Name; TArray<FString> Guns; TArray<FName> Gear; };
+            const TArray<FKit> Kits = {{TEXT("coat"), {TEXT("AK47"), TEXT("Kar98k")}, {}}, {TEXT("vest"), {TEXT("Saiga"), TEXT("Hopak")}, {TEXT("VestLight"), TEXT("Helmet")}}, {TEXT("pack"), {TEXT("VulkanM"), TEXT("AK47")}, {TEXT("Backpack")}},
+                {TEXT("hip"), {TEXT("SawedOff"), TEXT("Kar98k")}, {}}, {TEXT("belt"), {TEXT("Revolver"), TEXT("C96"), TEXT("ArmyKnife")}, {}}, {TEXT("belt2"), {TEXT("Makarov"), TEXT("Beretta"), TEXT("KitchenKnife")}, {TEXT("VestLight")}}};
+            for (const FKit& K : Kits)
+                for (const auto& V : TArray<TPair<const TCHAR*, FVector>>{{TEXT("back"), FVector(-250, 70, 60)}, {TEXT("front"), FVector(260, 60, 45)}, {TEXT("right"), FVector(20, 260, 45)}, {TEXT("left"), FVector(20, -260, 45)}, {TEXT("game"), Game}})
+                {
+                    auto Take_ = [this](const TArray<FString>& Ids, int32 I)
+                    {
+                        UObolonArsenal* A = Me()->Arsenal;
+                        if (I < 0) { A->EquipSpecial(nullptr); return; }
+                        for (const FObolonSlot& S : A->GetSlots()) if (Ids.IsValidIndex(I) && S.Item.WeaponID == FName(*Ids[I])) { A->EquipInstance(FGuid(S.Item.InstanceID)); return; }
+                    };
+                    const TSharedRef<int32> Step = MakeShared<int32>(0);
+                    Scenes.Add({FString::Printf(TEXT("draw_%s_%s"), K.Name, V.Key), 7.6f, V.Value, {}, [this, K, Take_, Step]
+                    {
+                        *Step = 0;
+                        TArray<FObolonGearItem> Items;
+                        for (const FName G : K.Gear) if (const UObolonArmor* A = UObolonGearLibrary::Get()->FindArmor(G)) Items.Add(FObolonGearItem::Make(A));
+                        Me()->Equipment->SetItems(Items);
+                        Take_(K.Guns, -1);
+                    }, [K, Take_, Step](float T)
+                    {
+                        static const TPair<float, int32> Plan_[] = {{1.2f, 0}, {2.4f, -1}, {3.4f, 1}, {4.6f, 0}, {6.2f, 2}, {6.4f, -1}};
+                        const bool bThree = K.Guns.Num() > 2;
+                        if (*Step >= int32(UE_ARRAY_COUNT(Plan_)) || T < Plan_[*Step].Key) return;
+                        const int32 I = Plan_[*Step].Value;
+                        if (I != 2 || bThree) Take_(K.Guns, *Step == 5 && bThree ? 2 : I);
+                        ++*Step;
+                    }, K.Guns});
+                }
+        }
         // -FilmOnly=fall или -FilmOnly=gunMakarov_right+trickMakarov1: только сцены, в имени которых есть одно из этих слов.
         if (FString Only; FParse::Value(FCommandLine::Get(), TEXT("FilmOnly="), Only)) {
             TArray<FString> Words;

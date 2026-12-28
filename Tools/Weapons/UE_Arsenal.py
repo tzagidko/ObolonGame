@@ -1,5 +1,5 @@
 """Weapons, attachments and gear of Stage 5 in /Game/Weapons. Run by Tools/Weapons/Import.ps1; OBOLON_ARMS_STEP names the part:
-Base (textures, materials, interface), Mesh i/n (models), Sound, Data (weapons, sets, attachments, gear, rows of DA_Items).
+Base (textures, materials, interface), Mesh i/n (models), Sound, Data (weapons, sets, attachments, gear, rows of DA_Items), Mounts (where the long guns hang: mounts.json).
 Data assets that already exist keep their numbers: tune them in the editor. OBOLON_ARMS_RESET=1 writes arsenal.py over them.
 """
 import unreal as u
@@ -204,6 +204,27 @@ def sound(name): return E.load_asset(DST + '/Sounds/' + name) if name else None
 def rot(p): return u.Rotator(pitch=p[0], yaw=p[1], roll=p[2])
 
 
+def mounts():
+    """Where the long guns hang on the body and how a piece of gear changes it. Nothing else in the files is touched."""
+    M = json.load(open(os.path.join(SRC, 'Tools', 'Weapons', 'mounts.json'), encoding='utf-8'))
+    for i, ways in M.items():
+        t = u.Map(u.Name, u.ObolonMount)
+        for w, d in ways.items(): t[w] = fill(u.ObolonMount(), at=u.Transform(location=d['at'], rotation=rot(d['turn'])), strap=[u.Vector(*p) for p in d.get('strap', ())])
+        for n in ['DA_' + i] + [k for k, v in dict(DA_Rifle='AK47', DA_Shotgun='Saiga').items() if v == i]: w = E.load_asset(DST + '/' + n); w.set_editor_property('mounts', t); E.save_loaded_asset(w, False)
+    # The sling, the holster cut for the pistol and the pace of the draw go together with the mounts
+    looks = dict(AK47='FABRIC', Hopak='FABRIC', VulkanM='TACTICAL', Saiga='TACTICAL', Kar98k='LEATHER', SawedOff='LEATHER')
+    for i, d in A.WEAPONS.items():
+        for n in ['DA_' + i] + [k for k, v in dict(DA_Rifle='AK47', DA_Shotgun='Saiga').items() if v == i]:
+            w = E.load_asset(DST + '/' + n); fill(w, equip_time=d['equip_time'], sling=getattr(u.ObolonSlingLook, looks.get(i, 'NONE')))
+            if d.get('empty'): fill(w, empty_mesh=mesh(d['empty']), action_turn=rot(d['turn']))
+            if d['cat'] == 'PISTOL': fill(w, holster_mesh=mesh('SM_Gear_Holster_' + i))
+            E.save_loaded_asset(w, False)
+        s = E.load_asset(DST + '/Sets/AS_' + i)
+        if s and 'holster_time' in d['hold']: fill(s, holster_time=d['hold']['holster_time']); E.save_loaded_asset(s, False)
+    for i, d in A.GEAR.items(): a = E.load_asset(DST + '/Gear/AR_' + i); fill(a, carry=d.get('carry', 'None'), thickness=d.get('thick', 0.)); E.save_loaded_asset(a, False)
+    u.log(LOG + 'mounts: %d guns' % len(M))
+
+
 def arms():
     cat = lambda c: getattr(u.ObolonWeaponCategory, c); kind = lambda c: getattr(u.ObolonAttachmentType, c)
     for i, d in A.WEAPONS.items():
@@ -217,7 +238,7 @@ def arms():
         if new: fill(ss, **{k: [sound(x) for x in v] if isinstance(v, list) else sound(v) for k, v in A.sound_set(i, d).items()}); E.save_loaded_asset(ss, False)
         w, new = data('DA_' + i, DST, u.ObolonWeapon)
         if not new: continue
-        fill(w, display_name=d['name'], weapon_id=i, weapon_category=cat(d['cat']), animation_set=an, sound_set=ss, weapon_mesh=mesh(d.get('mesh')), magazine_mesh=mesh(d.get('mag')), action_mesh=mesh(d.get('act')), ammo_type=d.get('ammo'))
+        fill(w, display_name=d['name'], weapon_id=i, weapon_category=cat(d['cat']), animation_set=an, sound_set=ss, weapon_mesh=mesh(d.get('mesh')), magazine_mesh=mesh(d.get('mag')), empty_mesh=mesh(d.get('empty')), action_mesh=mesh(d.get('act')), ammo_type=d.get('ammo'))
         plain = {k: d.get(k) for k in ('damage head_multiplier pellets range rounds_per_minute automatic magazine_size start_reserve max_reserve reload_time equip_time weight accuracy base_spread spread_per_shot max_shot_spread spread_recovery move_spread air_spread crouch_multiplier aim_multiplier recoil_up recoil_side recoil_return aim_recoil_multiplier aim_fov aim_speed aim_time kick_back flash_size noise durability_max durability_cost').split()}
         fill(w, **plain)
         if not d.get('ammo'): fill(w, start_reserve=0, max_reserve=0, magazine_size=1, automatic=False)
@@ -253,7 +274,7 @@ def arms():
         a, new = data('AR_' + i, DST + '/Gear', u.ObolonArmor)
         if not new: continue
         fill(a, gear_id=i, display_name=d['name'], slot=getattr(u.ObolonGearSlot, d['slot']), parts=[fill(u.ObolonGearPart(), mesh=mesh(m), point=p) for m, p in d['parts']], max_durability=d['durability'], protection=d['protection'], zones=[getattr(u.ObolonHitZone, z) for z in d['zones']],
-             kind_scale={getattr(u.ObolonDamageKind, k): v for k, v in d.get('kinds', {}).items()}, mass=d['mass'], move_scale=d.get('move'), stamina_scale=d.get('stamina'), extra_slots=d.get('extra'), thickness=d.get('thick'), visibility_scale=d.get('visible')); E.save_loaded_asset(a, False)
+             kind_scale={getattr(u.ObolonDamageKind, k): v for k, v in d.get('kinds', {}).items()}, mass=d['mass'], move_scale=d.get('move'), stamina_scale=d.get('stamina'), extra_slots=d.get('extra'), carry=d.get('carry'), thickness=d.get('thick', 0.), visibility_scale=d.get('visible')); E.save_loaded_asset(a, False)
     hz, new = data('DA_HitZones_Rider', DST + '/Data', u.ObolonHitZones)
     if new: E.save_loaded_asset(hz, False)   # the constructor holds the table
     items()
@@ -277,7 +298,8 @@ try:
     if STEP[0] == 'Base': base()
     elif STEP[0] == 'Mesh': meshes(*map(int, STEP[1].split('/')))
     elif STEP[0] == 'Sound': sounds()
-    elif STEP[0] == 'Data': arms()
+    elif STEP[0] == 'Data': arms(); mounts()
+    elif STEP[0] == 'Mounts': mounts()
     else: raise RuntimeError('unknown step ' + STEP[0])
 except Exception as e:
     u.log_error(LOG + 'FAILED ' + repr(e)); raise

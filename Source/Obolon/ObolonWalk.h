@@ -100,6 +100,7 @@ public:
         double Strides = 0;                              // сколько двойных шагов пройдено всего: по ним чередуются клипы бега
         float Open[2] = {0, 0}, Swing[2] = {0, 0}, Bend[2] = {0, 0}; // живость рук: шире в сторону, дальше вперёд, сильнее согнут локоть, градусов
         float HopOpen = 0, HopSwing = 0, HopBend = 0;    // то же в прыжке и на приземлении: руки чуть приподняты для равновесия
+        float Chest = 0;                                 // расчётный поворот груди в шаг, градусов: его заменяет записанный
     };
     const FCarriage& GetCarriage() const { return Carriage; }
     bool IsFootDown(int32 S) const { return !Legs[S].bUp; }

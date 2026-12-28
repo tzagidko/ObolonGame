@@ -434,6 +434,8 @@ void UObolonArsenal::Swap(int32 Index, UObolonWeapon* NewSpecial)
     Runtime = FObolonWeaponRuntimeStats::Compute(W, I ? *I : FObolonWeaponInstance());
     DrawFull = Runtime.EquipTime;
     const float Away = bStow ? HandWeapon->GetAnim().HolsterTime : Stowing;
+    // Из-за спины к бедру рука идёт дольше, чем от груди.
+    if (Away > 0 && HandWeapon && HandWeapon->GetAnim().Hold != EObolonHold::Pistol && HandWeapon->IsGun() && W->GetAnim().Hold == EObolonHold::Pistol) DrawFull += .16f;
     EquipFull = EquipLeft = DrawFull + Away;
     NextShot = 0;
     if (Away <= 0) ShowHand();
@@ -614,7 +616,7 @@ void UObolonArsenal::TickComponent(float Dt, ELevelTick Type, FActorComponentTic
     if (EquipLeft > 0)
     {
         const bool bWas = IsStowing();
-        EquipLeft = FMath::Max(0.f, EquipLeft - Dt);
+        EquipLeft = FMath::Max(0.f, EquipLeft - Dt * GetHaste());
         if (bWas && !IsStowing()) ShowHand();
     }
     if (ReloadLeft > 0)

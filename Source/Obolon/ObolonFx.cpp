@@ -1,5 +1,6 @@
 ﻿#include "ObolonFx.h"
 #include "ObolonInterior.h"
+#include "ObolonWeapon.h"
 #include "Components/DecalComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
@@ -47,10 +48,10 @@ AObolonFx::AObolonFx()
     Mesh->SetCastShadow(false);
     Mesh->SetCanEverAffectNavigation(false);
     Mesh->NumCustomDataFloats = 3; // цвет
-    for (auto* Slot : {&Shells, &Balls})
+    for (const TCHAR* Name : {TEXT("ShellPistol"), TEXT("ShellAuto"), TEXT("ShellRifle"), TEXT("ShellShot"), TEXT("Balls")})
     {
-        *Slot = CreateDefaultSubobject<UInstancedStaticMeshComponent>(Slot == &Shells ? TEXT("Shells") : TEXT("Balls"));
-        UInstancedStaticMeshComponent* C = *Slot;
+        auto* C = CreateDefaultSubobject<UInstancedStaticMeshComponent>(Name);
+        if (Shells.Num() < 4) Shells.Add(C); else Balls = C;
         C->SetupAttachment(Mesh);
         C->SetMobility(EComponentMobility::Movable);
         C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -79,8 +80,13 @@ void AObolonFx::BeginPlay()
     // Крошка освещена улицей, искры светятся сами: M_Bits решает по яркости цвета.
     UMaterialInterface* Chips = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Weapons/Materials/M_Bits.M_Bits"), nullptr, LOAD_NoWarn | LOAD_Quiet);
     Mesh->SetMaterial(0, Chips ? Chips : LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Weapons/M_Fx.M_Fx")));
-    Shells->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder")));
-    Shells->SetMaterial(0, Mesh->GetMaterial(0));
+    const TCHAR* Cases[] = {TEXT("Pistol"), TEXT("Auto"), TEXT("Rifle"), TEXT("Shot")};
+    for (int32 I = 0; I < Shells.Num(); ++I)
+    {
+        UStaticMesh* Case = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Weapons/Meshes/Guns/SM_Case_%s.SM_Case_%s"), Cases[I], Cases[I]));
+        if (!Case) UE_LOG(LogTemp, Error, TEXT("ObolonFx: no model of the spent case %s"), Cases[I]);
+        Shells[I]->SetStaticMesh(Case);
+    }
     UStaticMesh* Puff = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Weapons/Meshes/Throw/SM_Puff.SM_Puff"), nullptr, LOAD_NoWarn | LOAD_Quiet);
     Balls->SetStaticMesh(Puff ? Puff : LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere")));
     Balls->SetMaterial(0, LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Weapons/Materials/M_Smoke.M_Smoke"), nullptr, LOAD_NoWarn | LOAD_Quiet));
@@ -218,16 +224,21 @@ bool AObolonFx::IsInside(FVector At) const
     return GetWorld()->LineTraceSingleByChannel(Hit, At, At + FVector(0, 0, 900), ECC_Visibility, FCollisionQueryParams(TEXT("ObolonRoof"), false));
 }
 
-void AObolonFx::Shell(FVector At, FVector Velocity, FRotator Turn, float Length, bool bPlastic)
+EObolonCase AObolonFx::CaseOf(const UObolonWeapon* W)
+{
+    const FName Ammo = W ? W->GetAmmoType() : NAME_None;
+    return Ammo == TEXT("AmmoShell") ? EObolonCase::Shot : Ammo == TEXT("AmmoHeavy") ? EObolonCase::Rifle : Ammo == TEXT("AmmoPistol") || Ammo == TEXT("AmmoMagnum") ? EObolonCase::Pistol : EObolonCase::Auto;
+}
+
+void AObolonFx::Shell(FVector At, FVector Velocity, const FQuat& Gun, EObolonCase Kind)
 {
     if (Casings.Num() >= ObolonFx::MaxShells) Casings.RemoveAt(0);
     FCasing C;
     C.Pos = At;
     C.Velocity = Velocity;
-    C.Rotation = Turn;
+    C.Rotation = (Gun * FQuat(FVector::YAxisVector, UE_HALF_PI)).Rotator(); // ось гильзы — вдоль ствола
     C.Spin = FRotator(FMath::FRandRange(-900.f, 900.f), FMath::FRandRange(-500.f, 500.f), 0);
-    C.Length = Length;
-    C.bPlastic = bPlastic;
+    C.Kind = Kind;
     // Пол меряется один раз: дальше гильза считает отскок сама.
     FHitResult Hit;
     FCollisionQueryParams Q(TEXT("ObolonShell"), true); // по треугольникам: иначе покрытия не узнать
@@ -321,9 +332,8 @@ void AObolonFx::TickDrops(float Dt)
 
 void AObolonFx::TickShells(float Dt)
 {
-    if (Casings.IsEmpty() && Shells->GetInstanceCount() == 0) return;
-    TArray<FTransform> Where;
-    TArray<FLinearColor> Colors;
+    TArray<FTransform> Where[4];
+    const float Thick[] = {.5f, .57f, .6f, 1.12f}; // полтолщины: на ней гильза лежит
     for (int32 I = Casings.Num() - 1; I >= 0; --I)
     {
         FCasing& C = Casings[I];
@@ -333,27 +343,26 @@ void AObolonFx::TickShells(float Dt)
             C.Velocity.Z -= 980 * Dt;
             C.Pos += C.Velocity * Dt;
             C.Rotation += C.Spin * Dt;
-            const float Low = C.Floor + C.Length * .14f;
+            const float Low = C.Floor + Thick[int32(C.Kind)];
             if (C.Pos.Z < Low)
             {
                 C.Pos.Z = Low;
                 const bool bFirst = C.Velocity.Z < -120;
-                if (bFirst) if (USoundBase* Ring = ShellSounds[C.On + (C.bPlastic ? 4 : 0)]) Play(Ring, C.Pos, (C.bPlastic ? .16f : .24f) * FMath::Min(1.f, float(-C.Velocity.Z) / 260), true);
+                const bool bPlastic = C.Kind == EObolonCase::Shot;
+                if (bFirst) if (USoundBase* Ring = ShellSounds[C.On + (bPlastic ? 4 : 0)]) Play(Ring, C.Pos, (bPlastic ? .16f : .24f) * FMath::Min(1.f, float(-C.Velocity.Z) / 260), true);
                 C.Velocity = FVector(C.Velocity.X * .45, C.Velocity.Y * .45, -C.Velocity.Z * .32);
                 C.Spin = C.Spin * .5f;
                 if (!bFirst) { C.bRest = true; C.Rotation = FRotator(90, C.Rotation.Yaw, 0); }
             }
         }
         const float Fade = FMath::Clamp((9 - C.Age) / .6f, 0.f, 1.f);
-        Where.Emplace(C.Rotation, C.Pos, FVector(C.Length * .27f, C.Length * .27f, C.Length) / 100 * Fade);
-        Colors.Add(C.bPlastic ? FLinearColor(.42f, .03f, .02f) : FLinearColor(.62f, .36f, .09f));
+        Where[int32(C.Kind)].Emplace(C.Rotation, C.Pos, FVector(Fade));
     }
-    Shells->ClearInstances();
-    Shells->AddInstances(Where, false, true, false);
-    for (int32 I = 0; I < Colors.Num(); ++I)
+    for (int32 I = 0; I < 4; ++I)
     {
-        const float RGB[] = {Colors[I].R, Colors[I].G, Colors[I].B};
-        Shells->SetCustomData(I, MakeArrayView(RGB, 3), I == Colors.Num() - 1);
+        if (Where[I].IsEmpty() && Shells[I]->GetInstanceCount() == 0) continue;
+        Shells[I]->ClearInstances();
+        if (Where[I].Num()) Shells[I]->AddInstances(Where[I], false, true, false);
     }
 }
 

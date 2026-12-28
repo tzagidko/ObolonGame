@@ -10,6 +10,7 @@ public class Obolon : ModuleRules
         PrivateDependencyModuleNames.Add("JsonUtilities"); // Buildings.json, Interiors.json, Objects.json (ObolonInterior.cpp)
         // Landscape editing in the editor (Tools/UE_District.py): LandscapeEdit.h pulls in the foliage module.
         if (Target.bBuildEditor) PrivateDependencyModuleNames.Add("Foliage");
+        if (Target.bBuildEditor) PrivateDependencyModuleNames.AddRange(new string[] {"MeshDescription", "StaticMeshDescription"}); // vertices of weapon models in the carry check (ObolonCarryCheck.cpp)
         PrivateDependencyModuleNames.Add("Json"); // Content/District/District.json: district probe and minimap
         PrivateDependencyModuleNames.Add("RenderCore"); // GWhiteTexture for the minimap triangles
         PrivateDependencyModuleNames.AddRange(new string[] {"Chaos", "PhysicsCore"}); // collision triangles of a cell in the map check (ObolonProbeStation.cpp)

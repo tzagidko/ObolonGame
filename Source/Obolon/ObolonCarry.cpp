@@ -14,21 +14,6 @@ namespace ObolonCarry
     static FQuat Frame(const FVector& Forward, const FVector& Up) { return FRotationMatrix::MakeFromXZ(Forward, Up).ToQuat(); }
     static FQuat Part(const FQuat& Q, float W) { return FQuat::Slerp(FQuat::Identity, Q, W); }
     static float Bump(float A, float B, float C, float D, float V) { return Ease(A, B, V) * (1 - Ease(C, D, V)); }
-    /** Пистолет едет в кобуру или из неё, вдоль бедра: рука несёт его туда, где он и останется. */
-    static void Holster(FObolonRiderPose& P, FHeld& H, const FCarry& C, const FQuat& Way, const FObolonRiderPose& Free)
-    {
-        if (!C.bPlace || C.Away <= 0) return;
-        const FVector From = H.Gun.GetLocation(), To = C.Place.GetLocation(), Over = (From + To) / 2 + Way.RotateVector(FVector(9, 7, 5));
-        const float A = Ease(0, 1, C.Away);
-        H.Gun.SetLocation(FMath::Lerp(FMath::Lerp(From, Over, double(A)), FMath::Lerp(Over, To, double(A)), double(A)));
-        H.Gun.SetRotation(FQuat::Slerp(H.Gun.GetRotation(), C.Place.GetRotation(), Ease(.05f, .95f, A)));
-        P.HandRight = H.Gun.GetLocation();
-        P.HandTurnRight = (H.Gun.GetRotation() * GripTurn()).Rotator();
-        // Левая отпускает оружие не спеша.
-        P.HandLeft = FMath::Lerp(P.HandLeft, Free.HandLeft, double(C.Away));
-        P.HandTurnLeft = FQuat::Slerp(P.HandTurnLeft.Quaternion(), Free.HandTurnLeft.Quaternion(), C.Away).Rotator();
-    }
-
     /** Гладкая кривая через ключи: проходит их без остановок, в начале и в конце стоит. */
     template<int32 N> static FVector Curve(const float (&At)[N], const FVector (&V)[N], float T)
     {
@@ -379,37 +364,24 @@ ObolonRider::FHeld ObolonRider::Pistol(FObolonRiderPose& P, const FCarry& C)
     P.ElbowRight *= (1 - Raised) * (1 - C.Move);
     P.Elbows = FMath::Lerp(Free.Elbows, C.bOne ? .3f : .38f, FMath::Max(Raised, Fun.Weight));
     P.Plumb = FMath::Max(Raised, Fun.Weight);
-    Holster(P, H, C, Way, Free);
+    if (C.bPlace && C.Away > 0) FromBelt(P, H, C, Way, Free);
     return H;
-}
-
-void ObolonRider::OverShoulder(FObolonRiderPose& P, FHeld& H, const FCarry& C, const FVector& Shoulder, const FQuat& Way, const FObolonRiderPose& Free)
-{
-    using namespace ObolonCarry;
-    // Рука поднимается перед грудью к уху, локоть внизу; дальше, где её уже не видно, оружие соскальзывает на своё место само.
-    const float A = Ease(0, 1, C.Away), Lift = Ease(0, .8f, C.Away), Slip = Ease(.45f, 1, C.Away);
-    const FQuat Upright = Way * FRotator(98, -14, 0).Quaternion();
-    P.HandRight = FMath::Lerp(H.Gun.GetLocation(), Shoulder + Way.RotateVector(AtEar()), double(Lift)) + Way.RotateVector(FVector(24, 8, 0)) * (4 * Lift * (1 - Lift));
-    H.Gun = FTransform(FQuat::Slerp(FQuat::Slerp(H.Gun.GetRotation(), Upright, A), FQuat::Slerp(Upright, C.Place.GetRotation(), A), A), FMath::Lerp(P.HandRight, C.Place.GetLocation(), double(Slip)));
-    H.HandOff = FMath::Max(H.HandOff, Ease(.35f, .6f, C.Away));
-    // Кисть отпускает рукоять в самом начале, пока та ещё смотрит почти туда же, куда предплечье.
-    P.Loose = Ease(0, .4f, C.Away);
-    P.Wrist = Ease(0, .25f, C.Away);
-    P.HandTurnRight = (H.Gun.GetRotation() * GripTurn()).Rotator();
-    if (C.bClimbs) { P.HandLeft = FMath::Lerp(P.HandLeft, EdgeWait(P, Way), double(Ease(.1f, .45f, C.Away))); return; }
-    P.HandLeft = FMath::Lerp(P.HandLeft, Free.HandLeft, double(C.Away));
-    P.HandTurnLeft = FQuat::Slerp(P.HandTurnLeft.Quaternion(), Free.HandTurnLeft.Quaternion(), C.Away).Rotator();
 }
 
 ObolonRider::FLoadCues ObolonRider::CuesOf(EReload Style, EHold Hold)
 {
-    // Путь руки — LoadHand в ObolonRider.cpp. Магазин падает, когда вышел из гнезда; из обреза — гильзы, когда стволы открыты; пустая обойма — последней.
-    if (Hold != EHold::Pistol) return {Style == EReload::Clip ? .775f : Style == EReload::Break ? .3f : Style == EReload::Cylinder ? 0 : .345f, .22f, .62f, .86f};
+    if (Hold != EHold::Pistol) return LongCues(Style);
     return ObolonCarry::LoadOf(Style).Cues;
 }
 
 FTransform ObolonRider::ItemAt(const FHeld& H, const FTransform& Home, const FTransform& Palm)
 {
+    if (H.bFixed)
+    {
+        FTransform At;
+        At.Blend(H.Item, H.Grab.Inverse() * Palm, H.Loose);
+        return At;
+    }
     const FTransform Free = Home * H.Grab.Inverse() * Palm;
     const FVector Way = Home.GetRotation().RotateVector(H.Slide), Off = Free.GetLocation() - Home.GetLocation();
     const double Out = FMath::Max(-double(H.Sink), Off | Way);
@@ -438,7 +410,7 @@ void ObolonRider::Clear(FObolonRiderPose& P, float Yaw, double Trunk)
     }
 }
 
-void FObolonSettle::Apply(FObolonRiderPose& P, float Yaw, uint32 Key, float Dt, float Seconds, bool bClear)
+void FObolonSettle::Apply(FObolonRiderPose& P, float Yaw, uint32 Key, float Dt, float Seconds, bool bClear, FTransform* Gun, bool bNew, bool bSwap)
 {
     const FQuat Way = FRotator(0, Yaw, 0).Quaternion(), Back = Way.Inverse();
     auto Read = [&](FState& S)
@@ -458,6 +430,7 @@ void FObolonSettle::Apply(FObolonRiderPose& P, float Yaw, uint32 Key, float Dt, 
         S.Grip[0] = P.GripLeft < 0 ? P.Grip : P.GripLeft;
         S.Grip[1] = P.GripRight < 0 ? P.Grip : P.GripRight;
         S.Index = P.Index;
+        if (Gun) { S.Gun = Back.RotateVector(Gun->GetLocation() - P.Hips); S.GunTurn = Back * Gun->GetRotation(); }
     };
     FState Now;
     Read(Now);
@@ -467,7 +440,7 @@ void FObolonSettle::Apply(FObolonRiderPose& P, float Yaw, uint32 Key, float Dt, 
     {
         // Другое действие началось посреди этого: разница поз не пропадает рывком, а тает.
         Was = Key;
-        for (int32 I = 0; I < 2; ++I) { Off.At[I] = Last.At[I] - Now.At[I]; Off.Turn[I] = Last.Turn[I] * Now.Turn[I].Inverse(); Off.Grip[I] = Last.Grip[I] - Now.Grip[I]; }
+        for (int32 I = 0; I < 2; ++I) { Off.At[I] = Last.At[I] - Now.At[I]; Off.From[I] = Last.At[I]; Off.Turn[I] = Last.Turn[I] * Now.Turn[I].Inverse(); Off.Grip[I] = Last.Grip[I] - Now.Grip[I]; }
         Off.Body = Last.Body * Now.Body.Inverse();
         Off.Head = Last.Head * Now.Head.Inverse();
         Off.Twist = Last.Twist - Now.Twist;
@@ -476,6 +449,8 @@ void FObolonSettle::Apply(FObolonRiderPose& P, float Yaw, uint32 Key, float Dt, 
         Off.Wrist = Last.Wrist - Now.Wrist;
         Off.Loose = Last.Loose;
         Off.Index = Last.Index - Now.Index;
+        Off.Gun = Gun && !bNew ? Last.Gun - Now.Gun : FVector::ZeroVector;
+        Off.GunTurn = Gun && !bNew ? Last.GunTurn * Now.GunTurn.Inverse() : FQuat::Identity;
         Left = Time = FMath::Max(.05f, Seconds);
     }
     if (Left > 0)
@@ -484,13 +459,18 @@ void FObolonSettle::Apply(FObolonRiderPose& P, float Yaw, uint32 Key, float Dt, 
         const float W = FMath::SmoothStep(0.f, 1.f, Left / Time);
         for (int32 I = 0; I < 2; ++I)
         {
-            P.Hand(I) += Way.RotateVector(Off.At[I] * W);
+            // Меняет оружие: новое движение само уводит кисть далеко, и разница поз сложилась бы с ним дальше длины руки. Прямая между двумя местами не выходит за них.
+            // Правая, пока несёт оружие на место, идёт вместе с ним.
+            if (bSwap && (bNew || I == 0)) P.Hand(I) = P.Hips + Way.RotateVector(FMath::Lerp(Now.At[I], Off.From[I], double(W)));
+            else P.Hand(I) += Way.RotateVector(Off.At[I] * W);
             P.HandTurn(I) = (Way * ObolonCarry::Part(Off.Turn[I], W) * Now.Turn[I]).Rotator();
         }
         // От бедра за спину и обратно — перед грудью и сбоку, а не напрямик мимо подмышки: там рука сложилась бы вдвое.
         // Прямой путь и так лежит перед грудью — крюка нет, иначе рука выстреливала бы вперёд.
         const double Round = FMath::Max(Off.Loose, Now.Loose) * FMath::SmoothStep(25., 55., Off.At[1].Size()) * FMath::Clamp((40 - Now.At[1].X - .5 * Off.At[1].X) / 32, 0., 1.);
-        P.HandRight += Way.RotateVector(FVector(32, 10, 0)) * (4 * W * (1 - W) * Round);
+        // Из-за спины к бедру — вокруг бока, а не сквозь него.
+        const double Side = bSwap && bNew ? (1 - FMath::SmoothStep(-8., 4., Off.From[1].X)) * (1 - FMath::SmoothStep(16., 30., Now.At[1].Z)) : 0;
+        P.HandRight += Way.RotateVector(FMath::Lerp(FVector(32, 10, 0) * Round, FVector(0, 15, -2), Side)) * (4 * W * (1 - W));
         P.Body = (Way * ObolonCarry::Part(Off.Body, W) * Now.Body).Rotator();
         P.Head = (Way * ObolonCarry::Part(Off.Head, W) * Now.Head).Rotator();
         P.Twist += Off.Twist * W;
@@ -502,6 +482,7 @@ void FObolonSettle::Apply(FObolonRiderPose& P, float Yaw, uint32 Key, float Dt, 
         P.GripLeft = Now.Grip[0] + Off.Grip[0] * W;
         P.GripRight = Now.Grip[1] + Off.Grip[1] * W;
         P.Index += Off.Index * W;
+        if (Gun) *Gun = FTransform(Way * ObolonCarry::Part(Off.GunTurn, W) * Now.GunTurn, Gun->GetLocation() + Way.RotateVector(Off.Gun * W));
         if (bClear) ObolonRider::Clear(P, Yaw);
     }
     Read(Last);

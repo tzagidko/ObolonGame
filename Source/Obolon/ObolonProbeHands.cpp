@@ -72,7 +72,7 @@ namespace ObolonProbeHands
         const FQuat Way = FRotator(0, C->GetActorRotation().Yaw, 0).Quaternion();
         const UObolonWeapon* InHand = A->GetHandWeapon();
         // Как гнётся кисть, судят только с пистолетом в руке; не скачет ли она — и пока его меняют на другое.
-        const bool bPistol = InHand && InHand->GetAnim().Hold == EObolonHold::Pistol, bMine = InHand && (bPistol || C->GetCarry().bSoft), bGoes = bMine && bWasMine;
+        const bool bPistol = InHand && InHand->GetAnim().Hold == EObolonHold::Pistol, bMine = InHand && (bPistol || C->GetHeld().bPath), bGoes = bMine && bWasMine;
         ++Frames;
         Mine += bMine;
         bWasMine = bMine;
@@ -101,6 +101,7 @@ namespace ObolonProbeHands
                 Spin[S].Up(float(FMath::RadiansToDegrees(Turn.AngularDistance(Turned[S]))) / Dt, T, Doing);
             }
             if (bTrace && S) UE_LOG(LogTemp, Display, TEXT("Ход %.3f: свободно %.2f, кисть %s, локоть %s, плечо %s, просят %s"), T, P.Loose, *At.ToCompactString(), *Way.UnrotateVector(Elbow - P.Hips).ToCompactString(), *Way.UnrotateVector(Shoulder - P.Hips).ToCompactString(), *(Way.Inverse() * P.HandTurn(1).Quaternion()).GetForwardVector().ToCompactString());
+            if (const FVector Off_ = Palm.GetLocation() - P.Hand(S); bTrace && Off_.Size() > .5) UE_LOG(LogTemp, Display, TEXT("Мимо %d %.3f %s: на %s, просят %s, локоть %s"), S, T, Doing, *Way.UnrotateVector(Off_).ToCompactString(), *Way.UnrotateVector(P.Hand(S) - P.Hips).ToCompactString(), *Way.UnrotateVector(S ? P.ElbowRight : P.ElbowLeft).ToCompactString());
             if (bTrace) UE_LOG(LogTemp, Display, TEXT("Рука %d %.3f %s: запястье %.0f, предплечье %.0f, %.0f °/с, %.0f см/с, хват %.0f°"), S, T, Doing, FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(Dir | X, -1., 1.))), Ref.Size() > 9 && Thumb.Size() > .45 ? FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(Ref.GetSafeNormal() | Thumb.GetSafeNormal(), -1., 1.))) : -1., Frames > 1 && Dt > 0 ? FMath::RadiansToDegrees(Turn.AngularDistance(Turned[S])) / Dt : 0., Frames > 1 && Dt > 0 ? (At - Was[S]).Size() / Dt : 0., FMath::RadiansToDegrees(Palm.GetRotation().AngularDistance(F->GetHeldTurn(S))));
             Was[S] = At;
             Turned[S] = Turn;
@@ -306,6 +307,44 @@ void AObolonProbe::AddHandChecks()
             ReleaseAll();
         }, [](float) { return true; });
     }
+    // Длинное оружие: магазин едет в ладони, а не сам, встаёт на место без прыжка, пустой падает на землю. У Kar98k и обреза падают гильзы или обойма.
+    struct FLoad { float Away = 0, Gap = 0, Snap = 0, Was = 0, End = 0; int32 Spilled = 0, Rounds = 0; };
+    for (const TCHAR* G : {TEXT("SawedOff"), TEXT("AK47"), TEXT("Saiga"), TEXT("Kar98k"), TEXT("VulkanM"), TEXT("Hopak")})
+        for (const bool bAim : {false, true})
+        {
+            const FString Title = FString::Printf(TEXT("%s: перезарядка%s, магазин в ладони"), G, bAim ? TEXT(" с прицела") : TEXT(""));
+            if (!Has(G) || !Wanted(Title)) continue;
+            const TSharedRef<FLoad> R = MakeShared<FLoad>();
+            Wait(.9f, [this, Give, G] { Give({G}); });
+            Then([this, bAim] { if (bAim) Key(EKeys::RightMouseButton, true); }, [](float T) { return T > 1.f; });
+            Then([this] { Key(EKeys::LeftMouseButton, true); }, [this](float T) { if (T > .08f) Key(EKeys::LeftMouseButton, false); return T > 1.7f; }); // полное не заряжают
+            Then([this, R] { R->Rounds = Me()->Arsenal->GetAmmo(); Key(EKeys::R, true); }, [this, R](float T)
+            {
+                if (T > .1f) Key(EKeys::R, false);
+                const auto* Gun = Me()->GetGun();
+                const FVector At = Gun->GetMagazine()->GetComponentLocation(), Home = Gun->GetMagazineHome(Me()->GetHeld().Open).GetLocation();
+                const float Off = float(FVector::Dist(Gun->GetMagazine()->GetRelativeLocation(), Home));
+                if (Me()->Arsenal->IsReloading() && Gun->GetMagazine()->IsVisible())
+                {
+                    R->Away = FMath::Max(R->Away, Off);
+                    // Ладонь держит магазин за бок или за низ: до его начала не дальше, чем он сам длиной.
+                    if (Off > 5) R->Gap = FMath::Max(R->Gap, float(FVector::Dist(At, Me()->GetFigure()->GetPalm(0).GetLocation())));
+                    if (Off < 1 && R->Was > 1) R->Snap = FMath::Max(R->Snap, R->Was);
+                    R->Was = Off;
+                }
+                R->End = Off;
+                if (AObolonFx* Fx = AObolonFx::Get(Me())) R->Spilled = FMath::Max(R->Spilled, Fx->NumShells() + Fx->NumDrops());
+                return T > .3f && !Me()->Arsenal->IsReloading();
+            });
+            Then([=, this]
+            {
+                const auto Style = Me()->Arsenal->GetWeapon()->GetAnim().Reload;
+                const bool bBox = Style != EObolonReloadStyle::Break && Style != EObolonReloadStyle::Clip;
+                Check(Title, R->Spilled > 0 && Me()->Arsenal->GetAmmo() >= R->Rounds && (!bBox || (R->Away > 15 && R->Gap < 26 && R->Snap < 5 && R->End < .5f)),
+                    FString::Printf(TEXT("магазин отходил на %.0f см, от ладони не дальше %.0f см, последний шаг к месту %.1f см, в конце мимо на %.1f см, выпало %d, патронов %d"), R->Away, R->Gap, R->Snap, R->End, R->Spilled, Me()->Arsenal->GetAmmo()));
+                ReleaseAll();
+            }, [](float) { return true; });
+        }
     // Трудные случаи.
     for (const TCHAR* G : {TEXT("Makarov"), TEXT("Revolver"), TEXT("C96"), TEXT("Beretta")})
     {
@@ -397,11 +436,15 @@ void AObolonProbe::AddHandChecks()
     }
     // Редкие движения: оружие не прыгает, возвращается в кулак, любое действие их прерывает.
     static const TCHAR* Tricks[] = {TEXT(""), TEXT("подброс"), TEXT("осмотр"), TEXT("кручение на пальце")};
-    for (const TCHAR* G : {TEXT("Makarov"), TEXT("Revolver"), TEXT("C96")})
+    // У длинных свои три: заглядывает в патронник, осматривает с двух боков, поправляет хват.
+    static const TCHAR* LongTricks[] = {TEXT(""), TEXT("проверка патронника"), TEXT("осмотр с двух боков"), TEXT("поправляет хват")};
+    for (const TCHAR* G : {TEXT("Makarov"), TEXT("Revolver"), TEXT("C96"), TEXT("SawedOff"), TEXT("AK47"), TEXT("Saiga"), TEXT("Kar98k"), TEXT("VulkanM"), TEXT("Hopak")})
         if (Has(G)) for (int32 K = 1; K <= 3; ++K)
             for (float Stop : {0.f, .7f})
             {
-                if (!Wanted(FString(G) + TEXT(": ") + Tricks[K])) continue;
+                const bool bLong = UObolonGearLibrary::Get()->FindWeapon(FName(G))->GetAnim().Hold != EObolonHold::Pistol;
+                const TCHAR* Trick = bLong ? LongTricks[K] : Tricks[K];
+                if (!Wanted(FString(G) + TEXT(": ") + Trick)) continue;
                 const TSharedRef<FHands> H = MakeShared<FHands>();
                 struct FFly { FVector Was = FVector::ZeroVector, Pace = FVector::ZeroVector; float Fast = 0, Jump = 0, JumpAt = 0, High = 0; int32 N = 0, Started = 0; };
                 const TSharedRef<FFly> F = MakeShared<FFly>();
@@ -420,7 +463,7 @@ void AObolonProbe::AddHandChecks()
                     if (Stop > 0 && T >= Stop && Me()->GetTrick()) Key(EKeys::RightMouseButton, true);
                     if (T < (Stop > 0 ? 2.f : ObolonRider::TrickSeconds(K) + .4f)) return false;
                     const bool bEnd = !Me()->GetTrick() && !Me()->IsGunFree() && FVector::Dist(Me()->GetGrip().GetLocation(), Me()->GetFigure()->GetPalm(1).GetLocation()) < .5;
-                    Check(FString::Printf(TEXT("%s: %s%s"), G, Tricks[K], Stop > 0 ? TEXT(", прерван прицелом") : TEXT("")), H->Ok(Stop > 0) && F->Started == K && bEnd && F->Fast < (Stop > 0 ? 1200 : 700) && (K != 1 || Stop > 0 || F->High > 170),
+                    Check(FString::Printf(TEXT("%s: %s%s"), G, Trick, Stop > 0 ? TEXT(", прерван прицелом") : TEXT("")), H->Ok(Stop > 0, 1.5f, bLong ? 0 : 20) && F->Started == K && bEnd && F->Fast < (Stop > 0 ? 1200 : 700) && (bLong || K != 1 || Stop > 0 || F->High > 170),
                         FString::Printf(TEXT("оружие в кулаке %d, быстрее всего %.0f см/с, рывок %.1f см (%.2f с), выше всего %.0f см, %s"), bEnd, F->Fast, F->Jump, F->JumpAt, F->High, *H->Say()));
                     ReleaseAll();
                     return true;
