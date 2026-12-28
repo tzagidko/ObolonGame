@@ -40,6 +40,16 @@ UENUM()
 enum class EObolonCall : uint8 { Notice, Demand, Spotted, CallAll, Lost, Calm, Hurt, Death, Grenade, Reload, Flank, Order };
 
 /** Сетка, по которой ходит охрана зоны. Заполняется от точек обхода лучами, понемногу за кадр: загрузку города она не задерживает. */
+/** Сколько игрового потока стоят люди: их позы и движение тела (Body), мысли и стрельба (Mind), зоны с сеткой (Zone). Секунды, копятся; для проверок. */
+struct FObolonGuardCost
+{
+    static inline double Body = 0, Mind = 0, Zone = 0;
+    double& To;
+    const double From = FPlatformTime::Seconds();
+    explicit FObolonGuardCost(double& In) : To(In) {}
+    ~FObolonGuardCost() { To += FPlatformTime::Seconds() - From; }
+};
+
 class FObolonWalkGrid
 {
 public:
@@ -73,6 +83,8 @@ public:
     /** Двери, которые охрана открывает сама: в сетке их нет, на пути их открывают. */
     const TArray<TWeakObjectPtr<AObolonDoor>>& GetDoors() const { return Doors; }
     static bool CanPass(const AObolonDoor& Door);
+    /** Все точки и связи в файл: по строке на точку. Для поиска разрывов, см. -DumpGrid в проверке Outposts. */
+    void Dump(const FString& File) const;
 
 private:
     struct FNode { FVector3f P; int32 Next[8]; bool Has(int32 J) const { for (const int32 N : Next) if (N == J) return true; return false; } };
@@ -83,7 +95,10 @@ private:
     void LinkHops();
     int32 Add(const FVector& P);
     int32 InColumn(const FIntPoint& C, double Z, double Within) const;
-    bool Probe(double X, double Y, double Z, FVector& Out) const;
+    bool Probe(double X, double Y, double Z, FVector& Out, double Dx = 0, double Dy = 0) const;
+    /** То же, но у двери точка может сдвинуться внутри своей клетки: в проёме человеку остаётся сантиметров тридцать, и мимо середины шаг сетки промахивается. */
+    bool ProbeNear(double X, double Y, double Z, FVector& Out) const;
+    TArray<FVector> Throats;
     bool IsStraight(int32 A, int32 B) const;
     static FIntPoint ColumnOf(const FVector& P) { return FIntPoint(FMath::RoundToInt(P.X / Cell), FMath::RoundToInt(P.Y / Cell)); }
     TArray<FNode> Nodes;
@@ -134,6 +149,8 @@ public:
     /** Сколько до охраняемого места, см. Внутри — 0. */
     float Off(const FVector& P) const;
     bool IsReady() const { return Grid.IsReady(); }
+    /** Сетка построена по тому, что стоит сейчас: дом загружен, двери те же. */
+    bool IsFresh() const { return Grid.IsReady() && !bBuilding && Signed == Sign(); }
     FObolonWalkGrid& GetGrid() { return Grid; }
     int32 GetBuilds() const { return Builds; }
     FName GetId() const { return ZoneID; }
@@ -304,6 +321,10 @@ protected:
     virtual bool PoseBody(FObolonRiderPose& P) override;
     virtual TSoftObjectPtr<USkeletalMesh> GetModel() const override;
 
+public:
+    /** Чьим голосом говорит. Пусто — записи ещё нет, остаётся субтитр. */
+    const class UObolonVoice* GetVoice() const;
+
 private:
     enum class EDown : uint8 { No, Lies, Rises };
     void GetUp();
@@ -403,14 +424,15 @@ private:
     void SetMode(EObolonGuardMode To);
     void SetGoal(const FVector& At);
     FVector Post(int32 Next) const;
-    void Say(EObolonCall Call, const TCHAR* Text);
+    /** Подать голос: Set — имя набора реплик из ObolonVoice.cpp. */
+    void Say(const TCHAR* Set);
     /** Рука показывает то же, что голос. */
     void Sign(EObolonCall Call);
     void Shout();
     /** Увидел чужого: напасть или потребовать уйти. */
     void Challenge(const AObolonCharacter& Player);
     bool IsThreat(const AObolonCharacter& Player) const;
-    void Attack(const TCHAR* Text);
+    void Attack(const TCHAR* Phrase);
 
     // ---- Бой: ObolonGuardTactics.cpp
     /** Одно движение в бою. true — цели давно не видно, пора идти её искать. */

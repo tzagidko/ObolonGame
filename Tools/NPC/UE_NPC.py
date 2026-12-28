@@ -157,10 +157,30 @@ def data():
     u.log(LOG + 'data %d' % len(ROLES))
 
 
+def voices():
+    """DA_Voice_<голос> из записей и два сигнала. У лица без своего голоса — A или B по очереди: голос всегда один и тот же у одного лица."""
+    src, where = os.path.join(ROOT, 'SourceArt', 'NPC', 'Voices'), DIR + '/Voices'; takes = {}
+    for f in sorted(os.listdir(src)):
+        if not f.endswith('.wav'): continue
+        a = task(os.path.join(src, f), f[:-4], where); E.save_loaded_asset(a, False); p = f[:-4].split('_', 3)
+        if p[1] == 'Voice': takes.setdefault(p[2], {})[p[3]] = a
+    made = {}
+    for v, rows in takes.items():
+        p = where + '/DA_Voice_' + v; a = E.load_asset(p) if E.does_asset_exist(p) else None
+        if not a: f = u.DataAssetFactory(); f.set_editor_property('data_asset_class', u.ObolonVoice); a = TOOLS.create_asset('DA_Voice_' + v, where, u.ObolonVoice, f)
+        m = u.Map(u.Name, u.SoundBase); [m.__setitem__(k, s) for k, s in rows.items()]; fill(a, takes=m); E.save_loaded_asset(a, False); made[v] = a
+    spare = [made[v] for v in ('A', 'B') if v in made] or list(made.values())
+    for i, (role, title, heads, *_) in ROLES.items():
+        if not made: break
+        a = E.load_asset(DIR + '/DA_NPC_' + i); fill(a, voices=[made.get(h) or spare[PEOPLE.index(h) % len(spare)] for h in heads]); E.save_loaded_asset(a, False)
+    u.log(LOG + 'voices %d' % len(made))
+
+
 try:
     if STEP in ('All', 'Materials'): materials()
     if STEP in ('All', 'Meshes'): meshes()
     if STEP in ('All', 'Data'): data()
+    if STEP in ('All', 'Voices'): voices()
     u.log(LOG + 'ready')
 except Exception as e:
     u.log_error(LOG + 'FAILED ' + repr(e)); raise

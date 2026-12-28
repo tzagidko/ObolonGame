@@ -220,7 +220,7 @@ bool AObolonGuardBrain::PickSpot(bool bAway)
         Play.Stay = FMath::FRandRange(4.f, 8.f);
         Zone->SetPost(Me, At);
         ++Deeds.Covers;
-        if (bFlank) { ++Deeds.Flanks; Say(EObolonCall::Flank, TEXT("Обхожу сбоку! Прижмите его!")); }
+        if (bFlank) { ++Deeds.Flanks; Say(TEXT("Flank")); }
         return true;
     }
     return false;
@@ -306,7 +306,7 @@ bool AObolonGuardBrain::Battle(float Dt)
     if (Me->Heals > 0 && Play.Step != EPlay::Heal && Play.Step != EPlay::Toss && Me->Stats->GetHealth() < Me->Stats->MaxHealth / 3)
     {
         --Me->Heals;
-        Say(EObolonCall::Hurt, TEXT("Меня зацепило! Прикройте!"));
+        Say(TEXT("Cover"));
         if (Zone) Zone->GiveShot(Me);
         const bool bAway = PickSpot(true) || PickSpot(false);
         SetPlay(EPlay::Heal, 12);
@@ -362,7 +362,7 @@ bool AObolonGuardBrain::Battle(float Dt)
         {
             if (A->GetReserve() <= 0) if (UObolonInventory* Bag = A->GetBag()) Bag->AddRounds(W->GetAmmoType(), W->MagazineSize * 2, 999);
             A->Reload();
-            Say(EObolonCall::Reload, TEXT("Перезаряжаюсь!"));
+            Say(TEXT("Reload"));
         }
         // Враг обошёл и видит его за укрытием: искать другое сразу.
         if ((Play.Check -= Dt) <= 0)
@@ -374,7 +374,7 @@ bool AObolonGuardBrain::Battle(float Dt)
         // Выкурить: враг засел и не показывается.
         if (Me->Grenades > 0 && !bSees && Lost > 1 && Off > 800 && Off < 2600 && Zone && Zone->TakeThrow())
         {
-            Say(EObolonCall::Grenade, TEXT("Граната! Выкуривай его!"));
+            Say(TEXT("Throw"));
             Shout();
             SetPlay(EPlay::Toss, 1.1f);
             Play.bThrown = false;

@@ -1,6 +1,7 @@
 // Проверка охраны склада: -ProbePart=Stealth — патруль, зрение, слух, отвлечение, предупреждение;
 // -ProbePart=Raid — бой, потеря из виду, тело, сохранение, выгрузка ячейки. Описание: Docs/Tests/StealthTests.md.
 #include "ObolonProbe.h"
+#include "ObolonVoice.h"
 #include "Obolon.h"
 #include "ObolonCharacter.h"
 #include "ObolonCheckpoint.h"
@@ -327,6 +328,19 @@ void AObolonProbe::AddRaidChecks()
         for (TActorIterator<AObolonGuard> It(GetWorld()); It; ++It) if (It->GetId().ToString().StartsWith(TEXT("WHS."))) { ++N; Dead += It->IsDead(); }
         for (TActorIterator<AObolonPickup> It(GetWorld()); It; ++It) Drops += It->bDropped;
         Check(TEXT("Загрузка до боя: все пятеро живы, лишнего оружия нет"), N == 5 && !Dead && !Drops, FString::Printf(TEXT("%s; на земле %d"), *Modes(GetWorld()), Drops));
+        // За весь налёт: говорили, одну и ту же строку подряд не повторяли, при занятой группе молчали.
+        const auto* V = UObolonVoices::Get(this);
+        TMap<FString, FString> Was;
+        int32 Twice = 0;
+        if (V) for (const FString& L : V->GetLog())
+        {
+            FString Set, Line;
+            L.Split(TEXT("_"), &Set, &Line, ESearchCase::CaseSensitive, ESearchDir::FromEnd);
+            FString& Last = Was.FindOrAdd(Set);
+            Twice += Last == Line;
+            Last = Line;
+        }
+        Check(TEXT("Голоса: говорят, подряд не повторяются, в группе говорит один"), V && V->GetSpoken() > 3 && !Twice, FString::Printf(TEXT("сказано %d, из них записью %d, промолчали из-за другого %d, повторов подряд %d, случаев %d"), V ? V->GetSpoken() : 0, V ? V->GetVoiced() : 0, V ? V->GetHeldBack() : 0, Twice, Was.Num()));
         for (const FString& S : {AObolonPlayer::GetSlot(), UObolonCheckpointSubsystem::SlotName()}) UGameplayStatics::DeleteGameInSlot(S, 0);
     }, [](float) { return true; });
 }

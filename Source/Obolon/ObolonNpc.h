@@ -6,6 +6,7 @@
 
 class UMaterialInterface;
 class USkeletalMesh;
+class UObolonVoice;
 
 /**
  * Кто этот человек: внешность, одежда, оружие, броня, роль, голос и что при нём. Лежит в /Game/Obolon/NPC/DA_NPC_*.
@@ -21,6 +22,8 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Npc") EObolonGuardRole Role = EObolonGuardRole::Sentry;
     /** Модели на скелете SK_Rider. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Look") TArray<TObjectPtr<USkeletalMesh>> Heads;
+    /** Голоса, по одному на лицо из Heads; меньше — по кругу, пусто — только субтитры. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Look") TArray<TObjectPtr<UObolonVoice>> Voices;
     /** Материал формы: слой Uniform и погоны. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Look") TArray<TObjectPtr<UMaterialInterface>> Wears;
     /** Погоны и накладки — у охраны склада, нашивка на рукаве — у враждебных: стороны видно издалека. */

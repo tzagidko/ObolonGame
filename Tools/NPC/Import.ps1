@@ -1,7 +1,8 @@
 ﻿# Люди аванпостов: собирает модели (Tools\NPC\npc_build.py) и импортирует их в /Game/Obolon/NPC. Без окна. Перед запуском закройте редактор с этим проектом.
 #   Tools\NPC\Import.ps1                  всё
 #   Tools\NPC\Import.ps1 -Step Data -Reset   записать описания DA_NPC_* и цвета одежды из UE_NPC.py поверх изменённых в редакторе
-param([ValidateSet('All', 'Materials', 'Meshes', 'Data')][string]$Step = 'All', [switch]$Reset, [switch]$NoBuild)
+#   Tools\NPC\Import.ps1 -Step Voices   голоса из SourceArt\NPC\Voices (см. voices.py) и сигналы игроку; описания DA_NPC_* получают только голоса
+param([ValidateSet('All', 'Materials', 'Meshes', 'Data', 'Voices')][string]$Step = 'All', [switch]$Reset, [switch]$NoBuild)
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
@@ -9,7 +10,8 @@ $engine = $env:UE55
 if (-not $engine) { $engine = (Get-ItemProperty 'HKCU:\Software\Epic Games\Unreal Engine\Builds' -ErrorAction SilentlyContinue).'5.5' }
 if (-not $engine) { $engine = (Get-ItemProperty 'HKLM:\SOFTWARE\EpicGames\Unreal Engine\5.5' -ErrorAction SilentlyContinue).InstalledDirectory }
 if (-not $engine) { Write-Host 'UE 5.5 not found. Set $env:UE55.'; exit 1 }
-if ($Step -ne 'Data' -and -not $NoBuild) { & python -I (Join-Path $PSScriptRoot 'npc_build.py'); if ($LASTEXITCODE) { exit 1 } }
+if ($Step -in 'All', 'Voices' -and -not $NoBuild) { & python (Join-Path $PSScriptRoot 'voices.py'); if ($LASTEXITCODE) { exit 1 } }
+if ($Step -notin 'Data', 'Voices' -and -not $NoBuild) { & python -I (Join-Path $PSScriptRoot 'npc_build.py'); if ($LASTEXITCODE) { exit 1 } }
 $env:OBOLON_NPC_STEP = $Step; $env:OBOLON_NPC_RESET = [string][int][bool]$Reset
 $log = Join-Path $root 'Saved\Logs\Npc.log'
 if (Test-Path -LiteralPath $log) { Remove-Item -LiteralPath $log }

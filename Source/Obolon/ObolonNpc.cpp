@@ -1,4 +1,5 @@
 #include "ObolonNpc.h"
+#include "ObolonVoice.h"
 #include "Engine/SkeletalMesh.h"
 #include "Materials/MaterialInterface.h"
 #include "Rendering/SkeletalMeshRenderData.h"

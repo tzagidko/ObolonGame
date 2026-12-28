@@ -17,6 +17,7 @@
 #include "ObolonStats.h"
 #include "ObolonStatusEffects.h"
 #include "ObolonThrow.h"
+#include "ObolonVoice.h"
 #include "ObolonMedicine.h"
 #include "ObolonWalkCamera.h"
 #include "ObolonWeapon.h"
@@ -77,15 +78,17 @@ void FObolonWalkGrid::Start(UWorld* InWorld, const FBox& Bounds, const TArray<FV
     Waiting.Reset();
     Columns.Reset();
     Doors.Reset();
+    Throats.Reset();
     Ignored.Reset();
     Head = 0;
     bReady = false;
     // Живое и ездящее в сетку не попадает: оно уйдёт, а сетка останется.
     for (TActorIterator<APawn> It(InWorld); It; ++It) if (Box.ExpandBy(500).IsInsideXY(It->GetActorLocation())) Ignored.Add(*It);
     for (TActorIterator<AObolonDoor> It(InWorld); It; ++It)
-        if (Box.ExpandBy(200).IsInsideXY(It->GetActorLocation()) && CanPass(**It)) { Ignored.Add(*It); Doors.Add(*It); }
+        if (Box.ExpandBy(200).IsInsideXY(It->GetActorLocation()) && CanPass(**It)) { float Wide = 0; Ignored.Add(*It); Doors.Add(*It); Throats.Add(It->GetMiddle(Wide)); }
     FVector At;
-    for (const FVector& S : Seeds) if (Find(S, 60) == INDEX_NONE && Probe(S.X, S.Y, S.Z + 60, At)) Add(At);
+    // Проба достаёт на полметра вниз от своей высоты: с шестидесяти она до ровной земли не доходила, и сетка росла только оттуда, где под точкой ступенька.
+    for (const FVector& S : Seeds) if (Find(S, 60) == INDEX_NONE && (Probe(S.X, S.Y, S.Z + 30, At) || Probe(S.X, S.Y, S.Z + 60, At))) Add(At);
 }
 
 int32 FObolonWalkGrid::Add(const FVector& P)
@@ -108,12 +111,35 @@ int32 FObolonWalkGrid::InColumn(const FIntPoint& C, double Z, double Within) con
 }
 
 // Капсула человека сверху вниз: влезает ли она здесь и на какой высоте встанет. Z — откуда шагают.
-bool FObolonWalkGrid::Probe(double X, double Y, double Z, FVector& Out) const
+void FObolonWalkGrid::Dump(const FString& File) const
+{
+    FString Out;
+    for (const FNode& N : Nodes)
+    {
+        Out += FString::Printf(TEXT("%.0f %.0f %.0f"), N.P.X, N.P.Y, N.P.Z);
+        for (const int32 J : N.Next) Out += FString::Printf(TEXT(" %d"), J);
+        Out += TEXT("\n");
+    }
+    FFileHelper::SaveStringToFile(Out, *File);
+}
+
+bool FObolonWalkGrid::ProbeNear(double X, double Y, double Z, FVector& Out) const
+{
+    if (Probe(X, Y, Z, Out)) return true;
+    const FVector P(X, Y, Z);
+    if (!Throats.ContainsByPredicate([&](const FVector& T) { return FMath::Abs(T.Z - Z) < 150 && FVector::DistSquared2D(T, P) < FMath::Square(130.); })) return false;
+    for (const double D : {7., 14.})
+        for (const FVector2D& W : {FVector2D(D, 0), FVector2D(-D, 0), FVector2D(0, D), FVector2D(0, -D)})
+            if (Probe(X, Y, Z, Out, W.X, W.Y)) return true;
+    return false;
+}
+
+bool FObolonWalkGrid::Probe(double X, double Y, double Z, FVector& Out, double Dx, double Dy) const
 {
     const UWorld* W = World.Get();
     if (!W) return false;
-    X = FMath::RoundToDouble(X / Cell) * Cell;
-    Y = FMath::RoundToDouble(Y / Cell) * Cell;
+    X = FMath::RoundToDouble(X / Cell) * Cell + Dx;
+    Y = FMath::RoundToDouble(Y / Cell) * Cell + Dy;
     if (!Box.IsInside(FVector(X, Y, Z))) return false;
     FCollisionQueryParams Q(TEXT("ObolonGrid"), false);
     for (const auto& A : Ignored) if (A.IsValid()) Q.AddIgnoredActor(A.Get());
@@ -127,9 +153,9 @@ bool FObolonWalkGrid::Probe(double X, double Y, double Z, FVector& Out) const
         if (FMath::Max(Hit.Normal.Z, Hit.ImpactNormal.Z) < .64) return false;
         Out = FVector(X, Y, Hit.Location.Z - Half);
         // Капсула повисла на кромке: под серединой пола нет, значит, это край мешков или обрыв, а не ступенька. Пройти там человек не сможет.
-        // Шариком, а не лучом: луч проваливается ровно в стык двух плит, и порог на таком стыке становился стеной.
+        // Шариком, а не лучом: в проёме между комнатами пол расходится сантиметров на двенадцать, и порог на таком стыке становился стеной.
         FHitResult Floor;
-        return W->SweepSingleByChannel(Floor, Out + FVector(0, 0, 20), Out - FVector(0, 0, 26), FQuat::Identity, ECC_Pawn, FCollisionShape::MakeSphere(4), Q);
+        return W->SweepSingleByChannel(Floor, Out + FVector(0, 0, 20), Out - FVector(0, 0, 26), FQuat::Identity, ECC_Pawn, FCollisionShape::MakeSphere(8), Q);
     }
     return false;
 }
@@ -163,7 +189,7 @@ void FObolonWalkGrid::Expand(int32 I)
         const FIntPoint C = ColumnOf(P) + GSteps[K];
         int32 J = InColumn(C, P.Z, Climb);
         FVector At;
-        if (J == INDEX_NONE && Probe(C.X * Cell, C.Y * Cell, P.Z, At)) J = InColumn(C, At.Z, 8) != INDEX_NONE ? InColumn(C, At.Z, 8) : Add(At);
+        if (J == INDEX_NONE && ProbeNear(C.X * Cell, C.Y * Cell, P.Z, At)) J = InColumn(C, At.Z, 8) != INDEX_NONE ? InColumn(C, At.Z, 8) : Add(At);
         if (J == INDEX_NONE) continue;
         Nodes[I].Next[K] = J;
         Nodes[J].Next[K < 4 ? (K + 2) % 4 : 4 + (K - 4 + 2) % 4] = I;
@@ -485,7 +511,7 @@ void AObolonGuardZone::Tick(float Dt)
             ++Builds;
             UE_LOG(LogTemp, Display, TEXT("ObolonGuard: %s grid %d places, %d doors"), *ZoneID.ToString(), Grid.Num(), Grid.GetDoors().Num());
         }
-        else Signed = 0; // земля ещё не готова: попробовать снова
+        else { UE_LOG(LogTemp, Verbose, TEXT("ObolonGuard: %s no ground yet, %d places"), *ZoneID.ToString(), Next.Num()); Signed = 0; } // земля ещё не готова: попробовать снова
         Next = FObolonWalkGrid();
         return;
     }
@@ -493,6 +519,7 @@ void AObolonGuardZone::Tick(float Dt)
     if ((Wait -= Dt) > 0) return;
     Wait = 1.5f;
     if (Far > (IsOutpost() || Roused > 0 ? 17000 : 10000) || Guards.IsEmpty()) return;
+    if (Rooms && IsOutpost() && !Interior.IsNone() && Far < 14000 && !Rooms->IsReady(Interior)) { Wait = .3f; return; } // дом вот-вот будет: без него сетку пришлось бы строить дважды
     const uint32 Now = Sign();
     if (Now == Signed && Grid.IsReady()) return;
     Signed = Now;
@@ -573,6 +600,8 @@ void AObolonGuard::Setup(const FObolonCellObject& O)
     if (UObolonWeapon* W = UObolonGearLibrary::Get()->FindWeapon(WeaponID)) Arsenal->StartWeapons.Add(W);
 }
 
+// Голос — от лица, поэтому после загрузки он тот же.
+const UObolonVoice* AObolonGuard::GetVoice() const { return Npc && Npc->Voices.Num() && Npc->Heads.Num() ? Npc->Voices[HeadPick % Npc->Heads.Num() % Npc->Voices.Num()].Get() : nullptr; }
 TSoftObjectPtr<USkeletalMesh> AObolonGuard::GetModel() const { return Npc && Npc->Heads.Num() && Npc->Heads[HeadPick % Npc->Heads.Num()] ? TSoftObjectPtr<USkeletalMesh>(Npc->Heads[HeadPick % Npc->Heads.Num()].Get()) : Super::GetModel(); }
 float AObolonGuard::GetPace() const { return Npc ? Npc->Pace : 1; }
 
@@ -746,6 +775,12 @@ void AObolonGuard::Die()
     Arsenal->Unstow(TEXT("Calm"));
     Arsenal->Unstow(TEXT("Rest"));
     const TArray<FObolonSlot> Had = Arsenal->GetSlots();
+    // Обрывает на полуслове и вскрикивает; после этого он уже никого не перебьёт.
+    if (UObolonVoices* V = UObolonVoices::Get(this))
+    {
+        V->Hush(this);
+        V->Speak(this, GetVoice(), TEXT("Death"), Zone.IsValid() ? Zone->GetFName() : GetFName());
+    }
     Super::Die();
     for (const FObolonSlot& S : Had)
         if (FObolonWeaponInstance Item; Arsenal->TakeInstance(S.Item.InstanceID, Item)) AObolonPickup::Drop(this, Item);
@@ -862,6 +897,7 @@ void AObolonGuard::Swap(AObolonGuard& With)
 
 void AObolonGuard::Tick(float Dt)
 {
+    const FObolonGuardCost Cost(FObolonGuardCost::Body);
     Super::Tick(Dt);
     if (bDying) if (FTransform Hips; GetFigure() && GetFigure()->FindBone(TEXT("pelvis"), Hips)) Pockets->SetWorldLocation(Hips.GetLocation());
     if (bDying || !bAwake) return;
@@ -1073,16 +1109,24 @@ void AObolonGuardBrain::SetGoal(const FVector& At)
 }
 
 // Короткие оклики. Их слышно рядом: издалека строка на экране выдала бы охранника за стеной.
-void AObolonGuardBrain::Say(EObolonCall Call, const TCHAR* Text)
+// Строку из набора и того, кому сейчас можно говорить, выбирает UObolonVoices; субтитр — те же слова, пока голос слышен.
+void AObolonGuardBrain::Say(const TCHAR* Set)
 {
-    Sign(Call);
+    const ObolonVoice::FSet* S = ObolonVoice::Find(Set);
+    UObolonVoices* V = UObolonVoices::Get(this);
+    if (!S || !V || !Me) return;
+    Sign(S->Call);
     const double Now = GetWorld()->GetTimeSeconds();
-    AObolonPlayer* P = AObolonPlayer::Get(this);
     // Крики важнее ворчания: их не глушит только что сказанная фраза.
-    const bool bLoud = Call >= EObolonCall::Spotted && Call != EObolonCall::Lost && Call != EObolonCall::Calm;
-    if (Now - SaidAt < (bLoud ? 1.2 : 3) || !P || !P->GetPawn() || !Me || FVector::Dist(P->GetPawn()->GetActorLocation(), Me->GetActorLocation()) > (bLoud ? 4500 : 2800)) return;
+    const bool bLoud = ObolonVoice::IsLoud(S->Call);
+    if (Now - SaidAt < (bLoud ? 1.2 : 3)) return;
+    const AObolonGuardZone* Zone = Me->GetZone();
+    const int32 Line = V->Speak(Me, Me->GetVoice(), Set, Zone ? Zone->GetFName() : Me->GetFName());
+    if (Line == INDEX_NONE) return;
     SaidAt = Now;
-    P->Say(FText::Format(FText::FromString(TEXT("{0}: «{1}»")), Me->GetTitle(), FText::FromString(Text)));
+    AObolonPlayer* P = AObolonPlayer::Get(this);
+    if (*S->Lines[Line] && P && P->GetPawn() && FVector::Dist(P->GetPawn()->GetActorLocation(), Me->GetActorLocation()) < ObolonNoise::RangeOf(bLoud ? ObolonVoice::Shout : ObolonVoice::Mutter))
+        P->Say(FText::Format(FText::FromString(TEXT("{0}: «{1}»")), Me->GetTitle(), FText::FromString(S->Lines[Line])));
 }
 
 void AObolonGuardBrain::Sign(EObolonCall Call)
@@ -1094,7 +1138,7 @@ void AObolonGuardBrain::Sign(EObolonCall Call)
 }
 
 // Зовёт своих. Услышавшие узнают то место, которое он помнит, а не то, где игрок на самом деле.
-void AObolonGuardBrain::Shout() { if (Me) ObolonNoise::Make(Me, Me->GetActorLocation(), 80, TEXT("Shout")); }
+void AObolonGuardBrain::Shout() { if (Me) ObolonNoise::Make(Me, Me->GetActorLocation(), ObolonVoice::Shout, TEXT("Shout")); }
 
 const AObolonCharacter* AObolonGuardBrain::Enemy() const
 {
@@ -1110,13 +1154,13 @@ bool AObolonGuardBrain::IsThreat(const AObolonCharacter& P) const
     return Arms == EObolonArmsState::Aiming && (P.GetViewRotation().Vector() | (Me->GetPawnViewLocation() - P.GetPawnViewLocation()).GetSafeNormal()) > .97;
 }
 
-void AObolonGuardBrain::Attack(const TCHAR* Text)
+void AObolonGuardBrain::Attack(const TCHAR* Phrase)
 {
     bHostile = true;
     Awareness = 100;
     AObolonGuardZone* Zone = Me->GetZone();
     if (Zone && Zone->IsOutpost()) { Zone->Resent(); Zone->Rouse(); }
-    Say(EObolonCall::Spotted, Text);
+    Say(Phrase);
     SetMode(EObolonGuardMode::Fight);
     Shout();
 }
@@ -1127,8 +1171,8 @@ void AObolonGuardBrain::Challenge(const AObolonCharacter& P)
     const bool bOutpost = Zone && Zone->IsOutpost();
     Told = 0;
     // Внутри аванпоста и под прицелом не разговаривают.
-    if (bHostile || (bOutpost && (Zone->IsResentful() || Zone->Keeps(P.GetActorLocation()) || IsThreat(P)))) { Attack(TEXT("Чужой! К бою!")); return; }
-    Say(EObolonCall::Demand, bOutpost ? TEXT("Стоять! Это земля Рейджленда. Разворачивайся.") : Mode == EObolonGuardMode::Search ? TEXT("Вот ты где. Уходи отсюда!") : TEXT("Стой! Здесь закрытая территория. Уходи."));
+    if (bHostile || (bOutpost && (Zone->IsResentful() || Zone->Keeps(P.GetActorLocation()) || IsThreat(P)))) { Attack(TEXT("Enemy")); return; }
+    Say(bOutpost ? TEXT("Land") : Mode == EObolonGuardMode::Search ? TEXT("Found") : TEXT("Closed"));
     SetMode(EObolonGuardMode::Warn);
     if (!bOutpost) Shout(); // у забора кричать «все сюда» незачем: гость пока просто идёт мимо
 }
@@ -1182,13 +1226,13 @@ void AObolonGuardBrain::Hear(const FVector& At, float Loud, FName Tag, AActor* B
     if (Mode == EObolonGuardMode::Fight || Mode == EObolonGuardMode::Warn || Mode == EObolonGuardMode::Evade) return;
     if (bShot || (!bStep && Heard >= 4) || Mode == EObolonGuardMode::Search)
     {
-        if (Mode != EObolonGuardMode::Search) Say(EObolonCall::Notice, TEXT("Что там? Проверяю!"));
+        if (Mode != EObolonGuardMode::Search) Say(TEXT("Check"));
         Places = 0;
         ModeTime = 0;
         SetMode(EObolonGuardMode::Search);
         return;
     }
-    if (Mode != EObolonGuardMode::Curious) Say(EObolonCall::Notice, TEXT("Кто здесь?"));
+    if (Mode != EObolonGuardMode::Curious) Say(TEXT("Who"));
     // Новый шум во время проверки — идёт к нему.
     if (Mode == EObolonGuardMode::Curious) SetMode(EObolonGuardMode::Patrol);
     SetMode(EObolonGuardMode::Curious);
@@ -1203,7 +1247,7 @@ void AObolonGuardBrain::Struck(const FObolonDamageReport& R)
     Awareness = 100;
     HitAt = GetWorld()->GetTimeSeconds();
     if (AObolonGuardZone* Zone = Me->GetZone(); Zone && Zone->IsOutpost()) Zone->Resent();
-    Say(EObolonCall::Hurt, TEXT("Ранен! Стреляют!"));
+    Say(TEXT("Hit"));
     // В бою попадание не сбивает с дела: раненый в укрытии не бросается искать, откуда прилетело.
     if (Mode == EObolonGuardMode::Fight) { Shout(); return; }
     // Видит — отвечает. Не видит — знает только сторону, откуда прилетело.
@@ -1265,7 +1309,7 @@ void AObolonGuardBrain::Look(float Dt, AObolonCharacter* P)
     // За укрытием он не видит врага сам: это ещё не значит, что тот пропал.
     const bool bDucks = Mode == EObolonGuardMode::Fight && Play.Step != EPlay::Open && Play.Step != EPlay::Peek;
     Lost += bDucks ? Dt * .3f : Dt;
-    if (bWas && Mode == EObolonGuardMode::Fight && !bDucks) Say(EObolonCall::Lost, TEXT("Ушёл! Ищите!"));
+    if (bWas && Mode == EObolonGuardMode::Fight && !bDucks) Say(TEXT("Gone"));
     if (Mode == EObolonGuardMode::Patrol || Mode == EObolonGuardMode::Curious) Awareness = FMath::Max(0.f, Awareness - (Mode == EObolonGuardMode::Patrol ? 11 : 3) * Dt);
 }
 
@@ -1286,7 +1330,7 @@ void AObolonGuardBrain::FindBodies()
         bReason = true;
         Awareness = FMath::Max(Awareness, 80.f);
         Places = 0;
-        Say(EObolonCall::CallAll, TEXT("Наш лежит! Все сюда!"));
+        Say(TEXT("Body"));
         SetMode(EObolonGuardMode::Search);
         Shout();
         return;
@@ -1297,7 +1341,7 @@ void AObolonGuardBrain::FindBodies()
 void AObolonGuardBrain::Dismiss()
 {
     if (bSees) Bored = 40;
-    Say(EObolonCall::Calm, bSees ? TEXT("Иди своей дорогой.") : TEXT("Показалось."));
+    Say(bSees ? TEXT("Leave") : TEXT("Nobody"));
     Wary = 25;
     Awareness = FMath::Min(Awareness, 15.f);
     SetMode(EObolonGuardMode::Patrol);
@@ -1357,7 +1401,7 @@ void AObolonGuardBrain::Think(float Dt)
                 Interest = It->GetActorLocation();
                 bReason = true;
                 Awareness = FMath::Max(Awareness, 85.f);
-                Say(EObolonCall::Grenade, TEXT("Граната!"));
+                Say(TEXT("Danger"));
                 SetMode(EObolonGuardMode::Evade);
                 return;
             }
@@ -1367,14 +1411,14 @@ void AObolonGuardBrain::Think(float Dt)
     case EObolonGuardMode::Curious:
         if (Awareness >= 100 && bSees && Player) Challenge(*Player);
         else if (Awareness >= 65 && !bSees) { Places = 0; SetMode(EObolonGuardMode::Search); }
-        else if (Awareness >= 38 && bSees && Mode == EObolonGuardMode::Patrol) { Say(EObolonCall::Notice, TEXT("Кто там?")); SetMode(EObolonGuardMode::Curious); }
+        else if (Awareness >= 38 && bSees && Mode == EObolonGuardMode::Patrol) { Say(TEXT("Who")); SetMode(EObolonGuardMode::Curious); }
         else if (Mode == EObolonGuardMode::Curious && ModeTime > 24) Dismiss(); // не дойти, а смотреть уже не на что
         break;
     case EObolonGuardMode::Search:
         if (bSees && Awareness >= 95 && Player) Challenge(*Player);
         else if (ModeTime > SearchTime && !bSees)
         {
-            Say(EObolonCall::Calm, TEXT("Никого. Показалось."));
+            Say(TEXT("Nobody"));
             Wary = 45;
             Awareness = 15;
             bReason = false;
@@ -1389,16 +1433,16 @@ void AObolonGuardBrain::Think(float Dt)
         {
             // Полоса у забора: требует уйти, через 4 секунды ещё раз, потом просто держит на виду. Стреляет, только если гость шагнул внутрь или сам напал.
             const float Off = Player ? Zone->Off(Player->GetActorLocation()) : 1e6f;
-            if (bSees && Player && (Off <= 0 || IsThreat(*Player))) { Attack(Off <= 0 ? TEXT("Я предупреждал! Огонь!") : TEXT("Он целится! Огонь!")); break; }
+            if (bSees && Player && (Off <= 0 || IsThreat(*Player))) { Attack(Off <= 0 ? TEXT("Warned") : TEXT("Aims")); break; }
             if (bSees && Off <= Zone->GetBand() + 50)
             {
                 Told += Dt;
-                if (Told > 4 && Told - Dt <= 4) Say(EObolonCall::Demand, TEXT("Последний раз говорю: пошёл отсюда!"));
+                if (Told > 4 && Told - Dt <= 4) Say(TEXT("Last"));
                 if (Told > 18) Told = 4 - Dt * .5f; // стоит и смотрит: напомнить
             }
             else if (Off > Zone->GetBand() + 150 && ModeTime > 1.5f)
             {
-                Say(EObolonCall::Calm, TEXT("Вот и иди."));
+                Say(TEXT("Leave"));
                 Awareness = 20;
                 Wary = 45;
                 Bored = 8;
@@ -1413,10 +1457,10 @@ void AObolonGuardBrain::Think(float Dt)
         if (bSees && bIn) Told += Dt * (Arms >= EObolonArmsState::InHands ? 1.6f : 1);
         if (bSees && Arms == EObolonArmsState::Aiming && Player && (Player->GetViewRotation().Vector() | (Me->GetPawnViewLocation() - Player->GetPawnViewLocation()).GetSafeNormal()) > .97) Told += Dt * 3;
         if (Arms == EObolonArmsState::Firing || Arms == EObolonArmsState::Melee) Told = Patience;
-        if (Told > Patience * .5f && Told - Dt * 2 < Patience * .5f) Say(EObolonCall::Demand, TEXT("Последний раз говорю: уходи!"));
-        if (Told >= Patience) Attack(TEXT("Сам напросился!"));
+        if (Told > Patience * .5f && Told - Dt * 2 < Patience * .5f) Say(TEXT("Last"));
+        if (Told >= Patience) Attack(TEXT("Warned"));
         else if (!bSees && Lost > 2.5f) { Places = 0; SetMode(EObolonGuardMode::Search); }
-        else if (!bIn && ModeTime > 4) { Awareness = 30; Wary = 45; Say(EObolonCall::Calm, TEXT("Вот и иди.")); SetMode(EObolonGuardMode::Patrol); }
+        else if (!bIn && ModeTime > 4) { Awareness = 30; Wary = 45; Say(TEXT("Leave")); SetMode(EObolonGuardMode::Patrol); }
         break;
     }
     case EObolonGuardMode::Fight:
@@ -1425,7 +1469,7 @@ void AObolonGuardBrain::Think(float Dt)
         // Далеко за забором бросают: пост важнее. Но в лицо его теперь знают.
         else if (Zone && Zone->Off(Interest) > Zone->GetChase() && Zone->Off(Me->GetActorLocation()) > 0 && Zone->IsOutpost())
         {
-            Say(EObolonCall::Order, TEXT("Хватит! Назад на посты!"));
+            Say(TEXT("Posts"));
             bHostile = false;
             Awareness = 20;
             Wary = 60;
@@ -1507,6 +1551,7 @@ void AObolonGuardBrain::Unjam(float Dt)
 
 void AObolonGuardBrain::Tick(float Dt)
 {
+    const FObolonGuardCost Cost(FObolonGuardCost::Mind);
     Super::Tick(Dt);
     if (!Me) return;
     if (Me->IsDown()) return;
