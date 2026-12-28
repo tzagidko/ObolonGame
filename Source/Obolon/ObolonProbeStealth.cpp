@@ -238,6 +238,11 @@ void AObolonProbe::AddRaidChecks()
     Then([this, Mem]
     {
         Check(TEXT("Бой: стреляют и попадают, но не мгновенно"), Mem->N >= 1 && Mem->A < 100 && Mem->B < 200 * Mem->N, FString::Printf(TEXT("в бою до %d, урон за %.0f с около %.0f"), Mem->N, Mem->Real, Mem->B + 100 - Me()->Stats->GetHealth()));
+        FString Left;
+        float Lost = 0;
+        for (TActorIterator<AObolonGuard> It(GetWorld()); It; ++It) if (Here(*It)) { Left += FString::Printf(TEXT(" %.0f"), It->Stats->GetHealth()); Lost += It->Stats->MaxHealth - It->Stats->GetHealth(); }
+        // Герой попал в одного и один раз, остальное — свои пули.
+        Check(TEXT("Свои своих не расстреливают"), Lost < 70, TEXT("здоровье охраны после боя:") + Left);
         AObolonGuardBrain::FDeeds All;
         for (TActorIterator<AObolonGuard> It(GetWorld()); It; ++It) if (Here(*It))
             if (const AObolonGuardBrain* B = It->GetBrain()) { const auto& D = B->GetDeeds(); All.Covers += D.Covers; All.Moves += D.Moves; All.Flanks += D.Flanks; All.Hops += D.Hops; All.Rolls += D.Rolls; All.Heals += D.Heals; }
@@ -350,4 +355,147 @@ void AObolonProbe::AddRaidChecks()
         Check(TEXT("Голоса: говорят, подряд не повторяются, в группе говорит один"), V && V->GetSpoken() > 3 && !Twice, FString::Printf(TEXT("сказано %d, из них записью %d, промолчали из-за другого %d, повторов подряд %d, случаев %d"), V ? V->GetSpoken() : 0, V ? V->GetVoiced() : 0, V ? V->GetHeldBack() : 0, Twice, Was.Num()));
         for (const FString& S : {AObolonPlayer::GetSlot(), UObolonCheckpointSubsystem::SlotName()}) UGameplayStatics::DeleteGameInSlot(S, 0);
     }, [](float) { return true; });
+}
+
+// Бьёт ближайшего (или названного), пока не кончится время: идёт на него, смотрит на него и щёлкает кнопкой удара.
+void AObolonProbe::AddFistChecks()
+{
+    struct FMem { float Took = 0, Was = 100, Click = 0, Fell = -1, Away = 0, Far = 0; int32 Hits = 0, Last = 0, Shots = 0, Kills = 0; bool bMet = false; };
+    TSharedRef<FMem> Mem = MakeShared<FMem>();
+    auto Ready = [this](float T) { return (!City->IsHolding() && T > .8f) || Late(T); };
+    auto Awake = [this](float T) { const AObolonGuardZone* Z = Zone(GetWorld()); int32 N = 0; for (TActorIterator<AObolonGuard> It(GetWorld()); It; ++It) if (Here(*It)) N += It->IsAwake(); return (Z && Z->IsReady() && N >= 5) || Late(T); };
+    // Урон копится, а здоровье возвращается: так видно, сколько раз герой погиб бы.
+    auto Bleed = [this, Mem]
+    {
+        const float Now = Me()->Stats->GetHealth();
+        Mem->Took += FMath::Max(0.f, Mem->Was - Now);
+        if (Now < 60) { Me()->Stats->Refill(); Me()->Effects->Clear(); }
+        Mem->Was = Me()->Stats->GetHealth();
+    };
+    auto Reset = [this, Mem] { *Mem = FMem(); Me()->Stats->Refill(); Me()->Effects->Clear(); Mem->Was = Me()->Stats->GetHealth(); };
+    auto Punch = [this, Mem](const AObolonGuard* G, float Dt)
+    {
+        const FVector To = G->GetActorLocation() - Me()->GetActorLocation();
+        const double Off = To.Size2D();
+        PC->SetControlRotation(FRotator(-4, To.Rotation().Yaw, 0));
+        Key(EKeys::W, Off > 88);
+        Key(EKeys::LeftShift, Off > 320);
+        Mem->Click += Dt;
+        Key(EKeys::LeftMouseButton, Off < 175 && FMath::Fmod(Mem->Click, .16f) < .06f);
+        Mem->bMet |= Off < 150;
+        if (Mem->bMet) { Mem->Far = FMath::Max(Mem->Far, float(Off)); if (Off > 420) Mem->Away += Dt; }
+    };
+    // 1. Один на один, остальные без сознания.
+    Then([this] { City->SetHours(12); City->PlaceOnFoot(Me(), FVector2D(99.4, 24.8), 0); }, Ready);
+    Then([] {}, Awake);
+    Then([this, Reset]
+    {
+        AObolonPlayer::Get(this)->SaveGame();
+        Me()->Arsenal->EquipSpecial(nullptr);
+        const AObolonGuard* G = Guard(GetWorld(), TEXT("Yard"));
+        for (TActorIterator<AObolonGuard> It(GetWorld()); It; ++It) if (Here(*It) && *It != G) It->Effects->Add(ObolonEffect::Stun, TEXT("Flash"), 90);
+        if (G) { const FVector At = G->GetActorLocation() + G->GetActorForwardVector() * 170; City->PlaceAt(Me(), At - FVector(0, 0, 88), (-G->GetActorForwardVector()).Rotation()); }
+        Reset();
+    }, [](float T) { return T > .5f; });
+    Then([] {}, [this, Mem, Bleed, Punch](float T)
+    {
+        const AObolonGuard* G = Guard(GetWorld(), TEXT("Yard"));
+        if (!G || G->IsDead()) { if (Mem->Fell < 0) Mem->Fell = T; return true; }
+        Punch(G, GetWorld()->GetDeltaSeconds());
+        Bleed();
+        Mem->Shots = G->Arsenal->GetShotCount();
+        return T > 25 || Mem->Took >= 100;
+    });
+    Then([this, Mem, Reset]
+    {
+        ReleaseAll();
+        Check(TEXT("Кулаками на одного: он дерётся, а не ждёт"), Mem->Took >= 45, FString::Printf(TEXT("герой получил %.0f урона, охранник %s, выстрелов %d"), Mem->Took, Mem->Fell < 0 ? TEXT("выстоял") : *FString::Printf(TEXT("упал через %.1f с"), Mem->Fell), Mem->Shots));
+        Check(TEXT("Кулаками на одного: не убегает"), Mem->Away < .5f, FString::Printf(TEXT("дальше четырёх метров был %.1f с, самое большее %.1f м"), Mem->Away, Mem->Far / 100));
+        AObolonPlayer::Get(this)->LoadGame();
+        for (TActorIterator<AObolonGuard> It(GetWorld()); It; ++It) It->Effects->Clear();
+    }, Ready);
+    // 2. На весь двор: пока герой не погиб бы.
+    Then([] {}, Awake);
+    Then([this, Reset]
+    {
+        Me()->Arsenal->EquipSpecial(nullptr);
+        if (const AObolonGuard* G = Guard(GetWorld(), TEXT("Yard"))) { const FVector At = G->GetActorLocation() + G->GetActorForwardVector() * 170; City->PlaceAt(Me(), At - FVector(0, 0, 88), (-G->GetActorForwardVector()).Rotation()); }
+        Reset();
+    }, [](float T) { return T > .5f; });
+    Then([] {}, [this, Mem, Bleed, Punch](float T)
+    {
+        const AObolonGuard* Near = nullptr;
+        Mem->Kills = 0;
+        for (TActorIterator<AObolonGuard> It(GetWorld()); It; ++It) if (Here(*It))
+        {
+            if (It->IsDead()) { ++Mem->Kills; continue; }
+            if (!Near || FVector::DistSquared(It->GetActorLocation(), Me()->GetActorLocation()) < FVector::DistSquared(Near->GetActorLocation(), Me()->GetActorLocation())) Near = *It;
+        }
+        Mem->Fell = T;
+        if (!Near) return true;
+        Punch(Near, GetWorld()->GetDeltaSeconds());
+        Bleed();
+        return T > 70 || Mem->Took >= 100;
+    });
+    Then([this, Mem]
+    {
+        ReleaseAll();
+        Check(TEXT("Кулаками на весь двор: охрану не перебить"), Mem->Took >= 100 && Mem->Kills <= 1, FString::Printf(TEXT("убито %d из 5, урона %.0f за %.0f с"), Mem->Kills, Mem->Took, Mem->Fell));
+        AObolonPlayer::Get(this)->LoadGame();
+        for (TActorIterator<AObolonGuard> It(GetWorld()); It; ++It) It->Effects->Clear();
+    }, Ready);
+    // 3. Меткость: герой с автоматом стоит в открытую в пятнадцати метрах.
+    Then([] {}, Awake);
+    Then([this, Reset]
+    {
+        Me()->Arsenal->Arm(true);
+        if (AObolonGuard* G = Guard(GetWorld(), TEXT("Yard")))
+        {
+            FObolonStrike S;
+            S.Damage = 1;
+            S.Kind = EObolonDamageKind::Bullet;
+            S.Zone = EObolonHitZone::Chest;
+            S.Bleed = 0;
+            S.Direction = FVector(0, 1, 0);
+            ObolonCombat::Deliver(G, S, Me());
+        }
+        City->PlaceOnFoot(Me(), FVector2D(121.5, 31), 180);
+        Reset();
+    }, [this](float T) { return CountMode(GetWorld(), EObolonGuardMode::Fight) > 0 || T > 25; });
+    // Дробь и очередь одного кадра — одно попадание.
+    auto Tally = [this, Mem]
+    {
+        const int32 Now = Me()->Combat->GetHits();
+        if (Now > Mem->Last) ++Mem->Hits;
+        Mem->Last = Now;
+    };
+    auto Shots = [this] { int32 N = 0; for (TActorIterator<AObolonGuard> It(GetWorld()); It; ++It) if (Here(*It)) N += It->Arsenal->GetShotCount(); return N; };
+    for (const bool bRuns : {false, true})
+    {
+        Then([this, Mem, Shots, bRuns] { Mem->Last = Me()->Combat->GetHits(); Mem->Hits = 0; Mem->Shots = Shots(); Mem->Took = 0; Mem->Was = Me()->Stats->GetHealth(); }, [this, Mem, Bleed, Tally, Shots, bRuns](float T)
+        {
+            Bleed();
+            Me()->Effects->Clear(); // кровь тоже считается попаданием
+            Tally();
+            if (bRuns) { const bool bLeft = FMath::Fmod(T, 2.4f) < 1.2f; Key(EKeys::A, bLeft); Key(EKeys::D, !bLeft); }
+            Mem->Fell = T;
+            return T > 25 || (T > 9 && Shots() - Mem->Shots >= 40); // меньше сорока выстрелов — слишком мало, чтобы сравнивать доли
+        });
+        Then([this, Mem, Shots, bRuns]
+        {
+            ReleaseAll();
+            const int32 Fired = Shots() - Mem->Shots;
+            const float Part = float(Mem->Hits) / FMath::Max(1, Fired);
+            const FString Said = FString::Printf(TEXT("за %.0f с выстрелов %d, попаданий %d (%.0f%%), урона %.0f"), Mem->Fell, Fired, Mem->Hits, 100 * Part, Mem->Took);
+            if (!bRuns) Check(TEXT("Меткость: стоящего в открытую достают"), Fired > 10 && Part > .4f, Said);
+            else Check(TEXT("Меткость: бегущего боком достают, но не без промаха"), Fired > 5 && Part > .1f && Part < .8f, Said);
+        }, [](float T) { return T > .2f; });
+    }
+    Then([this, Mem]
+    {
+        Me()->Stats->Refill();
+        Me()->Effects->Clear();
+        for (const FString& S : {AObolonPlayer::GetSlot(), UObolonCheckpointSubsystem::SlotName()}) UGameplayStatics::DeleteGameInSlot(S, 0);
+        Calm(GetWorld());
+    }, [](float T) { return T > .5f; });
 }

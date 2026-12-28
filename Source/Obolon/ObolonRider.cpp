@@ -292,7 +292,11 @@ ObolonRider::FHeld ObolonRider::Carry(FObolonRiderPose& P, const FCarry& C)
     const double Trunk = P.Body.Yaw; // грудь на ходу поворачивается за ногами, опущенное оружие идёт вместе с ней
     // Стрелок стоит вполоборота, левое плечо впереди; корпус помогает поднять и опустить ствол.
     // Заряжает — левое плечо ещё дальше вперёд, к гнезду. Выстрел толкает правое назад.
-    Face(P, C, Ready, FMath::Lerp(C.Blade * Ready + 10 * (1 - C.Ready) * (1 - C.Low), 24.f, LoadWork(C)), Up, 9);
+    // Прикладом: правое плечо назад, потом вперёд вместе с ударом.
+    const bool bButt = C.Blow == EBlow::Butt;
+    const float Wind = bButt ? Bump(0, .28f, .3f, .46f, C.BlowAt) : 0, Go = bButt ? Bump(.3f, .44f, .62f, 1, C.BlowAt) : 0;
+    Face(P, C, Ready, FMath::Lerp(C.Blade * Ready + 10 * (1 - C.Ready) * (1 - C.Low), 24.f, LoadWork(C)) + 26 * (Wind - Go) - C.Blade * Ready * Go, Up, 9 * (1 - Go));
+    if (bButt) P.Body.Pitch -= 7 * Go;
     P.Body = (P.Body.Quaternion() * FRotator(.5f * C.Kick, .9f * C.Kick, 0).Quaternion()).Rotator();
 
     // Место рукояти: у плеча, на поясе, поперёк груди. Плечо берём от позы корпуса, поэтому от него оружие не отрывается.
@@ -309,6 +313,16 @@ ObolonRider::FHeld ObolonRider::Carry(FObolonRiderPose& P, const FCarry& C)
     FQuat Turn = FQuat::Slerp(FQuat::Slerp(Down, Across, C.Low), Shot * FRotator(C.Kick * 1.1f, 0, -.6f * C.Kick).Quaternion(), Ready);
     Turn = Turn * FRotator(-38 * C.Raise, 0, 0).Quaternion();
     LoadPose(P, C, Shoulder, Way, Up, Grip, Turn);
+    if (bButt)
+    {
+        // Ствол уходит к левому плечу, приклад описывает дугу справа налево на высоте груди и лица.
+        const FQuat Straight = FRotator(Up * .4f, C.Yaw, 0).Quaternion(), Was = Straight.Inverse() * Turn;
+        const FQuat Back = FRotator(34, -34, -14).Quaternion(), Hit = FRotator(16, -112, -18).Quaternion(), End = FRotator(10, -132, -18).Quaternion();
+        const FVector Rest = Straight.UnrotateVector(Grip - Shoulder);
+        const float T = C.BlowAt;
+        Grip = Shoulder + Straight.RotateVector(Path(T, {{0.f, Rest}, {.28f, FVector(15, 8, -16)}, {.31f, FVector(15, 8, -16)}, {.45f, FVector(42, -15, -3)}, {.62f, FVector(35, -27, -1)}, {1.f, Rest}}));
+        Turn = Straight * (T < .3f ? FQuat::Slerp(Was, Back, Smooth(0, .28f, T)) : T < .45f ? FQuat::Slerp(Back, Hit, Smooth(.3f, .44f, T)) : T < .62f ? FQuat::Slerp(Hit, End, Smooth(.45f, .62f, T)) : FQuat::Slerp(End, Was, Smooth(.62f, 1, T)));
+    }
 
     FHeld H;
     H.Gun = FTransform(Turn, Grip);

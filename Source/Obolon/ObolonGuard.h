@@ -403,7 +403,13 @@ public:
     UPROPERTY(EditAnywhere, Category="Obolon") float SightRange = 3800;
     UPROPERTY(EditAnywhere, Category="Obolon") float SearchTime = 26;
     /** Доля урона его оружия: один охранник не должен убивать за секунду. */
-    UPROPERTY(EditAnywhere, Category="Obolon") float DamageScale = .3f;
+    UPROPERTY(EditAnywhere, Category="Obolon") float DamageScale = .24f;
+    /** Ошибка наводки, градусы: когда только увидел, когда уже пристрелялся, и за сколько секунд. */
+    UPROPERTY(EditAnywhere, Category="Obolon") float MissFirst = 5;
+    UPROPERTY(EditAnywhere, Category="Obolon") float MissBest = 2;
+    UPROPERTY(EditAnywhere, Category="Obolon") float MissTime = 5;
+    /** Ближе этого за укрытием не прячутся: дерутся на месте, см. Отпускают на половину дальше. */
+    UPROPERTY(EditAnywhere, Category="Obolon") float CloseRange = 420;
 
     EObolonGuardMode GetMode() const { return Mode; }
     float GetAwareness() const { return Awareness; }
@@ -414,10 +420,10 @@ public:
     int32 GetNoises() const { return Noises; }
     int32 GetStops() const { return Stops; }
     /** Чем занят в бою. */
-    enum class EPlay : uint8 { Open, Go, Hide, Peek, Heal, Toss };
+    enum class EPlay : uint8 { Open, Go, Hide, Peek, Heal, Toss, Close };
     EPlay GetPlay() const { return Play.Step; }
     /** Сколько раз за жизнь занял укрытие, сменил место, бросил гранату, перевязался: для проверок. */
-    struct FDeeds { int32 Covers = 0, Moves = 0, Throws = 0, Heals = 0, Flanks = 0, Hops = 0, Rolls = 0; };
+    struct FDeeds { int32 Covers = 0, Moves = 0, Throws = 0, Heals = 0, Flanks = 0, Hops = 0, Rolls = 0, Butts = 0; };
     const FDeeds& GetDeeds() const { return Deeds; }
     EObolonAlert GetAlert() const;
     void Hear(const FVector& At, float Loudness, FName Tag, AActor* By);
@@ -467,10 +473,17 @@ private:
     /** Можно ли сейчас стрелять: выглянул, и очередь его. */
     bool MayShoot();
     float WantRange() const;
+    /** Без ствола в руках: такого не боятся. */
+    static bool IsBare(const AObolonCharacter& Player);
+    /** Он вплотную и на том же этаже: прятаться поздно. */
+    bool Brawl(float Dt, const AObolonCharacter& Player);
     const AObolonCharacter* Enemy() const;
     /** Насколько этот человек подозрителен: 0 — прохожий. Cap — выше этой уверенности он не поднимет. */
     float Suspect(const AObolonCharacter& Player, float& Cap) const;
     void Shoot(float Dt);
+    /** На линии огня до этой точки стоит кто-то из своих. */
+    bool IsFriendAhead(const FVector& To) const;
+    float Blocked = 0; // сколько подряд
     static UBehaviorTree* GetTree();
 
     UPROPERTY(Transient) TObjectPtr<AObolonGuard> Me;
@@ -495,6 +508,9 @@ private:
         /** Time — сколько длится шаг, Long — сколько должен, Stay — сколько ещё держаться этого места, Check — до следующей проверки лучом. */
         float Time = 0, Long = 0, Stay = 0, Check = 0;
         int32 Peeks = 0;
+        /** Сколько раз сменил место: с каждым подходит ближе. */
+        int32 Bounds = 0;
+        int32 Side = 0;
         bool bSpot = false, bLow = false, bRuns = false, bThrown = false, bRolled = false;
     };
     FPlay Play;

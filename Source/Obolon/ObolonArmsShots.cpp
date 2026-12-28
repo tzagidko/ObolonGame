@@ -216,6 +216,17 @@ struct FObolonArmsShots : public FTickableGameObject
                 Add(N + TEXT("_block"), Front, Body, .4f, [this] { Me()->Melee->SetBlock(true); });
                 Add(FString(), Side, Body, .3f, [this] { Me()->Melee->SetBlock(false); });
             }
+            // Удар прикладом: им дерётся охрана, поза у всех одна.
+            for (const TCHAR* Id : {TEXT("AK47"), TEXT("Saiga")}) for (const bool bFront : {false, true})
+            {
+                const FString N = FString::Printf(TEXT("Blow_Butt_%s%s"), Id, bFront ? TEXT("_f") : TEXT(""));
+                const FVector From = bFront ? Front : Side;
+                const float T = Me()->Melee->ButtTime;
+                Add(FString(), From, Body, 1.2f, [this, Id] { Hold(Id); });
+                Add(N + TEXT("_1"), From, Body, T * .28f, [this] { Me()->Melee->Butt(); });
+                Add(N + TEXT("_2"), From, Body, T * .17f);
+                Add(N + TEXT("_3"), From, Body, T * .17f);
+            }
             Add(FString(), Front, Body, 1.2f, [this] { Hold(TEXT("GrenadeSmoke")); });
             Add(TEXT("Blow_Throw_1"), Side, Body, .5f, [this] { Me()->Throwing->Press(); });
             Add(TEXT("Blow_Throw_2"), Side, Body, .2f, [this] { Me()->Throwing->Release(); });

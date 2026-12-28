@@ -117,6 +117,8 @@ private:
     void AddDeathChecks();
     void AddStealthChecks();
     void AddRaidChecks();
+    /** Герой идёт на охрану с голыми кулаками: она должна драться, а не убегать. */
+    void AddFistChecks();
     // Двор склада целиком: скрытно, с боем, смешанно (ObolonProbePass.cpp).
     void AddPassChecks();
     struct FPass;

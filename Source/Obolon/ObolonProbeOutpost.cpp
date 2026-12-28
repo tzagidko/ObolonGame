@@ -203,15 +203,23 @@ void AObolonProbe::AddOutpostChecks(const TCHAR* Way)
                 if (bInside) { PassKey(*P, EKeys::E, false); P->Stage = 3; P->Beat = P->Stand = 0; }
                 return false;
             case 3:
-                if ((P->Stand += W->GetDeltaSeconds()) < 1.2f) return false;
+                if ((P->Stand += W->GetDeltaSeconds()) < 1.2f) { P->Cover = Me()->GetActorLocation() - FVector(0, 0, Me()->GetSimpleCollisionHalfHeight()); return false; }
                 if (AActor* A = Thing(W, Main)) PassTake(*P, A, A->GetActorLocation(), 120);
                 if (Took()) { PassKey(*P, EKeys::E, false); AObolonPlayer::Get(this)->ClosePanel(); P->Stage = 4; P->Beat = 0; }
                 return false;
             case 4:
                 if (!bInside) { PassKey(*P, EKeys::E, false); P->Stage = 6; P->Stand = 0; return false; }
                 P->Waited += W->GetDeltaSeconds();
+                // Обратно туда, где спустился, прямо через комнату: за запертой дверью сетки путей нет, маршрут начался бы по ту сторону стены.
+                if (const FVector Home = P->Cover - Me()->GetActorLocation(); Home.Size2D() > 45 && P->Beat <= 0)
+                {
+                    Cast<APlayerController>(Me()->GetController())->SetControlRotation(FRotator(-6, Home.Rotation().Yaw, 0));
+                    PassKey(*P, EKeys::W, true);
+                    return false;
+                }
+                PassKey(*P, EKeys::W, false);
                 if (!bFree && P->Beat <= 0) return false; // прислушаться у люка
-                if (AActor* A = Thing(W, Climb)) PassTake(*P, A, A->GetActorLocation(), 95);
+                PassUse(*P, Thing(W, Climb));
                 return false;
             case 5: if (PassGo(*P, East, false) && Spot < 5) P->Stage = 0; return false;
             default: return (P->Stand += W->GetDeltaSeconds()) > 1 && PassGo(*P, East, false);

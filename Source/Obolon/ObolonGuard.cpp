@@ -584,6 +584,9 @@ AObolonGuard::AObolonGuard()
     Pockets->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     Pockets->SetCanEverAffectNavigation(false);
     WalkSpeed = 150;
+    Effects->StunRest = 4;
+    Melee->GunParry = .5f;
+    Melee->InterruptDamage = 24; // лёгкий удар кулаком замаха не сбивает
     // Своей камеры, прицела на предметы и кругового меню у него нет.
     Camera->SetAutoActivate(false);
     CameraArm->SetAutoActivate(false); // штанга включается сама и считала бы камеру каждому, дороже позы
@@ -738,6 +741,7 @@ void AObolonGuard::Recall()
 {
     if (bDying) return;
     if (AObolonGuardBrain* B = GetBrain()) B->Reset();
+    Effects->Clear(); // оглушение и кровь остались в том бою, которого уже не было
     Wake(false); // проснётся уже на посту
     Appear(false);
     bStood = false;
@@ -1312,11 +1316,13 @@ void AObolonGuardBrain::Struck(const FObolonDamageReport& R)
     if (R.Kind == EObolonDamageKind::Bleeding || R.Kind == EObolonDamageKind::Fall || Cast<AObolonGuard>(By)) return;
     bHostile = bReason = true;
     Awareness = 100;
-    HitAt = GetWorld()->GetTimeSeconds();
+    if (R.Final >= 14 || Me->Stats->GetHealth() < Me->Stats->MaxHealth * .4f) HitAt = GetWorld()->GetTimeSeconds(); // царапина за укрытие не загоняет
     if (AObolonGuardZone* Zone = Me->GetZone(); Zone && Zone->IsOutpost()) Zone->Resent();
     Say(TEXT("Hit"));
     // В бою попадание не сбивает с дела: раненый в укрытии не бросается искать, откуда прилетело.
     if (Mode == EObolonGuardMode::Fight) { Shout(); return; }
+    // Ударили рукой или ножом — тот, кто бил, стоит рядом.
+    if (By && (R.Kind == EObolonDamageKind::Blunt || R.Kind == EObolonDamageKind::Blade) && FVector::DistSquared(By->GetActorLocation(), Me->GetActorLocation()) < FMath::Square(350.)) { bSees = true; Lost = 0; Interest = By->GetActorLocation(); }
     // Видит — отвечает. Не видит — знает только сторону, откуда прилетело.
     if (!bSees) Interest = Me->GetActorLocation() - R.Direction.GetSafeNormal2D() * 900;
     SetMode(bSees ? EObolonGuardMode::Fight : EObolonGuardMode::Search);
@@ -1359,6 +1365,8 @@ void AObolonGuardBrain::Look(float Dt, AObolonCharacter* P)
         GetPerceptionComponent()->GetActorsPerception(P, Info);
         for (const FAIStimulus& S : Info.LastSensedStimuli)
             if (S.Type == UAISense::GetSenseID<UAISense_Sight>() && S.IsActive() && S.GetAge() < .6f) { bSees = true; Strength = S.Strength; }
+        // Вплотную врага не теряют и за спиной: его слышно.
+        if (!bSees && bHostile && Me->IsAwake() && FVector::DistSquared(P->GetActorLocation(), Me->GetActorLocation()) < 300 * 300 && ObolonCombat::IsClear(GetWorld(), Me->GetPawnViewLocation(), P->GetChest(), Me, P)) { bSees = true; Strength = 1; }
     }
     float Cap = 100;
     const float Odd = bSees ? Suspect(*P, Cap) : 0;
@@ -1697,7 +1705,7 @@ void AObolonGuardBrain::UpdateControlRotation(float Dt, bool bUpdatePawn)
     const bool bTarget = (bFights && !Play.bRuns && Lost < 6) || (Mode == EObolonGuardMode::Warn && (bSees || Lost < 1.5f));
     if (bTarget) To = (Interest + FVector(0, 0, 30) - Eye).Rotation();
     else if (V.SizeSquared2D() > 900 && Back.IsZero()) { To.Yaw = V.Rotation().Yaw; LookYaw = To.Yaw; }
-    const float Rate = bTarget ? 320 : V.SizeSquared2D() > 900 ? 260 : 130;
+    const float Rate = bTarget ? (Play.Step == EPlay::Close ? 540 : 320) : V.SizeSquared2D() > 900 ? 260 : 130;
     Facing.Yaw = FMath::FixedTurn(FRotator::ClampAxis(Facing.Yaw), FRotator::ClampAxis(To.Yaw), Rate * Dt);
     Facing.Pitch = FMath::FInterpTo(FRotator::NormalizeAxis(Facing.Pitch), FMath::Clamp(FRotator::NormalizeAxis(To.Pitch), -60., 60.), Dt, 6);
     SetControlRotation(Facing);

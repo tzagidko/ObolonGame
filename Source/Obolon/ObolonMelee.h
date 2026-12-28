@@ -31,10 +31,21 @@ public:
     /** Ближе этого шагать незачем. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon") float StepStop = 82;
 
+    /** Удар прикладом: урон, сколько длится, на сколько оглушает, с. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon") float ButtDamage = 18;
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon") float ButtTime = .74f;
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon") float ButtStun = .35f;
+    /** Каким толчком отбрасывает, см/с. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon") float ButtPush = 520;
+    /** Какую долю удара рукой или ножом спереди принимает на себя огнестрельное оружие в руках. У героя 0: он закрывается сам. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon") float GunParry = 0;
+
     /** Кнопка атаки: короткое нажатие — лёгкий удар, удержание — тяжёлый. */
     void Press();
     void Release();
     UFUNCTION(BlueprintCallable, Category="Obolon") bool Strike(bool bHeavy);
+    /** Прикладом, не выпуская длинное оружие из рук. */
+    UFUNCTION(BlueprintCallable, Category="Obolon") bool Butt();
     UFUNCTION(BlueprintCallable, Category="Obolon") void SetBlock(bool bOn);
     UFUNCTION(BlueprintCallable, Category="Obolon") void Cancel();
     UFUNCTION(BlueprintPure, Category="Obolon") bool IsStriking() const { return Blow != ObolonRider::EBlow::None; }

@@ -1230,7 +1230,8 @@ void AObolonCharacter::HoldGun()
         Gun->ShowMagazine(!Held.bMagazineGone, bMagazineMoved && (Held.bItem || !IsPistol(Arsenal->GetWeapon())));
     }
     Gun->MoveAction(Arsenal->GetCycle(), Held.Open);
-    if (Melee->IsStriking())
+    if (Melee->GetBlow() == ObolonRider::EBlow::Butt) Melee->Sweep(Gun->GetComponentLocation(), Gun->GetComponentLocation() - Gun->GetForwardVector() * Arsenal->GetWeapon()->GetAnim().Stock);
+    else if (Melee->IsStriking())
     {
         const bool bLeft = Melee->GetBlow() == ObolonRider::EBlow::PunchLeft;
         const float Reach = Arsenal->GetWeapon() ? Arsenal->GetWeapon()->Melee.Reach : 0;

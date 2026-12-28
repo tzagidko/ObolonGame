@@ -8,7 +8,8 @@
 #include "ObolonWeapon.h"
 #include "Engine/OverlapResult.h"
 #include "Engine/World.h"
-#include "GameFramework/Pawn.h"
+#include "GameFramework/Character.h"
+#include "GameFramework/CharacterMovementComponent.h"
 
 using ObolonRider::EBlow;
 
@@ -81,6 +82,30 @@ bool UObolonMeleeComponent::Strike(bool bHard)
     return true;
 }
 
+bool UObolonMeleeComponent::Butt()
+{
+    const UObolonWeapon* W = Arsenal ? Arsenal->GetWeapon() : nullptr;
+    if (!W || !W->IsGun() || W->GetAnim().Hold >= EObolonHold::Pistol || Arsenal->IsBlocked() || Arsenal->IsReloading() || Arsenal->GetEquipLeft() > 0 || IsStriking() || (Stats && Stats->IsDead())) return false;
+    const auto* Effects = GetOwner()->FindComponentByClass<UObolonStatusEffectComponent>();
+    if (Effects && Effects->IsStunned()) return false;
+    Weapon = Arsenal->GetWeapon();
+    Arsenal->SetTrigger(false);
+    Blow = EBlow::Butt;
+    Full = ButtTime;
+    Power = 1;
+    Combo = Queue = 0;
+    Time = 0;
+    bHeavy = true;
+    bSwept = bWall = false;
+    Done.Reset();
+    Aim = FindAim();
+    ++Strikes;
+    if (const UObolonWeapon* Fists = UObolonGearLibrary::Get()->FindWeapon(TEXT("Fists")); Fists && Fists->SoundSet) AObolonFx::Get(this)->Play(Fists->SoundSet->Action, GetOwner()->GetActorLocation(), .8f);
+    ObolonNoise::Make(GetOwner(), GetOwner()->GetActorLocation(), 20);
+    SetComponentTickEnabled(true);
+    return true;
+}
+
 AActor* UObolonMeleeComponent::FindAim() const
 {
     const APawn* Pawn = Cast<APawn>(GetOwner());
@@ -121,8 +146,18 @@ void UObolonMeleeComponent::Hurt(const FObolonDamageReport& R)
 // Блок держит удары спереди и стоит выносливости. Пули он не останавливает.
 bool UObolonMeleeComponent::Block(FObolonStrike& S, float& Scale)
 {
-    if (!IsBlocking() || (S.Kind != EObolonDamageKind::Blade && S.Kind != EObolonDamageKind::Blunt)) return false;
+    if (S.Kind != EObolonDamageKind::Blade && S.Kind != EObolonDamageKind::Blunt) return false;
     if ((GetOwner()->GetActorForwardVector() | S.Direction.GetSafeNormal2D()) > -.35) return false;
+    if (GunParry > 0 && Arsenal && Arsenal->GetWeapon() && Arsenal->GetWeapon()->IsGun() && !Arsenal->IsBlocked() && Arsenal->GetEquipLeft() <= 0 && !(Stats && Stats->IsDead()))
+    {
+        const auto* Effects = GetOwner()->FindComponentByClass<UObolonStatusEffectComponent>();
+        if (Effects && Effects->IsStunned()) return false;
+        Scale = 1 - GunParry;
+        S.Stun = 0;
+        AObolonFx::Get(this)->Knock(EObolonSurface::Metal, GetOwner()->GetActorLocation(), .5f);
+        return true;
+    }
+    if (!IsBlocking()) return false;
     const float Hold = Arsenal->GetWeapon()->Melee.Block;
     if (Stats && !Stats->SpendStamina(S.Damage * .7f))
     {
@@ -150,13 +185,14 @@ void UObolonMeleeComponent::Sweep(const FVector& From, const FVector& To)
     APawn* Pawn = Cast<APawn>(Owner);
     AObolonFx* Fx = AObolonFx::Get(this);
     const FObolonMeleeStats& M = Weapon->Melee;
+    const bool bButt = Blow == EBlow::Butt;
     const int32 Points = FVector::Dist(From, To) > 10 ? 4 : 1;
     for (int32 I = 0; I < Points; ++I)
     {
         const double T = Points > 1 ? double(I) / (Points - 1) : 1;
         const FVector A = FMath::Lerp(Was[0], Was[1], T), B = FMath::Lerp(Now[0], Now[1], T);
         FHitResult Hit;
-        if (FVector::DistSquared(A, B) < .25 || !ObolonCombat::Trace(GetWorld(), Hit, A, B, Owner, M.Radius)) continue;
+        if (FVector::DistSquared(A, B) < .25 || !ObolonCombat::Trace(GetWorld(), Hit, A, B, Owner, bButt ? 8 : M.Radius)) continue;
         AActor* Target = Hit.GetActor();
         if (!Target || Done.Contains(Target)) continue;
         const UObolonStats* Life = Target->FindComponentByClass<UObolonStats>();
@@ -175,18 +211,21 @@ void UObolonMeleeComponent::Sweep(const FVector& From, const FVector& To)
         if (Life->IsDead()) continue;
         const bool bFists = Weapon->WeaponCategory == EObolonWeaponCategory::Fists;
         FObolonStrike S;
-        S.Damage = Arsenal->GetRuntime().Damage * Power;
-        S.Kind = bFists ? EObolonDamageKind::Blunt : EObolonDamageKind::Blade;
-        S.HeadMultiplier = Weapon->HeadMultiplier;
+        S.Damage = bButt ? ButtDamage : Arsenal->GetRuntime().Damage * Power;
+        S.Kind = bFists || bButt ? EObolonDamageKind::Blunt : EObolonDamageKind::Blade;
+        S.HeadMultiplier = bButt ? 1.3f : Weapon->HeadMultiplier;
         S.Hit = Hit;
         S.Direction = (Pawn ? Pawn->GetControlRotation().Vector().GetSafeNormal2D() : Owner->GetActorForwardVector()) + (B - A).GetSafeNormal() * .3;
         S.Direction.Normalize();
         S.SourceID = Weapon->GetWeaponID();
-        S.Bleed = M.Bleed * (bHeavy ? 1.6f : 1);
-        S.Stun = bFists && (bHeavy || Combo == 2) ? .8f : 0;
+        S.Bleed = bButt ? 0 : M.Bleed * (bHeavy ? 1.6f : 1);
+        S.Stun = bButt ? ButtStun : bFists && (bHeavy || Combo == 2) ? .8f : 0;
         S.Push = bHeavy ? 1.8f : 1;
-        Fx->Play(Weapon->SoundSet ? Weapon->SoundSet->Strike.Get() : nullptr, Hit.ImpactPoint, bHeavy ? 1 : .8f);
+        const UObolonWeapon* Voice = bButt ? UObolonGearLibrary::Get()->FindWeapon(TEXT("Fists")) : Weapon.Get();
+        Fx->Play(Voice && Voice->SoundSet ? Voice->SoundSet->Strike.Get() : nullptr, Hit.ImpactPoint, bHeavy ? 1 : .8f);
         ObolonCombat::Deliver(Target, S, Owner);
+        // Приклад отбрасывает: у бьющего появляется место для выстрела.
+        if (bButt && !Life->IsDead()) if (const ACharacter* Man = Cast<ACharacter>(Target); Man && Man->GetCharacterMovement()->IsMovingOnGround()) Man->GetCharacterMovement()->AddImpulse(S.Direction.GetSafeNormal2D() * ButtPush, true);
         ObolonNoise::Make(Owner, Hit.ImpactPoint, 35);
         ++Hits;
         const UObolonCombatComponent* Body = UObolonCombatComponent::Of(Target);

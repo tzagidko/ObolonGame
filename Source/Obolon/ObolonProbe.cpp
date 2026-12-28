@@ -686,7 +686,12 @@ bool AObolonProbe::Part(const TCHAR* Name)
 
 void AObolonProbe::AddCityChecks()
 {
-    if (FString Only; FParse::Value(FCommandLine::Get(), TEXT("ProbePart="), Only)) ReportName = FString::Printf(TEXT("CityProbe_%s.txt"), *Only);
+    if (FString Only; FParse::Value(FCommandLine::Get(), TEXT("ProbePart="), Only))
+    {
+        FString Tag; // повторы одной части идут одновременно, каждый со своим отчётом и сохранением
+        FParse::Value(FCommandLine::Get(), TEXT("ProbeTag="), Tag);
+        ReportName = FString::Printf(TEXT("CityProbe_%s%s.txt"), *Only, *Tag);
+    }
     auto Speed = [this] { return float(PC->GetPawn()->GetVelocity().Size2D()); };
     auto Where = [this] { return FVector2D(PC->GetPawn()->GetActorLocation()) / 100; };
     auto Feet = [this] { return float(Me()->GetActorLocation().Z - Me()->GetCapsuleComponent()->GetScaledCapsuleHalfHeight()); };

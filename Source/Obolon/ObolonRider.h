@@ -47,7 +47,7 @@ namespace ObolonRider
     enum class EHold : uint8 { Long, Bullpup, Short, Pistol, Knife, Fists, Throw };
     /** Что делают руки при перезарядке. Порядок — как в EObolonReloadStyle. */
     enum class EReload : uint8 { Magazine, Rock, Rear, Cylinder, Break, Clip };
-    enum class EBlow : uint8 { None, SlashRight, SlashLeft, Thrust, Heavy, PunchRight, PunchLeft, PunchHeavy };
+    enum class EBlow : uint8 { None, SlashRight, SlashLeft, Thrust, Heavy, PunchRight, PunchLeft, PunchHeavy, Butt };
     /** Как держат оружие: всё, что верхней части тела нужно знать о стрельбе. Заполняет AObolonCharacter из UObolonArsenal. */
     struct FCarry
     {

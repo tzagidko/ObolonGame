@@ -51,6 +51,13 @@ bool UObolonStatusEffectComponent::Add(FName Id, FName Source, float Seconds, fl
 {
     const FObolonStatusEffect* Base = Row(Id);
     if (!Base || (Stats && Stats->IsDead())) return false;
+    // Кулаками подряд без сознания не держат: опомнился — какое-то время стоит крепко.
+    if (Id == ObolonEffect::Stun && StunRest > 0 && Seconds > 0 && Seconds <= 1)
+    {
+        const double Now = GetWorld()->GetTimeSeconds();
+        if (Now < StunFree) return false;
+        StunFree = Now + Seconds + StunRest;
+    }
     // Сильное кровотечение вбирает обычное: два сразу не идут.
     if (Id == ObolonEffect::Bleeding && Has(ObolonEffect::HeavyBleeding)) return false;
     if (Id == ObolonEffect::HeavyBleeding) Remove(ObolonEffect::Bleeding);

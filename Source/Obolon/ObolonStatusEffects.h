@@ -51,6 +51,8 @@ public:
     /** Начальные значения эффектов. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon") TArray<FObolonStatusEffect> Table;
     UPROPERTY(BlueprintAssignable, Category="Obolon") FObolonEffectsChanged OnChanged;
+    /** Столько секунд после удара, от которого потемнело в глазах, следующий такой же уже не берёт. 0 — берёт всегда. Взрыва и вспышки не касается. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon") float StunRest = 0;
 
     /** Добавляет ступень или обновляет срок. Seconds и Strength больше нуля заменяют значения из таблицы. */
     UFUNCTION(BlueprintCallable, Category="Obolon") bool Add(FName EffectID, FName SourceID = NAME_None, float Seconds = 0, float Strength = 0);
@@ -89,5 +91,6 @@ private:
     TMap<FName, FRun> Active;
     UPROPERTY(Transient) TObjectPtr<UObolonStats> Stats;
     bool bStunned = false;
+    double StunFree = 0;
     float MoveScale = 1, SpreadScale = 1;
 };

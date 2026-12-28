@@ -36,13 +36,13 @@ bool AObolonGuardZone::TakeShot(const AObolonGuard* Who)
     {
         Mine->Seen = Now;
         // Отстрелял своё, а рядом ждут: уступает и секунду отдыхает.
-        if (Now - Mine->Since < 3.2 || Now - AskedShot > .5) return true;
+        if (Now - Mine->Since < 3.6 || Now - AskedShot > .5) return true;
         GiveShot(Who);
-        Resting.Add(Who, Now + 1.2);
+        Resting.Add(Who, Now + .7);
         return false;
     }
     if (const double* Until = Resting.Find(Who); Until && *Until > Now) return false;
-    if (Shooters.Num() >= (CountFight() > 3 ? 3 : 2)) { AskedShot = Now; return false; }
+    if (Shooters.Num() >= (CountFight() > 2 ? 3 : 2)) { AskedShot = Now; return false; }
     Shooters.Add({Who, Now, Now});
     return true;
 }
@@ -60,7 +60,7 @@ bool AObolonGuardZone::TakeThrow()
 bool AObolonGuardZone::TakeFlank(const AObolonGuard* Who)
 {
     const double Now = GetWorld()->GetTimeSeconds();
-    if (Now - FlankedAt < 7 || CountFight() < 2) return false;
+    if (Now - FlankedAt < 4.5 || CountFight() < 2) return false;
     if (Flanker == Who && CountFight() > 2 && Now - FlankedAt < 20) return false; // не один и тот же
     Flanker = Who;
     FlankedAt = Now;
@@ -148,13 +148,21 @@ float AObolonGuardBrain::WantRange() const
 {
     const UObolonWeapon* W = Me->Arsenal->GetWeapon();
     if (W && W->IsMelee()) return 110;
+    // С каждой перебежкой ближе: бой не стоит на месте.
+    const float Press = FMath::Max(.65f, 1 - .08f * Play.Bounds);
     switch (Me->GetRole())
     {
-    case EObolonGuardRole::Stormer: return 600;
-    case EObolonGuardRole::Marauder: return 850;
+    case EObolonGuardRole::Stormer: return 500 * Press;
+    case EObolonGuardRole::Marauder: return 700 * Press;
     case EObolonGuardRole::Marksman: return 3200;
-    default: return W && W->WeaponCategory == EObolonWeaponCategory::Shotgun ? 750 : 1450;
+    default: return (W && W->WeaponCategory == EObolonWeaponCategory::Shotgun ? 600 : 1200) * Press;
     }
+}
+
+bool AObolonGuardBrain::IsBare(const AObolonCharacter& P)
+{
+    const UObolonWeapon* W = P.Arsenal->GetHandWeapon();
+    return !W || !(W->IsGun() || W->IsThrown());
 }
 
 void AObolonGuardBrain::SetPlay(EPlay To, float Long)
@@ -198,6 +206,7 @@ bool AObolonGuardBrain::PickSpot(bool bAway)
         float Score = float(-Off * .5 - FMath::Abs(Far - Want) * .6) + FMath::FRandRange(0.f, 280.f);
         if (bAway) Score = float(Far * .6 - Off * .45);
         if (bFlank) Score += float(FMath::Abs(FVector::CrossProduct(Front, -Way).Z)) * 1000;
+        if (!bAway && !bFlank && Far > FVector::Dist2D(Foe, Feet) + 250) Score -= 500; // прячутся вперёд, а не назад
         if (Play.bSpot && FVector::DistSquared2D(At, Play.Spot) < 150 * 150) Score -= 800; // место меняют, а не топчутся на нём
         if (Zone->IsOutpost() && Zone->Off(At) > 0 && Zone->Keeps(Foe)) Score -= 600; // враг внутри — за забор не выбегают
         if (Top.Num() == 5 && Score <= Top.Last().Score) continue;
@@ -217,7 +226,8 @@ bool AObolonGuardBrain::PickSpot(bool bAway)
         Play.bLow = C.bLow;
         Play.bSpot = true;
         Play.Peeks = 0;
-        Play.Stay = FMath::FRandRange(4.f, 8.f);
+        Play.Stay = FMath::FRandRange(2.5f, 5.f);
+        ++Play.Bounds;
         Zone->SetPost(Me, At);
         ++Deeds.Covers;
         if (bFlank) { ++Deeds.Flanks; Say(TEXT("Flank")); }
@@ -256,6 +266,8 @@ bool AObolonGuardBrain::MayShoot()
     AObolonGuardZone* Zone = Me->GetZone();
     if (!Zone) return true;
     // На бегу к укрытию не стреляет, перевязываясь и бросая гранату — тоже.
+    // Кого достают рукой, тот очереди не ждёт. Остальные рядом стреляют в свой черёд: иначе герой погиб бы за секунду.
+    if (Play.Step == EPlay::Close) return Zone->TakeShot(Me) || FVector::DistSquared2D(Interest, Me->GetActorLocation()) < 220 * 220;
     const bool bReady = Play.Step == EPlay::Open || (Play.Step == EPlay::Peek && Play.Time > .3f) || (Play.Step == EPlay::Go && !Play.bRuns);
     return bReady && Zone->TakeShot(Me);
 }
@@ -282,6 +294,39 @@ bool AObolonGuardBrain::Toss()
     return true;
 }
 
+// Враг вплотную. Не отходит и не прячется: стреляет в упор, а кто подошёл на длину руки, того бьёт прикладом.
+bool AObolonGuardBrain::Brawl(float Dt, const AObolonCharacter& Player)
+{
+    const FVector To = Player.GetActorLocation() - Me->GetActorLocation();
+    const double Off = To.Size2D();
+    const bool bClose = Play.Step == EPlay::Close;
+    const bool bNear = Off < CloseRange * (bClose ? 1.5f : 1) && FMath::Abs(To.Z) < 150 && (bSees || (bClose && Lost < 1.2f));
+    if (!bNear || Player.Stats->IsDead())
+    {
+        if (bClose) SetPlay(EPlay::Open);
+        return false;
+    }
+    if (!bClose)
+    {
+        if (Play.Step == EPlay::Toss) return false; // граната уже в руке
+        if (Me->Medicine->IsBusy()) Me->Medicine->Cancel();
+        StopMovement();
+        SetPlay(EPlay::Close);
+        Play.Check = FMath::FRandRange(0.f, .15f);
+    }
+    if (Me->Melee->IsStriking()) return true;
+    const bool bFaces = FMath::Abs(FMath::FindDeltaAngleDegrees(Me->GetActorRotation().Yaw, To.Rotation().Yaw)) < 30;
+    Play.Check -= Dt;
+    if (Off < 150 && Play.Check <= 0 && bFaces && bSees && Me->Melee->Butt()) { Play.Check = FMath::FRandRange(1.f, 1.7f); ++Deeds.Butts; return true; }
+    // Не столб: шаг в сторону, если там есть куда встать.
+    if (Me->HoldsPost()) return true;
+    if ((Play.Long -= Dt) <= 0) { Play.Long = FMath::FRandRange(.6f, 1.3f); Play.Side = FMath::RandRange(-1, 1); }
+    const FVector Way = To.GetSafeNormal2D(), Step = FVector(-Way.Y, Way.X, 0) * Play.Side;
+    const AObolonGuardZone* Zone = Me->GetZone();
+    if (Play.Side && Zone && const_cast<AObolonGuardZone*>(Zone)->GetGrid().Find(Me->GetActorLocation() - FVector(0, 0, Me->GetSimpleCollisionHalfHeight()) + Step * 75, 45, 45) != INDEX_NONE) Me->AddMovementInput(Step, .7f);
+    return true;
+}
+
 bool AObolonGuardBrain::Battle(float Dt)
 {
     AObolonGuardZone* Zone = Me->GetZone();
@@ -302,8 +347,12 @@ bool AObolonGuardBrain::Battle(float Dt)
         else if (Off < 110) StopMovement();
         return false;
     }
-    // Меньше трети здоровья: отойти, где не видно, и перевязаться.
-    if (Me->Heals > 0 && Play.Step != EPlay::Heal && Play.Step != EPlay::Toss && Me->Stats->GetHealth() < Me->Stats->MaxHealth / 3)
+    if (Player && Brawl(Dt, *Player)) return false;
+    // В руках у него ничего нет — прятаться не от чего: стоят в рост, стреляют и подходят.
+    const bool bBare = Player && bSees && IsBare(*Player);
+    if (bBare && (Play.Step == EPlay::Go || Play.Step == EPlay::Hide || Play.Step == EPlay::Peek)) { StopMovement(); SetPlay(EPlay::Open); }
+    // Меньше трети здоровья: отойти, где не видно, и перевязаться. На глазах у того, кто рядом или без оружия, не бегают.
+    if (Me->Heals > 0 && !bBare && !(bSees && Off < 900) && Play.Step != EPlay::Heal && Play.Step != EPlay::Toss && Me->Stats->GetHealth() < Me->Stats->MaxHealth / 3)
     {
         --Me->Heals;
         Say(TEXT("Cover"));
@@ -318,7 +367,7 @@ bool AObolonGuardBrain::Battle(float Dt)
     case EPlay::Open:
     {
         // Только что вступил в бой или осталось пустое место: ищет укрытие, а пока стреляет с места.
-        if ((Play.Check -= Dt) <= 0)
+        if (!bBare && (Play.Check -= Dt) <= 0)
         {
             Play.Check = FMath::FRandRange(1.1f, 1.8f);
             if (PickSpot(false))
@@ -332,14 +381,14 @@ bool AObolonGuardBrain::Battle(float Dt)
             }
         }
         if (!bSees && Lost > 1.4f && !Me->HoldsPost()) return true;
-        const float Want = WantRange();
+        const float Want = bBare ? FMath::Min(WantRange(), 650.f) : WantRange();
         if (Me->HoldsPost()) break;
         if (bSees && Off > Want * 1.25 && bIdle) MoveToLocation(Interest, Want * .85f, false, false, false, false);
-        else if (Play.Stay <= 0 && bIdle) { Play.Stay = FMath::FRandRange(2.5f, 4.5f); PickOpen(); }
+        else if (!bBare && Play.Stay <= 0 && bIdle) { Play.Stay = FMath::FRandRange(2.5f, 4.5f); PickOpen(); }
         break;
     }
     case EPlay::Go:
-        if (FVector::Dist2D(Play.Spot, Feet) < 45 || (bIdle && Play.Time > .3f && FVector::Dist2D(Play.Spot, Feet) < 90)) { StopMovement(); SetPlay(EPlay::Hide, FMath::FRandRange(.5f, 1.2f)); break; }
+        if (FVector::Dist2D(Play.Spot, Feet) < 45 || (bIdle && Play.Time > .3f && FVector::Dist2D(Play.Spot, Feet) < 90)) { StopMovement(); SetPlay(EPlay::Hide, FMath::FRandRange(.3f, .7f)); break; }
         // Последние метры под огнём — кувырком.
         if (const double Left = FVector::Dist2D(Play.Spot, Feet); Play.bRuns && !Play.bRolled && Left < 420 && Left > 290)
         {
@@ -393,10 +442,10 @@ bool AObolonGuardBrain::Battle(float Dt)
             Play.Stay = FMath::FRandRange(2.f, 4.f); // лучше этого места нет
         }
         // Врага давно никто не видел: один идёт проверить, остальные держат свои места.
-        if (Lost > 3 && !Me->HoldsPost() && Zone && Zone->TakeFlank(Me)) return true;
+        if (Lost > 1.8f && !Me->HoldsPost() && Zone && Zone->TakeFlank(Me)) return true;
         if (!Zone || Zone->TakeShot(Me) || Play.Time > 3.5f)
         {
-            SetPlay(EPlay::Peek, FMath::FRandRange(1.5f, 3.f));
+            SetPlay(EPlay::Peek, FMath::FRandRange(2.f, 3.8f));
             if (!Play.bLow) MoveToLocation(Play.Peek, 10, false, false, false, false);
         }
         break;
@@ -405,7 +454,7 @@ bool AObolonGuardBrain::Battle(float Dt)
         if (Play.Time < Play.Long && A->GetAmmo() > 0 && GetWorld()->GetTimeSeconds() - HitAt > .35) break;
         if (Zone) Zone->GiveShot(Me);
         if (++Play.Peeks >= 3) Play.Stay = 0;
-        SetPlay(EPlay::Hide, FMath::FRandRange(.8f, 2.f));
+        SetPlay(EPlay::Hide, FMath::FRandRange(.4f, 1.1f));
         if (!Play.bLow) MoveToLocation(Play.Spot, 12, false, false, false, false);
         break;
     case EPlay::Heal:
@@ -434,6 +483,25 @@ bool AObolonGuardBrain::Battle(float Dt)
     return false;
 }
 
+bool AObolonGuardBrain::IsFriendAhead(const FVector& To) const
+{
+    const AObolonGuardZone* Zone = Me->GetZone();
+    if (!Zone) return false;
+    const FVector Eye = Me->GetPawnViewLocation(), Way = (To - Eye).GetSafeNormal();
+    const double Long = FVector::Dist(Eye, To);
+    for (const TWeakObjectPtr<AObolonGuard>& G : Zone->GetGuards())
+    {
+        if (!G.IsValid() || G == Me || G->IsDead() || !G->IsAwake()) continue;
+        // Капсула почти в рост: от колен до макушки. С расстоянием полоса шире — ошибка наводки уводит пулю.
+        const FVector Body = G->GetActorLocation();
+        const double Along = (Body - Eye) | Way;
+        if (Along < 20 || Along > Long + 150) continue;
+        const FVector At = Eye + Way * Along;
+        if (FMath::Abs(At.Z - Body.Z) < 115 && FVector::DistSquared2D(At, Body) < FMath::Square(48 + Along * .035)) return true;
+    }
+    return false;
+}
+
 // Стреляет очередями и с ошибкой: чем дольше видит цель, тем точнее.
 void AObolonGuardBrain::Shoot(float Dt)
 {
@@ -446,23 +514,26 @@ void AObolonGuardBrain::Shoot(float Dt)
     const bool bCan = bAlive && (bSees || bPress) && (W->IsMelee() || MayShoot());
     Me->bAims = bAlive && (bSees || bPress) && !Play.bRuns;
     if (bSees && P) Interest = P->GetActorLocation();
-    if (!Me->bAims) { A->SetTrigger(false); A->SetAim(false); Gap = FMath::Max(Gap, .55f); return; }
+    if (!Me->bAims) { A->SetTrigger(false); A->SetAim(false); Gap = FMath::Max(Gap, .35f); return; }
+    if (Me->Melee->IsStriking() && !W->IsMelee()) { A->SetTrigger(false); return; }
     const FVector Chest = bSees ? P->GetChest() : Interest + FVector(0, 0, 25);
     const double Off = FVector::Dist(Me->GetPawnViewLocation(), Chest);
     if (W->IsMelee())
     {
         Me->AimAt = Chest;
-        if (Off < 150 && (Gap -= Dt) <= 0) { Me->Melee->Strike(FMath::FRand() < .25f); Gap = FMath::FRandRange(.7f, 1.3f); }
+        if (Off < 150 && (Gap -= Dt) <= 0) { Me->Melee->Strike(FMath::FRand() < .25f); Gap = FMath::FRandRange(.5f, .9f); }
         return;
     }
     if ((Lag -= Dt) <= 0)
     {
         Lag = FMath::FRandRange(.25f, .5f);
         const bool bMoves = Me->GetVelocity().SizeSquared2D() > 120 * 120, bSure = Me->GetRole() == EObolonGuardRole::Marksman;
-        const float Miss = FMath::Lerp(6.f, 2.3f, FMath::Min(1.f, ModeTime / 6)) * (P->GetVelocity().Size2D() > 400 ? 1.5f : 1) * (bMoves ? 1.5f : 1) * (bSees ? 1 : 1.6f) * (bSure ? .5f : 1); // градусы
+        const float Miss = FMath::Lerp(MissFirst, MissBest, FMath::Min(1.f, ModeTime / MissTime)) * (P->GetVelocity().Size2D() > 400 ? 1.4f : 1) * (bMoves ? 1.3f : 1) * (bSees ? 1 : 1.6f) * (bSure ? .5f : 1); // градусы
         Error = FMath::VRand() * Off * FMath::Tan(FMath::DegreesToRadians(Miss)) * FMath::FRandRange(.2f, 1.f);
     }
-    Me->AimAt = FMath::VInterpTo(Me->AimAt.IsZero() ? Chest : Me->AimAt, Chest + Error, Dt, 9);
+    // Ствол едет за целью с опозданием; часть его он берёт упреждением, и идущий боком уже не в безопасности.
+    const FVector Lead = bSees ? P->GetVelocity() * FVector(1, 1, 0) * .055 : FVector::ZeroVector;
+    Me->AimAt = FMath::VInterpTo(Me->AimAt.IsZero() ? Chest : Me->AimAt, Chest + Lead + Error, Dt, 11);
     A->SetAim(true);
     if (A->GetAmmo() <= 0)
     {
@@ -474,14 +545,28 @@ void AObolonGuardBrain::Shoot(float Dt)
     }
     const bool bOn = FMath::Abs(FMath::FindDeltaAngleDegrees(Me->GetActorRotation().Yaw, (Interest - Me->GetActorLocation()).Rotation().Yaw)) < 14;
     if (!bCan || !bOn || A->IsReloading() || A->GetEquipLeft() > 0) { if (A->IsTriggerDown()) A->SetTrigger(false); return; }
+    // Свой на линии огня: не стрелять. Не отходит — уступить очередь тому, кому видно, и сменить место.
+    if (IsFriendAhead(Me->AimAt))
+    {
+        A->SetTrigger(false);
+        Gap = FMath::Max(Gap, .1f);
+        if ((Blocked += Dt) > .5f)
+        {
+            Blocked = 0;
+            Play.Stay = 0;
+            if (AObolonGuardZone* Zone = Me->GetZone()) Zone->GiveShot(Me);
+        }
+        return;
+    }
+    Blocked = 0;
     if ((Gap -= Dt) > 0) return;
     if (W->bAutomatic)
     {
-        if (!A->IsTriggerDown()) { A->SetTrigger(true); Burst = FMath::FRandRange(.18f, .42f); }
-        else if ((Burst -= Dt) <= 0) { A->SetTrigger(false); Gap = FMath::FRandRange(.6f, 1.2f); }
+        if (!A->IsTriggerDown()) { A->SetTrigger(true); Burst = FMath::FRandRange(.22f, .5f); }
+        else if ((Burst -= Dt) <= 0) { A->SetTrigger(false); Gap = FMath::FRandRange(.4f, .85f); }
         return;
     }
     A->SetTrigger(true);
     A->SetTrigger(false);
-    Gap = ++Shots % 3 ? FMath::FRandRange(.38f, .6f) : FMath::FRandRange(1.f, 1.7f);
+    Gap = ++Shots % 3 ? FMath::FRandRange(.32f, .5f) : FMath::FRandRange(.7f, 1.2f);
 }

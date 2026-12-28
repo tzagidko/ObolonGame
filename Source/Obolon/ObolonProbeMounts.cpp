@@ -833,6 +833,7 @@ void AObolonProbe::AddMountChecks()
     if (Part(TEXT("Death"))) AddDeathChecks();
     if (Part(TEXT("Stealth"))) AddStealthChecks();
     if (Part(TEXT("Raid"))) AddRaidChecks();
+    if (Part(TEXT("Fists"))) AddFistChecks();
     if (Part(TEXT("Pass"))) AddPassChecks();
     for (const TCHAR* Way : {TEXT(""), TEXT("Night"), TEXT("Day")}) if (Part(*(FString(TEXT("Outpost")) + Way))) AddOutpostChecks(Way);
     if (Part(TEXT("Outposts"))) AddPlaceChecks();

@@ -123,6 +123,12 @@ bool AObolonProbe::PassWalk(FPass& P, const FVector& Goal, bool bRun, float Reac
         const double Off = FMath::Sqrt(FBox2D(FVector2D(Leaf.Min), FVector2D(Leaf.Max)).ComputeSquaredDistanceToPoint(FVector2D(Feet)));
         if (Off < Near && FMath::LineBoxIntersection(Leaf.ExpandBy(25), Feet + FVector(0, 0, 90), Feet + FVector(0, 0, 90) + Way * 200, Way * 200)) { Near = Off; Door = *It; }
     }
+    // Закрытая, но рукой ещё не достать: идти дальше, а не ждать у неё.
+    if (FObolonInteractionData D; Door && Door->GetState() == EObolonDoorState::Closed)
+    {
+        Door->GetInteractionData(Me(), D);
+        if (Near > 60 && FVector::Dist2D(Feet, Door->GetActorLocation()) > D.MaxDistance - 15) Door = nullptr;
+    }
     if (Door)
     {
         PassKey(P, EKeys::W, false);
@@ -245,7 +251,15 @@ bool AObolonProbe::PassUse(FPass& P, AActor* A)
     if (Me()->FindUsable() != A) { PassKey(P, EKeys::E, false); return false; }
     // Нажать, подержать, отпустить — и снова, если дело не кончилось одним разом.
     // Сделано или рано (крышка ещё поднимается): отпустить и нажать снова.
-    if (const auto S = Me()->Interaction->GetState(); P.Down.Contains(EKeys::E) && (S == EObolonInteractionState::Completed || S == EObolonInteractionState::Failed)) P.Beat = 0;
+    const auto S = Me()->Interaction->GetState();
+    if (P.Down.Contains(EKeys::E) && (S == EObolonInteractionState::Completed || S == EObolonInteractionState::Failed)) P.Beat = 0;
+    // Начал и сорвалось само (на теле лежит его же оружие): зайти с другой стороны, а не начинать то же самое без конца.
+    if (P.Down.Contains(EKeys::E) && S == EObolonInteractionState::Cancelled)
+    {
+        UE_LOG(LogTemp, Verbose, TEXT("Take: %s broke off, miss %.1f"), *A->GetName(), P.Miss);
+        P.Beat = 0;
+        P.Miss += 1;
+    }
     const float Cycle = FMath::Fmod(P.Beat, 3.f);
     PassKey(P, EKeys::E, Cycle > .2f && Cycle < 2.6f); // самое долгое, ворота, — две секунды
     return true;
