@@ -266,6 +266,30 @@ def stair(m, i):
     m.hull([(x, g * y, z) for x in (1.2, 1.25) for y, z in ((-.8, 3.95), (-.8, 3.2), (-.8 - L, end + 1.1), (-.8 - L, end + .3))])
 
 
+@model('SM_Out_Scaffold', 'SM_Out_Scaffold_Top', 'SM_Out_Scaffold_Base')
+def scaffold(m, i):
+    """Builders' scaffolding against a house: one storey, 3 m, stands on top of the same one. The wall is at x < 0. The flight goes up along +Y next to the wall, one walks back along the outer lane. Top: only the deck and the rails, one steps over the parapet. Base: open to the street."""
+    P, W, L, H = '6a655e', '9a8464', 6.2, 3.; T = lambda pts, r=.024: m.tube(pts, r, 6, 'metal', P); board = lambda x0, x1, y0, y1, z=0.: [m.box(((x0 + x1) / 2 if x1 - x0 < .4 else x0 + (k + .5) * (x1 - x0) / n, (y0 + y1) / 2, z - .025), ((x1 - x0) / n - .015, y1 - y0 - m.r.uniform(0, .06), .045), 'wood', m.tone(W, .18), b=.004) for n in (max(1, round((x1 - x0) / .24)),) for k in range(n)]
+    board(1.2, 2.2, 0, L); board(.12, 1.2, 0, 1.); board(.12, 1.2, L - 1., L)
+    for x0, x1, y0, y1 in ((1.2, 2.24, -.02, L + .02), (.1, 1.2, -.02, 1.), (.1, 1.2, L - 1., L + .02)): m.hull_box(((x0 + x1) / 2, (y0 + y1) / 2, -.03), (x1 - x0, y1 - y0, .06))
+    top = 1.15 if i == 1 else H
+    for x in (.12, 2.26):
+        for y in (0, 1.02, L - 1.02, L): m.cyl((x, y, -.08), (x, y, top), .026, n=6, layer='metal', col=P)
+        T([(x, 0, -.09), (x, L, -.09)])
+    for y in (0, 1.02, L - 1.02, L): T([(.05, y, -.12), (2.32, y, -.12)])
+    # rails: along the outer side, both ends, and beside the hole of the flight
+    for z in (.55, 1.05) if i < 2 else (): T([(2.26, 0, z), (2.26, L, z)], .02); T([(.12, 0, z), (2.26, 0, z)], .02); T([(.12, L, z), (2.26, L, z)], .02)
+    if i < 2: m.hull_box((2.27, L / 2, .55), (.05, L, 1.1)); m.hull_box((1.2, 0, .55), (2.2, .05, 1.1)); m.hull_box((1.2, L, .55), (2.2, .05, 1.1))
+    if i == 1: T([(1.2, 0, 1.05), (1.2, L - 1.02, 1.05)], .02); m.hull_box((1.2, (L - 1.02) / 2, .55), (.05, L - 1.02, 1.1)); return
+    run = L - 2.; n = 14
+    for k in range(1, n): m.box((.64, 1. + (k - .5) * run / (n - 1), k * H / n - .02), (.96, run / (n - 1) + .03, .04), 'wood', m.tone(W, .15), b=.004)
+    for x in (.14, 1.14): m.tube([(x, .96, -.02), (x, L - .98, H - .08)], .035, 4, 'metal', P)
+    T([(1.18, 1., 1.0), (1.18, L - 1., H + .95)], .02); m.hull([(x, y, z) for x in (.1, 1.18) for y, z in ((1., .02), (1., -.18), (L - 1., H + .0), (L - 1., H - .2))])
+    m.hull([(x, y, z) for x in (1.17, 1.21) for y, z in ((1.3, .3), (1.3, 1.2), (L - 1., H + .9), (L - 1., H + .1))])
+    for a, b in ((0, 1.02), (L - 1.02, L)): T([(2.28, a, .1), (2.28, b, 2.8)], .018)
+    if i < 1: m.box((2.31, L * .5, .55), (.012, 1.9, .9), 'corrugated', RUSTY, pitch=2)
+
+
 @model('SM_Out_Slats')
 def slats(m):   # boards over the upper part of a window: 1.6 m wide, origin: the middle of the lower edge
     for k in range(3): m.box((m.r.uniform(-.01, .01), m.r.uniform(-.04, .04), .08 + k * .165), (.028, 1.78, .15), 'wood', m.r.choice([LOG, 'oldwood', WET]), plank=True, grain=1, roll=m.r.uniform(-3.5, 3.5))

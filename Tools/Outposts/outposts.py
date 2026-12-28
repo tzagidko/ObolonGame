@@ -7,7 +7,7 @@ import json, math, re, sys, time
 from city import *
 from ground import Site, MESH, BOXES, turn, ITEMS
 import kinds
-READY = (1,)
+READY = (1, 2, 3, 4, 5)
 TITLE = {1: 'Бетонний будинок біля Богатирської', 2: 'Барак біля Героїв Дніпра', 3: 'Барак біля проспекту Івасюка', 4: 'Бетонний будинок біля метро «Героїв Дніпра»', 5: 'Великий двір біля Прирічної'}
 
 
@@ -55,8 +55,8 @@ CONCRETE = {
             gate=((-403.0, 113.4, 90.), (-407.6, 112.8), (-404.8, 109.4)), walk=((-410.8, 106.0), (-416.0, 101.6), (-414.6, 93.0), (-409.6, 98.0), (-400.4, 103.4)), back=((-393.4, 95.4), (-396.6, 85.6), (-404.4, 85.4), (-398.0, 85.8), (-393.6, 102.6))),
     4: dict(con=(-286.0, -604.6, 90), step=(-288.2, -604.6, 90), plank=(-285.6, -601.9), breach=(-268., -613.), load=(-268.0, -586.5, 180), camp=(-282.0, -585.2, 1), lamps=((-264.6, -601.2, 200, 5, 950), (-272.2, -591.4, 140, 5, 950), (-280.0, -610.4, 60, 3.5, 700)), tins=((-263.4, -584.2), (-271.0, -615.4)),
             things=(('SM_Ind_Container_B', -265.5, -608.0, 90), ('SM_Barr_Sandbags_Line', -265.6, -599.6, 0), ('SM_Barr_Sandbags_Corner', -270.4, -593.6, 0), ('SM_Car_Sedan_Burnt', -276.6, -588.6, 15), ('SM_Barr_Tires_Wall', -270.6, -598.6, 0), ('SM_Out_Shield_B', -278.4, -591.2, 80), ('SM_Ind_Barrels', -263.0, -590.6, 180),
-                    ('SM_Barr_Block_B', -270.8, -603.6, 80), ('SM_Ind_PalletStack', -285.4, -590.0, 5), ('SM_Ind_Scrap', -276.0, -611.0, 25), ('SM_Ind_Drum', -270.4, -608.6, 0), ('SM_Ind_CrateStack', -284.6, -611.2, 80), ('SM_Barr_Sandbags_Low', -263.6, -594.2, 10)),
-            gate=((-263.6, -595.6, 0.), (-264.6, -592.6), (-268.4, -596.8)), walk=((-272.0, -595.6), (-272.0, -589.8), (-279.6, -589.4), (-285.6, -592.4), (-273.8, -592.6)), back=((-271.6, -606.4), (-272.6, -611.0), (-280.6, -611.4), (-268.6, -604.2), (-268.2, -611.2))),
+                    ('SM_Barr_Block_B', -270.8, -603.6, 80), ('SM_Out_Shield_A', -271.1, -595.4, 0), ('SM_Out_Shield_B', -272.4, -593.2, 90), ('SM_Out_Shield_A', -270.7, -601.2, 0), ('SM_Out_Shield_B', -267.9, -607.4, 90), ('SM_Ind_PalletStack', -270.3, -607.6, 0), ('SM_Ind_PalletStack', -285.4, -590.0, 5), ('SM_Ind_Scrap', -276.0, -611.0, 25), ('SM_Ind_Drum', -269.0, -606.4, 0), ('SM_Ind_CrateStack', -284.6, -611.2, 80), ('SM_Barr_Sandbags_Low', -263.6, -594.2, 10)),
+            gate=((-263.6, -595.6, 0.), (-264.6, -592.6), (-268.4, -596.8)), walk=((-269.0, -599.6), (-272.0, -589.8), (-279.6, -589.4), (-285.6, -592.4), (-273.8, -592.6)), back=((-271.6, -606.4), (-272.6, -611.0), (-280.6, -611.4), (-268.6, -604.2), (-271.8, -608.8))),
 }
 
 
@@ -83,11 +83,11 @@ def concrete_yard(s):
 BARRACK = {
     2: dict(con=(171.0, -663.4), step=(168.8, -663.4, 180), breach=(195.6, -668.), gift='SilencerPistol', gen=(193.6, -662.4), camp=(174.4, -648.6, 1), lamps=((181.2, -647.6, 30, 5, 950), (194.6, -652.4, 150, 5, 950), (184.0, -666.6, 60, 3, 650)), tins=((193.0, -666.8), (179.6, -646.0)),
             things=(('SM_Car_Sedan_Burnt', 189.6, -650.2, 160), ('SM_Barr_Sandbags_Line', 181.6, -650.8, 90), ('SM_Barr_Tires_Wall', 186.4, -652.2, 90), ('SM_Ind_CrateStack', 194.6, -647.0, 200), ('SM_Out_Shield_A', 176.6, -653.6, 100), ('SM_Ind_PalletStack', 196.6, -656.4, 10), ('SM_Ind_Barrels', 173.0, -655.2, 0),
-                    ('SM_Barr_Sandbags_Low', 188.8, -646.4, 90), ('SM_Ind_Scrap', 196.4, -664.6, 40), ('SM_Dead_Log', 172.8, -658.8, 80), ('SM_Ind_Drum', 195.4, -659.2, 0)),
+                    ('SM_Barr_Sandbags_Low', 188.8, -646.4, 90), ('SM_Out_Shield_B', 196.2, -661.6, 90), ('SM_Ind_Scrap', 196.4, -664.6, 40), ('SM_Dead_Log', 172.8, -658.8, 80), ('SM_Ind_Drum', 195.4, -659.2, 0)),
             gate=((187.0, -646.2, 90.), (182.8, -647.0), (185.4, -650.6)), walk=((179.2, -653.0), (190.6, -653.4), (195.8, -650.4), (191.6, -647.4), (184.0, -652.8)), back=((194.6, -665.8), (186.4, -666.6), (178.8, -666.6), (194.2, -657.6))),
     3: dict(con=(602.0, 817.6), step=(599.8, 817.6, 180), breach=(626.6, 813.), gift='Collimator', gen=(624.6, 818.6), camp=(606.0, 832.6, 1), lamps=((626.4, 829.4, 200, 5, 950), (612.0, 834.6, 300, 5, 950), (615.0, 814.4, 60, 3, 650)), tins=((624.0, 814.2), (627.6, 821.4)),
             things=(('SM_Car_Sedan_Burnt', 617.2, 833.0, 20), ('SM_Barr_Sandbags_Line', 622.8, 829.0, 0), ('SM_Barr_Tires_Wall', 615.4, 828.8, 90), ('SM_Ind_CrateStack', 627.4, 834.6, 240), ('SM_Out_Shield_B', 610.6, 828.6, 90), ('SM_Ind_PalletStack', 604.0, 826.6, 10), ('SM_Ind_Barrels', 622.0, 835.2, 270),
-                    ('SM_Barr_Sandbags_Low', 627.2, 822.2, 0), ('SM_Ind_Scrap', 627.6, 815.4, 40), ('SM_Dead_Log', 604.2, 823.6, 80), ('SM_Ind_Drum', 621.0, 826.4, 0)),
+                    ('SM_Barr_Sandbags_Low', 627.2, 822.2, 0), ('SM_Out_Shield_A', 627.7, 818.2, 90), ('SM_Out_Shield_B', 626.0, 817.4, 100), ('SM_Ind_Scrap', 627.6, 815.4, 40), ('SM_Dead_Log', 604.2, 823.6, 80), ('SM_Ind_Drum', 621.0, 826.4, 0)),
             gate=((627.8, 826.8, 0.), (626.2, 823.6), (623.6, 827.0)), walk=((612.4, 827.4), (619.2, 830.4), (624.6, 832.8), (611.8, 833.0), (605.6, 829.0)), back=((625.6, 815.2), (617.4, 814.4), (609.8, 814.4), (625.2, 820.4))),
 }
 
@@ -100,7 +100,7 @@ def barrack_yard(s):
     s.zone(S.id, F - 1., F + 7, TITLE[s.n]); I = lambda a, b, z=0.: (*S.w(a, b), F + z); g = q['gate']; two = s.n == 2
     s.man('Gate', 'Sentry', [(*g[0][:2], None, 10, 'smoke', g[0][2]), (*g[1], None, 7), (*g[2], None, 4)], g[0][2], Look='1 1' if two else '4 0')
     s.man('Yard', 'Stormer', [(*p, None, 4 + k % 2) for k, p in enumerate(q['walk'])], 180, Look='3 0' if two else '0 1')
-    s.man('Fire', 'Marauder', [(fx, fy + 1.2, None, 26, 'warm', 270.), (*q['back'][3], None, 5), (*q['back'][0], None, 6), (*q['back'][2], None, 5)], 270, Look='2 1' if two else '1 0')
+    s.man('Fire', 'Marauder', [(fx, fy + 1.2, None, 26, 'warm', 270.), (*q['back'][3], None, 5), (*q['back'][1], None, 6), (*q['back'][2], None, 5)], 270, Look='2 1' if two else '1 0')
     s.man('Hall', 'Fighter', [(*I(3.7, 6.9), 18), (*I(8., 7.2), 6), (*I(2.6, 2.6), 9)], 0, Look='0 1' if two else '2 1', Weapon='SawedOff')
     s.man('Bunk', 'Marauder' if two else 'Marksman', [(*I(3.6, 6.6, 3), 24), (*I(8., 7.4, 3), 9, 'no', 90.), (*I(3.0, 2.0, 3), 10)], 0, Look='4 1' if two else '3 1', **(dict(Reserve=1) if two else {}))
     s.man('Boss', 'Boss', [(*I(13.0, 7.2, 3), 24), (*I(11.2, 7.9, 3), 12, 'no', 90.), (*I(8., 6.4, 3), 5)], 90, Items='KeyVault%d Coupon:8' % s.n, Look='0 0', Weapon='Makarov' if two else 'Saiga')
@@ -129,8 +129,20 @@ def big_yard(s):
     s.man('Boss', 'Boss', [(*I(T, 6.4, 3.4, 12), 24), (*I(T, 6.4, 9.6, 12), 6), (*I(T, 6.4, 14.4, 12), 12)], 90, Items='%s Coupon:20' % key, Look='0 0'); kinds.camp(T['S'], s.id, Z, (3.9, 1.6, 0, 180), (3.7, 13.2, .03, 90), (7.9, 5.4, 0, 180)); return T
 
 
+# A way to look into the yard from above: builders' scaffolding by the blind end of the nearest house of nine storeys. The houses are baked whole, so a staircase inside
+# one of them would need the source map again. x, y on the ground in front of the end wall, yaw = where the wall looks, metres to the wall, height of its roof.
+SCAFFOLD = {1: (-389., 103.2, 180, 4.65, 34.5), 2: (158.2, -669., -90, 5.01, 34.5), 3: (595., 854.5, 180, 5.25, 34.9), 4: (-296.5, -583., 90, 4.88, 34.6), 5: (452.5, -118.5, 180, 5.35, 34.3)}
+
+
+def scaffold(s):
+    x, y, yaw, far, roof = SCAFFOLD[s.n]; n = turn(yaw); u = (n[1], -n[0]); z = float(top(x, y)); bx, by = x - n[0] * (far - .3) - u[0] * 3.1, y - n[1] * (far - .3) - u[1] * 3.1; N = round((roof + .55 - z) / 3); h = (roof + .55 - z) / N
+    ends = [(bx + n[0] * a + u[0] * b, by + n[1] * a + u[1] * b) for a, b in ((-.1, -1.4), (3.6, -1.4), (3.6, 7.6), (-.1, 7.6))]; s.need(*ends); s.clear(Area(ends))
+    for k in range(N): s.put('SM_Out_Scaffold' if k else 'SM_Out_Scaffold_Base', bx, by, yaw, z + .06 + k * h, s=(1, 1, h / 3))
+    s.put('SM_Out_Scaffold_Top', bx, by, yaw, z + .06 + N * h); s.put('SM_Out_Board_Post', bx + n[0] * 3.1 - u[0] * .9, by + n[1] * 3.1 - u[1] * .9, yaw)
+
+
 KIND = dict(concrete=concrete_yard, barrack=barrack_yard, yard=big_yard)
-CHECK = {1: (-372.0, 158.0)}
+CHECK = {1: (-372.0, 158.0), 2: (245.0, -623.0), 3: (610.0, 753.0), 4: (-340.0, -582.0), 5: (471.5, -170.5)}   # 60-100 m from the yard, behind a house
 
 
 def words(name): return re.findall(r'\w+', re.search(r'enum class %s : uint8\s*\{([^}]*)\}' % name, (ROOT / 'Source/Obolon/ObolonInteriorTypes.h').read_text(encoding='utf8')).group(1))
@@ -150,8 +162,8 @@ def main():
     t0 = time.time(); want = [int(a) for a in sys.argv[1:]] or READY; data = json.loads((Path(__file__).with_name('outposts.json')).read_text(encoding='utf8')); data = data if isinstance(data, list) else data['outposts']; sites, houses = [], []
     for d in sorted(data, key=lambda d: d['order']):
         if d['id'] not in want: continue
-        d['title'] = TITLE[d['id']]; s = Site(d); h = KIND[d['type']](s); s.put('SM_Out_Yard_%d' % s.n, *d['center'], flags=LARGE | NOCOL | NOSHADOW); sites.append(s); houses.append(buildings(s, h))
-        if d['id'] in CHECK: x, y = CHECK[d['id']]; s.clear(Area([(x - 1, y - 1), (x + 1, y - 1), (x + 1, y + 1), (x - 1, y + 1)])); s.obj('Check', 'Checkpoint', x, y, None, 0, category='Checkpoint', Mesh=MESH('SM_Deco_Barrel_Fire'), Name='Біля: ' + TITLE[d['id']], Radius=260, LightAt='0 0 95'); s.objects[-1]['ObjectId'] = 'CP.' + s.id
+        d['title'] = TITLE[d['id']]; s = Site(d); h = KIND[d['type']](s); scaffold(s); s.put('SM_Out_Yard_%d' % s.n, *d['center'], flags=LARGE | NOCOL | NOSHADOW); sites.append(s); houses.append(buildings(s, h))
+        if d['id'] in CHECK: x, y = CHECK[d['id']]; s.need((x, y)); s.clear(Area([(x - 1, y - 1), (x + 1, y - 1), (x + 1, y + 1), (x - 1, y + 1)])); s.obj('Check', 'Checkpoint', x, y, None, 0, category='Checkpoint', Mesh=MESH('SM_Deco_Barrel_Fire'), Name='Біля: ' + TITLE[d['id']], Radius=260, LightAt='0 0 95'); s.objects[-1]['ObjectId'] = 'CP.' + s.id
     for b in houses: assert b['DamageState'] in words('EObolonDamageState') and b['AccessType'] in words('EObolonBuildingAccess'), b   # one wrong word and the game does not read the whole list
     names = set()
     for c in Site.cells.values(): names |= set(c.write())

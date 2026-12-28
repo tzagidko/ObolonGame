@@ -18,6 +18,9 @@ class Site:
         g = self.A.grown(16); x0, y0, x1, y1 = g.box
         for c in {cell_of(x, y) for x in np.linspace(x0, x1, 7) for y in np.linspace(y0, y1, 7)}: Site.cells.setdefault(c, None); Site.cells[c] = Site.cells[c] or Cell(c)
 
+    def need(self, *points):
+        """Something of ours stands away from the yard: its cell is rewritten too."""
+        for x, y in points: c = cell_of(x, y); Site.cells[c] = Site.cells.get(c) or Cell(c)
     def clear(self, area, keep=('Fac_', 'Under_')): [c.clear(area, keep) for c in Site.cells.values()]
     def put(self, name, x, y, yaw=0., z=None, up=0., s=1., pitch=0., roll=0., flags=LARGE):
         z = top(x, y) if z is None else z; Site.cells[cell_of(x, y)].put(name, x, y, z + up, yaw, pitch, roll, s, flags); self.solid.append((name, x, y, z + up, yaw, s)); return z + up

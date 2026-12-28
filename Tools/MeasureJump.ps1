@@ -7,6 +7,7 @@
 #   Tools\MeasureJump.ps1 -Mantle -Fps 30    подъёмы, кувырок, ранний прыжок и полная связка. Результат: Saved\MantleProbe_30.txt
 #   Tools\MeasureJump.ps1 -Slide -Fps 30     подкат, двуручное оружие на подъёме, герой в середине кадра, повороты тела. Результат: Saved\SlideProbe_30.txt
 #   Tools\MeasureJump.ps1 -Carry             оружие за спиной: зазор до тела, брони и рюкзака стоя и в движении. Результат: Saved\CarryProbe_60.txt
+#   Tools\MeasureJump.ps1 -City -Only Outposts -Scene OP3   один аванпост из четырёх
 param([switch]$City, [string[]]$Only = @(), [switch]$View, [switch]$Hands, [switch]$Mantle, [switch]$Slide, [switch]$Carry, [int]$Fps = 60, [string]$Scene, [switch]$Trace)
 $parts = 'City', 'Scooter', 'Horse', 'Hitching', 'Parking', 'Terrain', 'Climb', 'Armory', 'Combat', 'Death', 'Stealth', 'Raid', 'Pass', 'Outpost', 'OutpostNight', 'OutpostDay', 'Outposts'
 $Only = @($Only -split ',' | Where-Object { $_ })   # -File передаёт список одной строкой
@@ -27,7 +28,7 @@ foreach ($part in $(if ($City) { $Only } else { '' })) {
     if (Test-Path -LiteralPath $out) { Remove-Item -LiteralPath $out }
     $list = @("`"$(Join-Path $root 'Obolon.uproject')`"", $map,
         '-game', '-ObolonProbe', '-nullrhi', '-nosound', '-unattended', '-benchmark', "-fps=$Fps", "-ObolonSlot=Probe$part$(if ($Hands) { "Hands$Fps" } elseif ($Mantle) { "Mantle$Fps" } elseif ($Slide) { "Slide$Fps" } elseif ($Carry) { "Carry$Fps" })", "-LOG=$name.log")
-    if ($part) { $list += "-ProbePart=$part"; if ($Trace) { $list += '-LogCmds="LogTemp Verbose"' } }
+    if ($part) { $list += "-ProbePart=$part"; if ($Scene) { $list += "-ProbePlace=$Scene" }; if ($Trace) { $list += '-LogCmds="LogTemp Verbose"'; if ($part -eq 'Outposts') { $list += '-DumpGrid' } } }
     if ($View) { $list += '-ProbeView' }
     if ($Mantle) { $list += '-ProbeMantle'; if ($Trace) { $list += '-HandsTrace' } }
     if ($Slide) { $list += '-ProbeSlide' }

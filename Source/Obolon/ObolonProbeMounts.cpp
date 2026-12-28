@@ -831,6 +831,7 @@ void AObolonProbe::AddMountChecks()
     if (Part(TEXT("Raid"))) AddRaidChecks();
     if (Part(TEXT("Pass"))) AddPassChecks();
     for (const TCHAR* Way : {TEXT(""), TEXT("Night"), TEXT("Day")}) if (Part(*(FString(TEXT("Outpost")) + Way))) AddOutpostChecks(Way);
+    if (Part(TEXT("Outposts"))) AddPlaceChecks();
     Then([this] { City->PlaceOnFoot(Me(), City->GetPlaces()[0] - FVector2D(3.5, 0), -89); }, [this](float T) { return (!City->IsHolding() && T > .5f) || Late(T); });
 }
 

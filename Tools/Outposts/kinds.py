@@ -203,7 +203,7 @@ def five(site, hx, hy, key):
     for k in (1, 2, 3):   # the closed storeys: a door nailed up with boards
         z = 3 * k; S.put('SM_Door_Entry', 2.93, 10.9, z, 180); [S.put('SM_Int_Win_Boarded', 2.9, 10.9, z + v, 180, s=(1, .75, .7)) for v in (.3, 1.2)]
     for z in (0, 12): S.gap(2.98, 10.9, 0, 1.2, z, 2.15, tag='arch')
-    door('Main', 8.85, 9., 0, 0, 'SM_Door_Entry', 1.2, 2.15, thick=.32, name='Під’їзд', frame=False); door('Roof', 3., 9., 0, 15, 'SM_Door_Tech', .95, 2.05, name='Вихід на дах', frame=False, Swing=1, thick=.2)
+    door('Main', 8.85, 9., 0, 0, 'SM_Door_Entry', 1.2, 2.15, thick=.32, name='Під’їзд', frame=False); door('Roof', 3., 10.9, 0, 15, 'SM_Door_Tech', .95, 2.05, name='Вихід на дах', frame=False, Swing=1, thick=.2)
     for z, k in ((0, 'G'), (12, 'F')):
         f = room('Lobby' + k, 3.04, 7.9, 8.68, 11.74, z, PNT, 'floor:a59c8c'); f.lamp(2.8, 1.9, P, candela=3.5)
         door('N' + k, 6.4, 7.84, 90, z, 'SM_Door_Entry' if z else 'SM_Door_Panel', name='Північна квартира'); door('S' + k, 6.4, 11.8, 90, z, name='Південна квартира')
@@ -224,7 +224,7 @@ def five(site, hx, hy, key):
     # ---- the roof: sandbags along the edge, an awning
     for a, b, y, m in ((8.2, 4., 0, 'Line'), (8.2, 9., 0, 'Line'), (8.2, 14.6, 0, 'Line'), (4.6, .85, 270, 'Line'), (4.4, 17.2, 90, 'Low')): out(site, S, 'SM_Barr_Sandbags_' + m, a, b, y, 15.02)
     out(site, S, 'SM_Out_FlagPole', 8.4, 17.3, 0, 15.); out(site, S, 'SM_Out_Antenna', 1.6, 15., 40, 15.05); out(site, S, 'SM_Out_Awning', 5.8, 13.2, 0, 15.02, s=.9); out(site, S, 'SM_Furn_Cot', 5.8, 13.2, 90, 15.02)
-    for id, a, b, z, y in (('T1', W + .02, 7.7, 1.5, 0), ('T2', W + .02, 10.3, 1.5, 0), ('T3', 3.2, 10.0, 16.4, 0)): x, yy = S.w(a, b); site.torch('Torch.' + id, x, yy, F + z, y, True)
+    for id, a, b, z, y in (('T1', W + .02, 7.7, 1.5, 0), ('T2', W + .02, 10.3, 1.5, 0), ('T3', 3.2, 9.6, 16.4, 0)): x, yy = S.w(a, b); site.torch('Torch.' + id, x, yy, F + z, y, True)
     S.discover('D.%s' % ID, 'Interior', site.d.get('title', 'Аванпост'), .34, .34, 8.6, 17.6, 0, 2.7); S.discover('D.%s.Vault' % ID, 'HiddenRoom', 'Зброярня під дахом', .4, .4, 4.3, 6.1, 12, 2.7); S.discover('D.%s.Roof' % ID, 'Rooftop', 'Дах п’ятиповерхівки', 3.2, .4, 8.6, 17.6, 15.1, 2.2)
     return dict(S=S, F=F, at=S.w)
 

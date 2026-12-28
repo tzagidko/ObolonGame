@@ -10,6 +10,24 @@ DRIVE = {1: ((-405, 116), (-405, 119.6)), 2: ((185, -644), (185, -628.6)), 3: ((
 HOUSES = ('concrete_house', 'barrack', 'five_storey', 'garages_4')
 
 
+class Ground:
+    """city.top for one yard: only the triangles near it, many points at once."""
+    def __init__(self, x0, y0, x1, y1):
+        t = np.concatenate([city.Base(c).tri for c in {city.cell_of(x, y) for x in np.linspace(x0, x1, 5) for y in np.linspace(y0, y1, 5)}]); lo, hi = t[:, :, :2].min(1), t[:, :, :2].max(1)
+        self.t = t[(lo[:, 0] <= x1) & (hi[:, 0] >= x0) & (lo[:, 1] <= y1) & (hi[:, 1] >= y0)].astype('f8'); self.lo, self.hi = self.t[:, :, :2].min(1), self.t[:, :, :2].max(1); self.H = {}
+    def top(self, x, y):
+        k = (round(x, 3), round(y, 3))
+        if k not in self.H:
+            t = self.t[(self.lo[:, 0] <= x) & (self.hi[:, 0] >= x) & (self.lo[:, 1] <= y) & (self.hi[:, 1] >= y)]; a, b, q = t[:, 0], t[:, 1], t[:, 2]; d = (b[:, 1] - q[:, 1]) * (a[:, 0] - q[:, 0]) + (q[:, 0] - b[:, 0]) * (a[:, 1] - q[:, 1]); d = np.where(np.abs(d) < 1e-9, np.nan, d)
+            u = ((b[:, 1] - q[:, 1]) * (x - q[:, 0]) + (q[:, 0] - b[:, 0]) * (y - q[:, 1])) / d; v = ((q[:, 1] - a[:, 1]) * (x - q[:, 0]) + (a[:, 0] - q[:, 0]) * (y - q[:, 1])) / d; ok = (u > -1e-6) & (v > -1e-6) & (u + v < 1 + 1e-6)
+            self.H[k] = float((u * a[:, 2] + v * b[:, 2] + (1 - u - v) * q[:, 2])[ok].max()) if ok.any() else float(city.top(x, y))
+        return self.H[k]
+    def crest(self, x, y, r=.26): return max(self.top(x + a, y + b) for a in (-r, 0, r) for b in (-r, 0, r))
+    def bumpy(self, x0, y0, x1, y1):
+        """A kerb of a path or of a playground crosses the square."""
+        h = [self.top(x, y) for x in np.linspace(x0, x1, 6) for y in np.linspace(y0, y1, 6)]; return max(h) - min(h) > .02
+
+
 def clip(poly, a, b):
     """The part of a polygon on the left of the line a, b."""
     out = []; side = lambda p: (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])
@@ -35,11 +53,8 @@ def tracks(d):
 
 @model(*['SM_Out_Yard_%d' % d['id'] for d in sorted(SITES, key=lambda d: d['id'])])
 def yard(m, i):
-    d = sorted(SITES, key=lambda d: d['id'])[i]; A = city.Area(d['fence']['polygon']); cx, cy = d['center']; z0 = city.top(cx, cy); holes = [o['box'] for o in d['objects'] if o['kind'] in HOUSES]; T = tracks(d); H = {}
-    def z(x, y):
-        k = (round(x, 3), round(y, 3))
-        if k not in H: H[k] = float(city.top(x, y)) - z0
-        return H[k]
+    d = sorted(SITES, key=lambda d: d['id'])[i]; A = city.Area(d['fence']['polygon']); cx, cy = d['center']; z0 = city.top(cx, cy); holes = [o['box'] for o in d['objects'] if o['kind'] in HOUSES]; T = tracks(d); gb = A.grown(4).box; G0 = Ground(*gb)
+    def z(x, y): return (G0.crest(x, y) if gb[0] < x < gb[2] and gb[1] < y < gb[3] else float(city.top(x, y))) - z0
     def face(poly, up, col, layer):
         poly = [p for p, q in zip(poly, poly[1:] + poly[:1]) if math.dist(p, q) > 1e-3]
         if len(poly) < 3: return
@@ -59,10 +74,13 @@ def yard(m, i):
         for c, e in zip(ys, ys[1:]):
             mx, my = (a + b) / 2, (c + e) / 2
             if any(h[0] < mx < h[2] and h[1] < my < h[3] for h in holes): continue
-            q = [(a, c), (b, c), (b, e), (a, e)]
-            if float(G.off((mx, my))[0]) > -2.2:
-                for u, v in edges: q = clip(q, u, v) if q else q
-            if q: face(q, .035, earth, 'concrete')
+            n = 3 if G0.bumpy(a, c, b, e) else 1; X, Y = np.linspace(a, b, n + 1).tolist(), np.linspace(c, e, n + 1).tolist()   # small squares where an old path has to be covered
+            for i0 in range(n):
+                for j0 in range(n):
+                    q = [(X[i0], Y[j0]), (X[i0 + 1], Y[j0]), (X[i0 + 1], Y[j0 + 1]), (X[i0], Y[j0 + 1])]
+                    if float(G.off((mx, my))[0]) > -2.2:
+                        for u, v in edges: q = clip(q, u, v) if q else q
+                    if q: face(q, .035, earth, 'concrete')
     # ---- the path round the fence
     P0, P1 = A.grown(1.35), A.grown(2.65); gx, gy = d['gate']['at']
     for k in range(len(P0.p)):

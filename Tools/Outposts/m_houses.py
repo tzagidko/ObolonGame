@@ -147,7 +147,7 @@ def five_roof(m):
     def slab(x0, y0, x1, y1): m.box(((x0 + x1) / 2, -(y0 + y1) / 2, -.09), (x1 - x0, y1 - y0, .18), 'concrete', '7f7d6c', b=0, fixed=True, solid=True)
     slab(.3, .3, W - .3, 6.2); slab(.3, 11.74, W - .3, D - .3); slab(2.94, 6.2, W - .3, 11.74)
     for s in 'swne': h.wall(m, s, 9, 0, .8, 'concrete', [(0, PAN), (.6, PAN_D)]); L = h.frame(s)[2]; c, _ = h.spot(s, L / 2, -.14); m.box((*c, .83), (L + .1, .42, .06) if s in 'sn' else (.42, L + .1, .06), 'metal', '7c7f7c', b=0)
-    head = House(3.1, 6., {('e', 2): [(3.05, .95, 0, 2.1, 'door')]}, .2)
+    head = House(3.1, 6., {('e', 2): [(4.95, .95, 0, 2.1, 'door')]}, .2)   # against the landing, b 10.04..11.74, not over the flight
     with m.at(0, -5.95, 0): [head.wall(m, s, 2, 0 if s != 'w' else .8, 2.6, 'plaster', [(0, '9a917c'), (.3, 'b2aa95')], out=-.004) for s in 'swne']; m.box((1.55, -3., 2.67), (3.5, 6.4, .14), 'concrete', PAN_D, b=.02, solid=True)
     for x, y in ((5.2, -2.2), (7., -5.8), (3., -13.6), (7.2, -16.2)): m.box((x, y, .55), (.8, .6, 1.1), 'brick', '96765c', b=.02, solid=True); m.box((x, y, 1.15), (1., .8, .08), 'concrete', PAN_D, b=.01)
 
