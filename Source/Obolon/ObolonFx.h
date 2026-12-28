@@ -110,6 +110,7 @@ private:
     void TickPuffs(float Dt);
     void Light(FVector At, FLinearColor Color, float Power, float Reach, float Seconds);
     TArray<FCasing> Casings;
+    int32 Laid[4] = {}; // сколько гильз каждого вида разложено сейчас
     TArray<FPuff> Puffs;
     TArray<FDrop> Fallen;
     /** Модели лежащих магазинов. Их немного, и они служат по кругу. */

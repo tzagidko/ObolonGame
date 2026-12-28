@@ -149,14 +149,14 @@ void AObolonProbe::AddPlaceChecks()
         // Больше всего людей — в большом дворе: сколько они стоят спокойными и в бою. Герой в это время бессмертен.
         if (FCString::Strcmp(S.Id, TEXT("OP5")) == 0)
         {
-            struct FCost { double Body = 0, Mind = 0; int32 Frames = 0, Men = 0; };
+            struct FCost { double Body = 0, Pose = 0, Mind = 0; int32 Frames = 0, Men = 0; };
             TSharedRef<FCost> C = MakeShared<FCost>();
             for (const bool bFight : {false, true})
             {
                 Then([this, C, S, bFight] { *C = FCost(); if (bFight) { City->PlaceOnFoot(Me(), FVector2D(485, -72), S.Yaw); if (AObolonGuardZone* Z = Zone(GetWorld())) Z->Rouse(); } }, [this, C, bFight](float T)
                 {
                     Me()->Stats->Refill();
-                    if (T < (bFight ? 4 : 1)) { C->Body = FObolonGuardCost::Body; C->Mind = FObolonGuardCost::Mind; return false; }
+                    if (T < (bFight ? 4 : 1)) { C->Body = FObolonGuardCost::Body; C->Pose = FObolonGuardCost::Pose; C->Mind = FObolonGuardCost::Mind; return false; }
                     ++C->Frames;
                     int32 Alive = 0, Awake = 0; bool bAlarm = false;
                     Tally(GetWorld(), Alive, Awake, bAlarm);
@@ -165,8 +165,8 @@ void AObolonProbe::AddPlaceChecks()
                 });
                 Then([this, C, bFight]
                 {
-                    const double N = FMath::Max(1, C->Frames), Body = (FObolonGuardCost::Body - C->Body) * 1000 / N, Mind = (FObolonGuardCost::Mind - C->Mind) * 1000 / N;
-                    Check(FString::Printf(TEXT("Игровой поток: %s люди укладываются в 1 мс на кадр"), bFight ? TEXT("в бою") : TEXT("спокойные")), Body + Mind <= 1, FString::Printf(TEXT("не спят %d, тела %.2f мс, мысли %.2f мс, кадров %d"), C->Men, Body, Mind, C->Frames));
+                    const double N = FMath::Max(1, C->Frames), Body = (FObolonGuardCost::Body - C->Body) * 1000 / N, Pose = (FObolonGuardCost::Pose - C->Pose) * 1000 / N, Mind = (FObolonGuardCost::Mind - C->Mind) * 1000 / N;
+                    Check(FString::Printf(TEXT("Игровой поток: тела, позы и мысли — %s люди — укладываются в 1 мс на кадр"), bFight ? TEXT("в бою") : TEXT("спокойные")), Body + Pose + Mind <= 1, FString::Printf(TEXT("не спят %d, тела %.2f мс, позы %.2f мс, мысли %.2f мс, кадров %d"), C->Men, Body, Pose, Mind, C->Frames));
                 }, [](float) { return true; });
             }
         }

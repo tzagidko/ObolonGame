@@ -206,6 +206,8 @@ public:
     void HideBody();
     /** Броня и убранное оружие — на той фигуре, которую сейчас видно. */
     void DressBody();
+    /** Не игрок: позу можно считать реже, а оружие и камеру не возить за капсулой каждый шаг. */
+    void SpareBody();
     UObolonWeaponDisplayComponent* GetGun() const { return Gun; }
     /** Тянется правой рукой к точке: подбор, стойка, верстак. */
     void ReachFor(const FVector& Point, float Seconds = .55f);
@@ -316,6 +318,7 @@ private:
     /** Кисть уже на месте: оружие ложится в неё. */
     void HoldGun();
     void LaySling();
+    double SlungAt = 0;
     bool GunUp() const;
     FVector GetFeet() const;
     /** Сколько герой ещё проедет по земле, если направление отпустили, см. */

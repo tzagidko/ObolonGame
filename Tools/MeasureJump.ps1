@@ -7,8 +7,9 @@
 #   Tools\MeasureJump.ps1 -Mantle -Fps 30    подъёмы, кувырок, ранний прыжок и полная связка. Результат: Saved\MantleProbe_30.txt
 #   Tools\MeasureJump.ps1 -Slide -Fps 30     подкат, двуручное оружие на подъёме, герой в середине кадра, повороты тела. Результат: Saved\SlideProbe_30.txt
 #   Tools\MeasureJump.ps1 -Carry             оружие за спиной: зазор до тела, брони и рюкзака стоя и в движении. Результат: Saved\CarryProbe_60.txt
-#   Tools\MeasureJump.ps1 -City -Only Outposts -Scene OP3   один аванпост из четырёх
-param([switch]$City, [string[]]$Only = @(), [switch]$View, [switch]$Hands, [switch]$Mantle, [switch]$Slide, [switch]$Carry, [int]$Fps = 60, [string]$Scene, [switch]$Trace)
+#   Tools\MeasureJump.ps1 -City -Only Outposts -Scene OP3   один аванпост из четырёх
+#   Tools\MeasureJump.ps1 -City -Only Raid -Extra "-ObolonThrift"   люди дальше шести метров считаются невидимыми: поза и шаг реже, как у тех, кто вне кадра
+param([switch]$City, [string[]]$Only = @(), [switch]$View, [switch]$Hands, [switch]$Mantle, [switch]$Slide, [switch]$Carry, [int]$Fps = 60, [string]$Scene, [string]$Extra, [switch]$Trace)
 $parts = 'City', 'Scooter', 'Horse', 'Hitching', 'Parking', 'Terrain', 'Climb', 'Armory', 'Combat', 'Death', 'Stealth', 'Raid', 'Pass', 'Outpost', 'OutpostNight', 'OutpostDay', 'Outposts'
 $Only = @($Only -split ',' | Where-Object { $_ })   # -File передаёт список одной строкой
 if (-not $Only.Count) { $Only = $parts }
@@ -34,6 +35,7 @@ foreach ($part in $(if ($City) { $Only } else { '' })) {
     if ($Slide) { $list += '-ProbeSlide' }
     if ($Carry) { $list += '-ProbeCarry'; if ($Trace) { $list += '-HandsTrace'; if (-not $Scene -or $Scene -like 'Стоя*') { $list += '-DumpBack' } }; if ($Scene) { $list += "-HandsOnly=`"$Scene`"" } }
     if ($Hands) { $list += '-ProbeHands'; if ($Scene) { $list += "-HandsOnly=`"$Scene`"" }; if ($Trace) { $list += '-HandsTrace' } }
+    if ($Extra) { $list += $Extra }
     $run += @{ Name = $name; Out = $out; P = Start-Process (Join-Path $engine 'Engine\Binaries\Win64\UnrealEditor-Cmd.exe') -PassThru -NoNewWindow -RedirectStandardOutput (Join-Path $env:TEMP "$name.out") -ArgumentList $list }
 }
 foreach ($r in $run) {

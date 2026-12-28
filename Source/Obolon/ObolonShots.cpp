@@ -12,6 +12,7 @@
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "ObolonGuard.h"
 #include "GameFramework/HUD.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/KismetMaterialLibrary.h"
@@ -90,7 +91,7 @@ struct FObolonShots : public FTickableGameObject
             V.bInside = P.Num() > 7 && P[7] == TEXT("in");
             Views.Add(V);
         }
-        Perf.Add(TEXT("view,frame_ms,gpu_ms,game_ms,render_ms,cells,triangles"));
+        Perf.Add(TEXT("view,frame_ms,gpu_ms,game_ms,render_ms,cells,triangles,people"));
         return Views.Num() > 0;
     }
 
@@ -223,7 +224,9 @@ struct FObolonShots : public FTickableGameObject
                     ++Cells;
                     It->ForEachComponent<UProceduralMeshComponent>(false, [&Tris](UProceduralMeshComponent* C) { for (int32 S = 0; S < C->GetNumSections(); ++S) Tris += C->GetProcMeshSection(S)->ProcIndexBuffer.Num() / 3; });
                 }
-                Perf.Add(FString::Printf(TEXT("%s,%.2f,%.2f,%.2f,%.2f,%d,%lld"), *Views[At].Name, FrameMs / Frames, GpuMs / Frames, GameMs / Frames, DrawMs / Frames, Cells, Tris));
+                int32 People = 0; // проснувшиеся: для цены на одного
+                for (TActorIterator<AObolonGuard> It(W); It; ++It) People += It->IsAwake();
+                Perf.Add(FString::Printf(TEXT("%s,%.2f,%.2f,%.2f,%.2f,%d,%lld,%d"), *Views[At].Name, FrameMs / Frames, GpuMs / Frames, GameMs / Frames, DrawMs / Frames, Cells, Tris, People));
             }
             FScreenshotRequest::RequestScreenshot(Dir / Views[At].Name + TEXT(".png"), false, false);
             Step = EStep::Shot; Clock = 0;

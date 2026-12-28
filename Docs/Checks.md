@@ -50,6 +50,10 @@
 | `Tools\Interiors\Check.ps1` | маршруты персонажа и машины, помещения, каждый интерактивный объект, сохранения. `-Only A4` — один маршрут, `-Only B1,B2` — самокат, лошадь и машина у старта и каждый транспорт города, `-Render` — в окне, `-Game` — в собранной игре | Saved\Stage2\Routes |
 | `python Tools\stage3_validate_roads.py` | дороги всех 243 ячеек: щели, ступени, уклоны, волны, наложения, разметка, предметы | [Docs\Roads](Roads/RoadValidation.md) |
 | `Tools\MeasureJump.ps1 -City -Only Armory,Combat,Death,Stealth,Raid,Pass` | оружейная, зоны и броня, смерть и контрольные точки, скрытность, бой с охраной, двор склада тремя способами ([CombatTests.md](Tests/CombatTests.md)) | Saved\CityProbe_*.txt |
+| `Tools\MeasureJump.ps1 -City -Only Outpost,OutpostNight,OutpostDay` | пилотный аванпост: бот проходит его тихо, смешанно и с боем ([Outposts.md](World/Outposts.md)) | Saved\CityProbe_*.txt |
+| `Tools\MeasureJump.ps1 -City -Only Outposts` | все пять аванпостов: люди и вещи на местах, путь от пролома до каждой комнаты, свет, хранилище, зачистка. `-Scene OP3` — одно место | Saved\CityProbe_Outposts.txt |
+| `Tools\MeasureJump.ps1 -Carry -Fps 60` | оружие на теле: места, проход рук и ремней мимо тела, доставание | Saved\CarryProbe_60.txt |
+| `Tools\Flicker.ps1 -Out Saved\Flicker\now` | рябь линий на пяти видах | Saved\Flicker |
 | `Tools\PerfArms.ps1` | время кадра в стрельбе, меню, оружейной и бою | Saved\PerfArms.csv |
 | `Tools\ArmsShots.ps1` | снимки оружия в руках и на теле, меню, оружейной, охраны, эффектов | Saved\ArmsShots |
 | `Tools\Package.ps1` | собирает игру и проверяет саму сборку без редактора: маршруты перехода, уход и возврат, обход карты, снимки, дальняя поездка | Saved\PackageCheck.txt |

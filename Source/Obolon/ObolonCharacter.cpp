@@ -746,6 +746,17 @@ void AObolonCharacter::DressBody()
     Equipment->Dress(On, On != Figure);
 }
 
+void AObolonCharacter::SpareBody()
+{
+    if (Figure) { Figure->bThrift = true; Figure->Tow = Gun; }
+    for (USceneComponent* C : {static_cast<USceneComponent*>(CameraArm.Get()), static_cast<USceneComponent*>(Gun.Get())})
+    {
+        C->SetUsingAbsoluteLocation(true);
+        C->SetUsingAbsoluteRotation(true);
+        C->SetUsingAbsoluteScale(true);
+    }
+}
+
 void AObolonCharacter::HideBody()
 {
     if (Figure) Figure->Hide();
@@ -755,6 +766,7 @@ void AObolonCharacter::HideBody()
 // Фигура спрашивает позу в конце кадра: капсула, взгляд и оружие уже на своих местах.
 bool AObolonCharacter::PoseBody(FObolonRiderPose& P)
 {
+    TRACE_CPUPROFILER_EVENT_SCOPE(ObPoseSource);
     if (IsHidden()) { ShowGun(false); return false; }
     const FVector Feet = GetFeet();
     if (!bSamePose)
@@ -1114,6 +1126,9 @@ void AObolonCharacter::HoldGun()
 void AObolonCharacter::LaySling()
 {
     if (!bGunShown) { Gun->HideSling(); return; }
+    const double Now = GetWorld()->GetTimeSeconds();
+    const bool bSeldom = Figure->IsFar() && !Held.bPath;
+    if (bSeldom && Now - SlungAt < .1) return;
     TArray<FVector> Worn;
     float On = 0;
     if (Held.bPath && Equipment->IsBack(Arsenal->GetHandPlace()))
@@ -1121,7 +1136,8 @@ void AObolonCharacter::LaySling()
         Equipment->FindStrap(Arsenal->GetHandPlace(), Gun, Worn);
         On = Arsenal->IsStowing() ? FMath::SmoothStep(.35f, .85f, Arsenal->GetStow()) : 1 - FMath::SmoothStep(.3f, .74f, Arsenal->GetDraw());
     }
-    Gun->LaySling(Figure, Worn, On, bSamePose ? 0 : PoseDt);
+    Gun->LaySling(Figure, Worn, On, bSamePose ? 0 : bSeldom ? FMath::Min(.12f, float(Now - SlungAt)) : PoseDt);
+    SlungAt = Now;
 }
 
 void AObolonCharacter::ShowGun(bool bOn)

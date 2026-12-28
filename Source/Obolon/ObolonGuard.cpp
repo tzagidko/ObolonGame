@@ -564,9 +564,11 @@ AObolonGuard::AObolonGuard()
     WalkSpeed = 150;
     // Своей камеры, прицела на предметы и кругового меню у него нет.
     Camera->SetAutoActivate(false);
+    CameraArm->SetAutoActivate(false); // штанга включается сама и считала бы камеру каждому, дороже позы
     CameraArm->PrimaryComponentTick.bStartWithTickEnabled = false;
     Stealth->PrimaryComponentTick.bStartWithTickEnabled = false;
     Wheel->PrimaryComponentTick.bStartWithTickEnabled = false;
+    GetCharacterMovement()->bAlwaysCheckFloor = false; // стоящему пол под ногами искать незачем
     GetCharacterMovement()->MaxAcceleration = 900;
     GetCharacterMovement()->BrakingDecelerationWalking = 900;
 }
@@ -646,6 +648,7 @@ void AObolonGuard::BeginPlay()
     Super::BeginPlay();
     GetCharacterMovement()->DisableMovement(); // земля города достраивается после появления объектов
     Interaction->SetComponentTickEnabled(false);
+    SpareBody();
     Dress();
     for (const FName Id : Gear) if (const UObolonArmor* A = UObolonGearLibrary::Get()->FindArmor(Id)) Equipment->Wear(FObolonGearItem::Make(A));
     Combat->OnDamaged.AddDynamic(this, &AObolonGuard::Hurt);
@@ -917,6 +920,9 @@ void AObolonGuard::Tick(float Dt)
     Super::Tick(Dt);
     if (bDying) if (FTransform Hips; GetFigure() && GetFigure()->FindBone(TEXT("pelvis"), Hips)) Pockets->SetWorldLocation(Hips.GetLocation());
     if (bDying || !bAwake) return;
+    // Кого не видно, того ведут двадцать раз в секунду.
+    if (UCharacterMovementComponent* M = GetCharacterMovement(); GetFigure())
+        if (const float Pace = GetFigure()->IsUnseen() && !Mantle->IsActive() ? .05f : 0; M->PrimaryComponentTick.TickInterval != Pace) M->SetComponentTickInterval(Pace);
     RestPart = FMath::FInterpConstantTo(RestPart, Resting != ObolonRider::ERest::None ? 1.f : 0.f, Dt, RestWas == ObolonRider::ERest::Sleep || RestWas == ObolonRider::ERest::Sit ? .8f : 1.6f);
     if (Down == EDown::No) return;
     DownFor += Dt;

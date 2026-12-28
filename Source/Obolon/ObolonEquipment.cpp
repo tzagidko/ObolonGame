@@ -349,6 +349,10 @@ void UObolonEquipmentComponent::PutModel(EObolonWeaponPlace Place, UObolonWeapon
 void UObolonEquipmentComponent::TickComponent(float Dt, ELevelTick Type, FActorComponentTickFunction* Fn)
 {
     Super::TickComponent(Dt, Type, Fn);
+    if (Figure.IsValid() && (Figure->IsResting() || (Figure->IsFar() && Rested + Dt < .1f))) { Rested += Dt; return; } // тело то же, и оружие на нём там же
+    Dt += Rested;
+    Rested = 0;
+    if (Dt > .06f) bSwinging = false; // после паузы качаться начинает заново, а не рывком за всё пропущенное
     FTransform Chest;
     if (!Figure.IsValid() || Dt <= 0 || !Figure->IsShown() || !Figure->FindBodyPoint(TEXT("spine_03"), FTransform::Identity, Chest)) { bSwinging = false; return; }
     if (const APlayerController* C = GetWorld()->GetFirstPlayerController(); C && C->PlayerCameraManager && FVector::DistSquared(C->PlayerCameraManager->GetCameraLocation(), Chest.GetLocation()) > 3000. * 3000.) { bSwinging = false; return; }

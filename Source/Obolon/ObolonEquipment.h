@@ -203,6 +203,7 @@ private:
     float Side = 0, SideRate = 0, Lift = 0, LiftRate = 0, Room[2] = {0, 0};
     FVector SwingAt = FVector::ZeroVector, SwingRate = FVector::ZeroVector, SwingPush = FVector::ZeroVector;
     bool bSwinging = false;
+    float Rested = 0;
     int32 ExtraSlots = 0;
 };
 

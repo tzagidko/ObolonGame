@@ -40,10 +40,10 @@ UENUM()
 enum class EObolonCall : uint8 { Notice, Demand, Spotted, CallAll, Lost, Calm, Hurt, Death, Grenade, Reload, Flank, Order };
 
 /** Сетка, по которой ходит охрана зоны. Заполняется от точек обхода лучами, понемногу за кадр: загрузку города она не задерживает. */
-/** Сколько игрового потока стоят люди: их позы и движение тела (Body), мысли и стрельба (Mind), зоны с сеткой (Zone). Секунды, копятся; для проверок. */
+/** Сколько игрового потока стоят люди: тело и его тик (Body), поза, оружие в руках и на теле (Pose), мысли и стрельба (Mind). Секунды, копятся; для проверок. Полную цену вместе с движком даёт Tools\Shots.ps1: столбец game_ms с людьми и с ключом -ObolonNoGuards. */
 struct FObolonGuardCost
 {
-    static inline double Body = 0, Mind = 0, Zone = 0;
+    static inline double Body = 0, Pose = 0, Mind = 0;
     double& To;
     const double From = FPlatformTime::Seconds();
     explicit FObolonGuardCost(double& In) : To(In) {}

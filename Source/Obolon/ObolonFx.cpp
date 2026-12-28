@@ -330,14 +330,31 @@ void AObolonFx::TickDrops(float Dt)
     }
 }
 
+// Копии двигаем на месте: очистка и новая укладка каждый кадр пересоздавала бы меш целиком. Лишние копии ждут с нулевым размером.
+static void Lay(UInstancedStaticMeshComponent* C, TArray<FTransform>& Where)
+{
+    if (Where.IsEmpty()) { if (C->GetInstanceCount()) C->ClearInstances(); return; }
+    const FTransform Spare(FQuat::Identity, Where[0].GetLocation(), FVector::ZeroVector);
+    if (const int32 Lacks = Where.Num() - C->GetInstanceCount(); Lacks > 0)
+    {
+        TArray<FTransform> More;
+        More.Init(Spare, FMath::DivideAndRoundUp(Lacks, 16) * 16);
+        C->AddInstances(More, false, true, false);
+    }
+    while (Where.Num() < C->GetInstanceCount()) Where.Add(Spare);
+    C->BatchUpdateInstancesTransforms(0, Where, true, false, true); // false: с true движок пересоздал бы меш
+}
+
 void AObolonFx::TickShells(float Dt)
 {
     TArray<FTransform> Where[4];
+    bool bMoved[4] = {};
     const float Thick[] = {.5f, .57f, .6f, 1.12f}; // полтолщины: на ней гильза лежит
     for (int32 I = Casings.Num() - 1; I >= 0; --I)
     {
         FCasing& C = Casings[I];
-        if ((C.Age += Dt) > 9) { Casings.RemoveAt(I); continue; }
+        if ((C.Age += Dt) > 9) { bMoved[int32(C.Kind)] = true; Casings.RemoveAt(I); continue; }
+        bMoved[int32(C.Kind)] |= !C.bRest || C.Age > 8.3f; // лежащие никуда не денутся, пока не начнут таять
         if (!C.bRest)
         {
             C.Velocity.Z -= 980 * Dt;
@@ -360,9 +377,9 @@ void AObolonFx::TickShells(float Dt)
     }
     for (int32 I = 0; I < 4; ++I)
     {
-        if (Where[I].IsEmpty() && Shells[I]->GetInstanceCount() == 0) continue;
-        Shells[I]->ClearInstances();
-        if (Where[I].Num()) Shells[I]->AddInstances(Where[I], false, true, false);
+        const int32 N = Where[I].Num();
+        if (bMoved[I] || N != Laid[I]) Lay(Shells[I], Where[I]);
+        Laid[I] = N;
     }
 }
 
@@ -466,12 +483,11 @@ void AObolonFx::TickPuffs(float Dt)
         Where.Emplace(FRotator(P.Phase * 70 - 35, P.Phase * 1080 + P.Age * 8, 0), P.Pos, FVector(Size, Size, Size * .86f) * 1.12f);
         Colors.Add(P.Color);
     }
-    Balls->ClearInstances();
-    Balls->AddInstances(Where, false, true, false);
+    Lay(Balls, Where);
     for (int32 I = 0; I < Colors.Num(); ++I)
     {
         const float RGB[] = {Colors[I].R, Colors[I].G, Colors[I].B};
-        Balls->SetCustomData(I, MakeArrayView(RGB, 3), I == Colors.Num() - 1);
+        Balls->SetCustomData(I, MakeArrayView(RGB, 3), false);
     }
 }
 
@@ -564,11 +580,10 @@ void AObolonFx::Tick(float Dt)
         }
         Colors.Add(B.Color);
     }
-    Mesh->ClearInstances();
-    Mesh->AddInstances(Where, false, true, false);
+    Lay(Mesh, Where);
     for (int32 I = 0; I < Colors.Num(); ++I)
     {
         const float RGB[] = {Colors[I].R, Colors[I].G, Colors[I].B};
-        Mesh->SetCustomData(I, MakeArrayView(RGB, 3), I == Colors.Num() - 1);
+        Mesh->SetCustomData(I, MakeArrayView(RGB, 3), false);
     }
 }
