@@ -4,7 +4,7 @@ Reads the finished cells, not the relief: the ground is what a person stands on.
 houses     a wall reaches 2 m below the floor and its lowest windows start .7 m above it. Broken: ground lower than the foot of the wall (the house
            hangs) or higher than the sill (windows in the ground)
 landmarks  the lowest point of the model at every point of its outline against the ground there
-entrances  the step from the ground onto the threshold of every door with rooms behind it, limit .35 m
+entrances  the step from the ground onto the threshold of every door with rooms behind it, limit .35 m, or the height of the porch where the door has one
 Result: Saved/Terrain/Buildings.json and Buildings.csv; exit code 1 when a limit is broken."""
 import argparse, csv, json, struct, subprocess, sys, time
 from pathlib import Path
@@ -13,6 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import *
 from cells import height, scan
 HANG, SILL, FOOT, STEP_ = .03, .7, 2., .35
+PORCH = {'PRY.Entry': 4 * .175}   # a door with a porch of its own (four steps, entrance_ in Tools/Interiors/pryrichna.py): the porch is a model and is not in the ground of the cells
 
 
 class Ground:
@@ -96,7 +97,7 @@ def main():
         if o['ObjectId'] in was and old is not None:          # doors of stage 2 and 3 have steps of their own: the same step as before is right
             v = was[o['ObjectId']]['Params']['Out'].split(); i, j = (int(round((float(q) / 100 - c) / STEP)) for q, c in zip(v, (X0, Y0))); g += float(v[2]) / 100 - float(old[j, i]) - .105
         rows.append(('entrance', o['ObjectId'], o['Params'].get('Name', ''), round(z, 2), round(g - z, 2), round(g - z, 2), round(x, 1), round(y, 1)))
-        if g - z > .12 or z - g > STEP_: bad.append(('entrance', o['ObjectId'], 'ground against the threshold', round(g - z, 2), round(x, 1), round(y, 1)))
+        if g - z > .12 or z - g > PORCH.get(o['ObjectId'], STEP_): bad.append(('entrance', o['ObjectId'], 'ground against the threshold', round(g - z, 2), round(x, 1), round(y, 1)))
     d = np.array(diffs); out = dict(label=q.label, houses=len(house), points=len(d), ground_minus_floor_m={k: round(float(np.percentile(d, v)), 2) for k, v in (('p1', 1), ('p50', 50), ('p99', 99))}, landmarks=sum(r[0] == 'landmark' for r in rows), entrances=n, broken=len(bad), list=bad[:60], result='OK' if not bad else 'FAIL')
     o = OUT.parents[1] / 'Saved/Terrain'; o.mkdir(parents=True, exist_ok=True); (o / 'Buildings.json').write_text(json.dumps(out, ensure_ascii=False, indent=1, default=str), encoding='utf8')
     with (o / 'Buildings.csv').open('w', newline='', encoding='utf-8-sig') as f: w = csv.writer(f); w.writerow(('kind', 'id', 'name', 'floor_m', 'lowest_ground_minus_floor', 'highest_ground_minus_floor', 'x', 'y')); w.writerows(rows)

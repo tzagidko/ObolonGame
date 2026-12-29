@@ -2,6 +2,7 @@
 
 Запускает Tools/NPC/Import.ps1 после npc_build.py. Описания и комплекты, которые уже есть, не трогает: числа правят в редакторе. OBOLON_NPC_RESET=1 — записать заново.
 """
+import json
 import os
 
 import unreal as u
@@ -14,8 +15,8 @@ LOG = 'Obolon npc: '
 RESET = os.environ.get('OBOLON_NPC_RESET') == '1'
 STEP = os.environ.get('OBOLON_NPC_STEP', 'All')
 PEOPLE = ('Zhukov', 'Yemets', 'Karabanov', 'Stilko', 'Pinchuk', 'Boss')
-# Треугольников и видимый размер (доля высоты экрана, с запасом BoundsScale фигуры): вблизи, с 12 м, с 35 м
-LODS = ((45000, 1.), (15000, .31), (4000, .11))
+# Треугольников и видимый размер (доля высоты экрана, с запасом BoundsScale фигуры): вблизи как сделано, с 3,7 м, с 12 м, с 35 м
+LODS = ((0, 2.), (45000, 1.), (15000, .31), (4000, .11))
 
 
 def task(file, name, where, options=None):
@@ -55,11 +56,11 @@ def graph(name, masked=False):
     return m, node, link, out
 
 
-def done(m): M.set_material_usage(m, u.MaterialUsage.MATUSAGE_SKELETAL_MESH); M.recompile_material(m); E.save_loaded_asset(m, False); return m
+def done(m): [M.set_material_usage(m, k) for k in (u.MaterialUsage.MATUSAGE_SKELETAL_MESH, u.MaterialUsage.MATUSAGE_MORPH_TARGETS)]; M.recompile_material(m); E.save_loaded_asset(m, False); return m
 
 
 def materials():
-    tex = {n: texture(os.path.join(SRC, n + '.png'), n) for n in ['T_Uniform', 'T_Coat_Dark'] + ['T_%s_Face' % n for n in PEOPLE if n != 'Boss']}
+    tex = {n: texture(os.path.join(SRC, n + '.png'), n, size=4096 if n.endswith('_Face') else 2048) for n in ['T_Uniform', 'T_Coat_Dark'] + ['T_%s_Face' % n for n in PEOPLE if n != 'Boss']}
     mask = texture(os.path.join(SRC, 'T_Uniform_Mask.png'), 'T_Uniform_Mask', True, 1024); sign = texture(os.path.join(FACTION, 'T_Rageland_Patch.png'), 'T_Rageland_Patch', size=512)
     # Форма: рисунок ткани остаётся, цвет — по маске. Color.A — насколько перекрашено.
     m, node, link, out = graph('M_Npc_Uniform'); t = node('TextureSample', -1500, 0, texture=tex['T_Uniform']); k = node('TextureSample', -1500, 400, texture=mask, sampler_type=u.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
@@ -98,7 +99,7 @@ def options():
     o = u.FbxImportUI(); kind = u.FBXImportType.FBXIT_SKELETAL_MESH
     fill(o, automated_import_should_detect_type=False, original_import_type=kind, mesh_type_to_import=kind, import_as_skeletal=True, import_mesh=True, import_animations=False, import_materials=False, import_textures=False, create_physics_asset=False,
          skeleton=E.load_asset('/Game/Obolon/Mounts/Rider/SK_Rider_Skeleton'))
-    fill(o.get_editor_property('skeletal_mesh_import_data'), normal_import_method=u.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS, import_morph_targets=False, use_t0_as_ref_pose=False, update_skeleton_reference_pose=False)
+    fill(o.get_editor_property('skeletal_mesh_import_data'), normal_import_method=u.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS, import_morph_targets=True, use_t0_as_ref_pose=False, update_skeleton_reference_pose=False)
     return o
 
 
@@ -106,8 +107,8 @@ def lods():
     name = 'LOD_Npc'; p = DIR + '/' + name; a = E.load_asset(p) if E.does_asset_exist(p) else None
     if not a: f = u.DataAssetFactory(); f.set_editor_property('data_asset_class', u.SkeletalMeshLODSettings); a = TOOLS.create_asset(name, DIR, u.SkeletalMeshLODSettings, f)
     rows = []
-    for n, size in LODS:
-        r = u.SkeletalMeshOptimizationSettings(); fill(r, termination_criterion=u.SkeletalMeshTerminationCriterion.SMTC_ABS_NUM_OF_TRIANGLES, max_num_of_triangles=n, max_bones_per_vertex=4, skinning_importance=u.SkeletalMeshOptimizationImportance.SMOI_NORMAL)
+    for n, size in LODS:          # ближний — ровно как в файле: упрощение съедает веки и губы. Мимика видна до 12 м, дальше каналы не нужны
+        r = u.SkeletalMeshOptimizationSettings(); fill(r, termination_criterion=u.SkeletalMeshTerminationCriterion.SMTC_ABS_NUM_OF_TRIANGLES, max_num_of_triangles=n or 400000, max_bones_per_vertex=4, remap_morph_targets=n >= 45000, skinning_importance=u.SkeletalMeshOptimizationImportance.SMOI_NORMAL)
         g = u.SkeletalMeshLODGroupSettings(); fill(g, screen_size=u.PerPlatformFloat(size), lod_hysteresis=.02, reduction_settings=r); rows.append(g)
     a.set_editor_property('lod_groups', rows); E.save_loaded_asset(a, False); return a
 
@@ -116,12 +117,13 @@ def meshes():
     table = lods(); S = u.get_editor_subsystem(u.SkeletalMeshEditorSubsystem)
     u.SystemLibrary.execute_console_command(None, 'Interchange.FeatureFlags.Import.FBX 0')
     for n in PEOPLE:
+        if E.does_asset_exist(DIR + '/SK_' + n): E.load_asset(DIR + '/SK_' + n).get_editor_property('asset_import_data').set_editor_property('import_morph_targets', True)   # повторный импорт берёт настройки из самой модели
         mesh = task(os.path.join(SRC, 'SK_%s.fbx' % n), 'SK_' + n, DIR, options()); wear = 'MI_Npc_Coat' if n == 'Boss' else 'MI_Wear_Guard'
         look = dict(Uniform=wear, Face='MI_Npc_' + ('Pinchuk' if n == 'Boss' else n), Pads=wear, Patch='M_Npc_Patch'); slots = mesh.get_editor_property('materials'); new = []
         for s in slots: fill(s, material_interface=E.load_asset(DIR + '/Materials/' + look[str(s.get_editor_property('material_slot_name'))])); new.append(s)
         mesh.set_editor_property('materials', new); before = tris(S, mesh, 0)
-        mesh.set_editor_property('lod_settings', table); ok = S.regenerate_lod(mesh, len(LODS), False, False) and S.regenerate_lod(mesh, len(LODS), True, before > LODS[0][0])   # ближний уровень упрощается только вторым вызовом
-        u.log(LOG + '%s: %s, lods %s -> %s, ok %s, height %.0f' % (n, [str(s.get_editor_property('material_slot_name')) for s in new], before, [tris(S, mesh, i) for i in range(S.get_lod_count(mesh))], ok, mesh.get_bounds().box_extent.z * 2))
+        mesh.set_editor_property('lod_settings', table); ok = S.regenerate_lod(mesh, len(LODS), False, False) and S.regenerate_lod(mesh, len(LODS), True, False)   # ближний уровень не упрощается
+        u.log(LOG + '%s: %s, channels %d, lods %s -> %s, ok %s, height %.0f' % (n, [str(s.get_editor_property('material_slot_name')) for s in new], len(mesh.get_all_morph_target_names()), before, [tris(S, mesh, i) for i in range(S.get_lod_count(mesh))], ok, mesh.get_bounds().box_extent.z * 2))
         E.save_loaded_asset(mesh, False)
     u.SystemLibrary.execute_console_command(None, 'Interchange.FeatureFlags.Import.FBX 1')
 
@@ -176,7 +178,19 @@ def voices():
     u.log(LOG + 'voices %d' % len(made))
 
 
+def faces():
+    """DT_Faces: состояния лица из faces.json. Таблица, которая уже есть, остаётся как есть: её правят в редакторе."""
+    where = '/Game/Obolon/Faces'; p = where + '/DT_Faces'; a = E.load_asset(p) if E.does_asset_exist(p) else None
+    if a and not RESET: u.log(LOG + 'faces kept'); return
+    if not a: f = u.DataTableFactory(); f.set_editor_property('struct', u.load_object(None, '/Script/Obolon.ObolonFaceRow')); a = TOOLS.create_asset('DT_Faces', where, u.DataTable, f)
+    rows = []
+    for name, r in json.load(open(os.path.join(ROOT, 'Tools', 'NPC', 'faces.json'), encoding='utf8')).items(): rows.append(dict(r, Name=name))
+    if not u.DataTableFunctionLibrary.fill_data_table_from_json_string(a, json.dumps(rows)): raise RuntimeError('faces.json')
+    E.save_loaded_asset(a, False); u.log(LOG + 'faces %d' % len(u.DataTableFunctionLibrary.get_data_table_row_names(a)))
+
+
 try:
+    if STEP in ('All', 'Faces'): faces()
     if STEP in ('All', 'Materials'): materials()
     if STEP in ('All', 'Meshes'): meshes()
     if STEP in ('All', 'Data'): data()

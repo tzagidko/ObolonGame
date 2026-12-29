@@ -5,6 +5,7 @@
 #include "ObolonCheckpoint.h"
 #include "ObolonDummy.h"
 #include "ObolonEquipment.h"
+#include "ObolonFace.h"
 #include "ObolonExplore.h"
 #include "ObolonFx.h"
 #include "ObolonHome.h"
@@ -14,6 +15,7 @@
 #include "ObolonInterior.h"
 #include "ObolonMantle.h"
 #include "ObolonMap.h"
+#include "ObolonGuide.h"
 #include "ObolonMedicine.h"
 #include "ObolonMelee.h"
 #include "ObolonMotion.h"
@@ -91,6 +93,7 @@ AObolonCharacter::AObolonCharacter()
     Roll = CreateDefaultSubobject<UObolonRollComponent>(TEXT("Roll"));
     Slide = CreateDefaultSubobject<UObolonSlideComponent>(TEXT("Slide"));
     Mount = CreateDefaultSubobject<UObolonMountComponent>(TEXT("Mount"));
+    Face = CreateDefaultSubobject<UObolonFaceComponent>(TEXT("Face"));
     CreateDefaultSubobject<UNavigationInvokerComponent>(TEXT("LocalNav"));
 
     // Оружие в натуральную величину. В кисть его кладёт HoldGun, а между кадрами оно едет вместе с капсулой.
@@ -111,12 +114,14 @@ AObolonCharacter::AObolonCharacter()
     Torch = CreateDefaultSubobject<USpotLightComponent>(TEXT("Torch"));
     Torch->SetupAttachment(GetCapsuleComponent()); // на груди: у камеры он светил бы герою в спину
     Torch->SetRelativeLocation(FVector(24, 12, 40));
-    Torch->SetIntensityUnits(ELightUnits::Candelas);
-    Torch->SetIntensity(22);
-    Torch->SetLightColor(FLinearColor(1, .93f, .8f));
-    Torch->SetAttenuationRadius(1800);
-    Torch->SetOuterConeAngle(27);
-    Torch->SetInnerConeAngle(9);
+    // Ровный луч: вблизи не выгорает, человека видно с тридцати метров.
+    Torch->SetUseInverseSquaredFalloff(false);
+    Torch->SetLightFalloffExponent(3);
+    Torch->SetIntensity(1.9f);
+    Torch->SetLightColor(FLinearColor(1, .9f, .72f));
+    Torch->SetAttenuationRadius(5000);
+    Torch->SetOuterConeAngle(25);
+    Torch->SetInnerConeAngle(8);
     Torch->SetCastShadows(false);
     Torch->SetVisibility(false);
 
@@ -144,20 +149,19 @@ TSoftObjectPtr<USkeletalMesh> AObolonCharacter::GetModel() const { return GetDef
 
 void AObolonCharacter::BeginPlay()
 {
-    // Вспышка: нарисованная звезда с длинным лучом вдоль ствола.
-    if (UStaticMesh* Star = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Weapons/Meshes/Throw/SM_Flash.SM_Flash")))
+    // Вспышка: карточки вдоль и поперёк ствола с нарисованными кадрами, материал уже в модели.
+    if (UStaticMesh* Drawn = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Weapons/Meshes/Fx/SM_FxFlash.SM_FxFlash")))
     {
-        UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this);
-        C->SetupAttachment(Flash);
-        C->SetStaticMesh(Star);
-        C->SetMaterial(0, LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Weapons/Materials/M_Flash.M_Flash")));
-        C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-        C->SetCastShadow(false);
-        C->RegisterComponent();
+        FlashDrawn = NewObject<UStaticMeshComponent>(this);
+        FlashDrawn->SetupAttachment(Flash);
+        FlashDrawn->SetStaticMesh(Drawn);
+        FlashDrawn->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        FlashDrawn->SetCastShadow(false);
+        FlashDrawn->RegisterComponent();
     }
     // Крошечная невидимая глазу вспышка заранее собирает шейдер, иначе первый выстрел был бы серым.
     Flash->SetRelativeScale3D(FVector(0.01f));
-    FlashLeft = 0.5f;
+    FlashLeft = FlashFull = 0.5f;
     Arsenal->MuzzlePoint = Muzzle;
     Arsenal->OnEquipped.AddUObject(this, &AObolonCharacter::ShowWeapon);
     Arsenal->OnShot.AddUObject(this, &AObolonCharacter::ShowShot);
@@ -762,9 +766,14 @@ void AObolonCharacter::TakeFeet()
 void AObolonCharacter::DressBody()
 {
     UObolonRiderFigure* On = Figure;
+    EObolonSeat Seat = EObolonSeat::Foot;
     if (Figure && !Figure->IsShown())
-        if (const IObolonMountable* Ride = Cast<IObolonMountable>(Mount->GetMount())) if (UObolonRiderFigure* F = Ride->GetSeat()->GetFigure()) On = F;
-    Equipment->Dress(On, On != Figure);
+        if (const IObolonMountable* Ride = Cast<IObolonMountable>(Mount->GetMount())) if (UObolonRiderFigure* F = Ride->GetSeat()->GetFigure())
+        {
+            On = F;
+            Seat = Ride->GetKind() == EObolonMountKind::Horse ? EObolonSeat::Horse : Ride->GetKind() == EObolonMountKind::Scooter ? EObolonSeat::Scooter : EObolonSeat::Car;
+        }
+    Equipment->Dress(On, Seat);
 }
 
 void AObolonCharacter::SpareBody()
@@ -1162,7 +1171,7 @@ ObolonRider::FCarry AObolonCharacter::GetCarry() const
         C.Swing = W->ActionOpen;
     }
     C.Rack = Gun->GetRack();
-    C.ReloadAt = Arsenal->GetReloadProgress();
+    C.ReloadAt = Arsenal->GetReloadMotion();
     C.Reload = C.ReloadAt > 0 ? FMath::SmoothStep(0.f, .12f, C.ReloadAt) * (1 - FMath::SmoothStep(.86f, 1.f, C.ReloadAt)) : 0;
     C.Bolt = Arsenal->GetHandCycle();
     // Достаёт с тела и убирает туда же. Из рюкзака — просто поднимает.
@@ -1272,6 +1281,7 @@ void AObolonCharacter::ShowWeapon()
     // В кисти — то же, что скажет арсенал: пока прежнее убирают, это ещё оно. На теле его в этом кадре уже нет.
     const UObolonWeapon* W = Arsenal->GetHandWeapon();
     const UObolonWeapon* Was = Gun->GetWeapon();
+    if (W != Was) BarrelHeat = 0; // другой ствол — холодный
     bAfterEmpty = !Was || Was->WeaponCategory == EObolonWeaponCategory::Fists;
     if (W) Gun->Show(Arsenal->GetHandItem());
     else Gun->Clear();
@@ -1313,18 +1323,28 @@ void AObolonCharacter::ShowShot()
 {
     const UObolonWeapon* W = Arsenal->GetWeapon();
     GunPush = FMath::Min(GunKick + W->KickBack, W->KickBack * (IsPistol(W) ? 1.3f : 1.7f));
-    FlashLeft = 0.045f;
+    // Пистолет, автомат, винтовка, дробовик: у каждого своя вспышка, размер листа и сколько она живёт.
+    const int32 Kind = int32(AObolonFx::CaseOf(W));
+    static constexpr float Life[] = {.07f, .06f, .09f, .11f}, Size[] = {.86f, 1.05f, 1.3f, 1.15f};
+    FlashLeft = FlashFull = Life[Kind];
     FlashFrame = GFrameCounter;
-    Flash->SetRelativeRotation(FRotator(0, 0, FMath::FRandRange(0.f, 90.f)));
+    Flash->SetRelativeRotation(FRotator(0, 0, FMath::FRandRange(-25.f, 25.f)));
     const float Bright = Arsenal->GetRuntime().FlashSize;
-    Flash->SetRelativeScale3D(FVector(Bright * FMath::FRandRange(0.8f, 1.2f)));
+    Flash->SetRelativeScale3D(FVector(Size[Kind] * FMath::Min(1.4f, FMath::Sqrt(Bright)) * FMath::FRandRange(0.88f, 1.12f)));
+    if (FlashDrawn)
+    {
+        FlashDrawn->SetCustomPrimitiveDataFloat(0, Kind);
+        FlashDrawn->SetCustomPrimitiveDataFloat(1, 1); // первый кадр выстрела — уже полная вспышка: на шестидесяти кадрах маленькую не успеть увидеть
+        FlashDrawn->SetCustomPrimitiveDataFloat(2, 1);
+    }
     Flash->SetVisibility(bGunShown && Bright > .15f, true);
     FlashLight->SetIntensity(2600 * FMath::Min(1.5f, Bright));
     FlashLight->SetVisibility(bGunShown && Bright > .15f);
     Gun->SetWear(Arsenal->GetItem() ? Arsenal->GetItem()->Durability : 100);
     AObolonFx* Fx = AObolonFx::Get(this);
     if (!Fx || !bGunShown) return;
-    Fx->Wisp(GetMuzzle(), Gun->GetForwardVector());
+    BarrelHeat = FMath::Min(1.f, BarrelHeat + (Kind == int32(EObolonCase::Auto) ? .09f : .16f));
+    for (int32 I = 0; I < (Kind >= int32(EObolonCase::Rifle) ? 3 : 1); ++I) Fx->Wisp(GetMuzzle(), Gun->GetForwardVector(), I * .4f);
     // Гильза: у револьвера и обреза остаётся внутри, у Kar98k вылетает, когда передёрнут затвор.
     const EObolonReloadStyle Style = W->GetAnim().Reload;
     if (Style == EObolonReloadStyle::Cylinder || Style == EObolonReloadStyle::Break) return;
@@ -1344,10 +1364,23 @@ void AObolonCharacter::ShowShot()
 void AObolonCharacter::UpdateGun(float Dt)
 {
     if (bMeleeOff && Smoking->FreeHand() <= 0) { bMeleeOff = false; Melee->Release(); }
-    if (FlashLeft > 0 && GFrameCounter > FlashFrame && (FlashLeft -= Dt) <= 0)
+    if (FlashLeft > 0 && GFrameCounter > FlashFrame)
     {
-        Flash->SetVisibility(false, true);
-        FlashLight->SetVisibility(false);
+        if ((FlashLeft -= Dt) <= 0)
+        {
+            Flash->SetVisibility(false, true);
+            FlashLight->SetVisibility(false);
+        }
+        else if (FlashDrawn) FlashDrawn->SetCustomPrimitiveDataFloat(1, FMath::Clamp(FMath::FloorToFloat(1 + 5 * (1 - FlashLeft / FlashFull)), 1.f, 5.f));
+    }
+    // После очереди ствол дымит, пока не остынет: сначала густо, потом редкими нитками.
+    if (BarrelHeat > 0)
+    {
+        if (BarrelHeat > .22f && bGunShown && Arsenal->GetHandWeapon() && Arsenal->GetTimeSinceShot() > .12f)
+        {
+            if ((WispDebt += BarrelHeat * 9 * Dt) >= 1) { WispDebt = 0; AObolonFx::Get(this)->Wisp(GetMuzzle(), FVector::UpVector * .4, BarrelHeat); }
+        }
+        BarrelHeat = FMath::Max(0.f, BarrelHeat - .3f * Dt);
     }
     // Поднимает к плечу для прицела и огня, на развороте — когда цель уже не за спиной; опускает не сразу.
     const bool bUp = (GunUp() || Melee->IsReady() || Arsenal->GetTimeSinceShot() < .7f) && FMath::Abs(Look.Offset) < 60;
@@ -1371,7 +1404,7 @@ void AObolonCharacter::UpdateGun(float Dt)
 
 void AObolonCharacter::SpillGun()
 {
-    const float Now = Arsenal->GetReloadProgress(), Before = LoadWas;
+    const float Now = Arsenal->GetReloadMotion(), Before = LoadWas;
     LoadWas = Now;
     const UObolonWeapon* W = Arsenal->GetWeapon();
     if (!W || !W->IsGun() || !bGunShown) return;
@@ -1523,6 +1556,7 @@ void AObolonHUD::BeginPlay()
 {
     Super::BeginPlay();
     Map = FObolonMap::Load(GetWorld());
+    Use = MakeShared<FObolonMapUse>(); // большая карта района рисуется без мыши, но масштаб ей тоже нужен
     Prompt = UObolonInteractionWidget::Make(PlayerOwner);
     Combat = UObolonCombatHudWidget::Make(PlayerOwner);
 }
@@ -1551,7 +1585,21 @@ void AObolonHUD::Tick(float Dt)
     }
     if (!Map) return;
     const AObolonPlayer* Me = Cast<AObolonPlayer>(PlayerOwner);
-    if (PlayerOwner && PlayerOwner->WasInputKeyJustPressed(EKeys::M) && !(Me && Me->IsPanelOpen())) SetBigMap(!bBigMap);
+    if (PlayerOwner && !(Me && Me->IsPanelOpen()))
+    {
+        const auto& Set = UObolonInteractionSettings::Get();
+        const AObolonCharacter* Walker = Cast<AObolonCharacter>(GetOwningPawn());
+        if (PlayerOwner->WasInputKeyJustPressed(EKeys::M) || PlayerOwner->WasInputKeyJustPressed(EKeys::Gamepad_Special_Left)) SetBigMap(!bBigMap);
+        else if (bBigMap && (Set.JustPressed(PlayerOwner, Set.CancelKeys) || (Walker && Walker->Stats->IsDead()))) SetBigMap(false);
+        else if (bBigMap && Map->IsCity())
+            if (UObolonGuide* Guide = UObolonGuide::Get(this))
+            {
+                int32 X = 0, Y = 0;
+                PlayerOwner->GetViewportSize(X, Y);
+                if (X <= 0 && Use->Hand.IsSet()) { X = 1600; Y = 900; } // проверка без окна
+                if (X > 0 && Y > 0) Map->Run(*Use, PlayerOwner, *Guide, FVector2D(X, Y), Dt);
+            }
+    }
     // На ходу, в машине и верхом, миникарта плавно отдаляется: на 30 м/с видно в 2,5 раза дальше.
     const APawn* Pawn = GetOwningPawn();
     const AObolonCharacter* Who = Cast<AObolonCharacter>(Pawn);
@@ -1564,8 +1612,33 @@ void AObolonHUD::Tick(float Dt)
 
 void AObolonHUD::SetBigMap(bool bOpen)
 {
+    const bool bWas = bBigMap;
     bBigMap = bOpen && Map.IsValid();
-    if (const AObolonCharacter* Who = Cast<AObolonCharacter>(GetOwningPawn())) Who->Interaction->SetBlocked(bBigMap);
+    AObolonCharacter* Who = Cast<AObolonCharacter>(GetOwningPawn());
+    if (Who) Who->Interaction->SetBlocked(bBigMap);
+    if (bWas && !bBigMap) MapClosed = GFrameCounter;
+    if (!PlayerOwner || bBigMap == bMapHands || (bBigMap && !Map->IsCity())) return;
+    // Карта города берёт мышь и стики: пеший герой стоит, а в седле и за рулём едет дальше по кнопкам, только без взгляда.
+    bMapHands = bBigMap;
+    PlayerOwner->SetIgnoreLookInput(bBigMap);
+    PlayerOwner->SetShowMouseCursor(bBigMap);
+    if (bBigMap)
+    {
+        if (const APawn* Pawn = GetOwningPawn()) Map->Open(*Use, Pawn->GetActorLocation());
+        FInputModeGameAndUI Mode;
+        Mode.SetHideCursorDuringCapture(false);
+        PlayerOwner->SetInputMode(Mode);
+        if (Who && Who->Mount->IsOnFoot() && !Who->Stats->IsDead())
+        {
+            MapPawn = Who;
+            Who->ReleaseKeys();
+            Who->DisableInput(PlayerOwner);
+        }
+        return;
+    }
+    PlayerOwner->SetInputMode(FInputModeGameOnly());
+    if (AObolonCharacter* Was = MapPawn.Get(); Was && !Was->Stats->IsDead()) Was->EnableInput(PlayerOwner);
+    MapPawn = nullptr;
 }
 int32 AObolonHUD::GetMapShapes() const { return Map ? Map->Num() : 0; }
 FVector AObolonHUD::GetMapShares() const { return Map ? Map->GetShares() : FVector::ZeroVector; }
@@ -1596,7 +1669,7 @@ void AObolonHUD::DrawHUD()
     // Пешком вверх миникарты — взгляд, а стрелка показывает, куда повёрнут сам герой: при осмотре это разные стороны.
     const float BodyYaw = (Mount ? Mount : static_cast<const AActor*>(Pawn))->GetActorRotation().Yaw, ViewYaw = Mount ? BodyYaw : Pawn->GetViewRotation().Yaw;
     if (Map && !bBigMap) Map->DrawMini(this, Canvas, Pawn->GetActorLocation(), ViewYaw, BodyYaw, S, Reach > 0 ? Reach : Map->MiniReach);
-    auto BigMap = [&] { if (Map && bBigMap) Map->DrawBig(this, Canvas, Pawn->GetActorLocation(), BodyYaw, S); };
+    auto BigMap = [&] { if (Map && bBigMap) Map->DrawBig(this, Canvas, Pawn->GetActorLocation(), BodyYaw, S, *Use); };
 
     if (!P) { BigMap(); return; }
 

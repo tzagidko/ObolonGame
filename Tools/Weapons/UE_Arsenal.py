@@ -7,7 +7,7 @@ import json, os, sys
 SRC = os.path.abspath(u.Paths.convert_relative_path_to_full(u.Paths.project_dir()))
 sys.path.insert(0, os.path.join(SRC, 'Tools', 'Weapons'))
 import arsenal as A
-ART = os.path.join(SRC, 'SourceArt', 'Weapons'); DST = '/Game/Weapons'; MAT = DST + '/Materials'; UI = DST + '/UI'
+ART = os.path.join(SRC, 'SourceArt', 'Weapons'); DST = '/Game/Weapons'; MAT = DST + '/Materials'; UI = DST + '/UI'; FX = DST + '/Fx'
 E, M = u.EditorAssetLibrary, u.MaterialEditingLibrary
 tools = u.AssetToolsHelpers.get_asset_tools()
 LOG = 'Obolon arms: '
@@ -102,21 +102,40 @@ def base():
     # Laser, smoke, scorch
     g = Graph('M_Laser'); g.set(shading_model=u.MaterialShadingModel.MSM_UNLIT, blend_mode=u.BlendMode.BLEND_ADDITIVE); n = g.custom('return float3(1, .06, .03) * 2.2;', 3, 'Obolon | laser', ('UV', g.expr('TextureCoordinate'))); g.out(n, '', 'EMISSIVE_COLOR'); g.out(g.expr('Constant', r=.55), '', 'OPACITY'); g.done()
     g = Graph('M_RackMark'); g.set(shading_model=u.MaterialShadingModel.MSM_UNLIT, blend_mode=u.BlendMode.BLEND_TRANSLUCENT); g.out(g.expr('Constant3Vector', constant=u.LinearColor(0, 0, 0)), '', 'EMISSIVE_COLOR'); g.out(g.expr('Constant', r=0.), '', 'OPACITY'); g.done()   # an empty place on a rack: only the highlight over it is seen
-    # Chips take the light of the street, sparks (brighter than one) glow by themselves
-    g = Graph('M_Bits'); rgb = g.expr('PerInstanceCustomData3Vector', data_index=0, const_default_value=u.LinearColor(.4, .4, .4, 1))
-    g.out(g.custom('return max(C.r, max(C.g, C.b)) > 1 ? 0 : C;', 3, 'Obolon | chip', ('C', rgb)), '', 'BASE_COLOR'); g.out(g.custom('float m = max(C.r, max(C.g, C.b)); return m > 1 ? C / m * 1.3 : 0;', 3, 'Obolon | spark', ('C', rgb)), '', 'EMISSIVE_COLOR')
-    g.out(g.expr('Constant', r=.9), '', 'ROUGHNESS'); g.out(g.expr('Constant', r=0.), '', 'SPECULAR'); g.done(ISM)
-    g = Graph('M_Flash'); g.set(shading_model=u.MaterialShadingModel.MSM_UNLIT); g.out(g.custom('return C.rgb * C.rgb * .34;', 3, 'Obolon | flash', ('C', g.expr('VertexColor'))), '', 'EMISSIVE_COLOR'); g.done()
-    g = Graph('M_Smoke'); g.set(blend_mode=u.BlendMode.BLEND_MASKED, opacity_mask_clip_value=.5, two_sided=True); rgb = g.expr('PerInstanceCustomData3Vector', data_index=0, const_default_value=u.LinearColor(.6, .6, .58, 1))
-    n = g.custom('float3 V = normalize(Cam - P); float f = abs(dot(V, N)); float3 q = P / 95.0; float n = Texture2DSampleLevel(Marks, MarksSampler, q.xy * .21 + q.z * .13 + T * .012, 5).g * .6 + Texture2DSampleLevel(Marks, MarksSampler, q.yz * .4 - T * .02, 5).g * .4; return step(.3, f * 1.5 * (.55 + n));', 1, 'Obolon | smoke: a wavy edge without grain, so that the ink line stays one line', ('P', g.expr('WorldPosition')), ('Cam', g.expr('CameraPositionWS')), ('N', g.expr('VertexNormalWS')), ('T', g.expr('Time')), ('Marks', g.expr('TextureObject', texture=wear, sampler_type=MASKS)))
-    # Fire (brighter than one) glows orange, smoke takes the light
-    g.out(g.custom('return max(C.r, max(C.g, C.b)) > 1 ? 0 : C;', 3, 'Obolon | smoke', ('C', rgb)), '', 'BASE_COLOR'); g.out(g.custom('float m = max(C.r, max(C.g, C.b)); return m > 1 ? C / m * .22 : 0;', 3, 'Obolon | fire', ('C', rgb)), '', 'EMISSIVE_COLOR')
-    g.out(n, '', 'OPACITY_MASK'); g.out(g.expr('Constant', r=1.), '', 'ROUGHNESS'); g.out(g.expr('Constant', r=0.), '', 'SPECULAR'); g.done(ISM)
     g = Graph('M_Scorch'); g.set(blend_mode=u.BlendMode.BLEND_TRANSLUCENT, material_domain=u.MaterialDomain.MD_DEFERRED_DECAL); uv = g.expr('TextureCoordinate'); mk = g.expr('TextureObject', texture=wear, sampler_type=MASKS)
     n = g.custom('float2 p = UV * 2 - 1; float a = atan2(p.y, p.x); float r = length(p); float n = Texture2DSample(Marks, MarksSampler, UV * 1.7).g; float ray = .5 + .5 * sin(a * 13 + n * 7); return saturate((1 - r * (1.02 + .34 * ray)) * 2.2) * (.55 + .45 * n);', 1, 'Obolon | scorch', ('UV', uv), ('Marks', mk)); fade = g.expr('DecalLifetimeOpacity') if hasattr(u, 'MaterialExpressionDecalLifetimeOpacity') else None
     if fade: mul = g.expr('Multiply'); g.link(n, '', mul, 'A'); g.link(fade, '', mul, 'B'); n = mul
     g.out(g.expr('Constant3Vector', constant=u.LinearColor(.02, .017, .016)), '', 'BASE_COLOR'); g.out(n, '', 'OPACITY'); g.out(g.expr('Constant', r=.95), '', 'ROUGHNESS'); g.done()
-    interface(wear); u.log(LOG + 'base done')
+    fx(); interface(wear); u.log(LOG + 'base done')
+
+
+
+def fx():
+    """Drawn shots, smoke and hits: sheets of Tools/Weapons/fx.py, every channel is the distance to an outline (0.5 on it), so the edge stays hard at any size."""
+    E.make_directory(FX); ISM = u.MaterialUsage.MATUSAGE_INSTANCED_STATIC_MESHES; T = {}
+    for name in ('T_FxFlash', 'T_FxPuff'):
+        t = run(os.path.join(ART, 'Fx', name + '.png'), FX); t.set_editor_property('srgb', False); t.set_editor_property('compression_settings', u.TextureCompressionSettings.TC_BC7); t.set_editor_property('address_x', u.TextureAddress.TA_CLAMP); t.set_editor_property('address_y', u.TextureAddress.TA_CLAMP); E.save_loaded_asset(t, False); T[name] = t
+    LINEAR = u.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR; sheet = lambda g, name: ('Sheet', g.expr('TextureObject', texture=T[name], sampler_type=LINEAR))
+    # One draw of a shot. Custom data of the component: 0 kind of weapon, 1 frame, 2 light. Under the ink it has colour, not brightness: the light of the shot belongs to the lamp of the game
+    g = Graph('M_FxFlash'); g.set(shading_model=u.MaterialShadingModel.MSM_UNLIT, blend_mode=u.BlendMode.BLEND_MASKED, opacity_mask_clip_value=.5, two_sided=True)
+    n = g.custom("""float2 q = (float2(floor(Frame + .5), floor(Kind + .5) * 2 + (C.r > .5 ? 0 : 1)) + clamp(UV, .004, .996)) / 8;
+float3 t = Texture2DSample(Sheet, SheetSampler, q).rgb; float w = max(fwidth(t.r), .004);
+float3 c = lerp(float3(.012, .006, .008), float3(1, .19, .012), saturate((t.r - .57) / w)); c = lerp(c, float3(1, .58, .04), saturate((t.g - .5) / w + .5)); c = lerp(c, float3(1, .92, .7) * 1.5, saturate((t.b - .5) / w + .5));
+return float4(c * Light, t.r);""", 4, 'Obolon | flash of a shot', sheet(g, 'T_FxFlash'), ('UV', g.expr('TextureCoordinate')), ('C', g.expr('VertexColor'), ''), g.num('Kind', 0., 0), g.num('Frame', 1., 1), g.num('Light', 1., 2))
+    g.out(g.mask(n, 'rgb'), '', 'EMISSIVE_COLOR'); g.out(g.mask(n, 'a'), '', 'OPACITY_MASK'); g.done()
+    # Puffs, dust, splashes. Custom data of a copy: 0-2 colour, 3 cell of the sheet. Brighter than one is fire, the rest takes the light as the ground does
+    g = Graph('M_FxPuff'); g.set(blend_mode=u.BlendMode.BLEND_MASKED, opacity_mask_clip_value=.5, two_sided=True, tangent_space_normal=False); rgb = g.expr('PerInstanceCustomData3Vector', data_index=0, const_default_value=u.LinearColor(.6, .6, .58, 1)); cell = g.expr('PerInstanceCustomData', data_index=3, const_default_value=2.)
+    n = g.custom("""float k = floor(Cell + .5); float2 q = (float2(fmod(k, 8), floor(k / 8)) + clamp(UV, .006, .994)) / 8;
+float3 t = Texture2DSample(Sheet, SheetSampler, q).rgb; float w = max(fwidth(t.r), .004); float m = max(C.r, max(C.g, C.b));
+float tone = lerp(.07, .5, saturate((t.r - .57) / w)); tone = lerp(tone, .78, saturate((t.b - .5) / w + .5)); tone = lerp(tone, 1.12, saturate((t.g - .5) / w + .5));
+if (m <= 1) return float4(C * tone, t.r);
+float3 f = C / m; f = tone < .3 ? f * .02 : lerp(f * float3(.8, .3, .2), lerp(f, 1, .55) * 1.5, saturate((tone - .5) / .62)); return float4(f, t.r);""", 4, 'Obolon | drawn puff', sheet(g, 'T_FxPuff'), ('UV', g.expr('TextureCoordinate')), ('C', rgb), ('Cell', cell))
+    hot = lambda code, text: g.custom(code, 3, text, ('N', n), ('C', rgb)); g.out(hot('return max(C.r, max(C.g, C.b)) > 1 ? 0 : N.rgb;', 'Obolon | smoke'), '', 'BASE_COLOR'); g.out(hot('return max(C.r, max(C.g, C.b)) > 1 ? N.rgb : 0;', 'Obolon | fire'), '', 'EMISSIVE_COLOR')
+    g.out(g.mask(n, 'a'), '', 'OPACITY_MASK'); g.out(g.custom('return normalize(float3(0, 0, 1) + V * .4);', 3, 'Obolon | lit from above', ('V', g.expr('CameraVectorWS'))), '', 'NORMAL'); g.out(g.expr('Constant', r=1.), '', 'ROUGHNESS'); g.out(g.expr('Constant', r=0.), '', 'SPECULAR'); g.done(ISM)
+    # Crumbs take the light of the street, sparks (brighter than one) glow by themselves, a tracer (brighter than twenty) more than they do
+    g = Graph('M_Bits'); rgb = g.expr('PerInstanceCustomData3Vector', data_index=0, const_default_value=u.LinearColor(.4, .4, .4, 1))
+    g.out(g.custom('return max(C.r, max(C.g, C.b)) > 1 ? 0 : C;', 3, 'Obolon | chip', ('C', rgb)), '', 'BASE_COLOR'); g.out(g.custom('float m = max(C.r, max(C.g, C.b)); return m > 1 ? C / m * 1.3 * max(1, m / 20) : 0;', 3, 'Obolon | spark', ('C', rgb)), '', 'EMISSIVE_COLOR')
+    g.out(g.expr('Constant', r=.9), '', 'ROUGHNESS'); g.out(g.expr('Constant', r=0.), '', 'SPECULAR'); g.done(ISM); u.log(LOG + 'effects done')
 
 
 def interface(wear):
@@ -157,7 +176,7 @@ def meshes(i, n):
         s = o.get_editor_property('static_mesh_import_data')
         for k, v in dict(combine_meshes=True, auto_generate_collision=False, generate_lightmap_u_vs=False, normal_import_method=u.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS, normal_generation_method=u.FBXNormalGenerationMethod.MIKK_T_SPACE, vertex_color_import_option=u.VertexColorImportOption.REPLACE, remove_degenerates=True, build_nanite=False, compute_weighted_normals=False).items(): s.set_editor_property(k, v)
         dest = DST + '/Meshes/' + d['cat']; m = run(os.path.join(ART, 'Meshes', d['cat'], name + '.fbx'), dest, o)
-        for k, q in enumerate(m.get_editor_property('static_materials')): m.set_material(k, slot[str(q.get_editor_property('imported_material_slot_name')).replace('M_', '')])
+        for k, q in enumerate(m.get_editor_property('static_materials')): m.set_material(k, slot[str(q.get_editor_property('imported_material_slot_name')).replace('M_', '')] if d['cat'] != 'Fx' else E.load_asset(dict(SM_FxFlash=MAT + '/M_FxFlash', SM_FxCard=MAT + '/M_FxPuff').get(name, MAT + '/M_Bits')))
         if d['tris'] > 260:
             q = u.StaticMeshReductionOptions(); q.set_editor_property('auto_compute_lod_screen_size', False)
             q.set_editor_property('reduction_settings', [u.StaticMeshReductionSettings(percent_triangles=a, screen_size=b) for a, b in ((1., 1.), (.5, .3), (.2, .1), (.07, .035))]); S.set_lods(m, q)
@@ -172,15 +191,20 @@ def meshes(i, n):
 
 
 def sounds():
-    files = sorted(f for f in os.listdir(os.path.join(ART, 'Sounds')) if f.endswith('.wav') and wanted(f))
+    # Only recordings newer than their assets: importing the rest again would change nothing but the files
+    age = lambda f: os.path.getmtime(f) if os.path.exists(f) else 0
+    files = sorted(f for f in os.listdir(os.path.join(ART, 'Sounds')) if f.endswith('.wav') and wanted(f) and (RESET or age(os.path.join(ART, 'Sounds', f)) > age(os.path.join(SRC, 'Content', 'Weapons', 'Sounds', f[:-4] + '.uasset'))))
     for f in files: E.save_loaded_asset(run(os.path.join(ART, 'Sounds', f), DST + '/Sounds'), False)
     # Which file plays when is not a number anybody tunes: the sets follow arsenal.py at once
     for i, d in A.WEAPONS.items():
         if not E.does_asset_exist(DST + '/Sets/SS_' + i): continue
-        ss = E.load_asset(DST + '/Sets/SS_' + i); k = {k: v for k, v in A.sound_set(i, d).items() if v}
-        lost = [x for v in k.values() for x in (v if isinstance(v, list) else [v]) if not sound(x)]
-        if lost: raise RuntimeError('SS_%s: no sound %s' % (i, lost))
-        fill(ss, **{a: [sound(x) for x in v] if isinstance(v, list) else sound(v) for a, v in k.items()}); E.save_loaded_asset(ss, False)
+        ss = E.load_asset(DST + '/Sets/SS_' + i); done = voice(ss, i, d)
+        if done: u.log(LOG + 'SS_%s: %s' % (i, ', '.join(done)))
+        if i not in A.RECORDS: continue
+        # The hands follow the recording, so its pace goes with it
+        w = E.load_asset(DST + '/DA_' + i); an = E.load_asset(DST + '/Sets/AS_' + i); full = ss.get_editor_property('reload_full')
+        renew(w, reload_time=d['reload_time']); renew(an, reload=getattr(u.ObolonReloadStyle, d['hold'].get('reload', 'MAGAZINE')))
+        u.log(LOG + 'SS_%s: volume of the recording %.2f, pitch %.2f, reload %.2f s' % (i, full.get_editor_property('volume_multiplier'), full.get_editor_property('pitch_multiplier'), d['reload_time']))
     u.log(LOG + 'sounds %d' % len(files))
 
 
@@ -200,7 +224,26 @@ def fill(o, **k):
 
 
 def mesh(name): return E.load_asset(path(name)) if name else None
-def sound(name): return E.load_asset(DST + '/Sounds/' + name) if name else None
+def sound(name): return E.load_asset(name if name.startswith('/') else DST + '/Sounds/' + name) if name else None
+
+
+def voice(ss, i, d):
+    """The set of sounds of one weapon. A number stays a number, pairs are points of the recording."""
+    k = {k: v for k, v in A.sound_set(i, d).items() if v}; plain = ('reload_length', 'reload_volume', 'reload_marks', 'reload_parts')
+    lost = [x for q, v in k.items() if q not in plain for x in (v if isinstance(v, list) else [v]) if not sound(x)]
+    if lost: raise RuntimeError('SS_%s: no sound %s' % (i, lost))
+    new = {a: v if a in plain[:2] else [u.Vector2D(*x) for x in v] if a in plain else [sound(x) for x in v] if isinstance(v, list) else sound(v) for a, v in k.items()}
+    return renew(ss, **new)
+
+
+def renew(o, **k):
+    """Sets what differs and saves the asset only then."""
+    def same(a, b):
+        if isinstance(b, list): return len(a) == len(b) and all(same(x, y) for x, y in zip(a, b))
+        return abs(a - b) < 1e-5 if isinstance(b, float) else a.is_near_equal(b, 1e-5) if isinstance(b, u.Vector2D) else a == b
+    k = {a: b for a, b in k.items() if not same(o.get_editor_property(a), b)}
+    if k: fill(o, **k); E.save_loaded_asset(o, False)
+    return sorted(k)
 def rot(p): return u.Rotator(pitch=p[0], yaw=p[1], roll=p[2])
 
 
@@ -235,7 +278,7 @@ def arms():
             if 'hand_turn' in h: h['hand_turn'] = rot(h['hand_turn'])
             fill(an, **h); E.save_loaded_asset(an, False)
         ss, new = data('SS_' + i, DST + '/Sets', u.ObolonWeaponSounds)
-        if new: fill(ss, **{k: [sound(x) for x in v] if isinstance(v, list) else sound(v) for k, v in A.sound_set(i, d).items()}); E.save_loaded_asset(ss, False)
+        if new: voice(ss, i, d)
         w, new = data('DA_' + i, DST, u.ObolonWeapon)
         if not new: continue
         fill(w, display_name=d['name'], weapon_id=i, weapon_category=cat(d['cat']), animation_set=an, sound_set=ss, weapon_mesh=mesh(d.get('mesh')), magazine_mesh=mesh(d.get('mag')), empty_mesh=mesh(d.get('empty')), action_mesh=mesh(d.get('act')), ammo_type=d.get('ammo'))
@@ -297,6 +340,7 @@ def items():
 STEP = os.environ.get('OBOLON_ARMS_STEP', 'Base').split()
 try:
     if STEP[0] == 'Base': base()
+    elif STEP[0] == 'Fx': fx()
     elif STEP[0] == 'Mesh': meshes(*map(int, STEP[1].split('/')))
     elif STEP[0] == 'Sound': sounds()
     elif STEP[0] == 'Data': arms(); mounts()

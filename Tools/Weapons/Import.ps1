@@ -3,9 +3,10 @@
 #   Tools\Weapons\Import.ps1 -Step Data -Reset   записать числа из Tools\Weapons\arsenal.py поверх изменённых в редакторе
 #   Tools\Weapons\Import.ps1 -Step Data -Reset -Only C96,Makarov   то же только для этого оружия
 #   Tools\Weapons\Import.ps1 -Step Mesh -Only TinCan   только модели и звуки, в имени которых есть эти слова (через запятую)
+#   Tools\Weapons\Import.ps1 -Step Fx         только вспышки, дым и крошка: листы Tools\Weapons\fx.py и их материалы
 #   Tools\Weapons\Import.ps1 -Step Mounts     только места длинного оружия на теле: Tools\Weapons\mounts.json
 # Логи: Saved\Logs\Arms*.log
-param([ValidateSet('All', 'Base', 'Mesh', 'Sounds', 'Data', 'Mounts')][string]$Step = 'All', [switch]$Reset, [int]$Jobs = 3, [string]$Only = '')
+param([ValidateSet('All', 'Base', 'Fx', 'Mesh', 'Sounds', 'Data', 'Mounts')][string]$Step = 'All', [switch]$Reset, [int]$Jobs = 3, [string]$Only = '')
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
@@ -35,6 +36,7 @@ if ($Step -in 'All', 'Mesh') { for ($i = 0; $i -lt $Jobs; $i++) { $run += , @((S
 if ($Step -in 'All', 'Sounds') { $run += , @((Start-Part 'Sound' 'ArmsSound'), 'ArmsSound') }
 foreach ($r in $run) { Read-Part $r[0] $r[1] }
 if ($Step -in 'All', 'Data') { Read-Part (Start-Part 'Data' 'ArmsData') 'ArmsData' }
+if ($Step -eq 'Fx') { Read-Part (Start-Part 'Fx' 'ArmsFx') 'ArmsFx' }
 if ($Step -eq 'Mounts') { Read-Part (Start-Part 'Mounts' 'ArmsMounts') 'ArmsMounts' }
 $env:OBOLON_ARMS_STEP = ''; $env:OBOLON_ARMS_RESET = ''
 if ($fail) { Write-Host 'FAIL  см. Saved\Logs\Arms*.log'; exit 1 }

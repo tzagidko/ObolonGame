@@ -1,0 +1,12 @@
+{
+  "Dead": {"In": 0.5, "Hold": 0, "Jaw": 7, "Breath": 0, "BreathRate": 0.5, "Look": 0, "Idle": 0, "bBlinks": false, "Channels": {"Blink": 0.8, "BrowUp": 0.15}},
+  "Hit": {"In": 0.05, "Hold": 0.42, "Jaw": 3, "Breath": 0, "BreathRate": 0.5, "Look": 0, "Idle": 0, "bBlinks": false, "Channels": {"Squint": 1, "BrowDown": 1, "CheekRaise": 0.9, "LipLift": 0.9, "Wide": 0.7, "Frown": 0.4, "Blink": 0.3}},
+  "Strain": {"In": 0.1, "Hold": 0, "Jaw": 2, "Breath": 0, "BreathRate": 0.5, "Look": 0, "Idle": 0, "bBlinks": false, "Channels": {"Squint": 0.75, "BrowDown": 1, "LipLift": 0.7, "Wide": 0.5, "CheekRaise": 0.5, "ChinRaise": 0.2}},
+  "Aim": {"In": 0.18, "Hold": 0, "Jaw": 0, "Breath": 0, "BreathRate": 0.5, "Look": 0, "Idle": 0, "bBlinks": false, "Channels": {"Squint_L": 1, "Blink_L": 0.45, "CheekRaise_L": 0.6, "Squint_R": 0.4, "BrowDown": 0.6, "ChinRaise": 0.4}},
+  "Pain": {"In": 0.4, "Hold": 0, "Jaw": 2, "Breath": 2, "BreathRate": 0.6, "Look": 0.3, "Idle": 0.3, "bBlinks": true, "Channels": {"BrowInner": 1, "BrowDown": 0.3, "Squint": 0.6, "Frown": 0.8, "LipLift": 0.4, "ChinRaise": 0.2}},
+  "Winded": {"In": 0.5, "Hold": 0, "Jaw": 5, "Breath": 7, "BreathRate": 0.85, "Look": 0, "Idle": 0.4, "bBlinks": true, "Channels": {"BrowInner": 0.6, "BrowUp": 0.35, "LipLift": 0.2}},
+  "Puff": {"In": 0.15, "Hold": 0, "Jaw": 0, "Breath": 0, "BreathRate": 0.5, "Look": 0, "Idle": 0.2, "bBlinks": true, "Channels": {"Pucker": 1, "Squint": 0.7, "BrowDown": 0.35}},
+  "Exhale": {"In": 0.2, "Hold": 0, "Jaw": 4, "Breath": 0, "BreathRate": 0.5, "Look": 0, "Idle": 0.4, "bBlinks": true, "Channels": {"Pucker": 0.9, "Squint": 0.25, "BrowUp": 0.2}},
+  "Alert": {"In": 0.3, "Hold": 0, "Jaw": 0, "Breath": 0, "BreathRate": 0.5, "Look": 1, "Idle": 0.3, "bBlinks": true, "Channels": {"BrowDown": 0.8, "Squint": 0.35, "ChinRaise": 0.3, "Frown": 0.3}},
+  "Calm": {"In": 0.5, "Hold": 0, "Jaw": 0, "Breath": 0, "BreathRate": 0.5, "Look": 0, "Idle": 1, "bBlinks": true, "Channels": {}}
+}

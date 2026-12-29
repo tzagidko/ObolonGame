@@ -1,4 +1,5 @@
 #include "ObolonThrow.h"
+#include "ObolonFace.h"
 #include "ObolonCharacter.h"
 #include "ObolonCombat.h"
 #include "ObolonExplore.h"
@@ -120,6 +121,7 @@ void AObolonThrown::Detonate()
     case EObolonThrowEffect::Blast:
     case EObolonThrowEffect::Remote:
         Fx->Blast(At, T.Radius);
+        UObolonFaceComponent::Startle(GetWorld(), At);
         ObolonCombat::Blast(GetWorld(), At, Weapon->Damage, T.Radius, Weapon->GetWeaponID(), By.Get(), T.Stun);
         break;
     case EObolonThrowEffect::Smoke:
@@ -127,6 +129,7 @@ void AObolonThrown::Detonate()
         if (auto* All = GetWorld()->GetSubsystem<UObolonCombatSubsystem>()) All->Clouds.Add({At + FVector(0, 0, 90), T.Radius, GetWorld()->GetTimeSeconds() + T.Duration});
         break;
     case EObolonThrowEffect::Flash:
+        UObolonFaceComponent::Startle(GetWorld(), At);
         Fx->Flare(At, T.Radius);
         // Слепит того, кто её видит; чем дальше и чем больше отвернулся, тем меньше.
         if (const auto* All = GetWorld()->GetSubsystem<UObolonCombatSubsystem>())

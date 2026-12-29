@@ -2,8 +2,9 @@
 #   Tools\Rebuild.ps1             всё с самого начала
 #   Tools\Rebuild.ps1 -Reuse      рельеф прежний, заново только ячейки
 #   Tools\Rebuild.ps1 -Layers     ячейки прежние, заново только слои и проверки
+#   Tools\Rebuild.ps1 -Finish    слои уже записаны: только разводка плоскостей, карта и проверки
 # Перед запуском закройте игру и редактор. Журналы: Saved\Rebuild.
-param([switch]$Reuse, [switch]$Layers)
+param([switch]$Reuse, [switch]$Layers, [switch]$Finish)
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8; $env:PYTHONIOENCODING = 'utf8'
 $root = Split-Path -Parent $PSScriptRoot; $py = Join-Path $root '.venv\Scripts\python.exe'; $log = Join-Path $root 'Saved\Rebuild'
@@ -25,15 +26,26 @@ if (-not (Test-Path -LiteralPath $old)) {
     $git = Start-Process git -PassThru -Wait -WindowStyle Hidden -WorkingDirectory $root -ArgumentList 'show 56e2bb1:Content/Obolon/Runtime/Ground.bin' -RedirectStandardOutput $old
     if ($git.ExitCode) { Remove-Item -LiteralPath $old; Write-Host 'FAIL  в репозитории нет коммита 56e2bb1, землю этапа 3 взять неоткуда'; exit 1 }
 }
-if (-not $Layers) {
+if (-not $Layers -and -not $Finish) {
     if (-not $Reuse) { Wait-Step (Start-Step 'height' 'Tools\height.py') -Needed }
     Wait-Step (Start-Step 'build' "Tools\build.py$(if ($Reuse) { ' --reuse' })") -Needed
 }
-$plans = Join-Path $root 'Tools\Interiors\outlines.json'; if (Test-Path -LiteralPath $plans) { Remove-Item -LiteralPath $plans }
-$checks = @((Start-Step 'terrain' "Tools\validate_terrain.py --before `"$old`" --jobs 5"), (Start-Step 'roads' 'Tools\stage3_validate_roads.py --cells Content\Obolon\Cells --out Saved\Rebuild\Roads --jobs 5'))
+$plans = Join-Path $root 'Tools\Interiors\outlines.json'; if (-not $Finish -and (Test-Path -LiteralPath $plans)) { Remove-Item -LiteralPath $plans }
+$checks = @(Start-Step 'roads' 'Tools\stage3_validate_roads.py --cells Content\Obolon\Cells --out Saved\Rebuild\Roads --jobs 5')
+if (-not $Finish) {
 Wait-Step (Start-Step 'env' 'Tools\Env\bake.py') -Needed
 Wait-Step (Start-Step 'landmarks' 'Tools\Landmarks\bake.py') -Needed
-$checks += (Start-Step 'stairs' 'Tools\validate_stairs.py'), (Start-Step 'parking' 'Tools\validate_parking.py'), (Start-Step 'buildings' 'Tools\validate_building_elevation.py'), (Start-Step 'saves' "Tools\Terrain\relief_shift.py `"$old`" --check")
+# Слой пишется заново без застав: их ставит поверх отдельный шаг, от новых нетронутых ячеек (SourceArt\Outposts\Base).
+$base = Join-Path $root 'SourceArt\Outposts\Base'; if (Test-Path -LiteralPath $base) { Remove-Item -LiteralPath $base -Recurse }
+Wait-Step (Start-Step 'outposts' 'Tools\Outposts\outposts.py') -Needed
+}
+# Вещи, лежащие в одной плоскости, расходятся на 5 мм; затем места карты и сеть для маршрутов — по готовому городу.
+Wait-Step (Start-Step 'parting' 'Tools\parting.py') -Needed
+Wait-Step (Start-Step 'places' 'Tools\Env\map_places.py') -Needed
+Wait-Step (Start-Step 'ways' 'Tools\Env\ways.py') -Needed
+# Рельеф и кромки после слоёв: проверка смотрит, какие старые дома игра скрывает, а эти списки пишут слои.
+$checks += (Start-Step 'terrain' "Tools\validate_terrain.py --before `"$old`" --jobs 5"), (Start-Step 'stairs' 'Tools\validate_stairs.py'), (Start-Step 'parking' 'Tools\validate_parking.py'), (Start-Step 'buildings' 'Tools\validate_building_elevation.py'), (Start-Step 'saves' "Tools\Terrain\relief_shift.py `"$old`" --check")
+$checks += (Start-Step 'layers' 'Tools\validate_models.py --only streets --jobs 5')
 foreach ($c in $checks) { Wait-Step $c }
 if ($script:bad) { Write-Host "ИТОГ  не прошло шагов: $script:bad, журналы в Saved\Rebuild"; exit 1 }
 Write-Host 'ИТОГ  город пересобран, все проверки пройдены'

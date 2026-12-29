@@ -4,6 +4,7 @@
 #include "ObolonMount.h"
 #include "ObolonMountAnim.h"
 #include "ObolonMountComponent.h"
+#include "ObolonMountSubsystem.h"
 #include "ObolonReins.h"
 #include "ObolonRider.h"
 #include "AnimationRuntime.h"
@@ -19,6 +20,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/PackageName.h"
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundBase.h"
@@ -134,6 +136,14 @@ void AObolonHorseCharacter::BeginPlay()
     M->SetWalkableFloorAngle(FMath::Min(60.f, MaxSlopeAngle + 14)); // отдельная грань бывает круче всего склона
     M->DisableMovement(); // пока Settle не нашёл землю
     SaddleZ = Seat->GetRelativeLocation().Z;
+    if (Size != 1)
+    {
+        SetActorScale3D(FVector(Size)); // модель, капсула, корпус и недоуздок — вместе
+        Seat->FootOffset *= Size;
+        Seat->HalfSize *= Size;
+        RiddenHeight += SaddleZ * (Size - 1); // всадник прежнего роста, но сидит выше или ниже
+        for (FObolonGait* G : {&Walk, &Trot, &Gallop}) G->Stride *= Size; // копыта не скользят
+    }
     LoadSounds();
     // Модель импортирует редактор при первом запуске (Tools/Mounts/UE_Horse.py): до этого её может не быть.
     if (!GetMesh()->GetSkeletalMeshAsset() && FPackageName::DoesPackageExist(HorseMesh.GetLongPackageName()))
@@ -142,6 +152,7 @@ void AObolonHorseCharacter::BeginPlay()
         if (!GetMesh()->GetAnimClass()) GetMesh()->SetAnimInstanceClass(UObolonHorseMotion::StaticClass());
     }
     bSkinned = GetMesh()->GetSkeletalMeshAsset() != nullptr;
+    Paint();
     MeshYaw = GetMesh()->GetRelativeRotation().Yaw;
     if (bSkinned)
     {
@@ -154,7 +165,7 @@ void AObolonHorseCharacter::BeginPlay()
         Limp.Init([&](FName Name, FVector& Place)
         {
             const int32 Bone = Bones.FindBoneIndex(Name);
-            if (Bone != INDEX_NONE) Place = FAnimationRuntime::GetComponentSpaceTransformRefPose(Bones, Bone).GetLocation();
+            if (Bone != INDEX_NONE) Place = FAnimationRuntime::GetComponentSpaceTransformRefPose(Bones, Bone).GetLocation() * Size;
             return Bone != INDEX_NONE;
         });
         for (const FName& Name : FObolonHorseBody::Bones())
@@ -173,26 +184,45 @@ void AObolonHorseCharacter::BeginPlay()
         else Reins = nullptr; // старая модель без уздечки: редактор обновит её при запуске
         return;
     }
-    constexpr uint32 Coat = 0x7a4a2b, Dark = 0x2e1c12, Leather = 0x4a2a18;
-    ObolonShape::Add(this, Model, 0, FVector(0, 0, 118), FVector(135, 46, 54), Coat);
+    constexpr uint32 Hide = 0x7a4a2b, Dark = 0x2e1c12, Leather = 0x4a2a18;
+    ObolonShape::Add(this, Model, 0, FVector(0, 0, 118), FVector(135, 46, 54), Hide);
     ObolonShape::Add(this, Model, 0, FVector(-8, 0, 147), FVector(50, 42, 8), Leather); // седло
     ObolonShape::Add(this, Model, 0, FVector(-78, 0, 112), FVector(10, 10, 62), Dark, FRotator(-14, 0, 0)); // хвост
     Neck = NewObject<USceneComponent>(this);
     Neck->SetupAttachment(Model);
     Neck->SetRelativeLocation(FVector(58, 0, 132));
     Neck->RegisterComponent();
-    ObolonShape::Add(this, Neck, 0, FVector(20, 0, 28), FVector(30, 22, 78), Coat, FRotator(-36, 0, 0));
+    ObolonShape::Add(this, Neck, 0, FVector(20, 0, 28), FVector(30, 22, 78), Hide, FRotator(-36, 0, 0));
     ObolonShape::Add(this, Neck, 0, FVector(12, 0, 36), FVector(8, 8, 72), Dark, FRotator(-36, 0, 0)); // грива
-    ObolonShape::Add(this, Neck, 0, FVector(58, 0, 58), FVector(56, 19, 24), Coat, FRotator(-24, 0, 0));
+    ObolonShape::Add(this, Neck, 0, FVector(58, 0, 58), FVector(56, 19, 24), Hide, FRotator(-24, 0, 0));
     for (int32 I = 0; I < 4; ++I)
     {
         USceneComponent* Hip = NewObject<USceneComponent>(this);
         Hip->SetupAttachment(Model);
         Hip->SetRelativeLocation(FVector(I < 2 ? 54 : -54, I % 2 ? 15 : -15, 96));
         Hip->RegisterComponent();
-        ObolonShape::Add(this, Hip, 1, FVector(0, 0, -44), FVector(14, 14, 88), Coat);
+        ObolonShape::Add(this, Hip, 1, FVector(0, 0, -44), FVector(14, 14, 88), Hide);
         ObolonShape::Add(this, Hip, 1, FVector(0, 0, -91), FVector(16, 16, 10), Dark);
         Legs.Add(Hip);
+    }
+}
+
+void AObolonHorseCharacter::Paint()
+{
+    const auto* Mounts = UObolonMountSubsystem::Get(this);
+    const FObolonHorseCoat* C = Mounts ? Mounts->FindCoat(Coat) : nullptr;
+    if (!C || !bSkinned) return;
+    Coat = C->Name;
+    const TArray<UMaterialInterface*> Skins = GetMesh()->GetMaterials();
+    for (int32 I = 0; I < Skins.Num(); ++I)
+    {
+        if (!Skins[I] || Skins[I]->GetName().Contains(TEXT("Tack"))) continue;
+        UMaterialInstanceDynamic* M = GetMesh()->CreateDynamicMaterialInstance(I);
+        M->SetVectorParameterValue(TEXT("Body"), C->Body);
+        M->SetVectorParameterValue(TEXT("Hair"), C->Hair);
+        M->SetVectorParameterValue(TEXT("Points"), C->Points);
+        M->SetVectorParameterValue(TEXT("White"), C->White);
+        M->SetVectorParameterValue(TEXT("Marks"), FLinearColor(float(Marks.X), float(Marks.Y), float(Marks.Z), C->Patch));
     }
 }
 
@@ -361,8 +391,8 @@ void AObolonHorseCharacter::Walked(float Dt)
     Anim.bIsMounted = Anim.bIsFalling = Anim.bIsStopping = false;
     Anim.bIsMoving = V > 5;
     double Fore, Back;
-    const FVector Ground = Seat->GetGround(), Dir = GetActorForwardVector() * ObolonHorse::Hoof;
-    if (Seat->FindFloor(Ground + Dir, 40, 60, Fore) && Seat->FindFloor(Ground - Dir, 40, 60, Back)) Anim.Slope = FMath::Lerp(Anim.Slope, FMath::RadiansToDegrees(float(FMath::Atan2(Fore - Back, 2. * ObolonHorse::Hoof))), ObolonHorse::Ease(6, Dt));
+    const FVector Ground = Seat->GetGround(), Dir = GetActorForwardVector() * Size * ObolonHorse::Hoof;
+    if (Seat->FindFloor(Ground + Dir, 40, 60, Fore) && Seat->FindFloor(Ground - Dir, 40, 60, Back)) Anim.Slope = FMath::Lerp(Anim.Slope, FMath::RadiansToDegrees(float(FMath::Atan2(Fore - Back, 2. * Size * ObolonHorse::Hoof))), ObolonHorse::Ease(6, Dt));
     UpdateGait();
     Pose(Dt);
     if (!Seat->IsLed()) Pace = 0;
@@ -466,29 +496,29 @@ void AObolonHorseCharacter::Leap()
 float AObolonHorseCharacter::AirPace(float Sign, bool bBold, float Dt, FAhead& Ahead)
 {
     const FVector Ground = Seat->GetGround(), Dir = GetActorForwardVector() * Sign;
-    const float V = FMath::Abs(FlyPace), Nose = Sign > 0 ? ObolonHorse::Head : ObolonHorse::Chest, Look = V * V / 6000 + V * Dt + 20;
+    const float V = FMath::Abs(FlyPace), Nose = Sign > 0 ? Size * ObolonHorse::Head : Size * ObolonHorse::Chest, Look = V * V / 6000 + V * Dt + 20;
     Ahead.Left = Look; // свободно до ближайшей преграды
     const FCollisionQueryParams Q = Seat->Query(TEXT("ObolonHorseAir"));
-    auto Sweep = [&](float Height, float Size, float Lead)
+    auto Sweep = [&](float Height, float Ball, float Lead)
     {
         FHitResult Hit;
         const FVector From = Ground + FVector(0, 0, Height);
-        if (GetWorld()->SweepSingleByChannel(Hit, From, From + Dir * (Lead + Look), FQuat::Identity, ECC_Pawn, FCollisionShape::MakeSphere(Size), Q) && Hit.ImpactNormal.Z < .7 && !Hit.bStartPenetrating && Hit.Distance + Size - Lead < Ahead.Left)
-            Ahead = {Hit.Distance + Size - Lead, ObolonHorse::Into(Dir, Hit.ImpactNormal), true};
+        if (GetWorld()->SweepSingleByChannel(Hit, From, From + Dir * (Lead + Look), FQuat::Identity, ECC_Pawn, FCollisionShape::MakeSphere(Ball), Q) && Hit.ImpactNormal.Z < .7 && !Hit.bStartPenetrating && Hit.Distance + Ball - Lead < Ahead.Left)
+            Ahead = {Hit.Distance + Ball - Lead, ObolonHorse::Into(Dir, Hit.ImpactNormal), true};
     };
-    Sweep(42, 34, ObolonHorse::Chest);  // поджатые ноги
-    Sweep(105, 34, ObolonHorse::Chest); // грудь
-    if (Sign > 0) Sweep(ObolonHorse::HeadUp, ObolonHorse::HeadSize, ObolonHorse::Head);
-    if (Seat->GetRider()) Sweep(RiddenHeight - 30, 25, ObolonHorse::RiderAt);
+    Sweep(42 * Size, 34 * Size, Size * ObolonHorse::Chest);  // поджатые ноги
+    Sweep(105 * Size, 34 * Size, Size * ObolonHorse::Chest); // грудь
+    if (Sign > 0) Sweep(Size * ObolonHorse::HeadUp, Size * ObolonHorse::HeadSize, Size * ObolonHorse::Head);
+    if (Seat->GetRider()) Sweep(RiddenHeight - 30, 25, Size * ObolonHorse::RiderAt);
     if (bBold && Ahead.bSolid && Ahead.Into > .5f)
     {
         // Перелетит ли с верхней точки: ноги и грудь на той высоте, куда ещё поднимется.
         const float Climb = FMath::Max(0.f, float(GetCharacterMovement()->Velocity.Z)), Lift = Climb * Climb / (2 * -GetCharacterMovement()->GetGravityZ());
-        for (const float Height : {42.f, 105.f})
+        for (const float Height : {42 * Size, 105 * Size})
         {
             FHitResult Hit;
             const FVector From = Ground + FVector(0, 0, Height + Lift);
-            if (GetWorld()->SweepSingleByChannel(Hit, From, From + Dir * (ObolonHorse::Chest + Ahead.Left + 40), FQuat::Identity, ECC_Pawn, FCollisionShape::MakeSphere(34), Q) && Hit.ImpactNormal.Z < .7) return V; // нет: удара не избежать
+            if (GetWorld()->SweepSingleByChannel(Hit, From, From + Dir * (Size * ObolonHorse::Chest + Ahead.Left + 40), FQuat::Identity, ECC_Pawn, FCollisionShape::MakeSphere(34 * Size), Q) && Hit.ImpactNormal.Z < .7) return V; // нет: удара не избежать
         }
     }
     Ahead.bSolid = false; // перелетит или остановится: не удар
@@ -496,7 +526,7 @@ float AObolonHorseCharacter::AirPace(float Sign, bool bBold, float Dt, FAhead& A
     // Земля впереди не выше и не ниже прыжка: оттуда всегда можно вернуться.
     const float Reach = FMath::Max(MaxDrop, JumpHeight - 10);
     double Z;
-    const FVector Next = Ground + Dir * (ObolonHorse::Hoof + V * Dt);
+    const FVector Next = Ground + Dir * (Size * ObolonHorse::Hoof + V * Dt);
     if (!Seat->FindFloor(FVector(Next.X, Next.Y, FloorAhead), Reach, Reach, Z)) return 0;
     FloorAhead = Z;
     return Ahead.Left <= 0 ? 0.f : FMath::Min(FMath::Sqrt(6000 * Ahead.Left), Ahead.Left / FMath::Max(Dt, .001f));
@@ -511,7 +541,7 @@ void AObolonHorseCharacter::Crash(float Impact)
     const FVector Ground = Seat->GetGround(), Forward = GetActorForwardVector(), Right = GetActorRightVector();
     auto Room = [&](float Side)
     {
-        return !GetWorld()->OverlapBlockingTestByChannel(Ground + Right * Side * 88 + FVector(0, 0, 70), GetActorQuat(), ECC_Pawn, FCollisionShape::MakeBox(FVector(75, 42, 28)), Seat->Query(TEXT("ObolonHorseFall")));
+        return !GetWorld()->OverlapBlockingTestByChannel(Ground + Right * Side * 88 * Size + FVector(0, 0, 70 * Size), GetActorQuat(), ECC_Pawn, FCollisionShape::MakeBox(FVector(75, 42, 28) * Size), Seat->Query(TEXT("ObolonHorseFall")));
     };
     const bool bRoomLeft = Room(-1), bRoomRight = Room(1);
     bCrashLeft = bRoomLeft == bRoomRight ? FMath::FRand() < .5f : bRoomRight;
@@ -537,7 +567,7 @@ void AObolonHorseCharacter::Crash(float Impact)
             const int32 I = Names.Find(Name);
             return FTransform((Bone.GetRotation() * (I != INDEX_NONE ? RestTurns[I] : FQuat::Identity).Inverse()).GetNormalized(), Bone.GetLocation());
         }, Forward * Impact * .3 + FVector(0, 0, 110), Forward * (-2. * To) + Right * -.9 + FVector(0, 0, .4 * To), Ground + FVector(0, 0, 130),
-            [&](const FVector& A, const FVector& B, float Size, FVector& Hit, FVector& Normal) { return ObolonFall::Sweep(GetWorld(), Q, A, B, Size, Hit, Normal); });
+            [&](const FVector& A, const FVector& B, float Ball, FVector& Hit, FVector& Normal) { return ObolonFall::Sweep(GetWorld(), Q, A, B, Ball, Hit, Normal); });
         bLimp = true;
         LimpShare = 0;
         GetCharacterMovement()->DisableMovement();
@@ -554,7 +584,7 @@ void AObolonHorseCharacter::TickCrash(float Dt)
     if (bLimp)
     {
         const FCollisionQueryParams Q = Seat->Query(TEXT("ObolonHorseLimp"));
-        Limp.Step(Dt, [&](const FVector& A, const FVector& B, float Size, FVector& Hit, FVector& Normal) { return ObolonFall::Sweep(GetWorld(), Q, A, B, Size, Hit, Normal); });
+        Limp.Step(Dt, [&](const FVector& A, const FVector& B, float Ball, FVector& Hit, FVector& Normal) { return ObolonFall::Sweep(GetWorld(), Q, A, B, Ball, Hit, Normal); });
         LimpShare = FMath::Min(1.f, LimpShare + Dt / .14f);
         CrashAt = FMath::Min(Limp.GetTime(), ObolonHorse::LieAt - .01f); // клип под физикой нужен только хвосту и гриве
         if (const float Hit = Limp.TakeHit(); Hit > 500 && (Echo -= Dt) <= 0) { Thud(FMath::Clamp(Hit / 1100, .5f, 1.4f)); Echo = .18f; }
@@ -583,9 +613,9 @@ bool AObolonHorseCharacter::Fits(const FVector& Ground, float Yaw) const
     const FCollisionQueryParams Q = Seat->Query(TEXT("ObolonHorseRise"));
     const FQuat Turn = FRotator(0, Yaw, 0).Quaternion();
     // Корпус от хвоста до кончика морды и капсула. Лошадь встаёт там, где потом сможет стоять.
-    constexpr float Rump = -86, Middle = (ObolonHorse::Head + Rump) / 2, Half = (ObolonHorse::Head - Rump) / 2;
-    return !GetWorld()->OverlapBlockingTestByChannel(Ground + Turn.RotateVector(FVector(Middle, 0, 125)), Turn, ECC_Pawn, FCollisionShape::MakeBox(FVector(Half, 26, 72)), Q)
-        && !GetWorld()->OverlapBlockingTestByChannel(Ground + FVector(0, 0, ObolonHorse::Tall + 4), FQuat::Identity, ECC_Pawn, FCollisionShape::MakeCapsule(ObolonHorse::Radius, ObolonHorse::Tall - 2), Q)
+    const float Rump = -86 * Size, Middle = (Size * ObolonHorse::Head + Rump) / 2, Half = (Size * ObolonHorse::Head - Rump) / 2;
+    return !GetWorld()->OverlapBlockingTestByChannel(Ground + Turn.RotateVector(FVector(Middle, 0, 125 * Size)), Turn, ECC_Pawn, FCollisionShape::MakeBox(FVector(Half, 26 * Size, 72 * Size)), Q)
+        && !GetWorld()->OverlapBlockingTestByChannel(Ground + FVector(0, 0, Size * ObolonHorse::Tall + 4), FQuat::Identity, ECC_Pawn, FCollisionShape::MakeCapsule(Size * ObolonHorse::Radius, Size * ObolonHorse::Tall - 2), Q)
         && Seat->CheckPlace(FVector2D(Ground), Ground.Z) == EObolonMountBar::None;
 }
 
@@ -601,10 +631,10 @@ void AObolonHorseCharacter::EndLimp()
     const float LiesYaw = FMath::Abs(Way.Z) < .8 ? float(Way.Rotation().Yaw) - 9.5f * Side : HomeYaw;
     auto Try = [&](const FVector2D& Shift, float Yaw)
     {
-        const FVector Want = Lies - FRotator(0, Yaw, 0).RotateVector(FVector(-21, 7 * Side, 0)) + FVector(Shift, 0);
+        const FVector Want = Lies - FRotator(0, Yaw, 0).RotateVector(FVector(-21, 7 * Side, 0) * Size) + FVector(Shift, 0);
         double Z;
         if (!Seat->FindFloor(FVector(Want.X, Want.Y, Home.Z), 90, 90, Z) || !Fits(FVector(Want.X, Want.Y, Z), Yaw)) return false;
-        SetActorLocationAndRotation(FVector(Want.X, Want.Y, Z + ObolonHorse::Tall + 2), FRotator(0, Yaw, 0), false, nullptr, ETeleportType::TeleportPhysics);
+        SetActorLocationAndRotation(FVector(Want.X, Want.Y, Z + Size * ObolonHorse::Tall + 2), FRotator(0, Yaw, 0), false, nullptr, ETeleportType::TeleportPhysics);
         return true;
     };
     // У стены: сначала шаг в сторону, потом поворот. Если тесно везде, встаёт там, где врезалась.
@@ -641,34 +671,34 @@ void AObolonHorseCharacter::GetFallBalls(TArray<FObolonRagdoll::FBall>& Out) con
 bool AObolonHorseCharacter::HeadFits(float Yaw) const
 {
     const FVector Ground = Seat->GetGround(), Dir = FRotator(0, Yaw, 0).Vector();
-    auto Free = [&](float At, float Up, float Size)
+    auto Free = [&](float At, float Up, float Ball)
     {
-        return !GetWorld()->OverlapBlockingTestByChannel(Ground + Dir * At + FVector(0, 0, Up), FQuat::Identity, ECC_Pawn, FCollisionShape::MakeSphere(Size), Seat->Query(TEXT("ObolonHorseHead")));
+        return !GetWorld()->OverlapBlockingTestByChannel(Ground + Dir * At + FVector(0, 0, Up), FQuat::Identity, ECC_Pawn, FCollisionShape::MakeSphere(Ball), Seat->Query(TEXT("ObolonHorseHead")));
     };
-    return Free(ObolonHorse::ChestAt, ObolonHorse::ChestUp, ObolonHorse::ChestSize) && Free(ObolonHorse::HeadAt, ObolonHorse::HeadUp, ObolonHorse::HeadSize);
+    return Free(Size * ObolonHorse::ChestAt, Size * ObolonHorse::ChestUp, Size * ObolonHorse::ChestSize) && Free(Size * ObolonHorse::HeadAt, Size * ObolonHorse::HeadUp, Size * ObolonHorse::HeadSize);
 }
 
 float AObolonHorseCharacter::SafePace(float Sign, bool bBold, float Dt, FAhead& Ahead)
 {
     const FVector Ground = Seat->GetGround(), Dir = GetActorForwardVector() * Sign;
-    const float V = FMath::Abs(Pace), Nose = Sign > 0 ? ObolonHorse::Head : ObolonHorse::Chest, Look = V * V / (2 * StopDeceleration) + V * .1f + 20;
+    const float V = FMath::Abs(Pace), Nose = Sign > 0 ? Size * ObolonHorse::Head : Size * ObolonHorse::Chest, Look = V * V / (2 * StopDeceleration) + V * .1f + 20;
     float Left = Look; // свободно до ближайшей преграды
     constexpr float Beyond = 250; // контур здания в сетке грубее стены: смотрим, есть ли она за ним
     Ahead.Left = Look + Beyond;
 
     // Стены, заборы, деревья, люди: шары на высоте груди, головы и всадника. Всё ниже шага лошадь переступает.
     const FCollisionQueryParams Q = Seat->Query(TEXT("ObolonHorseAhead"));
-    auto Sweep = [&](float Height, float Size, float Lead)
+    auto Sweep = [&](float Height, float Ball, float Lead)
     {
         FHitResult Hit;
         const FVector From = Ground + FVector(0, 0, Height), Rise(0, 0, (Lead + Look + Beyond) * FMath::Tan(FMath::DegreesToRadians(Anim.Slope * Sign))); // вдоль склона
-        if (!GetWorld()->SweepSingleByChannel(Hit, From, From + Dir * (Lead + Look + Beyond) + Rise, FQuat::Identity, ECC_Pawn, FCollisionShape::MakeSphere(Size), Q) || Hit.ImpactNormal.Z >= .7) return;
-        const float D = Hit.bStartPenetrating ? 0.f : Hit.Distance + Size - Lead;
+        if (!GetWorld()->SweepSingleByChannel(Hit, From, From + Dir * (Lead + Look + Beyond) + Rise, FQuat::Identity, ECC_Pawn, FCollisionShape::MakeSphere(Ball), Q) || Hit.ImpactNormal.Z >= .7) return;
+        const float D = Hit.bStartPenetrating ? 0.f : Hit.Distance + Ball - Lead;
         if (D < Ahead.Left) Ahead = {D, ObolonHorse::Into(Dir, Hit.ImpactNormal), true};
     };
-    Sweep(MaxStepHeight + 42, 34, ObolonHorse::Chest);
-    if (Sign > 0) Sweep(ObolonHorse::HeadUp, ObolonHorse::HeadSize, ObolonHorse::Head);
-    if (Seat->GetRider()) Sweep(RiddenHeight - 30, 25, ObolonHorse::RiderAt);
+    Sweep(MaxStepHeight + 42 * Size, 34 * Size, Size * ObolonHorse::Chest);
+    if (Sign > 0) Sweep(Size * ObolonHorse::HeadUp, Size * ObolonHorse::HeadSize, Size * ObolonHorse::Head);
+    if (Seat->GetRider()) Sweep(RiddenHeight - 30, 25, Size * ObolonHorse::RiderAt);
 
     const bool bCharge = bBold && Ahead.bSolid && Ahead.Into > .5f; // в лоб и на полном ходу
     if (!bCharge) Left = FMath::Min(Left, Ahead.Left);
@@ -690,9 +720,9 @@ float AObolonHorseCharacter::SafePace(float Sign, bool bBold, float Dt, FAhead& 
     double Fore, Back;
     const FVector Step = Dir * FMath::Max(20.f, V * .12f);
     const float Up = MaxStepHeight + 25, Down = MaxDrop + 30;
-    const bool bFore = Seat->FindFloor(Ground + Dir * ObolonHorse::Hoof + Step, Up, Down, Fore), bBack = Seat->FindFloor(Ground - Dir * ObolonHorse::Hoof + Step, Up, Down, Back);
+    const bool bFore = Seat->FindFloor(Ground + Dir * Size * ObolonHorse::Hoof + Step, Up, Down, Fore), bBack = Seat->FindFloor(Ground - Dir * Size * ObolonHorse::Hoof + Step, Up, Down, Back);
     // Уступ выше шага, но ниже груди: на полном ходу спотыкается.
-    if (double Near; bBold && bFore && Fore > Ground.Z + MaxStepHeight && Seat->FindFloor(Ground + Dir * (ObolonHorse::Hoof - 30) + Step, Up, Down, Near) && Fore - Near > MaxStepHeight - 2)
+    if (double Near; bBold && bFore && Fore > Ground.Z + MaxStepHeight && Seat->FindFloor(Ground + Dir * (Size * ObolonHorse::Hoof - 30) + Step, Up, Down, Near) && Fore - Near > MaxStepHeight - 2)
     {
         Ahead = {0, 1, true};
         return V;
@@ -703,7 +733,7 @@ float AObolonHorseCharacter::SafePace(float Sign, bool bBold, float Dt, FAhead& 
         if (ThrowThreshold <= 0 || V < ThrowThreshold || !Ahead.bSolid || Ahead.Left > 200) return 0;
         return bCharge ? V : V - ObolonHorse::HardStop * Dt;
     }
-    const float Slope = bBack ? FMath::RadiansToDegrees(FMath::Atan2(Fore - Back, 2. * ObolonHorse::Hoof)) : 0.f;
+    const float Slope = bBack ? FMath::RadiansToDegrees(FMath::Atan2(Fore - Back, 2. * Size * ObolonHorse::Hoof)) : 0.f;
     if (FMath::Abs(Slope) > MaxSlopeAngle && FMath::Abs(Slope) > FMath::Abs(Anim.Slope) + .5f) return 0;
     Anim.Slope = FMath::Lerp(Anim.Slope, Slope * Sign, .2f);
 
@@ -889,7 +919,7 @@ void AObolonHorseCharacter::Say(USoundBase* Sound)
 {
     if (!Sound || (Voice.IsValid() && Voice->IsPlaying())) return;
     if (Sound == Neigh) NeighAt = GetWorld()->GetTimeSeconds() + 45;
-    Voice = UGameplayStatics::SpawnSoundAttached(Sound, GetMesh(), TEXT("Head"), FVector::ZeroVector, EAttachLocation::KeepRelativeOffset, true, VoiceVolume, FMath::FRandRange(.96f, 1.05f), 0, VoiceFalloff);
+    Voice = UGameplayStatics::SpawnSoundAttached(Sound, GetMesh(), TEXT("Head"), FVector::ZeroVector, EAttachLocation::KeepRelativeOffset, true, VoiceVolume, FMath::FRandRange(.96f, 1.05f) / Size, 0, VoiceFalloff);
 }
 
 void AObolonHorseCharacter::Speak()
@@ -918,7 +948,15 @@ void AObolonHorseCharacter::InteractAlternate(AActor* User)
 }
 
 void AObolonHorseCharacter::GetInteractionData(const AActor* User, FObolonInteractionData& Data) const { Seat->Describe(User, Data); }
-void AObolonHorseCharacter::Setup(const FObolonCellObject& Object) { Seat->Setup(Object); }
+void AObolonHorseCharacter::Setup(const FObolonCellObject& Object)
+{
+    Seat->Setup(Object);
+    Coat = FName(*Object.Param(TEXT("Coat")));
+    Size = FMath::Clamp(float(Object.Number(TEXT("Size"), 1)), .8f, 1.2f);
+    TArray<FString> Three;
+    Object.Param(TEXT("Marks")).ParseIntoArray(Three, TEXT(" "));
+    for (int32 I = 0; I < FMath::Min(3, Three.Num()); ++I) Marks[I] = FMath::Clamp(FCString::Atod(*Three[I]), 0., 1.);
+}
 
 void AObolonHorseCharacter::SaveCellState(FObolonCellObjectState& State) const
 {

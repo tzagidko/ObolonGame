@@ -15,6 +15,12 @@ enum class EObolonSurface : uint8 { Concrete, Asphalt, Metal, Wood, Glass, Groun
 /** Вид гильзы: пистолетная, автоматная, винтовочная, дробовая. */
 enum class EObolonCase : uint8 { Pistol, Auto, Rifle, Shot };
 
+/** Что летит от удара: осколок стены, щепка, осколок стекла, ком земли, капля, искра. Модели SM_Fx* из Tools/Weapons/m_parts.py. */
+enum class EObolonBit : uint8 { Chip, Splinter, Shard, Clod, Drop, Spark, Num };
+
+/** Рисованные кадры листа T_FxPuff: Tools/Weapons/fx.py. Клубов четыре разных, поэтому следующий ряд — четвёртый. */
+enum class EObolonCard : uint8 { Puff, Dust = 4, Splash, Star, Fire };
+
 /** Эффекты на весь уровень: трассеры, искры, дым, следы и звук. Создаётся сам при первом обращении. */
 UCLASS(NotPlaceable, Transient)
 class OBOLON_API AObolonFx : public AActor
@@ -43,8 +49,8 @@ public:
     void Flare(FVector At, float Radius);
     /** Дымовая завеса: клубы держатся Seconds секунд. Сама ничего не заслоняет: это делает AObolonThrown. */
     void Cloud(FVector At, float Radius, float Seconds);
-    /** Дымок из ствола. */
-    void Wisp(FVector At, FVector Dir);
+    /** Дымок из ствола. Heat от 0 до 1 — насколько он нагрелся очередью: от этого клуб больше и держится дольше. */
+    void Wisp(FVector At, FVector Dir, float Heat = 0);
     /** Табачный дым: клубок плывёт по Drift, поднимается и тает. Tone — светлее или темнее. */
     void Haze(FVector At, FVector Drift, float Size, float Life, float Rise, float Tone);
     /** Кровь: несколько тёмных капель. Без луж и следов. */
@@ -57,6 +63,8 @@ public:
     void Smoke(FVector At, FVector Drift, float Size);
     /** Звук в точке мира. Затихает с расстоянием, высота тона чуть меняется. */
     void Play(USoundBase* Sound, FVector At, float Volume, bool bNear = false);
+    /** Звук, который идёт вместе с человеком и который можно оборвать. */
+    class UAudioComponent* Voice(USoundBase* Sound, AActor* On, float Volume, float Pitch);
     /** Дальний выстрел: доходит со скоростью звука, чем дальше, тем глуше. */
     void PlayFar(USoundBase* Sound, FVector At, float Volume);
     /** Сколько до слушателя, см. */
@@ -87,6 +95,7 @@ private:
         float Distance = 0; // больше нуля только у трассера
         float Weight = 1;   // доля силы тяжести; у дыма меньше нуля
         float Stretch = 1;  // длина вдоль полёта
+        EObolonBit Kind = EObolonBit::Chip;
     };
 
     struct FCasing
@@ -98,7 +107,17 @@ private:
         int32 On = 0; // на что упала: ShellSounds
         bool bRest = false;
     };
-    struct FPuff { FVector Pos; float Size, Age, Life, Phase; FLinearColor Color; float Rise; FVector Drift = FVector::ZeroVector; };
+    struct FPuff
+    {
+        FVector Pos;
+        float Size, Age, Life, Phase;
+        FLinearColor Color;
+        float Rise;
+        FVector Drift = FVector::ZeroVector;
+        EObolonCard Card = EObolonCard::Puff;
+        /** Куда растёт пыль или всплеск: от стены. У клубов ноль. */
+        FVector Up = FVector::ZeroVector;
+    };
     struct FDrop
     {
         FTransform At;
@@ -115,11 +134,14 @@ private:
     int32 Laid[4] = {}; // сколько гильз каждого вида разложено сейчас
     TArray<FPuff> Puffs;
     TArray<FDrop> Fallen;
+    /** Плоский рисунок в точке удара: пыль, всплеск, звезда искр. */
+    void Draw(EObolonCard Card, FVector At, FVector Up, float Size, float Life, FLinearColor Color);
     /** Модели лежащих магазинов. Их немного, и они служат по кругу. */
     UPROPERTY() TArray<TObjectPtr<class UStaticMeshComponent>> Magazines;
     /** По одному на каждый вид гильзы: SM_Case_*, модели из Tools/Weapons/m_parts.py. */
     UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> Shells;
-    UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Balls;
+    /** Клубы, пыль и огонь: по карточке на каждый, всегда лицом к камере. */
+    UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Cards;
     UPROPERTY() TObjectPtr<class UPointLightComponent> Glow;
     UPROPERTY() TArray<TObjectPtr<USoundBase>> Knocks;
     UPROPERTY() TObjectPtr<UMaterialInterface> Scorch;
@@ -127,7 +149,8 @@ private:
     UPROPERTY() TArray<TObjectPtr<USoundBase>> ShellSounds;
     float GlowLeft = 0, GlowFull = 1, GlowPower = 0;
     EObolonSurface LastSurface = EObolonSurface::Concrete;
-    UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Mesh;
+    /** По одному на каждый вид крошки: EObolonBit. */
+    UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> Forms;
     UPROPERTY() TObjectPtr<UMaterialInterface> Hole;
     UPROPERTY() TObjectPtr<USoundBase> ImpactSound;
     UPROPERTY() TObjectPtr<USoundAttenuation> Falloff;

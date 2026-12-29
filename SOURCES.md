@@ -50,10 +50,12 @@ produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defenc
 | Обрез | Mossberg 190, 12 калибр |
 | Kar98k | Мосин, 7,62 × 54 |
 | Гопак | СКС, 7,62 × 39, приглушён обработкой |
-| Затвор Kar98k, стволы обреза | Winchester Model 12 |
+| Затвор Kar98k | Winchester Model 12 |
 
 - «ak47 Kalashnikov 7.62x39 mm fully and semi automatic with pof ammunition test trial firing», канал Desert Shooting Club, YouTube, 12 января 2024 года. Затвор, магазин и щелчки АК-47; из них же, с другой высотой тона, механика остальных стволов. Лицензия и ссылка пока не вписаны: их должен дать владелец проекта.
 - Револьвер, маузер C96 и ПМ: три видеоролика, названия в `SourceArt/Weapons/Stage5/manifest.json`. Creative Commons. Авторы и ссылки пока не вписаны.
+- Перезарядка ПМ и C96: набор [Modern Pistols SFX](https://www.fab.com/listings/3a3822f6-8f07-4139-8d53-e93bc760f3f5) из магазина Fab, папка `Content/MW_Pistol_SK`. В проекте оставлены только записи, которые звучат в игре.
+- Перезарядка обреза: файл «Shotgun Sawed Off (Sound effect).mp3», прислан владельцем проекта 29 декабря 2026 года. Автор, ссылка и лицензия пока не вписаны. Выстрелы из этого файла не взяты.
 
 Точное место каждого отрезка в исходной записи — в `SourceArt/Weapons/Stage6/manifest.json`.
 

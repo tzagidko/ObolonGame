@@ -35,6 +35,10 @@ class Site:
             for k, q in enumerate(ins):
                 x, y, z, sx, sy, sz, yaw = map(float, q['tr'])
                 if (i, j, k) not in gone and z - abs(sz) / 2 - top(x, y) < 2.2 and max(sx, sy) < 12: solid.append(rotate_box(x, y, sx, sy, yaw))
+        # The outposts are laid over the finished city and are not in the layer: nobody ties a horse at the fence of the guards
+        solid += [Polygon(o['fence']['polygon']).buffer(14) for o in json.loads((ROOT / 'Tools/Outposts/outposts.json').read_text(encoding='utf8'))['outposts']]
+        import ast, re
+        solid += [Point(q).buffer(4.5) for q in ast.literal_eval(re.search(r'^CHECK = (\{.*?\})', (ROOT / 'Tools/Outposts/outposts.py').read_text(encoding='utf8'), re.M)[1]).values()]          # and not at the fire near by
         self.solid = solid; self.T = STRtree(solid)
         self.homes = [p for t, p in C if t['group'] == 'building' and not t['outside']] + [box(-95.6, 15.4, -36.9, 49.9)]; self.H = STRtree(self.homes)          # and the hall of the market, which OSM does not call a building
         ob = json.loads((OUT / 'Interiors/Data/Runtime/Objects.json').read_text(encoding='utf8')); at = lambda o: Point(o['Transform']['Translation']['X'] / 100, o['Transform']['Translation']['Y'] / 100)

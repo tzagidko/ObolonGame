@@ -2,6 +2,7 @@
 #include "CoreMinimal.h"
 #include "Components/SceneComponent.h"
 #include "GameFramework/SpringArmComponent.h"
+#include "ObolonFace.h"
 #include "ObolonInteriorTypes.h"
 #include "ObolonMountable.h"
 #include "ObolonRagdoll.h"
@@ -169,6 +170,12 @@ public:
     bool bThrift = false;
     /** Что едет вместе с телом между позами: оружие в руках. */
     TWeakObjectPtr<USceneComponent> Tow;
+    /** Лицо видно с этого расстояния: не далеко, на экране и не затылком. */
+    bool SeesFace(float Range) const;
+    /** Мимика до следующего вызова; nullptr — спокойное лицо. */
+    void SetFace(const FObolonFaceNow* In, bool bBlinks = true) { bFace = In != nullptr; bBlinksNow = bBlinks; if (In) Face = *In; }
+    /** Сколько каналов мимики есть в модели. */
+    int32 CountChannels() const { int32 N = 0; for (const int32 M : Morphs) N += M != INDEX_NONE; return N; }
     /** В этом кадре поза осталась прежней. */
     bool IsResting() const { return bRests; }
     /** На экране его нет, и он не рядом. Без окна видно всех; с ключом -ObolonThrift не видно никого дальше шести метров — для проверок. */
@@ -253,6 +260,12 @@ private:
     void Play(const FVector& Origin);
     /** Кости модели — по Rig. */
     void Skin(const FVector& Origin);
+    /** Каналы лица — в модель. Closed — насколько сомкнуты веки. */
+    void Mimic(float Closed);
+    FObolonFaceNow Face;
+    bool bFace = false, bBlinksNow = true;
+    int32 Morphs[ObolonFace::Count];
+    int32 JawBone = INDEX_NONE, EyeBone[2] = {INDEX_NONE, INDEX_NONE};
     void Limb(int32 First, const FVector& A, const FVector& B, float Upper, float Lower, const FVector& Bend);
     void Bone(int32 Index, const FVector& A, const FVector& B, float Width);
     UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> Parts;

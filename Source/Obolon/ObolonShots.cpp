@@ -1,6 +1,9 @@
 ﻿// Снимки города по списку видов и замер времени кадра. Работает только с ключом -ObolonShots (Tools\Shots.ps1).
 // Виды: -Views=<файл> (по умолчанию Saved/Stage1Views.txt), строка «имя x_м y_м высота_м yaw pitch fov».
 // Восьмое слово in: высота над уровнем моря, персонаж переносится к камере — помещение загружается, как при игроке внутри.
+// Ещё слова в любом порядке: h=23 — час суток этого вида (без него — час прошлого вида), torch — героя с включённым фонариком ставят
+// под камеру, man=15 — охранник в стольких метрах перед камерой, стоит и не действует.
+// -ShotTurn: камера на месте обходит круг за 24 поворота; exposure.csv — на сколько ступеней при этом гуляет экспозиция.
 // Результат: -ShotDir=<папка>: <имя>.png и perf.csv (кадр, GPU, ячеек и треугольников в загруженных ячейках).
 // -ShotFlicker: ещё и рябь (Tools\Flicker.ps1). Камера стоит, потом медленно едет и поворачивается; flicker.csv — доля пикселей, которые за два кадра
 // подряд резко сменили яркость туда и обратно (в движении это рябь, а не смена картинки), <имя>_flicker.png — где именно. -NoInk: без туши.
@@ -12,7 +15,10 @@
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "ObolonExposure.h"
+#include "ObolonSky.h"
 #include "ObolonGuard.h"
+#include "ObolonMotion.h"
 #include "GameFramework/HUD.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/KismetMaterialLibrary.h"
@@ -40,15 +46,19 @@ namespace
 {
 struct FObolonShots : public FTickableGameObject
 {
-    struct FView { FString Name; double X = 0, Y = 0, H = 0; float Yaw = 0, Pitch = 0, Fov = 70; bool bInside = false; };
-    enum class EStep { Start, Route, Place, Settle, Measure, Shot, Still, Ride, Done };
+    struct FView { FString Name; double X = 0, Y = 0, H = 0; float Yaw = 0, Pitch = 0, Fov = 70; bool bInside = false, bTorch = false; float Hour = -1, Man = 0; FName Sky; };
+    enum class EStep { Start, Route, Place, Settle, Measure, Shot, Turn, Still, Ride, Done };
     TArray<FView> Views;
-    TArray<FString> Perf, Ripple;
+    TArray<FString> Perf, Ripple, Stops;
     FString Dir;
     EStep Step = EStep::Start;
     int32 At = 0, Frames = 0;
     // -ShotFast: только картинки, без замера времени кадра и с короткой выдержкой.
-    bool bFast = false, bFlicker = false;
+    bool bFast = false, bFlicker = false, bTurn = false;
+    // Поворот на месте: экспозиция каждого направления в ступенях.
+    static constexpr int32 Sides = 24, Hold = 30;
+    TArray<float> Ev;
+    TWeakObjectPtr<AObolonGuard> Man;
     // Рябь: яркость двух прошлых кадров, счётчик скачков по пикселям и итог неподвижной части.
     static constexpr int32 Warm = 40, Watch = 60, Jump = 20;
     TArray<uint8> Luma[3];
@@ -88,7 +98,14 @@ struct FObolonShots : public FTickableGameObject
             FView V;
             V.Name = P[0]; V.X = FCString::Atod(*P[1]); V.Y = FCString::Atod(*P[2]); V.H = FCString::Atod(*P[3]);
             V.Yaw = FCString::Atof(*P[4]); V.Pitch = FCString::Atof(*P[5]); V.Fov = FCString::Atof(*P[6]);
-            V.bInside = P.Num() > 7 && P[7] == TEXT("in");
+            for (int32 I = 7; I < P.Num(); ++I)
+            {
+                if (P[I] == TEXT("in")) V.bInside = true;
+                else if (P[I] == TEXT("torch")) V.bTorch = true;
+                else if (P[I].StartsWith(TEXT("h="))) V.Hour = FCString::Atof(*P[I].Mid(2));
+                else if (P[I].StartsWith(TEXT("sky="))) V.Sky = FName(*P[I].Mid(4));
+                else if (P[I].StartsWith(TEXT("man="))) V.Man = FCString::Atof(*P[I].Mid(4));
+            }
             Views.Add(V);
         }
         Perf.Add(TEXT("view,frame_ms,gpu_ms,game_ms,render_ms,cells,triangles,people"));
@@ -107,9 +124,27 @@ struct FObolonShots : public FTickableGameObject
         return City->GetPlaces()[0];
     }
 
+    /** Человек для вида: стоит на земле лицом к камере, ничего не видит и не делает. */
+    AObolonGuard* StandMan(UWorld* W, FVector2D P, float Yaw) const
+    {
+        FObolonCellObject O;
+        O.ObjectId = TEXT("Shots.Man");
+        O.Params = {{TEXT("Npc"), TEXT("Sentry")}, {TEXT("Look"), TEXT("0 0")}};
+        O.Transform = FTransform(FRotator(0, Yaw, 0), FVector(P.X * 100, P.Y * 100, City->GroundZ(P) + 88));
+        AObolonGuard* G = W->SpawnActorDeferred<AObolonGuard>(AObolonGuard::StaticClass(), O.Transform, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+        G->AutoPossessAI = EAutoPossessAI::Disabled;
+        G->Setup(O);
+        G->FinishSpawning(O.Transform);
+        G->Appear(true); // без зоны охранник спит и не виден
+        G->SetActorLocationAndRotation(O.Transform.GetLocation(), O.Transform.Rotator(), false, nullptr, ETeleportType::TeleportPhysics);
+        G->Motion->Load();
+        return G;
+    }
+
     void Finish()
     {
         FFileHelper::SaveStringArrayToFile(Perf, *(Dir / TEXT("perf.csv")));
+        if (bTurn) FFileHelper::SaveStringArrayToFile(Stops, *(Dir / TEXT("exposure.csv")));
         if (bFlicker) FFileHelper::SaveStringArrayToFile(Ripple, *(Dir / TEXT("flicker.csv")));
         Step = EStep::Done;
         FPlatformMisc::RequestExit(false);
@@ -158,9 +193,12 @@ struct FObolonShots : public FTickableGameObject
             if (!Load()) { UE_LOG(LogTemp, Error, TEXT("ObolonShots: no views or no -ShotDir")); Finish(); return; }
             bFast = FParse::Param(FCommandLine::Get(), TEXT("ShotFast"));
             bFlicker = FParse::Param(FCommandLine::Get(), TEXT("ShotFlicker"));
+            bTurn = FParse::Param(FCommandLine::Get(), TEXT("ShotTurn"));
+            Stops.Add(TEXT("view,hour,middle_ev,range_ev"));
+            FObolonExposure::Watch();
             Ripple.Add(TEXT("view,still_jump_pct,still_flicker_pct,ride_jump_pct,ride_flicker_pct"));
             if (FParse::Param(FCommandLine::Get(), TEXT("NoInk")))
-                City->ForEachComponent<UPostProcessComponent>(false, [](UPostProcessComponent* C) { C->bEnabled = false; });
+                City->ForEachComponent<UPostProcessComponent>(false, [](UPostProcessComponent* C) { C->bEnabled = C->GetName() == TEXT("Eye"); });
             if (PC->GetHUD()) PC->GetHUD()->bShowHUD = false;
             // -ShotRain: мокрые материалы (MPC_ObolonWorld.Wetness = 1), без смены света.
             if (FParse::Param(FCommandLine::Get(), TEXT("ShotRain")))
@@ -192,6 +230,21 @@ struct FObolonShots : public FTickableGameObject
             Cam->SetActorLocationAndRotation(FVector(V.X * 100, V.Y * 100, Z), FRotator(V.Pitch, V.Yaw, 0));
             Cam->GetCameraComponent()->SetFieldOfView(V.Fov);
             PC->SetViewTarget(Cam.Get());
+            // Вид без своей погоды снимается в той, с которой запустили игру: дождь соседнего вида на него не переходит.
+            static const FName First = City->GetSky() ? City->GetSky()->GetState().Now : NAME_None;
+            const FName Sky = V.Sky.IsNone() ? First : V.Sky;
+            if (City->GetSky() && City->GetSky()->GetState().Now != Sky) City->SetWeather(Sky);
+            if (V.Hour >= 0) City->SetHours(V.Hour);
+            Me()->SetTorch(V.bTorch);
+            Me()->SetActorHiddenInGame(!V.bTorch);
+            if (V.bTorch && !V.bInside)
+            {
+                // Герой прямо под камерой: фонарик на груди светит туда же, куда смотрит вид, а тела в кадре нет.
+                Me()->SetActorLocation(FVector(V.X * 100, V.Y * 100, Me()->GetActorLocation().Z) - FRotator(0, V.Yaw, 0).Vector() * 35, false, nullptr, ETeleportType::TeleportPhysics);
+                PC->SetControlRotation(FRotator(V.Pitch, V.Yaw, 0));
+            }
+            if (Man.IsValid()) Man->Destroy();
+            if (V.Man > 0) Man = StandMan(W, FVector2D(V.X, V.Y) + FVector2D(FRotator(0, V.Yaw, 0).Vector()) * V.Man, V.Yaw + 180);
             Step = EStep::Settle; Clock = Waited = 0;
             return;
         }
@@ -239,9 +292,25 @@ struct FObolonShots : public FTickableGameObject
                 Catch = UGameViewportClient::OnScreenshotCaptured().AddLambda([this](int32 Wide, int32 High, const TArray<FColor>& Now) { Compare(Wide, High, Now); });
                 return;
             }
+            if (bTurn) { Ev.Reset(); Frames = 0; Step = EStep::Turn; return; }
             ++At;
             Step = EStep::Place;
             return;
+        case EStep::Turn:
+        {
+            // У каждой стороны глазу дают Hold кадров, потом записывают, к чему он пришёл.
+            const FView& V = Views[At];
+            Cam->SetActorRotation(FRotator(V.Pitch, V.Yaw + 360.f * Ev.Num() / Sides, 0));
+            if (++Frames < Hold) return;
+            Frames = 0;
+            Ev.Add(FObolonExposure::Get());
+            if (Ev.Num() < Sides) return;
+            const float Low = FMath::Min(Ev), High = FMath::Max(Ev);
+            Stops.Add(FString::Printf(TEXT("%s,%.2f,%.3f,%.3f"), *V.Name, City->GetHours(), (Low + High) / 2, High - Low));
+            ++At;
+            Step = EStep::Place;
+            return;
+        }
         case EStep::Still:
         case EStep::Ride:
             if (Step == EStep::Ride)

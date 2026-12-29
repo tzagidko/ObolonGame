@@ -30,6 +30,7 @@
 #include "ShaderCompiler.h"
 #include "EngineUtils.h"
 #include "ObolonFx.h"
+#include "ObolonFace.h"
 #include "ObolonGuard.h"
 #include "ObolonHome.h"
 #include "ObolonInteract.h"
@@ -584,6 +585,29 @@ struct FObolonArmsShots : public FTickableGameObject
             Add(TEXT("People_group_40m"), FVector(2300, 0, 190), FVector(0, 0, 100), .5f);
             Add(FString(), Front, Body, .2f, [this] { Clear(); Me()->SetActorHiddenInGame(false); });
         }
+        if (Part(TEXT("Face")))
+        {
+            // Каждое состояние лица: герой и все люди вблизи, у героя — и с полутора метров.
+            auto Set = [](AActor* A, EObolonMood Mood) { if (auto* F = A ? A->FindComponentByClass<UObolonFaceComponent>() : nullptr) F->Force(Mood); };
+            Add(FString(), Front, Body, 5.f, [this] { Empty(); City->PlaceOnFoot(Me(), FVector2D(116, 33), 90); });
+            for (int32 I = 0; I < int32(EObolonMood::Count); ++I)
+            {
+                const FString N = FString::Printf(TEXT("Face_a%02d%s"), I, *UObolonFaceComponent::NameOf(EObolonMood(I)).ToString());
+                Add(N, FVector(62, 9, 162), FVector(6, 0, 161), I ? 1.1f : 2.f, [this, Set, I] { Set(Me(), EObolonMood(I)); });
+            }
+            Add(TEXT("Face_b1calm"), FVector(160, 20, 165), FVector(6, 0, 158), .8f, [this, Set] { Set(Me(), EObolonMood::Calm); });
+            Add(TEXT("Face_b2pain"), FVector(160, 20, 165), FVector(6, 0, 158), .8f, [this, Set] { Set(Me(), EObolonMood::Pain); });
+            Add(FString(), Front, Body, .2f, [this, Set] { Set(Me(), EObolonMood::Count); Me()->SetActorHiddenInGame(true); });
+            // Пятеро лиц: покой, боль, тревога, гибель.
+            static const TCHAR* Heads[][2] = {{TEXT("Sentry"), TEXT("0 0")}, {TEXT("Sentry"), TEXT("1 0")}, {TEXT("Sentry"), TEXT("2 0")}, {TEXT("Stormer"), TEXT("0 0")}, {TEXT("Boss"), TEXT("0 0")}};
+            for (int32 H = 0; H < UE_ARRAY_COUNT(Heads); ++H)
+            {
+                Add(FString(), Front, Body, .3f, [this, H] { Clear(); Frame = Man(Heads[H][0], Heads[H][1], FVector(0, 0, 88), 0); });
+                for (const EObolonMood Mood : {EObolonMood::Calm, EObolonMood::Pain, EObolonMood::Alert, EObolonMood::Hit})
+                    Add(FString::Printf(TEXT("Face_c%d%s"), H, *UObolonFaceComponent::NameOf(Mood).ToString()), FVector(62, 9, 74), FVector(6, 0, 73), 1.1f, [this, Set, Mood] { Set(Frame.Get(), Mood); });
+            }
+            Add(FString(), Front, Body, .2f, [this] { Clear(); Frame.Reset(); Me()->SetActorHiddenInGame(false); });
+        }
         Add(FString(), Front, Body, .3f);
     }
 
@@ -656,7 +680,7 @@ struct FObolonArmsShots : public FTickableGameObject
             PC->SetViewTarget(Cam.Get());
         }
         if (Clock < S.Wait) return;
-        if (S.Name.StartsWith(TEXT("Fx_1shot")) && Me()->Arsenal->GetTimeSinceShot() > .03f && Clock < 1) return; // вспышка живёт 0,045 с: снимок в кадре выстрела
+        if (S.Name.StartsWith(TEXT("Fx_1shot")) && Me()->Arsenal->GetTimeSinceShot() > .03f && Clock < 1) return; // рисунок вспышки сменяется каждую сотую секунды: снимок в кадре выстрела
         if (!S.Name.IsEmpty()) FScreenshotRequest::RequestScreenshot(Dir / S.Name + TEXT(".png"), S.bOwn, false);
         bBegun = false;
         ++At;

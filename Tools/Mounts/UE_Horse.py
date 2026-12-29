@@ -26,7 +26,7 @@ def sounds(): return sorted(f[:-4] for f in os.listdir(SRC) if f.endswith('.wav'
 def stamp():
     h = hashlib.sha1()
     for f in sorted(os.listdir(SRC)):
-        if f.endswith(('.fbx', '.png', '.wav')):
+        if f.endswith(('.fbx', '.png', '.wav')) and f not in ('T_HorseCoat.png', 'T_HorseMarks.png'):     # these two belong to UE_HorseCoat.py
             h.update(f.encode()); h.update(open(os.path.join(SRC, f), 'rb').read())
     return h.hexdigest()[:16]
 
@@ -117,7 +117,7 @@ def main():
     u.SystemLibrary.execute_console_command(None, 'Interchange.FeatureFlags.Import.FBX 0')
     try:
         coat = task('T_Horse', '.png'); tack = task('T_HorseTack', '.png')
-        skins = {'Horse': material('M_Horse', coat), 'Tack': material('M_HorseTack', tack)}
+        skins = {'Horse': material('M_Horse', coat), 'Tack': material('M_HorseTack', tack)}     # M_Horse gets its coats from UE_HorseCoat.py
         for t in (coat, tack): E.save_loaded_asset(t, False)
         mesh = task('SK_Horse', '.fbx', options())
         slots = mesh.get_editor_property('materials'); new = []

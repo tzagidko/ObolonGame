@@ -8,6 +8,8 @@ class AHUD;
 class UCanvas;
 class UWorld;
 class AObolonCity;
+class APlayerController;
+class UObolonGuide;
 struct FCanvasUVTri;
 struct FObolonMapView;
 struct FObolonMapClip;
@@ -16,9 +18,21 @@ struct FObolonMapClip;
  * Миникарта и большая карта (клавиша M). Два источника данных:
  *  - район: контуры из Content/District/District.json, из тех же данных, по которым Tools/UE_District.py строит уровень;
  *  - город: картинка из сетки Content/Obolon/Runtime/Ground.bin, по которой ходят игрок и машина
- *    (дороги, дома, вода, рельеф, граница). Поверх неё точки маршрута, машина, места 1–9 и дробовики.
+ *    (дороги, дома, вода, рельеф, граница). Поверх неё места, замеченные люди, транспорт, цель и путь к ней (UObolonGuide).
  * Рисуется треугольниками на Canvas, поэтому остаётся чёткой при любом размере экрана.
  */
+/** Большая карта города в руках игрока: что видно, куда показывает указатель, что выбрано в списке. */
+struct FObolonMapUse
+{
+    FVector2D Centre = FVector2D::ZeroVector;
+    float Zoom = 0;                 // ноль — карту ещё не открывали
+    FVector2D Cursor = FVector2D(-1, -1), Last = FVector2D::ZeroVector;
+    float Pulled = 0;
+    int32 Row = INDEX_NONE;         // строка списка под указателем или выбранная крестовиной
+    bool bPad = false, bHeld = false;
+    TOptional<FVector2D> Hand;      // мышь проверки: у неё нет окна
+};
+
 struct FObolonMap
 {
     /** Район или город. nullptr на других картах и без данных. */
@@ -27,8 +41,18 @@ struct FObolonMap
 
     /** Круг в правом верхнем углу: игрок в центре, взгляд (Yaw) всегда вверх, стрелка — курс тела (Facing). Where — сантиметры, Reach — метры от центра до края. */
     void DrawMini(AHUD* HUD, UCanvas* Canvas, const FVector& Where, float Yaw, float Facing, float S, float Reach) const;
-    /** Вся карта, север вверху. */
-    void DrawBig(AHUD* HUD, UCanvas* Canvas, const FVector& Where, float Yaw, float S) const;
+    /** Большая карта, север вверху. Район виден целиком, город — как его поставил игрок (Use). */
+    void DrawBig(AHUD* HUD, UCanvas* Canvas, const FVector& Where, float Yaw, float S, const FObolonMapUse& Use) const;
+
+    /** Большую карту города открыли: игрок в середине. */
+    void Open(FObolonMapUse& Use, const FVector& Where) const;
+    /** Мышь и геймпад на большой карте города. Screen — размер экрана в точках. */
+    void Run(FObolonMapUse& Use, APlayerController* PC, UObolonGuide& Guide, const FVector2D& Screen, float Dt) const;
+    bool IsCity() const { return Picture.IsValid(); }
+    /** Точка города на экране большой карты: для проверок. */
+    FVector2D ToScreen(const FObolonMapUse& Use, const FVector2D& Screen, const FVector2D& At) const;
+    /** Середина строки фильтра на экране: для проверок. */
+    static FVector2D RowAt(const FVector2D& Screen, int32 Row);
 
     /** Район: число контуров. Город: число ячеек сетки в картинке. */
     int32 Num() const;
@@ -52,10 +76,14 @@ private:
     void Fill(TArray<FCanvasUVTri>& Out, const FObolonMapView& View, const FObolonMapClip& Clip, float S) const;
     /** Картинка города во всё окно. */
     void Paint(TArray<FCanvasUVTri>& Out, const FObolonMapView& View, const FObolonMapClip& Clip) const;
-    /** Граница города, точки маршрута, машина; на большой карте ещё места 1–9. */
+    /** Граница города, путь, места, транспорт, люди и цель. */
     void CityMarks(const AHUD* HUD, TArray<FCanvasUVTri>& Lines, TArray<FCanvasUVTri>& Top, const FObolonMapView& View, const FObolonMapClip& Clip, float S, bool bBig) const;
-    /** Подписи города на большой карте и легенда. */
-    void CityLabels(AHUD* HUD, const FObolonMapView& View, const FVector2D& Min, const FVector2D& Max, float S) const;
+    /** Подписи города на большой карте. */
+    void CityLabels(AHUD* HUD, const FObolonMapView& View, const FObolonMapClip& Clip, float S) const;
+    /** Список видов справа: он же фильтры и условные знаки. */
+    void CityList(AHUD* HUD, UCanvas* Canvas, const UObolonGuide& Guide, const FObolonMapUse& Use, float S) const;
+    FObolonMapView BigView(const FObolonMapUse& Use, const FVector2D& Screen) const;
+    void Hold(FObolonMapUse& Use, const FVector2D& Screen) const;
 
     // Район.
     TArray<FShape> Shapes;

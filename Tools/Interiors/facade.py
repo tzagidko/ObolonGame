@@ -83,7 +83,10 @@ def split(L, H, holes, z0=0.):
 def quad(m, e, a, b, z0, z1, layer, col, out=0., wear=.6, mat='Env', base=0.): m.face([e.at(a, z0, out), e.at(b, z0, out), e.at(b, z1, out), e.at(a, z1, out)], [(a / 2, -(z0 + base) / 2), (b / 2, -(z0 + base) / 2), (b / 2, -(z1 + base) / 2), (a / 2, -(z1 + base) / 2)], layer, col, wear=wear, mat=mat)
 
 
-def bar(m, e, u, v, z0, z1, o0, o1, layer, col, **k): c = e.at((u + v) / 2, (z0 + z1) / 2, (o0 + o1) / 2); m.box(c, (o1 - o0, v - u, z1 - z0), layer, col, yaw=e.yaw, **{'b': 0, **k})
+def bar(m, e, u, v, z0, z1, o0, o1, layer, col, **k):
+    """Box on a wall, from o0 to o1 off its plane. What starts inside the wall has no back: nobody sees it, and those of two storeys lie in one plane."""
+    k = {'b': 0, **k}; back = -.06 < o0 < -.004 and o1 > 0 and u > -.01 and v < e.L + .01 and not k['b']; c = e.at((u + v) / 2, (z0 + z1) / 2, (o0 + o1) / 2)
+    m.box(c, (o1 - o0, v - u, z1 - z0), layer, col, yaw=e.yaw, skip=((0, -1),) if back else (), **k)
 
 
 def reveal(m, e, h, z, layer, col, deep):

@@ -3,6 +3,8 @@
 #include "ObolonCharacter.h"
 #include "ObolonEquipment.h"
 #include "ObolonHorse.h"
+#include "ObolonExplore.h"
+#include "ObolonInventory.h"
 #include "ObolonMantle.h"
 #include "ObolonMountComponent.h"
 #include "ObolonRoll.h"
@@ -42,6 +44,7 @@ namespace ObolonProbeCarry
         for (const FObolonSlot& S : A->GetSlots()) All.Add(S.Item.InstanceID);
         FObolonWeaponInstance Out;
         for (const FGuid& Id : All) A->TakeInstance(Id, Out);
+        if (AObolonPlayer* Own = AObolonPlayer::Get(Man)) Own->Inventory->bUnlimited = true; // второе крепление покупают, а проверять надо оба ствола
         for (const FString& Id : Ids)
         {
             UObolonWeapon* W = UObolonGearLibrary::Get()->FindWeapon(FName(*Id));
@@ -57,19 +60,22 @@ namespace ObolonProbeCarry
     struct FSeen
     {
         TMap<FString, ObolonCarryCheck::FFit> Worst;
-        TMap<FString, float> DeepAt;
+        TMap<FString, float> DeepAt, RideAt, AsideAt;
         int32 Frames = 0;
+        float Seated = 0; // раньше ещё садится: ствол переезжает со спины, пределы лошади не в счёт
         void Look(const AObolonCharacter* Man, float T)
         {
             ++Frames;
             for (const ObolonCarryCheck::FFit& F : ObolonCarryCheck::Measure(Man))
             {
                 ObolonCarryCheck::FFit* W = Worst.Find(F.Name);
-                if (!W) { Worst.Add(F.Name, F); DeepAt.Add(F.Name, T); continue; }
+                if (!W) { ObolonCarryCheck::FFit& New = Worst.Add(F.Name, F); DeepAt.Add(F.Name, T); if (T < Seated) { New.Aside = 0; if (New.Ride < 1e5f) New.Ride = 9.9e4f; } continue; }
                 W->Air = FMath::Max(W->Air, F.Air);
                 W->Top = FMath::Max(W->Top, F.Top);
                 W->Arm = FMath::Max(W->Arm, F.Arm);
-                if (F.Deep > W->Deep) { const float Air = W->Air, Top = W->Top, Arm = W->Arm; *W = F; W->Air = Air; W->Top = Top; W->Arm = Arm; DeepAt.Add(F.Name, T); }
+                if (T >= Seated && F.Ride < W->Ride) { W->Ride = F.Ride; W->RideAt = F.RideAt; RideAt.Add(F.Name, T); }
+                if (T >= Seated && FMath::Abs(F.Aside) > FMath::Abs(W->Aside)) { W->Aside = F.Aside; AsideAt.Add(F.Name, T); }
+                if (F.Deep > W->Deep) { const ObolonCarryCheck::FFit Old = *W; *W = F; W->Air = Old.Air; W->Top = Old.Top; W->Arm = Old.Arm; W->Ride = Old.Ride; W->RideAt = Old.RideAt; W->Aside = Old.Aside; DeepAt.Add(F.Name, T); }
             }
         }
         FString Say(float MostDeep, float MostAir, bool& bOk, float MostTop = 0) const
@@ -79,8 +85,9 @@ namespace ObolonProbeCarry
             for (const auto& P : Worst)
             {
                 const ObolonCarryCheck::FFit& F = P.Value;
-                bOk &= F.Deep <= MostDeep && F.Air <= MostAir + FMath::Min(2.f, F.Room * .3f) && F.Top < MostTop;
+                bOk &= F.Deep <= MostDeep && F.Air <= MostAir + FMath::Min(2.f, F.Room * .3f) && F.Top < MostTop && F.Ride > .5f && (F.Ride > 1e5f || FMath::Abs(F.Aside) <= 28);
                 Out += FString::Printf(TEXT("%s%s внутрь %.1f (%s %.0f,%.0f,%.0f; %.2f с), в руку %.1f, до тела %.1f, до затылка %.0f, ближе всего %.0f,%.0f,%.0f, отведено на %.1f°"), Out.IsEmpty() ? TEXT("") : TEXT("; "), *F.Name, F.Deep, F.bGear ? TEXT("вещь") : F.Limb, F.At.X, F.At.Y, F.At.Z, DeepAt.FindRef(P.Key), F.Arm, F.Air, F.Top, F.AirAt.X, F.AirAt.Y, F.AirAt.Z, F.Room);
+                if (F.Ride < 1e5f) Out += FString::Printf(TEXT(", до лошади %.1f (%.0f,%.0f,%.0f; %.2f с), дуло вбок %.1f (%.2f с)"), F.Ride, F.RideAt.X, F.RideAt.Y, F.RideAt.Z, RideAt.FindRef(P.Key), F.Aside, AsideAt.FindRef(P.Key));
             }
             return Out + FString::Printf(TEXT(" — кадров %d"), Frames);
         }
@@ -151,14 +158,15 @@ void AObolonProbe::AddCarryChecks()
         });
     }
     // В седле, на самокате и когда падает убитым.
-    for (const TCHAR* Seat : {TEXT("лошадь"), TEXT("самокат"), TEXT("падение")}) for (const FSet& S : {Sets()[0], Sets()[5], Sets()[6]}) for (const TArray<FString>& P : {Pairs[0], Pairs[5]})
+    for (const TCHAR* Seat : {TEXT("лошадь"), TEXT("самокат"), TEXT("падение")}) for (const FSet& S : {Sets()[0], Sets()[5], Sets()[6]}) for (const TArray<FString>& P : {Pairs[0], Pairs[2], Pairs[5]})
     {
         const FString Name = FString::Printf(TEXT("В седле, %s, %s, %s + %s"), Seat, S.Name, *P[0], *P[1]);
         if (!ObolonCarryWanted(Name)) continue;
         const bool bHorse = Seat[0] == TEXT('л'), bFalls = Seat[0] == TEXT('п');
         const TSharedRef<FSeen> See = MakeShared<FSeen>();
+        if (bHorse) See->Seated = 1.2f;
         const TSharedRef<TWeakObjectPtr<AActor>> Ride = MakeShared<TWeakObjectPtr<AActor>>();
-        Wait(.8f, [this, S, P] { ClearProps(); Layout(0, 0); Place(-2500); Wear(Me(), S.Gear, P); });
+        Wait(.8f, [this, S, P, bHorse] { ClearProps(); Layout(0, 0); Place(bHorse ? -7000 : -2500); Wear(Me(), S.Gear, P); });
         Then([this, Ride, bHorse, bFalls]
         {
             if (bFalls) { Me()->Stats->Damage(1000); return; }
@@ -166,11 +174,15 @@ void AObolonProbe::AddCarryChecks()
             How.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
             *Ride = GetWorld()->SpawnActor<AActor>(bHorse ? AObolonHorseCharacter::StaticClass() : AObolonScooterPawn::StaticClass(), Me()->GetActorLocation() + FVector(0, 130, 10), FRotator::ZeroRotator, How);
             Me()->Mount->TryMount(Ride->Get());
-        }, [this, See, Ride, Name, bFalls, Beat = 0](float T) mutable
+        }, [this, See, Ride, Name, bFalls, bHorse, Beat = 0, bLeapt = false](float T) mutable
         {
-            if (!bFalls && T > 2 && T < 5) Key(EKeys::W, true);
+            // Верхом: шаг и рысь, потом галоп и прыжок.
+            const float End = bFalls ? 1.4f : bHorse ? 9 : 5;
+            if (!bFalls && T > 2 && T < End) Key(EKeys::W, true);
+            if (bHorse && T > 4.5f && T < End) Key(EKeys::LeftShift, true);
+            if (bHorse && T > 7 && !bLeapt) { bLeapt = true; Tap(EKeys::SpaceBar); }
             if (++Beat % 5 == 0) See->Look(Me(), T);
-            if (T < (bFalls ? 1.4f : 5)) return false;
+            if (T < End) return false;
             bool bOk = false;
             const FString Text = See->Say(bFalls ? 8 : 2, 1e9f, bOk, 3); // в седле голова наклонена; упавшее тело складывается как придётся
             Check(Name, bOk && (bFalls || Me()->Mount->IsMounted()), Text);

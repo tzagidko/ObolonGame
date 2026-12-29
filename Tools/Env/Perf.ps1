@@ -22,7 +22,7 @@ foreach ($side in 'before', 'after') {
         '-ExecCmds="DisableAllScreenMessages, r.VSync 0"', '-ini:Engine:[/Script/Engine.Engine]:bSmoothFrameRate=False', "-LOG=Perf_$side.log")
     if ($side -eq 'before') { $list += '-ObolonNoEnv' } elseif ($Env) { $list += "-ObolonEnvDir=`"$([IO.Path]::GetFullPath((Join-Path $root $Env)))`"" }
     if ($Layers) { $list += '-PerfLayers' }
-    $list += $Extra   # например -trace=cpu,frame для Unreal Insights
+    if ($Extra) { $list += $Extra }   # например -trace=cpu,frame для Unreal Insights
     if ($Skip -and $side -eq 'after') { $list += "-ObolonEnvSkip=$Skip" }
     $p = Start-Process (Join-Path $engine 'Engine\Binaries\Win64\UnrealEditor.exe') -PassThru -ArgumentList $list
     if (-not $p.WaitForExit(420000)) { $p.Kill(); Write-Host "FAIL  $side timeout"; $fail++; continue }

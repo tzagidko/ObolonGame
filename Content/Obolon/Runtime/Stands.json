@@ -770,6 +770,390 @@
   }
  },
  {
+  "ObjectId": "HITCH.OUT.1",
+  "Category": "Stand",
+  "ActorClass": "/Script/Obolon.ObolonHitchingPost",
+  "InteriorId": "None",
+  "Params": {
+   "Name": "Коновʼязь біля застави",
+   "Slots": "235 -0 180",
+   "Ties": "3.6 -0 111.5",
+   "Tint": "b79a6a",
+   "Rope": "175",
+   "Mesh": "/Game/Obolon/Props/Hitching/SM_HitchRack_A"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0.0,
+    "Y": 0.001566,
+    "Z": -0.705251,
+    "W": 0.708956
+   },
+   "Translation": {
+    "X": -36914.0,
+    "Y": 14351.0,
+    "Z": 691.3
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "HITCH.OUT.2",
+  "Category": "Stand",
+  "ActorClass": "/Script/Obolon.ObolonHitchingPost",
+  "InteriorId": "None",
+  "Params": {
+   "Name": "Коновʼязь біля застави",
+   "Slots": "235 -0 180",
+   "Ties": "3.6 -0 111.5",
+   "Tint": "b79a6a",
+   "Rope": "175",
+   "Mesh": "/Game/Obolon/Props/Hitching/SM_HitchRack_A"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0.020899,
+    "Y": -0.001851,
+    "Z": 0.458725,
+    "W": 0.88833
+   },
+   "Translation": {
+    "X": 25750.0,
+    "Y": -62585.0,
+    "Z": 624.7
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "HITCH.OUT.3",
+  "Category": "Stand",
+  "ActorClass": "/Script/Obolon.ObolonHitchingPost",
+  "InteriorId": "None",
+  "Params": {
+   "Name": "Коновʼязь біля застави",
+   "Slots": "235 155 180; 235 -155 180",
+   "Ties": "3.6 155 111.5; 3.6 -155 111.5",
+   "Tint": "b79a6a 8f7f63",
+   "Rope": "175",
+   "Mesh": "/Game/Obolon/Props/Hitching/SM_HitchRack_Double"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0.003392,
+    "Y": 0.003599,
+    "Z": -0.264721,
+    "W": 0.964312
+   },
+   "Translation": {
+    "X": 60836.0,
+    "Y": 74312.0,
+    "Z": 660.6
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "HITCH.OUT.4",
+  "Category": "Stand",
+  "ActorClass": "/Script/Obolon.ObolonHitchingPost",
+  "InteriorId": "None",
+  "Params": {
+   "Name": "Коновʼязь біля застави",
+   "Slots": "235 -0 180",
+   "Ties": "3.6 -0 111.5",
+   "Tint": "b79a6a",
+   "Rope": "175",
+   "Mesh": "/Game/Obolon/Props/Hitching/SM_HitchRack_A"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0.002528,
+    "Y": -0.001904,
+    "Z": 0.005241,
+    "W": 0.999981
+   },
+   "Translation": {
+    "X": -33490.0,
+    "Y": -58180.0,
+    "Z": 671.5
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "HITCH.OUT.5",
+  "Category": "Stand",
+  "ActorClass": "/Script/Obolon.ObolonHitchingPost",
+  "InteriorId": "None",
+  "Params": {
+   "Name": "Коновʼязь біля застави",
+   "Slots": "235 155 180; 235 -155 180",
+   "Ties": "3.6 155 111.5; 3.6 -155 111.5",
+   "Tint": "b79a6a 8f7f63",
+   "Rope": "175",
+   "Mesh": "/Game/Obolon/Props/Hitching/SM_HitchRack_Double"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": -0.017473,
+    "Y": 0.004809,
+    "Z": 0.005321,
+    "W": 0.999822
+   },
+   "Translation": {
+    "X": 47750.0,
+    "Y": -16745.0,
+    "Z": 616.3
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "HITCH.HOM.1",
+  "Category": "Stand",
+  "ActorClass": "/Script/Obolon.ObolonHitchingPost",
+  "InteriorId": "None",
+  "Params": {
+   "Name": "Коновʼязь біля дому",
+   "Slots": "235 155 180; 235 -155 180",
+   "Ties": "3.6 155 111.5; 3.6 -155 111.5",
+   "Tint": "b79a6a 8f7f63",
+   "Rope": "175",
+   "Mesh": "/Game/Obolon/Props/Hitching/SM_HitchRack_Double"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0.011033,
+    "Y": 0.01376,
+    "Z": 0.265372,
+    "W": 0.963985
+   },
+   "Translation": {
+    "X": 79573.0,
+    "Y": -43450.0,
+    "Z": 500.3
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "HITCH.QUA.3",
+  "Category": "Stand",
+  "ActorClass": "/Script/Obolon.ObolonHitchingPost",
+  "InteriorId": "None",
+  "Params": {
+   "Name": "Коновʼязь на набережній",
+   "Slots": "235 155 180; 235 -155 180",
+   "Ties": "3.6 155 111.5; 3.6 -155 111.5",
+   "Tint": "b79a6a 8f7f63",
+   "Rope": "175",
+   "Mesh": "/Game/Obolon/Props/Hitching/SM_HitchRack_Double"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0.011321,
+    "Y": -0.010768,
+    "Z": 0.710716,
+    "W": 0.703305
+   },
+   "Translation": {
+    "X": 54240.0,
+    "Y": 33584.0,
+    "Z": 530.8
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "HITCH.QUA.4",
+  "Category": "Stand",
+  "ActorClass": "/Script/Obolon.ObolonHitchingPost",
+  "InteriorId": "None",
+  "Params": {
+   "Name": "Коновʼязь на набережній",
+   "Slots": "235 -0 180",
+   "Ties": "3.6 -0 111.5",
+   "Tint": "b79a6a",
+   "Rope": "175",
+   "Mesh": "/Game/Obolon/Props/Hitching/SM_HitchRack_A"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0.005221,
+    "Y": 0.035092,
+    "Z": 0.012011,
+    "W": 0.999298
+   },
+   "Translation": {
+    "X": 68940.0,
+    "Y": 61101.0,
+    "Z": 475.2
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "HITCH.QUA.5",
+  "Category": "Stand",
+  "ActorClass": "/Script/Obolon.ObolonHitchingPost",
+  "InteriorId": "None",
+  "Params": {
+   "Name": "Коновʼязь на набережній",
+   "Slots": "235 -0 180",
+   "Ties": "3.4 -0 104.5",
+   "Tint": "b79a6a",
+   "Rope": "175",
+   "Mesh": "/Game/Obolon/Props/Hitching/SM_HitchRack_B"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0.00293,
+    "Y": 0.013021,
+    "Z": 0.707604,
+    "W": 0.706483
+   },
+   "Translation": {
+    "X": 63334.0,
+    "Y": -42166.0,
+    "Z": 653.3
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "HITCH.IND.3",
+  "Category": "Stand",
+  "ActorClass": "/Script/Obolon.ObolonHitchingPost",
+  "InteriorId": "None",
+  "Params": {
+   "Name": "Коновʼязь біля складів",
+   "Slots": "235 155 180; 235 -155 180",
+   "Ties": "3.6 155 111.5; 3.6 -155 111.5",
+   "Tint": "b79a6a 8f7f63",
+   "Rope": "175",
+   "Mesh": "/Game/Obolon/Props/Hitching/SM_HitchRack_Double"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0.001782,
+    "Y": 0.020103,
+    "Z": -0.235884,
+    "W": 0.971572
+   },
+   "Translation": {
+    "X": -60125.0,
+    "Y": -26623.0,
+    "Z": 650.5
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "HITCH.IND.4",
+  "Category": "Stand",
+  "ActorClass": "/Script/Obolon.ObolonHitchingPost",
+  "InteriorId": "None",
+  "Params": {
+   "Name": "Коновʼязь біля цехів",
+   "Slots": "235 -0 180",
+   "Ties": "3.6 -0 111.5",
+   "Tint": "b79a6a",
+   "Rope": "175",
+   "Mesh": "/Game/Obolon/Props/Hitching/SM_HitchRack_A"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0.01785,
+    "Y": 0.008358,
+    "Z": -0.779243,
+    "W": 0.626412
+   },
+   "Translation": {
+    "X": -62259.0,
+    "Y": 25850.0,
+    "Z": 669.3
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "HITCH.IND.5",
+  "Category": "Stand",
+  "ActorClass": "/Script/Obolon.ObolonHitchingPost",
+  "InteriorId": "None",
+  "Params": {
+   "Name": "Коновʼязь біля гаражів",
+   "Slots": "235 -0 180",
+   "Ties": "3.4 -0 104.5",
+   "Tint": "b79a6a",
+   "Rope": "175",
+   "Mesh": "/Game/Obolon/Props/Hitching/SM_HitchRack_B"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0.002846,
+    "Y": 0.008836,
+    "Z": 0.711971,
+    "W": 0.702147
+   },
+   "Translation": {
+    "X": -55400.0,
+    "Y": -61639.0,
+    "Z": 630.8
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
   "ObjectId": "DOCK.MIN.1",
   "Category": "Stand",
   "ActorClass": "/Script/Obolon.ObolonScooterParking",

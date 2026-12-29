@@ -12,11 +12,13 @@ if (-not $engine) { $engine = (Get-ItemProperty 'HKCU:\Software\Epic Games\Unrea
 if (-not $engine) { $engine = (Get-ItemProperty 'HKLM:\SOFTWARE\EpicGames\Unreal Engine\5.5' -ErrorAction SilentlyContinue).InstalledDirectory }
 if (-not $engine) { Write-Host 'UE 5.5 not found. Set $env:UE55.'; exit 1 }
 $fail = 0
+# Поле расстояний модели движок считал заново после каждой правки, до 20 с за раз. При импорте оно не нужно: игра посчитает его один раз при первой загрузке.
+$extra = if ($Step -eq 'Meshes') { @('-ini:Engine:[/Script/Engine.RendererSettings]:r.GenerateMeshDistanceFields=False') } else { @() }
 function Start-Script([string]$script, [string]$log) {
     $file = Join-Path $root "Saved\Logs\$log.log"
     if (Test-Path -LiteralPath $file) { Remove-Item -LiteralPath $file }
-    Start-Process (Join-Path $engine 'Engine\Binaries\Win64\UnrealEditor-Cmd.exe') -PassThru -NoNewWindow -RedirectStandardOutput (Join-Path $env:TEMP "Obolon$log.out") -ArgumentList @(
-        "`"$(Join-Path $root 'Obolon.uproject')`"", '-run=pythonscript', "-script=`"$(Join-Path $PSScriptRoot $script)`"", '-unattended', '-nosplash', "-LOG=$log.log")
+    Start-Process (Join-Path $engine 'Engine\Binaries\Win64\UnrealEditor-Cmd.exe') -PassThru -NoNewWindow -RedirectStandardOutput (Join-Path $env:TEMP "Obolon$log.out") -ArgumentList (@(
+        "`"$(Join-Path $root 'Obolon.uproject')`"", '-run=pythonscript', "-script=`"$(Join-Path $PSScriptRoot $script)`"", '-unattended', '-nosplash', "-LOG=$log.log") + $extra)
 }
 function Read-Result($p, [string]$log) {
     if (-not $p.WaitForExit(1500000)) { $p.Kill(); Write-Host "Timeout $log"; $script:fail++; return }

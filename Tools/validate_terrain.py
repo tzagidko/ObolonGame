@@ -1,4 +1,4 @@
-"""Stage 4: the relief of the whole city, checked on the finished cells (Docs/Tests/Terrain.md).
+"""Stage 4: the relief of the whole city, checked on the finished cells (Docs/Tests/TerrainTests.md).
 
     .venv/Scripts/python.exe Tools/validate_terrain.py [--cells DIR] [--before DIR] [--label TEXT] [--jobs 8]
 
@@ -9,7 +9,8 @@ slopes     how steep the ground is, by kind of place
 walk       share of the footpaths that a person, a horse and a scooter can climb
 shore      the line of the water against the city of --before, and dry ground below the water
 plan       corner, size, step of the grid and outlines of the houses: the map keeps its size and place
-Result: Saved/Terrain/Validation.json and Holes.csv; exit code 1 when a limit is broken."""
+edges      steps with no side face under them, and surfaces that lie on each other (Tools/validate_edges.py)
+Result: Saved/Terrain/Validation.json, Holes.csv, Edges.csv and Overlaps.csv; exit code 1 when a limit is broken."""
 import argparse, concurrent.futures as cf, csv, json, sys, time
 sys.path[:0] = [str(__import__('pathlib').Path(__file__).resolve().parent)]
 from common import *
@@ -105,7 +106,8 @@ def main():
     out['ground_walls'] = walls()
     if q.before:
         B = np.fromfile(q.before, '<u2').reshape(SIDE, SIDE); w0, w1 = (B & WATER) > 0, (G & WATER) > 0; out['shore'] = dict(squares_changed=int((w0 != w1).sum()), of=int(w0.sum())); out['plan'] = dict(outside_changed=int(((B ^ G) & OUTSIDE > 0).sum()), houses_changed=int(((B ^ G) & BUILT > 0).sum()), houses=int((B & BUILT > 0).sum()), grid='%d squares of %.2f m from (%g, %g)' % (SIDE, PITCH_, X0, Y0))
-    bad = [k for k, v in (('holes', len(holes)), ('seams', len(seams)), ('ground over asphalt', len(above)), ('ground stands as a wall', out['ground_walls']['points'] > WALLS)) if v]; out['result'] = 'OK' if not bad else 'FAIL: ' + ', '.join(bad); o = Path(q.out); o.mkdir(parents=True, exist_ok=True)
+    import validate_edges; out.update(validate_edges.check(q.cells, q.jobs, out=q.out)); OPEN = 1.          # m in the whole city: tips of wedges narrower than a hand
+    bad = [k for k, v in (('open edges', out['open_edges']['open_m'] > OPEN), ('surfaces on each other', out['overlaps']['places']), ('holes', len(holes)), ('seams', len(seams)), ('ground over asphalt', len(above)), ('ground stands as a wall', out['ground_walls']['points'] > WALLS)) if v]; out['result'] = 'OK' if not bad else 'FAIL: ' + ', '.join(bad); o = Path(q.out); o.mkdir(parents=True, exist_ok=True)
     (o / 'Validation.json').write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding='utf8')
     with open(o / 'Holes.csv', 'w', newline='', encoding='utf8') as f: w = csv.writer(f); w.writerow(('area_m2', 'x', 'y')); w.writerows(holes)
     print(json.dumps(out, ensure_ascii=False, indent=1)); print('%.0f s' % (time.time() - t)); sys.exit(bool(bad))

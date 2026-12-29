@@ -41,7 +41,7 @@ void AObolonProbe::AddStandTrip(EObolonMountKind Kind, FName Id)
         Tries = S ? FMath::Max(0, S->FindFree(0)) : 0;
         const FVector Way = S ? S->GetTransform().InverseTransformPosition(S->GetPlace(Tries).GetLocation()) : FVector::ZeroVector;
         const FVector P = At.TransformPosition(FVector(Front, Way.Y, 0)) / 100;
-        UObolonMountSubsystem::Get(this)->Put(Mount, bHorse ? AObolonHorseCharacter::StaticClass() : AObolonScooterPawn::StaticClass(), FVector2D(P), At.Rotator().Yaw + (bHorse ? 180 : 0));
+        UObolonMountSubsystem::Get(this)->Put(Mount, bHorse ? AObolonHorseCharacter::StaticClass() : AObolonScooterPawn::StaticClass(), FVector2D(P), At.Rotator().Yaw + (bHorse ? 180 : 0), NAME_None, 0, Tall(bHorse));
         const FVector Aside = At.TransformPosition(FVector(Front * .55, Way.Y + (bHorse ? 190 : 130), 0)) / 100;
         City->PlaceOnFoot(Me(), FVector2D(Aside), 0);
     }, After(2));
@@ -165,7 +165,7 @@ void AObolonProbe::AddStandTour(EObolonMountKind Kind)
                 {
                     const FTransform At = S->GetPlace(Free);
                     const FVector P = At.TransformPosition(FVector(bHorse ? -300 : -190, 0, 0)) / 100;
-                    UObolonMountSubsystem::Get(this)->Put(Mount, bHorse ? AObolonHorseCharacter::StaticClass() : AObolonScooterPawn::StaticClass(), FVector2D(P), At.Rotator().Yaw);
+                    UObolonMountSubsystem::Get(this)->Put(Mount, bHorse ? AObolonHorseCharacter::StaticClass() : AObolonScooterPawn::StaticClass(), FVector2D(P), At.Rotator().Yaw, NAME_None, 0, Tall(bHorse));
                     Me()->SetActorLocation(At.TransformPosition(FVector(bHorse ? -300 : -190, bHorse ? 150 : 110, 130)), false, nullptr, ETeleportType::TeleportPhysics);
                 }
                 else Tries = 3;
@@ -201,7 +201,7 @@ void AObolonProbe::AddStandTour(EObolonMountKind Kind)
     });
     Then([this, bHorse]
     {
-        Check(bHorse ? TEXT("Все коновязи города: на земле, к целым местам лошадь подходит") : TEXT("Все парковки города: на земле, в целые места самокат встаёт"), Tour.Num() == (bHorse ? 24 : 31) && Count == Tour.Num() && !Bad,
+        Check(bHorse ? TEXT("Все коновязи города: на земле, к целым местам лошадь подходит") : TEXT("Все парковки города: на земле, в целые места самокат встаёт"), Tour.Num() == (bHorse ? 36 : 31) && Count == Tour.Num() && !Bad,
             FString::Printf(TEXT("%d из %d, проблем %d, земля не дальше %.0f см от стойки"), Count, Tour.Num(), Bad, High));
     }, [](float) { return true; });
 }

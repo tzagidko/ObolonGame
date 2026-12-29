@@ -1,0 +1,695 @@
+[
+ {
+  "Id": "Home",
+  "Kind": "Home",
+  "Name": "Дім, Прирічна, 19",
+  "X": 788.4,
+  "Y": -453.1,
+  "See": "always"
+ },
+ {
+  "Id": "Market",
+  "Kind": "Trader",
+  "Name": "Ринок «Мінський»",
+  "X": -63.6,
+  "Y": 29.9,
+  "See": "always"
+ },
+ {
+  "Id": "Metro.n5362524991",
+  "Kind": "Metro",
+  "Name": "Метро «Оболонь»",
+  "X": -38.9,
+  "Y": 620.1,
+  "See": "always"
+ },
+ {
+  "Id": "Metro.n5362526369",
+  "Kind": "Metro",
+  "Name": "Метро «Героїв Дніпра»",
+  "X": 2.4,
+  "Y": -567.9,
+  "See": "always"
+ },
+ {
+  "Id": "Metro.n10726000863",
+  "Kind": "Metro",
+  "Name": "Метро «Мінська»",
+  "X": 25.6,
+  "Y": 29.1,
+  "See": "always"
+ },
+ {
+  "Id": "Sobor",
+  "Kind": "Landmark",
+  "Name": "Свято-Покровський храм",
+  "X": 482.4,
+  "Y": -2.4,
+  "See": "always"
+ },
+ {
+  "Id": "SmartPlaza",
+  "Kind": "Landmark",
+  "Name": "ТРЦ Smart Plaza",
+  "X": -32.1,
+  "Y": -33.1,
+  "See": "always"
+ },
+ {
+  "Id": "Residences",
+  "Kind": "Landmark",
+  "Name": "ЖК Obolon Residences",
+  "X": 30.9,
+  "Y": -72.1,
+  "See": "always"
+ },
+ {
+  "Id": "Dream",
+  "Kind": "Landmark",
+  "Name": "DREAM",
+  "X": 13.6,
+  "Y": -231.1,
+  "See": "always"
+ },
+ {
+  "Id": "Natalka",
+  "Kind": "Landmark",
+  "Name": "Парк «Наталка»",
+  "X": 975.9,
+  "Y": 932.1,
+  "See": "always"
+ },
+ {
+  "Id": "OP1",
+  "Kind": "Outpost",
+  "Name": "Бетонний будинок біля Богатирської",
+  "X": -404.9,
+  "Y": 116.1,
+  "See": "near:150",
+  "Zone": "OP1.Zone"
+ },
+ {
+  "Id": "OP2",
+  "Kind": "Outpost",
+  "Name": "Барак біля Героїв Дніпра",
+  "X": 185.4,
+  "Y": -643.6,
+  "See": "near:150",
+  "Zone": "OP2.Zone"
+ },
+ {
+  "Id": "OP5",
+  "Kind": "Outpost",
+  "Name": "Великий двір біля Прирічної",
+  "X": 485.4,
+  "Y": -74.4,
+  "See": "near:150",
+  "Zone": "OP5.Zone"
+ },
+ {
+  "Id": "OP3",
+  "Kind": "Outpost",
+  "Name": "Барак біля проспекту Івасюка",
+  "X": 630.1,
+  "Y": 824.9,
+  "See": "near:150",
+  "Zone": "OP3.Zone"
+ },
+ {
+  "Id": "OP4",
+  "Kind": "Outpost",
+  "Name": "Бетонний будинок біля метро «Героїв Дніпра»",
+  "X": -260.9,
+  "Y": -597.1,
+  "See": "near:150",
+  "Zone": "OP4.Zone"
+ },
+ {
+  "Id": "Arms.MKT.Store",
+  "Kind": "Workbench",
+  "Name": "Верстак",
+  "X": -55.3,
+  "Y": 45.9,
+  "See": "visit"
+ },
+ {
+  "Id": "Arms.OP1.House",
+  "Kind": "Armory",
+  "Name": "Зброярня",
+  "X": -395.4,
+  "Y": 91.6,
+  "See": "visit"
+ },
+ {
+  "Id": "Arms.OP4.House",
+  "Kind": "Armory",
+  "Name": "Зброярня",
+  "X": -273.9,
+  "Y": -603.4,
+  "See": "visit"
+ },
+ {
+  "Id": "Arms.OP5.Tower",
+  "Kind": "Armory",
+  "Name": "Зброярня",
+  "X": 453.9,
+  "Y": -103.0,
+  "See": "visit"
+ },
+ {
+  "Id": "HITCH.MIN.1",
+  "Kind": "Hitch",
+  "Name": "Коновʼязь біля метро",
+  "X": 32.4,
+  "Y": 18.6,
+  "See": "close"
+ },
+ {
+  "Id": "HITCH.MIN.2",
+  "Kind": "Hitch",
+  "Name": "Коновʼязь біля метро",
+  "X": -31.4,
+  "Y": 59.1,
+  "See": "close"
+ },
+ {
+  "Id": "HITCH.PLZ.1",
+  "Kind": "Hitch",
+  "Name": "Коновʼязь біля Smart Plaza",
+  "X": -71.1,
+  "Y": -55.6,
+  "See": "close"
+ },
+ {
+  "Id": "HITCH.RES.1",
+  "Kind": "Hitch",
+  "Name": "Коновʼязь біля Residences",
+  "X": 63.1,
+  "Y": -29.4,
+  "See": "close"
+ },
+ {
+  "Id": "HITCH.MKT.1",
+  "Kind": "Hitch",
+  "Name": "Коновʼязь ринку",
+  "X": -66.6,
+  "Y": 62.1,
+  "See": "close"
+ },
+ {
+  "Id": "HITCH.MKT.2",
+  "Kind": "Hitch",
+  "Name": "Коновʼязь ринку",
+  "X": -85.4,
+  "Y": 54.6,
+  "See": "close"
+ },
+ {
+  "Id": "HITCH.MKT.3",
+  "Kind": "Hitch",
+  "Name": "Коновʼязь ринку",
+  "X": -112.4,
+  "Y": 17.9,
+  "See": "close"
+ },
+ {
+  "Id": "HITCH.DRM.1",
+  "Kind": "Hitch",
+  "Name": "Коновʼязь біля DREAM",
+  "X": 26.4,
+  "Y": -127.6,
+  "See": "close"
+ },
+ {
+  "Id": "HITCH.OBO.1",
+  "Kind": "Hitch",
+  "Name": "Коновʼязь біля метро",
+  "X": -41.1,
+  "Y": 603.6,
+  "See": "close"
+ },
+ {
+  "Id": "HITCH.HER.1",
+  "Kind": "Hitch",
+  "Name": "Коновʼязь біля метро",
+  "X": -23.1,
+  "Y": -560.4,
+  "See": "close"
+ },
+ {
+  "Id": "HITCH.HER.2",
+  "Kind": "Hitch",
+  "Name": "Зламана коновʼязь",
+  "X": 43.6,
+  "Y": -600.9,
+  "See": "close"
+ },
+ {
+  "Id": "HITCH.CHU.1",
+  "Kind": "Hitch",
+  "Name": "Коновʼязь біля храму",
+  "X": 447.1,
+  "Y": 56.9,
+  "See": "close"
+ },
+ {
+  "Id": "HITCH.QUA.1",
+  "Kind": "Hitch",
+  "Name": "Коновʼязь на набережній",
+  "X": 515.4,
+  "Y": 203.1,
+  "See": "close"
+ },
+ {
+  "Id": "HITCH.QUA.2",
+  "Kind": "Hitch",
+  "Name": "Коновʼязь на набережній",
+  "X": 567.1,
+  "Y": -216.1,
+  "See": "close"
+ },
+ {
+  "Id": "HITCH.NAT.1",
+  "Kind": "Hitch",
+  "Name": "Коновʼязь у парку",
+  "X": 936.9,
+  "Y": 839.9,
+  "See": "close"
+ },
+ {
+  "Id": "HITCH.NAT.2",
+  "Kind": "Hitch",
+  "Name": "Коновʼязь у парку",
+  "X": 903.9,
+  "Y": 986.9,
+  "See": "close"
+ },
+ {
+  "Id": "HITCH.ARE.1",
+  "Kind": "Hitch",
+  "Name": "Коновʼязь біля арени",
+  "X": 330.9,
+  "Y": -724.6,
+  "See": "close"
+ },
+ {
+  "Id": "HITCH.ARE.2",
+  "Kind": "Hitch",
+  "Name": "Коновʼязь біля арени",
+  "X": 309.9,
+  "Y": -800.4,
+  "See": "close"
+ },
+ {
+  "Id": "HITCH.IND.1",
+  "Kind": "Hitch",
+  "Name": "Коновʼязь біля броварні",
+  "X": -571.4,
+  "Y": 3.6,
+  "See": "close"
+ },
+ {
+  "Id": "HITCH.IND.2",
+  "Kind": "Hitch",
+  "Name": "Зламана коновʼязь",
+  "X": -730.4,
+  "Y": -421.6,
+  "See": "close"
+ },
+ {
+  "Id": "HITCH.YRD.1",
+  "Kind": "Hitch",
+  "Name": "Коновʼязь у дворі",
+  "X": -126.6,
+  "Y": 155.9,
+  "See": "close"
+ },
+ {
+  "Id": "HITCH.YRD.2",
+  "Kind": "Hitch",
+  "Name": "Коновʼязь у дворі",
+  "X": 213.9,
+  "Y": 168.6,
+  "See": "close"
+ },
+ {
+  "Id": "HITCH.YRD.3",
+  "Kind": "Hitch",
+  "Name": "Коновʼязь у дворі",
+  "X": 222.1,
+  "Y": -303.1,
+  "See": "close"
+ },
+ {
+  "Id": "HITCH.YRD.4",
+  "Kind": "Hitch",
+  "Name": "Коновʼязь у дворі",
+  "X": -275.9,
+  "Y": 425.1,
+  "See": "close"
+ },
+ {
+  "Id": "HITCH.OUT.1",
+  "Kind": "Hitch",
+  "Name": "Коновʼязь біля застави",
+  "X": -368.9,
+  "Y": 143.9,
+  "See": "close"
+ },
+ {
+  "Id": "HITCH.OUT.2",
+  "Kind": "Hitch",
+  "Name": "Коновʼязь біля застави",
+  "X": 257.4,
+  "Y": -625.6,
+  "See": "close"
+ },
+ {
+  "Id": "HITCH.OUT.3",
+  "Kind": "Hitch",
+  "Name": "Коновʼязь біля застави",
+  "X": 608.4,
+  "Y": 743.1,
+  "See": "close"
+ },
+ {
+  "Id": "HITCH.OUT.4",
+  "Kind": "Hitch",
+  "Name": "Коновʼязь біля застави",
+  "X": -335.1,
+  "Y": -582.1,
+  "See": "close"
+ },
+ {
+  "Id": "HITCH.OUT.5",
+  "Kind": "Hitch",
+  "Name": "Коновʼязь біля застави",
+  "X": 477.9,
+  "Y": -167.4,
+  "See": "close"
+ },
+ {
+  "Id": "HITCH.HOM.1",
+  "Kind": "Hitch",
+  "Name": "Коновʼязь біля дому",
+  "X": 795.9,
+  "Y": -434.4,
+  "See": "close"
+ },
+ {
+  "Id": "HITCH.QUA.3",
+  "Kind": "Hitch",
+  "Name": "Коновʼязь на набережній",
+  "X": 542.4,
+  "Y": 335.9,
+  "See": "close"
+ },
+ {
+  "Id": "HITCH.QUA.4",
+  "Kind": "Hitch",
+  "Name": "Коновʼязь на набережній",
+  "X": 689.4,
+  "Y": 611.1,
+  "See": "close"
+ },
+ {
+  "Id": "HITCH.QUA.5",
+  "Kind": "Hitch",
+  "Name": "Коновʼязь на набережній",
+  "X": 633.1,
+  "Y": -421.6,
+  "See": "close"
+ },
+ {
+  "Id": "HITCH.IND.3",
+  "Kind": "Hitch",
+  "Name": "Коновʼязь біля складів",
+  "X": -601.4,
+  "Y": -266.4,
+  "See": "close"
+ },
+ {
+  "Id": "HITCH.IND.4",
+  "Kind": "Hitch",
+  "Name": "Коновʼязь біля цехів",
+  "X": -622.4,
+  "Y": 258.6,
+  "See": "close"
+ },
+ {
+  "Id": "HITCH.IND.5",
+  "Kind": "Hitch",
+  "Name": "Коновʼязь біля гаражів",
+  "X": -554.1,
+  "Y": -616.6,
+  "See": "close"
+ },
+ {
+  "Id": "DOCK.MIN.1",
+  "Kind": "Dock",
+  "Name": "Зарядна станція «Мінська»",
+  "X": 27.9,
+  "Y": -9.9,
+  "See": "close"
+ },
+ {
+  "Id": "DOCK.MIN.2",
+  "Kind": "Dock",
+  "Name": "Парковка самокатів",
+  "X": -37.4,
+  "Y": -26.4,
+  "See": "close"
+ },
+ {
+  "Id": "DOCK.MIN.3",
+  "Kind": "Dock",
+  "Name": "Парковка самокатів",
+  "X": 30.1,
+  "Y": 51.6,
+  "See": "close"
+ },
+ {
+  "Id": "DOCK.PLZ.1",
+  "Kind": "Dock",
+  "Name": "Зарядна станція Smart Plaza",
+  "X": -72.6,
+  "Y": -33.1,
+  "See": "close"
+ },
+ {
+  "Id": "DOCK.PLZ.2",
+  "Kind": "Dock",
+  "Name": "Парковка самокатів",
+  "X": -34.4,
+  "Y": -80.4,
+  "See": "close"
+ },
+ {
+  "Id": "DOCK.RES.1",
+  "Kind": "Dock",
+  "Name": "Зарядна станція Residences",
+  "X": 91.6,
+  "Y": -66.9,
+  "See": "close"
+ },
+ {
+  "Id": "DOCK.RES.2",
+  "Kind": "Dock",
+  "Name": "Парковка самокатів",
+  "X": 41.4,
+  "Y": -37.6,
+  "See": "close"
+ },
+ {
+  "Id": "DOCK.MKT.1",
+  "Kind": "Dock",
+  "Name": "Парковка самокатів",
+  "X": -71.9,
+  "Y": 13.4,
+  "See": "close"
+ },
+ {
+  "Id": "DOCK.MKT.2",
+  "Kind": "Dock",
+  "Name": "Покинута парковка",
+  "X": -109.4,
+  "Y": 31.4,
+  "See": "close"
+ },
+ {
+  "Id": "DOCK.DRM.1",
+  "Kind": "Dock",
+  "Name": "Зарядна станція DREAM",
+  "X": 22.6,
+  "Y": -105.9,
+  "See": "close"
+ },
+ {
+  "Id": "DOCK.DRM.2",
+  "Kind": "Dock",
+  "Name": "Парковка самокатів",
+  "X": -27.6,
+  "Y": 153.6,
+  "See": "close"
+ },
+ {
+  "Id": "DOCK.DRM.3",
+  "Kind": "Dock",
+  "Name": "Покинута парковка",
+  "X": 15.9,
+  "Y": 326.9,
+  "See": "close"
+ },
+ {
+  "Id": "DOCK.OBO.1",
+  "Kind": "Dock",
+  "Name": "Парковка самокатів",
+  "X": 18.1,
+  "Y": 572.1,
+  "See": "close"
+ },
+ {
+  "Id": "DOCK.OBO.2",
+  "Kind": "Dock",
+  "Name": "Покинута парковка",
+  "X": -20.9,
+  "Y": 652.4,
+  "See": "close"
+ },
+ {
+  "Id": "DOCK.HER.1",
+  "Kind": "Dock",
+  "Name": "Парковка самокатів",
+  "X": 38.4,
+  "Y": -572.4,
+  "See": "close"
+ },
+ {
+  "Id": "DOCK.HER.2",
+  "Kind": "Dock",
+  "Name": "Парковка самокатів",
+  "X": -20.1,
+  "Y": -537.9,
+  "See": "close"
+ },
+ {
+  "Id": "DOCK.CHU.1",
+  "Kind": "Dock",
+  "Name": "Парковка самокатів",
+  "X": 504.9,
+  "Y": 52.4,
+  "See": "close"
+ },
+ {
+  "Id": "DOCK.QUA.1",
+  "Kind": "Dock",
+  "Name": "Парковка самокатів",
+  "X": 519.1,
+  "Y": 62.9,
+  "See": "close"
+ },
+ {
+  "Id": "DOCK.QUA.2",
+  "Kind": "Dock",
+  "Name": "Парковка самокатів",
+  "X": 536.4,
+  "Y": 314.9,
+  "See": "close"
+ },
+ {
+  "Id": "DOCK.QUA.3",
+  "Kind": "Dock",
+  "Name": "Парковка самокатів",
+  "X": 550.6,
+  "Y": -123.1,
+  "See": "close"
+ },
+ {
+  "Id": "DOCK.QUA.4",
+  "Kind": "Dock",
+  "Name": "Покинута парковка",
+  "X": 741.9,
+  "Y": 595.4,
+  "See": "close"
+ },
+ {
+  "Id": "DOCK.NAT.1",
+  "Kind": "Dock",
+  "Name": "Парковка самокатів",
+  "X": 944.4,
+  "Y": 887.9,
+  "See": "close"
+ },
+ {
+  "Id": "DOCK.NAT.2",
+  "Kind": "Dock",
+  "Name": "Парковка самокатів",
+  "X": 844.6,
+  "Y": 812.9,
+  "See": "close"
+ },
+ {
+  "Id": "DOCK.ARE.1",
+  "Kind": "Dock",
+  "Name": "Зарядна станція «Арена»",
+  "X": 331.6,
+  "Y": -741.1,
+  "See": "close"
+ },
+ {
+  "Id": "DOCK.ARE.2",
+  "Kind": "Dock",
+  "Name": "Парковка самокатів",
+  "X": 298.6,
+  "Y": -792.1,
+  "See": "close"
+ },
+ {
+  "Id": "DOCK.IND.1",
+  "Kind": "Dock",
+  "Name": "Покинута парковка",
+  "X": -562.4,
+  "Y": 60.6,
+  "See": "close"
+ },
+ {
+  "Id": "DOCK.YRD.1",
+  "Kind": "Dock",
+  "Name": "Парковка самокатів",
+  "X": -81.6,
+  "Y": 206.1,
+  "See": "close"
+ },
+ {
+  "Id": "DOCK.YRD.2",
+  "Kind": "Dock",
+  "Name": "Парковка самокатів",
+  "X": 168.9,
+  "Y": 259.4,
+  "See": "close"
+ },
+ {
+  "Id": "DOCK.YRD.3",
+  "Kind": "Dock",
+  "Name": "Парковка самокатів",
+  "X": 291.1,
+  "Y": -158.4,
+  "See": "close"
+ },
+ {
+  "Id": "DOCK.YRD.4",
+  "Kind": "Dock",
+  "Name": "Парковка самокатів",
+  "X": -305.1,
+  "Y": -243.9,
+  "See": "close"
+ },
+ {
+  "Id": "DOCK.YRD.5",
+  "Kind": "Dock",
+  "Name": "Покинута парковка",
+  "X": 417.1,
+  "Y": -415.6,
+  "See": "close"
+ }
+]

@@ -185,7 +185,18 @@ def bands(t,p):
                             if a1<b1:strip(offset-.075,offset+.075,'ece9d8',6,.024,a1,b1)
                     if L>7 and R.random()<.065:
                         strip(.2,1.7,'595961',6,.012,.31,.54);count['patch']+=1
-            else:strip(-r,r,'ddc79b' if path else 'c4bba9' if h!='cycleway' else 'ad7358')
+            else:
+                tint='ddc79b' if path else 'c4bba9' if h!='cycleway' else 'ad7358'
+                strip(-r,r,tint)
+                # Next Stage 1: a footbridge is a slab, with sides, a bottom and closed ends; it used to be a sheet without thickness.
+                low=road_grading.DECK
+                def at(end,s,dz):return (x+s*r*nx,y+s*r*ny,z+dz) if end else (u+s*r*ox,v+s*r*oy,oz+dz)
+                for s in (-1,1):
+                    a,b=(0,1) if s<0 else (1,0)
+                    Q([at(a,s,-low),at(b,s,-low),at(b,s,0),at(a,s,0)],'9a9c96')
+                Q([at(0,1,-low),at(1,1,-low),at(1,-1,-low),at(0,-1,-low)],'9a9c96')
+                if j==1:Q([at(0,1,-low),at(0,-1,-low),at(0,-1,0),at(0,1,0)],'9a9c96')
+                if j==len(points)-1:Q([at(1,-1,-low),at(1,1,-low),at(1,1,0),at(1,-1,0)],'9a9c96')
             length+=L
         prev=cur
     if road and not t['outside']:
@@ -238,8 +249,18 @@ def sign(x,y,z,theta,width,index,height):
         dx,dy=math.cos(a),math.sin(a);xx=x+.06*dy;yy=y-.06*dx
         face((xx-dx*width/2,yy-dy*width/2),(xx+dx*width/2,yy+dy*width/2),z,z+height,'ffffff',5,1,.121,index/8+.002)
     count['signs']+=1
-for t,p in C:
-    if t['group']!='building':continue
+def standing():
+    """Houses in the order of the map. Next Stage 1: a part drawn inside the outline of a whole house of the same height or higher
+    stood in it as a second house, wall in wall. It is still gone through, so that the random stream of all others stays, but
+    nothing of it is kept. Houses that stages 2 and 4 replace with models are not touched: their lists count on the old boxes."""
+    global meshes,instances
+    H=[(t,p) for t,p in C if t['group']=='building'];T=sh.STRtree([p for _,p in H])
+    for k,(t,p) in enumerate(H):
+        double=t['style']=='lowrise' and any(n!=k and H[n][0]['style']=='lowrise' and H[n][1].area>p.area*1.2 and H[n][0]['h']>=t['h'] and p.intersection(H[n][1]).area>.98*p.area for n in T.query(p,'intersects'))
+        if double:kept=meshes,instances;meshes,instances={},defaultdict(list)
+        yield t,p
+        if double:meshes,instances=kept;count['doubled_houses']+=1
+for t,p in standing():
     WEAR=wear(t,p)
     ext=t['outside']; k=t['style']; floors=t['levels']; h=t['h']; dream=k in ('yellow','berry')
     p=sh.orient_polygons(p.simplify(.245 if not dream else .10))
@@ -396,6 +417,7 @@ for t,p in C:
 for i in range(-950,1425,8):
     for j in range(-1110,1385,8):plant(i+R.uniform(0,8),j+R.uniform(0,8),False)
 ((DEST or G)/'Vegetation.csv').write_text('X_cm,Y_cm,Z_cm,Species,Height_m,OSM_position\n'+'\n'.join(pcg)+'\n',encoding='utf8')
+road_grading.skirts(meshes,emit,count,say);road_grading.apart(meshes,count,say)          # last of all: the houses close many edges
 print('Saving',count,flush=True)
 # C++ / preview contract little endian. positions in local metres before scale to cm.
 def writecell(dest,i,j,slots,ins,spl,totals):

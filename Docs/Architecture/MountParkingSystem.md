@@ -33,7 +33,7 @@
 
 | Файл | Содержимое |
 |---|---|
-| `Geo/Authoring/HorseHitchingPosts.csv` | 24 коновязи |
+| `Geo/Authoring/HorseHitchingPosts.csv` | 36 коновязей |
 | `Geo/Authoring/ScooterParking.csv` | 31 парковка |
 | `Content/Obolon/Runtime/Stands.json` | записи для игры; делает `Tools/Env/parking.py` |
 
@@ -53,7 +53,7 @@
 В `Config/DefaultGame.ini` у строки `+Spots` есть поля `Stand` и `Slot`:
 
 ```ini
-+Spots=(Id="Mount.Horse.03",Class="/Script/Obolon.ObolonHorseCharacter",X=533.0,Y=145.0,Yaw=52,Stand="HITCH.CHU.1",Slot=0)
++Spots=(Id="Mount.Horse.03",Class="/Script/Obolon.ObolonHorseCharacter",X=533.0,Y=145.0,Yaw=52,Stand="HITCH.CHU.1",Slot=0,Coat="Black",Size=1,Marks=(X=0,Y=0,Z=0.55))
 ```
 
 Так стоят два самоката и одна лошадь. Новых лошадей и самокатов этап не добавил. `X`, `Y`, `Yaw` нужны, если такой стойки нет.

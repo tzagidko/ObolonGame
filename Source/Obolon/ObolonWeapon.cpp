@@ -9,6 +9,7 @@
 #include "ObolonMountable.h"
 #include "ObolonStats.h"
 #include "ObolonStealth.h"
+#include "Components/AudioComponent.h"
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -396,27 +397,95 @@ void UObolonArsenal::SpendDurability(float Points)
     Runtime = FObolonWeaponRuntimeStats::Compute(GetWeapon(), *I);
 }
 
+/** Насколько можно менять высоту записи перезарядки. */
+namespace ObolonReload { constexpr float Bend = .05f; }
+
 bool UObolonArsenal::Reload()
 {
     if (ReloadLeft > 0) return true;
     const UObolonWeapon* W = GetWeapon();
     if (!W || !W->IsGun() || EquipLeft > 0 || IsBlocked() || GetAmmo() >= Runtime.MagazineSize || GetReserve() <= 0) return false;
     ReloadLeft = ReloadFull = Runtime.ReloadTime;
-    if (!W->SoundSet) Play(W->ReloadSound);
-    else if (W->GetAnim().Hold != EObolonHold::Pistol) Play(W->SoundSet->ReloadStart);
+    const UObolonWeaponSounds* S = W->SoundSet;
+    const bool bRecord = S && S->ReloadFull && S->ReloadLength > 0;
+    LoadPitch = bRecord ? S->ReloadLength / FMath::Max(.1f, ReloadFull) : 0;
+    bWholeLoad = bRecord && FMath::Abs(LoadPitch - 1) <= ObolonReload::Bend + .002f;
+    if (!S) Voice(W->ReloadSound);
+    else if (bWholeLoad) Voice(S->ReloadFull, S->ReloadVolume, LoadPitch);
+    else if (!bRecord && W->GetAnim().Hold != EObolonHold::Pistol) Voice(S->ReloadStart);
     return true;
 }
 
-void UObolonArsenal::CancelReload() { ReloadLeft = 0; } // незаконченная перезарядка пропадает, патроны остаются в запасе
+// Незаконченная перезарядка пропадает вместе со звуком, патроны остаются в запасе.
+void UObolonArsenal::CancelReload()
+{
+    if (ReloadLeft > 0) Hush();
+    ReloadLeft = 0;
+}
+
+void UObolonArsenal::Voice(USoundBase* Sound, float Volume, float Pitch)
+{
+    Voices.RemoveAll([](const UAudioComponent* C) { return !IsValid(C) || !C->IsPlaying(); });
+    AObolonFx* Fx = Sound ? AObolonFx::Get(this) : nullptr;
+    if (UAudioComponent* C = Fx ? Fx->Voice(Sound, GetOwner(), Volume, Pitch > 0 ? Pitch : FMath::FRandRange(.95f, 1.05f)) : nullptr) Voices.Add(C);
+}
+
+void UObolonArsenal::Hush()
+{
+    for (UAudioComponent* C : Voices) if (IsValid(C) && C->IsPlaying()) C->FadeOut(.05f, 0);
+    Voices.Empty();
+}
+
+int32 UObolonArsenal::NumReloadVoices() const
+{
+    int32 N = 0;
+    for (const UAudioComponent* C : Voices) N += IsValid(C) && C->IsPlaying();
+    return N;
+}
+
+float UObolonArsenal::GetReloadMotion() const
+{
+    const UObolonWeapon* W = ReloadLeft > 0 ? GetWeapon() : nullptr;
+    return !W ? 0 : W->SoundSet ? W->SoundSet->GetReloadMotion(GetReloadProgress()) : GetReloadProgress();
+}
+
+float UObolonWeaponSounds::GetReloadMotion(float Share) const
+{
+    const int32 N = ReloadMarks.Num();
+    if (!ReloadFull || ReloadLength <= 0 || N == 0) return Share;
+    const double X = double(Share) * ReloadLength;
+    auto Mark = [&](int32 I) { return I < 0 ? FVector2D::ZeroVector : I < N ? ReloadMarks[I] : FVector2D(ReloadLength, 1); };
+    auto Rise = [&](int32 I) { const FVector2D A = Mark(I), B = Mark(I + 1); return FMath::Max(0., B.Y - A.Y) / FMath::Max(1e-3, B.X - A.X); };
+    // Наклон у отметки — среднее гармоническое соседних: кривая гладкая и нигде не идёт назад.
+    auto Slope = [&](int32 I) { const double A = Rise(FMath::Max(-1, I - 1)), B = Rise(FMath::Min(N - 1, I)); return A + B > 0 ? 2 * A * B / (A + B) : 0.; };
+    int32 I = 0;
+    while (I < N && X > Mark(I).X) ++I;
+    const FVector2D A = Mark(I - 1), B = Mark(I);
+    const double H = FMath::Max(1e-3, B.X - A.X);
+    return float(FMath::Clamp(FMath::CubicInterp(A.Y, Slope(I - 1) * H, B.Y, Slope(I) * H, FMath::Clamp((X - A.X) / H, 0., 1.)), 0., 1.));
+}
 
 // Звук каждой детали — в тот же момент, когда её касается рука: время даёт тот же путь руки.
 void UObolonArsenal::UpdateReload(float Before_)
 {
     const UObolonWeapon* W = GetWeapon();
     const UObolonWeaponSounds* S = W ? W->SoundSet.Get() : nullptr;
-    if (!S) return;
+    if (!S || bWholeLoad) return;
     const float Now = ReloadLeft > 0 ? GetReloadProgress() : 1;
-    auto At = [&](float T, USoundBase* Sound) { if (Before_ < T && Now >= T) Play(Sound); };
+    if (LoadPitch > 0)
+    {
+        // По частям: главный удар каждой — точно в свой миг, высота — насколько можно ближе к замедлению.
+        const float Pitch = FMath::Clamp(LoadPitch, 1 - ObolonReload::Bend, 1 + ObolonReload::Bend);
+        USoundBase* const Parts[] = {S->ReloadStart, S->MagazineOut, S->MagazineIn, S->ReloadEnd};
+        for (int32 I = 0; I < FMath::Min(4, S->ReloadParts.Num()); ++I)
+        {
+            const FVector2D& P = S->ReloadParts[I];
+            const float T = FMath::Max(1e-4f, float((P.X + P.Y) / LoadPitch - P.Y / Pitch) / FMath::Max(.1f, ReloadFull));
+            if (Before_ < T && Now >= T) Voice(Parts[I], S->ReloadVolume, Pitch);
+        }
+        return;
+    }
+    auto At = [&](float T, USoundBase* Sound) { if (Before_ < T && Now >= T) Voice(Sound); };
     const ObolonRider::FLoadCues When = ObolonRider::CuesOf(ObolonRider::EReload(W->GetAnim().Reload), ObolonRider::EHold(W->GetAnim().Hold));
     At(When.Start, S->ReloadStart);
     At(When.Out, S->MagazineOut);
@@ -433,7 +502,8 @@ void UObolonArsenal::Swap(int32 Index, UObolonWeapon* NewSpecial)
     if (HandWeapon && Id == InHand && (Id.IsValid() || NewSpecial == Special)) return;
     if (InHand.IsValid() && InHand != Id) Before = InHand;
     if (Stows.Num() && (Id.IsValid() || NewSpecial)) { Stowed = Id; StowedSpecial = NewSpecial; return; } // руки заняты: достанет, когда освободятся
-    ReloadLeft = ShotSpread = AimAlpha = 0;
+    CancelReload();
+    ShotSpread = AimAlpha = 0;
     RaiseWait = -1;
     if (Id.IsValid())
     {

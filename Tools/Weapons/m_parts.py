@@ -116,33 +116,54 @@ def can(m):
     m.cyl((3.72, 0, 8.25), (3.92, 0, 8.2), 3.1, 3.1, 18, 'metal', BRIGHT); m.cyl((3.66, 0, 8.26), (3.98, 0, 8.19), 2.2, 2.2, 16, 'metal', STEEL); m.box((3.55, 0, 5.2), (.3, 1.6, .9), 'metal', BRIGHT, b=.08); m.socket('Muzzle', 0)
 
 
-@model('Throw', 'SM_Flash')
+# ------------------------------------------------------------------ drawn effects: cards for the frames of Tools/Weapons/fx.py and the crumbs of a hit. ObolonFx.cpp shows them, 100 cm is their full size
+@model('Fx', 'SM_FxFlash')
 def flash(m):
-    """The flash of a shot as it is drawn in a comic: a star with one long ray along the barrel, yellow inside and orange at the tips."""
-    def ray(d, long, r, turn):          # a pyramid of four sides in two pieces
-        d = np.array(d, float); d /= np.linalg.norm(d); a = np.cross(d, (0, 0, 1.) if abs(d[2]) < .8 else (0, 1., 0)); a /= np.linalg.norm(a); b = np.cross(d, a); ring = lambda s, w: [d * s + (a * math.cos(t) + b * math.sin(t)) * w for t in (turn + k * math.pi / 2 for k in range(4))]
-        A, B = ring(0, r), ring(long * .52, r * .72); tip = d * long; uv = [(0, 0), (1, 0), (1, 1), (0, 1)]
-        for k in range(4): j = (k + 1) % 4; m.face([A[k], A[j], B[j], B[k]], uv, 'paint', 'ffd23c'); m.face([B[k], B[j], tip], uv[:3], 'paint', 'ff7a14')
-    ray((1, 0, 0), 34, 4.6, .4)
-    for k, (long, lean) in enumerate(((15, .5), (10, .9), (16, .35), (11, .8), (14, .55), (9.5, 1.))): q = k * math.pi / 3 + .3; ray((lean, math.cos(q), math.sin(q)), long, 3.3, k * .7)
+    """The flash of a shot, a cell of the sheet is 50 cm: two cards along the barrel (white corners say that it is the side view) and one across it. X = 0 is the muzzle."""
+    m.uvk = .5; uv = [(0, 1), (1, 1), (1, 0), (0, 0)]; a, b = -.14 * 50, .86 * 50          # uvk: the sheet as it is, without the scale of the paint
+    m.face([(a, 0, -25), (b, 0, -25), (b, 0, 25), (a, 0, 25)], uv, 'paint', 'ffffff'); m.face([(a, -25, 0), (b, -25, 0), (b, 25, 0), (a, 25, 0)], uv, 'paint', 'ffffff')
+    m.face([(3, 17, -17), (3, -17, -17), (3, -17, 17), (3, 17, 17)], uv, 'paint', '000000')
 
 
-@model('Throw', 'SM_Puff')
-def puff(m):
-    """One puff of smoke or fire, 100 cm across: balls grown together, with the normals of the joint surface. ObolonFx draws every cloud with it."""
-    rnd = np.random.default_rng(11); D = rnd.normal(size=(13, 3)); D /= np.linalg.norm(D, axis=1)[:, None]; C = np.vstack([[0, 0, 0], D * rnd.uniform(20, 27, 13)[:, None]]); R = np.r_[31, rnd.uniform(15, 23, 13)]
-    def far(d):          # how far the surface is in direction d: the furthest ball, its joints rounded
-        b = d @ C.T; q = b * b - (C * C).sum(1) + R * R; t = np.where(q > 0, b + np.sqrt(np.maximum(q, 0)), 0); return np.log(np.exp(t / 2.6).sum(1)) * 2.6
-    g = (1 + 5 ** .5) / 2; V = np.array([(a * x, b * y, c * z) for x, y, z in ((0, 1, g), (1, g, 0), (g, 0, 1)) for a in ((1, -1) if x else (1,)) for b in ((1, -1) if y else (1,)) for c in ((1, -1) if z else (1,))], float); V /= np.linalg.norm(V, axis=1)[:, None]
-    L = 2 / math.sqrt(1 + g * g) * 1.01; T = [(i, j, k) for i in range(12) for j in range(i + 1, 12) for k in range(j + 1, 12) if all(np.linalg.norm(V[a] - V[b]) < L for a, b in ((i, j), (j, k), (i, k)))]
-    T = [t if np.dot(np.cross(V[t[1]] - V[t[0]], V[t[2]] - V[t[0]]), V[t[0]]) > 0 else (t[0], t[2], t[1]) for t in T]; tri = [V[list(t)] for t in T]
-    for _ in range(3): tri = [np.array(q) for a, b, c in tri for ab, bc, ca in [[(u + v) / np.linalg.norm(u + v) for u, v in ((a, b), (b, c), (c, a))]] for q in ((a, ab, ca), (ab, b, bc), (ca, bc, c), (ab, bc, ca))]
-    P = np.array(tri).reshape(-1, 3); r = far(P); k = 50 / r.max()
-    def nrm(d):          # from two neighbours on the surface
-        a = np.cross(d, np.where(np.abs(d[:, 2:]) < .9, [[0, 0, 1.]], [[1., 0, 0]])); a /= np.linalg.norm(a, axis=1)[:, None]; b = np.cross(d, a); s = [q / np.linalg.norm(q, axis=1)[:, None] for q in (d + a * .02, d + b * .02)]
-        o = d * far(d)[:, None]; n = np.cross(s[0] * far(s[0])[:, None] - o, s[1] * far(s[1])[:, None] - o); n *= np.sign((n * d).sum(1))[:, None]; return n / np.linalg.norm(n, axis=1)[:, None]
-    N = nrm(P); Q = P * (r * k)[:, None]
-    for i in range(0, len(Q), 3): m.face(Q[i:i + 3], [(0, 0), (1, 0), (0, 1)], 'cloth', 'white', N[i:i + 3])
+@model('Fx', 'SM_FxCard')
+def card_(m): m.uvk = .5; m.face([(0, -50, -50), (0, 50, -50), (0, 50, 50), (0, -50, 50)], [(1, 1), (0, 1), (0, 0), (1, 0)], 'paint', 'ffffff')
+
+
+def solid(m, P, T):
+    """A small body of flat triangles; T: numbers of the points, outwards."""
+    c = np.mean(P, 0); P = np.array(P, float)
+    for t in T:
+        q = P[list(t)]; n = np.cross(q[1] - q[0], q[2] - q[0]); q = q if n @ (q.mean(0) - c) > 0 else q[::-1]; m.face([tuple(v) for v in q], [(0, 0), (1, 0), (0, 1)], 'paint', 'ffffff')
+
+
+@model('Fx', 'SM_FxChip')
+def chip(m): solid(m, [(-50, -14, -10), (12, -46, -6), (50, 6, -16), (-8, 38, -14), (6, -4, 34), (-26, 10, 22)], [(0, 1, 2), (0, 2, 3), (0, 1, 5), (1, 4, 5), (1, 2, 4), (2, 3, 4), (3, 5, 4), (3, 0, 5)])          # a corner broken off a wall
+
+
+@model('Fx', 'SM_FxSplinter')
+def splinter(m): solid(m, [(-50, -9, 0), (-34, 10, 5), (-41, 0, -10), (28, -8, 4), (17, 9, 3), (22, 0, -9), (50, 1, 1)], [(0, 1, 2), (0, 3, 1), (1, 3, 4), (1, 4, 2), (2, 4, 5), (2, 5, 0), (0, 5, 3), (3, 6, 4), (4, 6, 5), (5, 6, 3)])
+
+
+@model('Fx', 'SM_FxShard')
+def shard(m): solid(m, [(-44, -26, -3), (50, -10, -3), (-12, 42, -3), (-44, -26, 3), (50, -10, 3), (-12, 42, 3)], [(0, 1, 2), (3, 4, 5), (0, 1, 4), (0, 4, 3), (1, 2, 5), (1, 5, 4), (2, 0, 3), (2, 3, 5)])
+
+
+@model('Fx', 'SM_FxClod')
+def clod(m):
+    r = np.random.default_rng(5); P = [(0, 0, 44), (0, 0, -40)] + [(math.cos(a) * 46 * k, math.sin(a) * 46 * k, z) for z, o in ((17, 0), (-16, .6)) for a, k in ((o + i * 2 * math.pi / 5, r.uniform(.74, 1.08)) for i in range(5))]
+    solid(m, P, [(0, 2 + i, 2 + (i + 1) % 5) for i in range(5)] + [(1, 7 + i, 7 + (i + 1) % 5) for i in range(5)] + [t for i in range(5) for t in ((2 + i, 7 + i, 2 + (i + 1) % 5), (7 + i, 7 + (i + 1) % 5, 2 + (i + 1) % 5))])
+
+
+@model('Fx', 'SM_FxDrop')
+def drop(m):
+    ring = lambda x, r: [(x, math.cos(a) * r, math.sin(a) * r) for a in (i * math.pi / 3 for i in range(6))]; P = [(50, 0, 0), (-50, 0, 0)] + ring(26, 26) + ring(2, 27)
+    solid(m, P, [(0, 2 + i, 2 + (i + 1) % 6) for i in range(6)] + [(1, 8 + i, 8 + (i + 1) % 6) for i in range(6)] + [t for i in range(6) for t in ((2 + i, 8 + i, 2 + (i + 1) % 6), (8 + i, 8 + (i + 1) % 6, 2 + (i + 1) % 6))])
+
+
+@model('Fx', 'SM_FxSpark')
+def spark(m):
+    """A stroke of light: blunt in front, drawn out behind. A spark and a tracer."""
+    P = [(50, 0, 0), (-50, 0, 0)] + [(34, math.cos(a) * 50, math.sin(a) * 50) for a in (i * math.pi / 2 for i in range(4))]; solid(m, P, [(0, 2 + i, 2 + (i + 1) % 4) for i in range(4)] + [(1, 2 + i, 2 + (i + 1) % 4) for i in range(4)])
 
 
 @model('Throw', 'SM_ChargeRemote')

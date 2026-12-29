@@ -57,7 +57,8 @@ public:
     virtual void BeginPlay() override;
     /** Сообщает реестру мира о выгрузке: объекты игрового слоя этой ячейки уходят вместе с ней. */
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
-    void SetRain(bool bOn);
+    /** Насколько мокрая дорога, 0–1. */
+    void SetRain(float Share);
 
     // Подгрузка города (AObolonCity): файл прочитан в фоне, части ставятся по нескольку за кадр.
     /** До FinishSpawning: ячейка получает готовые данные и в BeginPlay ничего не строит. */
@@ -124,7 +125,17 @@ public:
     /** Время суток, 0..24. */
     float GetHours() const { return Hours; }
     void SetHours(float To) { Hours = FMath::Fmod(FMath::Max(0.f, To), 24.f); UpdateSun(); }
-    void AddHours(float By) { SetHours(Hours + By); }
+    /** Прошло столько часов: день, погода и свет сдвигаются вместе. */
+    void AddHours(float By);
+    /** Нарисованное небо и погода. */
+    class UObolonSky* GetSky() const { return Sky; }
+    /** Погода сразу, без перехода: загрузка, съёмка, проверки. */
+    void SetWeather(FName State);
+    void LoadWeather(const struct FObolonSkyState& State);
+    /** Идёт ли время: Y пускает и останавливает. Проверки и съёмка стоят на месте (IsStaged), иначе их кадры не сравнить. */
+    bool IsClockOn() const { return bClock; }
+    void SetClock(bool bOn) { bClock = bOn; }
+    static bool IsStaged();
     /** Тушь: толщина линий (1 — как задумано, 0 — без них) и тон со штриховкой. */
     void SetInk(float Pen, bool bHatch);
     /** Сила фар по времени суток, 0 днём. Для любого транспорта. */
@@ -174,11 +185,22 @@ private:
     void CollectGarbageWhenNeeded(bool bNow);
     void Tune(const TCHAR* Name, const FString& Value);
     void UpdateSun();
+    /** Мокрые материалы и дороги — по погоде. */
+    void UpdateWet();
+    /** Пределы экспозиции: по часам и по тому, в помещении ли камера. */
+    void UpdateEye(const class APlayerController* PC, float Dt);
 
     UPROPERTY() TObjectPtr<AObolonPawn> Car;
     UPROPERTY() TObjectPtr<AObolonCharacter> Foot;
     UPROPERTY() TObjectPtr<UDirectionalLightComponent> Sun;
+    UPROPERTY() TObjectPtr<UDirectionalLightComponent> Moon;
+    /** Экспозиция отдельно от туши: B выключает рисунок, а глаз остаётся. */
+    UPROPERTY() TObjectPtr<UPostProcessComponent> Eye;
+    UPROPERTY() TObjectPtr<class UObolonSky> Sky;
+    /** Доля помещения, 0–1, меняется плавно; и насколько мокро сейчас нарисовано. */
+    float RoomShare = 0, Wet = 0;
     UPROPERTY() TObjectPtr<UExponentialHeightFogComponent> Haze;
+    UPROPERTY() TObjectPtr<class USkyLightComponent> Fill;
     UPROPERTY() TObjectPtr<UPostProcessComponent> Ink;
     UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> InkLines;
     UPROPERTY() TObjectPtr<UMaterialInterface> InkTone;
@@ -205,7 +227,7 @@ private:
     double HoldUntil = 0;
     float Hours = 18.5f, StreamTimer = 0;
     int32 NextStop = 1, House = -1;
-    bool bLoaded = false, bHolding = false, bRain = false, bClock = false;
+    bool bLoaded = false, bHolding = false, bClock = true;
     /** Перенос далеко: пока вокруг не построено, на загрузку отводится больше времени кадра. */
     bool bArriving = false, bRushed = false;
     double FrameTime = 1. / 60, RushUntil = 0;

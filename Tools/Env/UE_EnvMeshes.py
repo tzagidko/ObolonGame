@@ -47,7 +47,8 @@ def dress(m, cat, name):
 
 def main():
     i, n = map(int, os.environ.get('OBOLON_ENV_PART', '0/1').split('/')); only = os.environ.get('OBOLON_ENV_ONLY', '').split()
-    rows = [r for r in sorted(INFO.items()) if not only or any(w.lower() in r[0].lower() for w in only)][i::n]
+    names = {w[1:].lower() for w in only if w[0] == '='}   # =SM_Name takes this model alone, a plain word every model with it in the name
+    rows = [r for r in sorted(INFO.items()) if not only or r[0].lower() in names or any(w[0] != '=' and w.lower() in r[0].lower() for w in only)][i::n]
     bad = 0
     for name, d in rows:
         cat, dest = d['cat'], folder(d['cat'])

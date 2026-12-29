@@ -6,6 +6,8 @@
 #include "ObolonEquipment.h"
 #include "ObolonInteract.h"
 #include "ObolonInventory.h"
+#include "ObolonSky.h"
+#include "ObolonGuide.h"
 #include "ObolonStatusEffects.h"
 #include "ObolonWeaponInstance.h"
 #include "ObolonInteriorTypes.h"
@@ -74,6 +76,12 @@ public:
     UPROPERTY(SaveGame) double CarLevel = 1e9;
     UPROPERTY(SaveGame) float CarYaw = 0;
     UPROPERTY(SaveGame) float Hours = -1;
+    /** Шло ли время: 1 или 0. В старых сохранениях поля нет (-1) — часы остаются как есть. */
+    UPROPERTY(SaveGame) int32 Clock = -1;
+    /** Погода, облака, фаза луны и зерно неба. В старых сохранениях поля нет (зерно ноль) — небо остаётся как есть. */
+    UPROPERTY(SaveGame) FObolonSkyState Sky;
+    /** Цель на карте, узнанные места и фильтры. */
+    UPROPERTY(SaveGame) FObolonGuideState Guide;
     /** Транспорт, на котором игрок ехал. Пусто — пешком; в старых сохранениях поля нет, это то же самое. */
     UPROPERTY(SaveGame) FName RidingMount;
     /** Для какого рельефа записаны высоты. В сохранениях до этапа 4 поля нет — ноль. */
@@ -131,6 +139,8 @@ public:
 
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Obolon") TObjectPtr<UObolonDiscoveryComponent> Discovery;
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Obolon") TObjectPtr<UObolonInventory> Inventory;
+    /** Карта: места, замеченные люди, цель и путь. */
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Obolon") TObjectPtr<UObolonGuide> Guide;
 
     /** Строка внизу экрана на несколько секунд. */
     UFUNCTION(BlueprintCallable, Category="Obolon") void Say(const FText& Text);

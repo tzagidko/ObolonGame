@@ -35,6 +35,14 @@ namespace ObolonProbeMount
     constexpr double Sky = 9000; // верх трассы, см
     UClass* ClassOf(EObolonMountKind K) { return K == EObolonMountKind::Horse ? AObolonHorseCharacter::StaticClass() : AObolonScooterPawn::StaticClass(); }
     const TCHAR* NameOf(EObolonMountKind K) { return K == EObolonMountKind::Horse ? TEXT("Лошадь") : TEXT("Самокат"); }
+    /** -ProbeSize=1.08: все проверки лошади — на рослой, 0.92 — на малой. */
+    float SizeOf()
+    {
+        float S = 1;
+        FParse::Value(FCommandLine::Get(), TEXT("ProbeSize="), S);
+        return S;
+    }
+    TMap<FName, FString> LookOf(EObolonMountKind K) { return K == EObolonMountKind::Horse ? TMap<FName, FString>{{TEXT("Size"), FString::SanitizeFloat(SizeOf())}} : TMap<FName, FString>(); }
     bool Wanted(EObolonMountKind K) { return AObolonProbe::Part(K == EObolonMountKind::Horse ? TEXT("Horse") : TEXT("Scooter")); }
     const TCHAR* Yes(bool b) { return b ? TEXT("да") : TEXT("нет"); }
     AActor* Find(const UObject* World, FName Id)
@@ -102,6 +110,7 @@ void AObolonProbe::Mounted(FName Id, EObolonMountKind Kind, double X, double Y, 
     O.ObjectId = Id;
     O.Category = UObolonMountSubsystem::Category;
     O.ActorClass = ObolonProbeMount::ClassOf(Kind);
+    O.Params = ObolonProbeMount::LookOf(Kind);
     O.Transform = FTransform(FRotator(0, -89, 0), Track(X, Y, Z + .9));
     Registry->RegisterCellObject(O);
 }
@@ -123,7 +132,7 @@ void AObolonProbe::AddMountCycle(EObolonMountKind Kind)
     {
         const FVector2D P = City->GetPlaces()[0];
         City->PlaceOnFoot(Me(), P - FVector2D(1.7, 0), 0); // сбоку, лицом к транспорту
-        UObolonMountSubsystem::Get(this)->Put(Id, ClassOf(Kind), P, -89);
+        UObolonMountSubsystem::Get(this)->Put(Id, ClassOf(Kind), P, -89, NAME_None, 0, LookOf(Kind));
     }, Settled);
     Wait(.3f, [this] { PC->SetControlRotation(FRotator(-25, 0, 0)); });
     Wait(.1f, [this, Id, N, Rides]
@@ -186,13 +195,13 @@ void AObolonProbe::AddMountCycle(EObolonMountKind Kind)
             const UObolonHorseMotion* Motion = Cast<UObolonHorseMotion>(H->GetMesh()->GetAnimInstance());
             const int32 Clips = Motion ? Motion->GetClipCount() : 0;
             const double Saddle = H->GetMesh()->GetSocketLocation(H->SaddleSocket).Z - H->GetSeat()->GetGround().Z;
-            Check(N + TEXT("модель, анимации, седло"), Clips == UObolonHorseMotion::Count && Saddle > 145 && Saddle < 170, FString::Printf(TEXT("клипов %d из %d, седло на %.0f см. Если клипов 0, откройте проект в редакторе: он импортирует лошадь сам"), Clips, int32(UObolonHorseMotion::Count), Saddle));
+            Check(N + TEXT("модель, анимации, седло"), Clips == UObolonHorseMotion::Count && FMath::Abs(Saddle / H->GetSize() - 157.5) < 12.5 && FMath::IsNearlyEqual(H->GetSize(), SizeOf(), .001f), FString::Printf(TEXT("клипов %d из %d, седло на %.0f см. Если клипов 0, откройте проект в редакторе: он импортирует лошадь сам"), Clips, int32(UObolonHorseMotion::Count), Saddle));
         }
         const UObolonRiderFigure* Man = F ? F->GetSeat()->GetFigure() : nullptr;
         Check(N + TEXT("всадник — модель, руки и ноги на местах"), Man && Man->IsSkinned() && Man->GetMiss() < 1.5f, FString::Printf(TEXT("модель: %s, промах до %.1f см. Если модели нет, откройте проект в редакторе: он импортирует её сам"), Yes(Man && Man->IsSkinned()), Man ? Man->GetMiss() : -1.f));
         Check(N + TEXT("в седле один человек"), Man && Man->IsShown() && CountBodies() == 1, FString::Printf(TEXT("фигур %d"), CountBodies()));
         Low = High = 0;
-        if (const AObolonHorseCharacter* H = Cast<AObolonHorseCharacter>(M)) Check(N + TEXT("уздечка и поводья"), H->GetReins() && H->GetReins()->GetLength() > 200 && H->GetReins()->GetLength() < 330, FString::Printf(TEXT("ремень %.0f см"), H->GetReins() ? H->GetReins()->GetLength() : 0.f));
+        if (const AObolonHorseCharacter* H = Cast<AObolonHorseCharacter>(M)) Check(N + TEXT("уздечка и поводья"), H->GetReins() && H->GetReins()->GetLength() > 200 * H->GetSize() && H->GetReins()->GetLength() < 330 * H->GetSize(), FString::Printf(TEXT("ремень %.0f см"), H->GetReins() ? H->GetReins()->GetLength() : 0.f));
         if (const AObolonHorseCharacter* H = Cast<AObolonHorseCharacter>(M)) Check(N + TEXT("звуки"), H->GetSoundCount() >= 19, FString::Printf(TEXT("%d из 19"), H->GetSoundCount()));
         Mark = Spot(M);
         Count = Me()->Arsenal->GetShotCount();
@@ -556,7 +565,7 @@ void AObolonProbe::AddTrackChecks()
                     if (S && S->Movement->IsPulling())
                     {
                         double& Most = I == 0 ? Mark.X : Mark.Y;
-                        Most = FMath::Max(Most, double(AObolonFx::Get(this)->NumBits()));
+                        Most = FMath::Max(Most, double(AObolonFx::Get(this)->NumBits() + AObolonFx::Get(this)->NumPuffs()));
                         High = FMath::Max(High, S->GetMotorLoudness());
                     }
                     return !Me()->Mount->IsMounted() || T > 10;
@@ -787,7 +796,7 @@ void AObolonProbe::AddSaveChecks()
         {
             const FVector2D P = City->GetPlaces()[0];
             City->PlaceOnFoot(Me(), P - FVector2D(1.7, 0), 0);
-            UObolonMountSubsystem::Get(this)->Put(Id, ClassOf(Kind), P, -89);
+            UObolonMountSubsystem::Get(this)->Put(Id, ClassOf(Kind), P, -89, NAME_None, 0, LookOf(Kind));
         }, Settled);
         Then([this, Id] { Me()->Mount->Restore(Find(this, Id)); }, [](float T) { return T > .5f; });
         Then([this, Id]
@@ -832,6 +841,9 @@ void AObolonProbe::AddMountChecks()
     if (Part(TEXT("Smoke"))) AddSmokeChecks();
     if (Part(TEXT("Death"))) AddDeathChecks();
     if (Part(TEXT("Stealth"))) AddStealthChecks();
+    if (Part(TEXT("Map"))) AddMapChecks();
+    if (Part(TEXT("Face"))) AddFaceChecks();
+    if (Part(TEXT("Walk"))) AddRouteWalks();
     if (Part(TEXT("Raid"))) AddRaidChecks();
     if (Part(TEXT("Fists"))) AddFistChecks();
     if (Part(TEXT("Pass"))) AddPassChecks();

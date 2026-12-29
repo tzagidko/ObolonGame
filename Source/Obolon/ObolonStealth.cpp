@@ -9,6 +9,7 @@
 #include "ObolonMount.h"
 #include "ObolonWeapon.h"
 #include "Components/LocalLightComponent.h"
+#include "Components/SpotLightComponent.h"
 #include "Engine/World.h"
 #include "Perception/AISense_Hearing.h"
 #include "UObject/UObjectIterator.h"
@@ -172,8 +173,15 @@ float UObolonStealthComponent::MeasureLight() const
         if (!Lamp || !Lamp->IsVisible() || Lamp->Intensity <= 0 || Lamp->GetOwner() == GetOwner()) continue;
         const FVector From = Lamp->GetComponentLocation();
         const float Near = 1 - float(FVector::Dist(From, Chest)) / FMath::Max(1.f, Lamp->AttenuationRadius);
-        if (Near <= 0 || World->LineTraceTestByChannel(Chest, From + (Chest - From).GetSafeNormal() * 25, ECC_Visibility, Q)) continue;
-        L += FMath::Min(1.f, Near * 1.6f) * .75f;
+        // У прожектора, фары и уличного фонаря светло только в луче.
+        float Beam = 1;
+        if (const auto* Spot = Cast<USpotLightComponent>(Lamp))
+        {
+            const float Off = FMath::RadiansToDegrees(FMath::Acos(float(FMath::Clamp(Spot->GetForwardVector() | (Chest - From).GetSafeNormal(), -1., 1.))));
+            Beam = 1 - FMath::SmoothStep(Spot->InnerConeAngle, FMath::Max(Spot->OuterConeAngle, Spot->InnerConeAngle + 1), Off);
+        }
+        if (Near <= 0 || Beam < .02f || World->LineTraceTestByChannel(Chest, From + (Chest - From).GetSafeNormal() * 25, ECC_Visibility, Q)) continue;
+        L += FMath::Min(1.f, Near * 1.6f) * .75f * Beam;
     }
     if (Who && (Who->HasTorchOn() || Who->IsFlashing())) L = 1; // свой фонарик выдаёт сразу
     return FMath::Clamp(L, DarkLight, 1.f);

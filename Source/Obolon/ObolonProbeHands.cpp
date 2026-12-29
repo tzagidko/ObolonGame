@@ -118,7 +118,7 @@ namespace ObolonProbeHands
             const FBox Box = M->GetStaticMesh()->GetBoundingBox();
             auto Far = [&](const FVector& P_) { return float(FMath::Sqrt(Box.ComputeSquaredDistanceToPoint(M->GetComponentTransform().InverseTransformPosition(P_ - Shift)))); };
             const bool bAtHome = FVector::Dist(M->GetRelativeLocation(), C->GetGun()->GetMagazineHome(0).GetLocation()) < 1.5;
-            const float Way_ = A->GetReloadProgress();
+            const float Way_ = A->GetReloadMotion();
             const bool bCarried = !bAtHome || (A->GetWeapon()->GetAnim().Reload == EObolonReloadStyle::Clip && Way_ < .55f);
             // Держат либо в ладони, либо кончиками большого и указательного; сквозь кисть предмет не торчит: её середина от него в стороне.
             const float InPalm = Far(Palm.GetLocation()), InTips = FMath::Max(Far(F->GetTip(0, 0)), Far(F->GetTip(0, 1))), Back = Far(Palm.TransformPositionNoScale(FVector(0, -2.6, 0)));
@@ -286,7 +286,7 @@ void AObolonProbe::AddHandChecks()
         {
             using K = FObolonRiderRig;
             const UObolonRiderFigure* F = Me()->GetFigure();
-            const float U = Me()->Arsenal->GetReloadProgress();
+            const float U = Me()->Arsenal->GetReloadMotion();
             if (T > .1f) Key(EKeys::R, false);
             if (U > .02f)
             {
@@ -307,6 +307,58 @@ void AObolonProbe::AddHandChecks()
                 FString::Printf(TEXT("левая за бедром на %.0f см, при вставке до места %.1f см (надо меньше %.0f), правый локоть согнут до %.0f°, выпало деталей %d"), -R->Back, R->Touch, Near, R->Elbow, R->Spilled));
             ReleaseAll();
         }, [](float) { return true; });
+    }
+    // Запись всей перезарядки: каждый слышный удар совпадает с тем, что видно. Медленнее записи — те же звуки по частям; прерванная замолкает.
+    struct FStrike { float Heard, Seen = -1; const TCHAR* What; };
+    struct FTape { TArray<FStrike> All; float Was = 0, Open = 0, Home = 0, Pitch = 0, Full = 0; int32 Voices = 0, Drops = 0; };
+    TMap<FString, TArray<FStrike>> Tapes;
+    Tapes.Add(TEXT("Makarov"), {{.365f, -1, TEXT("затвор на задержке")}, {.798f, -1, TEXT("магазин вышел")}, {1.92f, -1, TEXT("новый на месте")}, {2.985f, -1, TEXT("затвор закрыт")}});
+    Tapes.Add(TEXT("C96"), {{.475f, -1, TEXT("затвор открыт")}, {2.165f, -1, TEXT("патроны вошли")}, {2.68f, -1, TEXT("затвор закрыт")}});
+    for (const auto& G : Tapes)
+    {
+        const FString Name = G.Key, Title = Name + TEXT(": удары записи совпадают с движением");
+        if (!Has(*Name) || !Wanted(Title)) continue;
+        const TSharedRef<FTape> R = MakeShared<FTape>();
+        R->All = G.Value;
+        Wait(.9f, [this, Give, Name] { Give({*Name}); });
+        Then([this] { Key(EKeys::RightMouseButton, true); }, [](float T) { return T > 1.f; });
+        Then([this, R] { R->Drops = AObolonFx::Get(Me())->NumDrops(); Key(EKeys::R, true); }, [=, this](float T)
+        {
+            const UObolonArsenal* A = Me()->Arsenal;
+            if (T > .1f) Key(EKeys::R, false);
+            if (A->IsReloading())
+            {
+                R->Full = A->GetRuntime().ReloadTime;
+                const float Now = A->GetReloadProgress() * R->Full, Open = Me()->GetHeld().Open;
+                const UStaticMeshComponent* M = Me()->GetGun()->GetMagazine();
+                const float Off = float(FVector::Dist(M->GetRelativeLocation(), Me()->GetGun()->GetMagazineHome(Open).GetLocation()));
+                const bool bClip = A->GetWeapon()->GetAnim().Reload == EObolonReloadStyle::Clip, bGone = AObolonFx::Get(Me())->NumDrops() > R->Drops;
+                auto Mark = [&](const TCHAR* What, bool bDone) { for (FStrike& S : R->All) if (S.Seen < 0 && bDone && FCString::Strcmp(S.What, What) == 0) S.Seen = Now; };
+                Mark(TEXT("затвор на задержке"), Open > .97f);
+                Mark(TEXT("затвор открыт"), Open > .97f);
+                Mark(TEXT("магазин вышел"), bGone);
+                Mark(TEXT("новый на месте"), bGone && M->IsVisible() && Off < .4f && R->Home > .4f);
+                Mark(TEXT("патроны вошли"), bClip && A->GetReloadMotion() > .598f);
+                Mark(TEXT("затвор закрыт"), R->Open > .5f && Open < .05f && A->GetReloadMotion() > .5f);
+                R->Open = Open; R->Home = Off;
+                R->Pitch = FMath::Max(R->Pitch, A->GetReloadPitch());
+                R->Voices = FMath::Max(R->Voices, A->NumReloadVoices());
+            }
+            return T > .3f && !A->IsReloading();
+        });
+        Then([=, this]
+        {
+            FString Told;
+            bool bGood = R->Pitch > .949f && R->Pitch < 1.051f;
+            for (const FStrike& S : R->All)
+            {
+                const float Heard = S.Heard / FMath::Max(.01f, R->Pitch);
+                bGood &= S.Seen >= 0 && FMath::Abs(S.Seen - Heard) <= .03f;
+                Told += FString::Printf(TEXT("%s %.3f/%.3f; "), S.What, Heard, S.Seen);
+            }
+            Check(Title, bGood, FString::Printf(TEXT("%sзвук/рука, с; вся %.2f с, запись быстрее в %.3f раза, голосов %d"), *Told, R->Full, R->Pitch, R->Voices));
+            ReleaseAll();
+        }, [](float T) { return T > .4f; });
     }
     // Длинное оружие: магазин едет в ладони, а не сам, встаёт на место без прыжка, пустой падает на землю. У Kar98k и обреза падают гильзы или обойма.
     struct FLoad { float Away = 0, Gap = 0, Snap = 0, Was = 0, End = 0; int32 Spilled = 0, Rounds = 0; };

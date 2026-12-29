@@ -119,3 +119,9 @@ link.href = window.renderCatalog();
 link.download = 'Obolon_Panels.png';
 link.click();
 ```
+
+
+## Запись моделей
+
+`Tools/Env/meshes.py` и `Tools/Interiors/meshes.py` строят модели в восемь процессов. FBX пишет `Tools/Env/fbx_export.py`, без Blender. Рядом хранится отпечаток каждой модели (`Saved/Models/fbx_*.json`), и файл переписывается, только если изменилась модель или сам экспортёр. Поэтому после правки одной детали в git видно только её.
+Импортировать нужно лишь изменённое: `Tools\Interiors\Import.ps1 -Step Meshes -Only =SM_Имя,=SM_Имя`; знак `=` — имя целиком.

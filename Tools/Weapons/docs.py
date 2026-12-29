@@ -6,7 +6,7 @@ from pathlib import Path
 import arsenal as A
 D = Path(__file__).resolve().parents[2] / 'Docs'
 CAT = dict(PISTOL='Пистолет', AUTOMATIC='Автомат', SHOTGUN='Дробовик', RIFLE='Винтовка', THROWABLE='Граната', DEVICE='Устройство', MELEE='Холодное', FISTS='Кулаки')
-SLOT = dict(TORSO='Туловище', HEAD='Голова', FACE='Лицо', HANDS='Руки', LEGS='Ноги', BACK='Спина')
+SLOT = dict(JACKET='Верхняя одежда', RIG='Разгрузка', TORSO='Туловище', HEAD='Голова', FACE='Лицо', HANDS='Руки', LEGS='Ноги', BACK='Спина')
 ZONE = dict(CHEST='грудь', ABDOMEN='живот', PELVIS='таз', NECK='шея', HEAD='голова', LEFT_ARM='руки', RIGHT_ARM='руки', LEFT_LEG='ноги', RIGHT_LEG='ноги', HANDS='кисти')
 KIND = dict(BULLET='пуля', PELLET='дробь', BLADE='клинок', BLUNT='удар', BLAST='взрыв', FALL='падение')
 TYPE = dict(SIGHT='Прицел', MUZZLE='Дуло', MAGAZINE='Магазин', GRIP='Рукоятка', BARREL='Ствол', STOCK='Приклад', DEVICE='Устройство', LOOK='Вид')

@@ -1,7 +1,10 @@
 ﻿#include "Obolon.h"
 #include "ObolonCharacter.h"
+#include "ObolonDaylight.h"
+#include "ObolonSky.h"
 #include "ObolonEnvironment.h"
 #include "ObolonExplore.h"
+#include "ObolonGuide.h"
 #include "ObolonHome.h"
 #include "ObolonInterior.h"
 #include "ObolonLandmarks.h"
@@ -401,9 +404,9 @@ void AObolonCell::EndPlay(const EEndPlayReason::Type Reason)
         if(auto* Registry=UObolonWorldRegistrySubsystem::Get(this))Registry->NotifyCellUnloaded(FIntPoint(TileX,TileY));
     Super::EndPlay(Reason);
 }
-void AObolonCell::SetRain(bool bOn)
+void AObolonCell::SetRain(float Share)
 {
-    if(Road)Road->SetScalarParameterValue(TEXT("Wet"),bOn?0.23f:1.0f);
+    if(Road)Road->SetScalarParameterValue(TEXT("Wet"),FMath::Lerp(1.0f,0.23f,Share));
 }
 void AObolonCell::Populate()
 {
@@ -696,11 +699,14 @@ void AObolonCity::BeginPlay()
     Sun = AddComp<UDirectionalLightComponent>(this, Base);
     Sun->SetAtmosphereSunLight(true);
     Sun->RegisterComponent();
+    Moon = AddComp<UDirectionalLightComponent>(this, Base);
+    Moon->SetAtmosphereSunLight(true);
+    Moon->SetAtmosphereSunLightIndex(1); // небо светлеет и от луны: ночь синяя, а не чёрная
+    Moon->RegisterComponent();
     Haze = AddComp<UExponentialHeightFogComponent>(this, Base);
     Haze->RegisterComponent();
-    USkyLightComponent* Fill = AddComp<USkyLightComponent>(this, Base);
+    Fill = AddComp<USkyLightComponent>(this, Base);
     Fill->SetRealTimeCapture(true);
-    Fill->SetIntensity(1.25f);
     Fill->RegisterComponent();
     // Тушь: одна на город, поэтому действует и пешком, и в машине, и верхом. Линии рисуются до сглаживания, тон и штриховка — поверх готового кадра.
     auto Look = [](const TCHAR* Name) { return LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/CityMaterials/%s.%s"), Name, Name)); };
@@ -710,7 +716,17 @@ void AObolonCity::BeginPlay()
     Ink = AddComp<UPostProcessComponent>(this, Base);
     Ink->bUnbound = true;
     Ink->RegisterComponent();
+    Eye = NewObject<UPostProcessComponent>(this, TEXT("Eye"));
+    Eye->SetupAttachment(Base);
+    Eye->bUnbound = true;
+    Eye->RegisterComponent();
     UObolonVideo::Get().Apply(this);
+    Hours = UObolonDaylight::Get().StartHour;
+    bClock = !IsStaged() || FParse::Param(FCommandLine::Get(), TEXT("ObolonClock")); // ключ — замер цены идущего времени
+    Sky = NewObject<UObolonSky>(this);
+    Sky->Start(this, Base, IsStaged());
+    FString Weather;
+    if (FParse::Value(FCommandLine::Get(), TEXT("ObolonWeather="), Weather)) SetWeather(*Weather); // погода для снимков и замеров
     FParse::Value(FCommandLine::Get(), TEXT("ObolonHour="), Hours); // время суток для снимков, 0..24
     UpdateSun();
     Supply();
@@ -970,11 +986,17 @@ void AObolonCity::Tick(float Dt)
         else Guard();
     }
     HandleKeys(PC);
-    if (bClock) { Hours = FMath::Fmod(Hours + FMath::Min(Dt, .1f) * .14f, 24.f); UpdateSun(); }
+    const float Passed = bClock ? FMath::Min(Dt, .1f) * 24 / (60 * FMath::Max(.1f, UObolonDaylight::Get().DayMinutes)) : 0;
+    if ((Hours += Passed) >= 24) { Hours -= 24; Sky->NextDay(); }
+    const bool bWeather = Sky->Advance(Passed, FMath::Min(Dt, .1f));
+    if (bWeather) UpdateWet();
+    if (bClock || bWeather) UpdateSun();
+    if (PC->PlayerCameraManager) Sky->Follow(PC->PlayerCameraManager->GetCameraLocation());
+    UpdateEye(PC, Dt);
     if (Stops.IsValidIndex(NextStop))
     {
         const FVector2D S = Stops[NextStop];
-        DrawDebugCylinder(GetWorld(), FVector(S.X * 100, S.Y * 100, 0), FVector(S.X * 100, S.Y * 100, 4300), 425, 16, FColor::Orange, false, 0, 0, 14);
+        if (UObolonGuide::IsDevelop()) DrawDebugCylinder(GetWorld(), FVector(S.X * 100, S.Y * 100, 0), FVector(S.X * 100, S.Y * 100, 4300), 425, 16, FColor::Orange, false, 0, 0, 14);
         if (FVector2D::Distance(S, FVector2D(Player->GetActorLocation()) / 100) < 10) ++NextStop;
     }
 }
@@ -984,17 +1006,9 @@ void AObolonCity::HandleKeys(APlayerController* PC)
     const AObolonCharacter* Who = Cast<AObolonCharacter>(PC->GetPawn());
     const bool bMounted = Who && Who->Mount->IsMounted();
     if (bMounted && PC->WasInputKeyJustPressed(EKeys::R)) ResetRun(); // пешком R — перезарядка
-    if (PC->WasInputKeyJustPressed(EKeys::T)) { Hours = Hours < 14 ? 18.8f : Hours < 21 ? 23.f : 12.f; UpdateSun(); }
+    if (PC->WasInputKeyJustPressed(EKeys::T)) AddHours(FMath::Fmod((Hours < 14 ? 18.8f : Hours < 21 ? 23.f : 12.f) - Hours + 24, 24.f));
     if (PC->WasInputKeyJustPressed(EKeys::Y)) bClock = !bClock;
-    if (PC->WasInputKeyJustPressed(EKeys::G))
-    {
-        bRain = !bRain;
-        UpdateSun();
-        for (TActorIterator<AObolonCell> It(GetWorld()); It; ++It) It->SetRain(bRain);
-        // Этап 1: общая влажность всех материалов города (MPC_ObolonWorld.Wetness).
-        if (UMaterialParameterCollection* Weather = LoadObject<UMaterialParameterCollection>(nullptr, TEXT("/Game/CityMaterials/MPC_ObolonWorld.MPC_ObolonWorld"), nullptr, LOAD_NoWarn | LOAD_Quiet))
-            UKismetMaterialLibrary::SetScalarParameterValue(this, Weather, TEXT("Wetness"), bRain ? 1.f : 0.f);
-    }
+    if (PC->WasInputKeyJustPressed(EKeys::G)) Sky->ToggleRain();
     static const FKey Keys[] = {EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five, EKeys::Six, EKeys::Seven, EKeys::Eight, EKeys::Nine};
     static const FKey Pad[] = {EKeys::NumPadOne, EKeys::NumPadTwo, EKeys::NumPadThree, EKeys::NumPadFour, EKeys::NumPadFive, EKeys::NumPadSix, EKeys::NumPadSeven, EKeys::NumPadEight, EKeys::NumPadNine};
     for (int32 I = 0; I < FMath::Min(Places.Num(), 9); ++I)
@@ -1021,13 +1035,16 @@ FString AObolonCity::GetStatus() const
     const IObolonMountable* Mount = Who && Who->Mount->IsRiding() ? Cast<IObolonMountable>(Who->Mount->GetMount()) : nullptr;
     const bool bHorse = Mount && Mount->GetKind() == EObolonMountKind::Horse, bDriving = Player == Car;
     FString Text = Mount ? Mount->GetMountStatus().ToString() + TEXT("   ") : bDriving ? FString::Printf(TEXT("%.0f км/ч   "), FMath::Abs(Car->GetSpeed()) * 3.6f) : FString();
-    Text += Stops.IsValidIndex(NextStop)
+    // Тестовая трасса — только в режиме разработки.
+    const bool bDevelop = UObolonGuide::IsDevelop();
+    if (bDevelop) Text += (Stops.IsValidIndex(NextStop)
         ? FString::Printf(TEXT("Точка %d из %d, %.0f м"), NextStop, Stops.Num() - 1, FVector2D::Distance(Stops[NextStop], FVector2D(Player->GetActorLocation()) / 100))
-        : FString(TEXT("Маршрут пройден"));
-    if (Mount) return Text + (bHorse ? TEXT("     E спешиться   W идти   Shift быстрее   S медленнее   Пробел прыжок   Ctrl стоп") : TEXT("     E сойти   W газ   S тормоз   Shift быстрее   Пробел прыжок   Ctrl экстренный тормоз"))
-        + TEXT("   R маршрут заново   1-9 места");
-    if (bDriving) return Text + TEXT("     E выйти   R маршрут заново   1-9 места   T Y солнце   G дождь   B тушь");
-    return Text + TEXT("     E действие   Tab держать: оружие   1-5 быстрый выбор   Q прежнее   H лечение   X затяжка   V бросить окурок   F фонарик   F6 сохранить   F7 загрузить   G дождь");
+        : FString(TEXT("Маршрут пройден"))) + TEXT("     ");
+    const TCHAR* Route = bDevelop ? TEXT("   R маршрут заново   1-9 места") : TEXT("");
+    if (Mount) return Text + (bHorse ? TEXT("E спешиться   W идти   Shift быстрее   S медленнее   Пробел прыжок   Ctrl стоп") : TEXT("E сойти   W газ   S тормоз   Shift быстрее   Пробел прыжок   Ctrl экстренный тормоз"))
+        + Route + TEXT("   M карта");
+    if (bDriving) return Text + TEXT("E выйти   T Y солнце   G дождь   B тушь   M карта") + Route;
+    return Text + TEXT("E действие   Tab держать: оружие   1-5 быстрый выбор   Q прежнее   H лечение   X затяжка   V бросить окурок   F фонарик   F6 сохранить   F7 загрузить   G дождь");
 }
 void AObolonCity::RefreshCells(FVector Pos)
 {
@@ -1158,7 +1175,7 @@ bool AObolonCity::StreamCells(FVector Pos, double Deadline)
             Streaming.Add(Key, C); // пусто — файл повреждён, второй раз не читаем
         }
         AObolonCell* C = Streaming[Key];
-        if (C && C->Build(this, Deadline)) C->SetRain(bRain);
+        if (C && C->Build(this, Deadline)) C->SetRain(Wet);
         if (FPlatformTime::Seconds() >= Deadline) return false;
     }
     while (Leaving.Num() && FPlatformTime::Seconds() < Deadline)
@@ -1221,29 +1238,104 @@ void AObolonCity::CollectGarbageWhenNeeded(bool bNow)
     GEngine->ForceGarbageCollection(false);
 }
 
-float AObolonCity::SunAngle() const { return FMath::Sin((Hours - 5.5f) * PI / 15.5f); }
+float AObolonCity::SunAngle() const { return FObolonHour::Angle(Hours); }
+
+bool AObolonCity::IsStaged()
+{
+    static const bool bStaged = []
+    {
+        for (const TCHAR* Key : {TEXT("ObolonProbe"), TEXT("ObolonShots"), TEXT("ObolonPerf"), TEXT("ObolonArmsShots"), TEXT("ObolonRiderShots"), TEXT("ObolonWalkFilm")})
+            if (FParse::Param(FCommandLine::Get(), Key)) return true;
+        float Hour = 0;
+        return FParse::Value(FCommandLine::Get(), TEXT("ObolonHour="), Hour);
+    }();
+    return bStaged;
+}
 
 float AObolonCity::GetLampPower() const
 {
-    const float Angle = SunAngle();
-    return Angle < 0.f ? 27000.f : Angle < .55f ? 8200.f : 0.f;
+    // Фары разгораются к вечеру: с пяти часов слабо, к темноте во всю силу.
+    return FMath::Max(.3f * (1 - FMath::SmoothStep(.45f, .75f, SunAngle())), FObolonHour::Night(Hours)) * 1.5f;
 }
 
 float AObolonCity::GetDaylight(FVector& ToSun) const
 {
     ToSun = -Sun->GetForwardVector();
-    return FMath::Clamp((SunAngle() + .06f) / .4f, 0.f, 1.f) * (bRain ? .75f : 1);
+    return FMath::Clamp((SunAngle() + .06f) / .4f, 0.f, 1.f) * FMath::Lerp(1.f, .75f, Sky ? Sky->Look().Gloom : 0.f);
+}
+
+void AObolonCity::AddHours(float By)
+{
+    Hours += FMath::Max(0.f, By);
+    for (; Hours >= 24; Hours -= 24) if (Sky) Sky->NextDay();
+    if (Sky && Sky->Advance(By, 0)) UpdateWet();
+    UpdateSun();
+}
+
+void AObolonCity::SetWeather(FName State)
+{
+    if (!Sky) return;
+    Sky->Set(State);
+    UpdateWet();
+    UpdateSun();
+}
+
+void AObolonCity::LoadWeather(const FObolonSkyState& State)
+{
+    if (!Sky) return;
+    Sky->SetState(State);
+    UpdateWet();
+    UpdateSun();
+}
+
+void AObolonCity::UpdateWet()
+{
+    // Не каждый кадр: сорок ступеней от сухого до мокрого глаз не различает.
+    const float To = Sky->Look().Wet;
+    if (To == Wet || (FMath::Abs(To - Wet) < .025f && To > 0 && To < 1)) return;
+    Wet = To;
+    for (TActorIterator<AObolonCell> It(GetWorld()); It; ++It) It->SetRain(Wet);
+    // Этап 1: общая влажность всех материалов города (MPC_ObolonWorld.Wetness).
+    if (UMaterialParameterCollection* World = LoadObject<UMaterialParameterCollection>(nullptr, TEXT("/Game/CityMaterials/MPC_ObolonWorld.MPC_ObolonWorld"), nullptr, LOAD_NoWarn | LOAD_Quiet))
+        UKismetMaterialLibrary::SetScalarParameterValue(this, World, TEXT("Wetness"), Wet);
 }
 
 void AObolonCity::UpdateSun()
 {
-    const float Angle = SunAngle();
-    Sun->SetWorldRotation(FRotator(-FMath::Max(3.f, Angle * 57.f), Hours * 12.f - 167.f, 0));
-    Sun->SetIntensity(FMath::Max(.12f, Angle * (bRain ? 1.8f : 9.5f)));
-    Sun->SetLightColor(Angle < .0f ? FLinearColor(.35f, .46f, 1) : Angle < .61f ? FLinearColor(1, .57f, .32f) : FLinearColor(1, .95f, .9f));
+    const FObolonHour H(Hours, Sky ? Sky->Look().Gloom : 0, Sky ? Sky->Look().Mist : 0);
+    if (Sky) Sky->Draw(H, Hours);
+    // Поворот света пересчитывает все тени, поэтому он идёт шагами, мельче которых глаз не видит. Сила и цвет меняются каждый кадр.
+    auto Light = [Step = FMath::Max(.001f, UObolonDaylight::Get().SunStep)](UDirectionalLightComponent* L, const FRotator& To, float Power, const FLinearColor& Color)
+    {
+        if (!L->GetComponentRotation().Equals(To, Step)) L->SetWorldRotation(To);
+        L->SetIntensity(Power);
+        L->SetLightColor(Color);
+        if (const bool bOn = Power > .002f; L->IsVisible() != bOn) L->SetVisibility(bOn);
+    };
+    Light(Sun, H.Sun, H.SunPower, H.SunColor);
+    Light(Moon, H.Moon, H.MoonPower, H.MoonColor);
     if (Car) Car->SetHeadlamps(GetLampPower());
-    Haze->SetFogDensity(bRain ? .041f : .012f);
-    Haze->SetFogInscatteringColor(Angle < .0f ? FLinearColor(.025f, .03f, .06f) : FLinearColor(.45f, .57f, .68f));
+    Fill->SetIntensity(H.Fill);
+    Haze->SetFogDensity(H.Fog);
+    Haze->SetFogInscatteringColor(H.FogColor);
+}
+
+void AObolonCity::UpdateEye(const APlayerController* PC, float Dt)
+{
+    if (!Eye || !PC->PlayerCameraManager) return;
+    const FVector At = PC->PlayerCameraManager->GetCameraLocation();
+    const auto* Rooms = UObolonInteriorSubsystem::Get(this);
+    // Помещение или переход под землёй: ближайшая к камере поверхность города выше неё.
+    const bool bRoom = (Rooms && !Rooms->InteriorAt(At).IsNone()) || At.Z < GroundZ(FVector2D(At) / 100, At.Z) - 60;
+    const UObolonDaylight& Day = UObolonDaylight::Get();
+    RoomShare = FMath::FInterpConstantTo(RoomShare, bRoom ? 1.f : 0.f, Dt, 1 / FMath::Max(.1f, Day.RoomSeconds));
+    const FObolonHour H(Hours, Sky->Look().Gloom, Sky->Look().Mist);
+    const float Share = FMath::SmoothStep(0.f, 1.f, RoomShare), Middle = FMath::Lerp(H.Ev, H.EvRoom, Share), Span = FMath::Lerp(H.Span, Day.RoomSpan, Share);
+    FPostProcessSettings& S = Eye->Settings;
+    S.bOverride_AutoExposureMinBrightness = S.bOverride_AutoExposureMaxBrightness = S.bOverride_AutoExposureSpeedUp = S.bOverride_AutoExposureSpeedDown = true;
+    S.AutoExposureMinBrightness = Middle - Span;
+    S.AutoExposureMaxBrightness = Middle + Span;
+    S.AutoExposureSpeedUp = S.AutoExposureSpeedDown = 4;
 }
 
 // ---------------------------------------------------------------- Машина
@@ -1277,9 +1369,12 @@ AObolonPawn::AObolonPawn()
     Headlamps->SetupAttachment(RootComponent);
     Headlamps->SetRelativeLocationAndRotation(FVector(232, 0, 86), FRotator(-6, 0, 0));
     Headlamps->SetLightColor(FLinearColor(1, .81f, .48f));
-    Headlamps->SetAttenuationRadius(4500);
-    Headlamps->SetInnerConeAngle(12);
-    Headlamps->SetOuterConeAngle(28);
+    Headlamps->SetAttenuationRadius(6500);
+    Headlamps->SetInnerConeAngle(10);
+    Headlamps->SetOuterConeAngle(30);
+    // Луч ровный по всей длине: у капота не выгорает и на тридцати метрах ещё светит.
+    Headlamps->SetUseInverseSquaredFalloff(false);
+    Headlamps->SetLightFalloffExponent(3);
     Headlamps->SetCastShadows(false);
     Headlamps->SetVisibility(false); // горят, пока в машине водитель
     CreateDefaultSubobject<UNavigationInvokerComponent>(TEXT("LocalNav"));
@@ -1309,7 +1404,7 @@ void AObolonPawn::BeginPlay()
     }
 }
 
-void AObolonPawn::SetHeadlamps(float Intensity) { Headlamps->SetIntensity(Intensity); }
+void AObolonPawn::SetHeadlamps(float Intensity) { if (Headlamps->Intensity != Intensity) Headlamps->SetIntensity(Intensity); }
 
 void AObolonPawn::SetAt(FVector2D P, float NewYaw, double NearZ)
 {

@@ -59,5 +59,12 @@ namespace ObolonProbeStand
         O.Params = Params;
         return O;
     }
+    /** -ProbeSize=1.08: проверочная лошадь такого роста. */
+    inline TMap<FName, FString> Tall(bool bHorse = true)
+    {
+        float S = 1;
+        FParse::Value(FCommandLine::Get(), TEXT("ProbeSize="), S);
+        return bHorse ? TMap<FName, FString>{{TEXT("Size"), FString::SanitizeFloat(S)}} : TMap<FName, FString>();
+    }
     inline const TCHAR* YesNo(bool b) { return b ? TEXT("да") : TEXT("нет"); }
 }

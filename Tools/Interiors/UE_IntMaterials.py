@@ -78,7 +78,7 @@ def shaft():
     wx = g.expr('TextureObject', -900, -100, texture=E.load_asset('/Game/CityMaterials/T_Weather'), sampler_type=MASKS)
     n = g.custom(-400, 0, sun + """float s = saturate((Sun.z - .1) * 5) * (1 - .85 * Wetness); float side = pow(saturate(sin(3.14159 * UV.x)), 1.5); float down = (1 - UV.y) * (.55 + .45 * (1 - UV.y));
 float2 p = float2(WPos.x + WPos.y * .7, WPos.z); float a = Texture2DSample(Weather, WeatherSampler, p / 420 + float2(Time * .006, Time * .004)).g; float b = Texture2DSample(Weather, WeatherSampler, p / 95 - float2(Time * .011, Time * .007)).a;
-float3 c = lerp(float3(1, .4, .12), float3(1, .74, .42), saturate(Sun.z * 1.3)); return c * s * side * down * (.45 + .75 * a + .8 * smoothstep(.78, .95, b)) * Data.y * Strength;""", F3, 'Obolon | light with dust',
+float moon = step(ResolvedView.DirectionalLightColor.r, ResolvedView.DirectionalLightColor.b); float3 c = lerp(lerp(float3(1, .4, .12), float3(1, .74, .42), saturate(Sun.z * 1.3)), float3(.05, .085, .19), moon); return c * s * side * down * (.45 + .75 * a + .8 * smoothstep(.78, .95, b)) * Data.y * Strength;""", F3, 'Obolon | light with dust',
                  [('UV', uv), ('Data', per_instance(g, 0, -1100)), ('WPos', g.expr('WorldPosition', -900, -330)), ('Weather', wx), ('Time', g.expr('Time', -900, 200)), g.wet(280), g.scalar('Strength', 1.7, 360)])
     even = g.expr('EyeAdaptationInverse', -150, 420); g.link(n, '', even, ''); g.out(even, '', 'EMISSIVE_COLOR'); g.out(g.expr('DepthFade', -150, 560, fade_distance_default=70.), '', 'OPACITY')
     return g.done(ISM)

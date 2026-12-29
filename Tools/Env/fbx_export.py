@@ -44,16 +44,44 @@ def fan(count):
     a = np.cumsum(count) - count; n = count - 2; f = np.repeat(np.arange(len(count)), n); k = np.arange(n.sum()) - np.repeat(np.cumsum(n) - n, n); return np.stack([a[f], a[f] + k + 1, a[f] + k + 2], 1), f
 
 
+def near(tree, o, reach):
+    """Pairs (point, triangle) with the triangle's box within reach."""
+    k, node, K, L = np.arange(len(o)), np.ones(len(o), np.int64), [], []
+    while len(k):
+        d = np.maximum(np.maximum(tree.lo[node] - o[k], o[k] - tree.hi[node]), 0); ok = np.einsum('ij,ij->i', d, d) <= reach * reach; k, node = k[ok], node[ok]; end = node >= tree.L
+        if end.any(): K.append(k[end]); L.append(node[end] - tree.L)
+        k, node = np.repeat(k[~end], 2), np.repeat(node[~end] * 2, 2); node[1::2] += 1
+    if not K: return np.zeros(0, int), np.zeros(0, int)
+    k, l = np.concatenate(K), np.concatenate(L); n = tree.cut[l + 1] - tree.cut[l]; return np.repeat(k, n), np.repeat(tree.cut[l], n) + np.arange(n.sum()) - np.repeat(np.cumsum(n) - n, n)
+
+
+def hits(tree, o, m, v, reach):
+    """Distance along every ray v (points, rays, 3) from o; all of them look to the side of m."""
+    best = np.full(v.shape[:2], np.inf); k, t = near(tree, o, reach)
+    up = np.einsum('ijk,ik->ij', tree.T[t] - o[k][:, None], m[k]).max(1) > 1e-9; k, t = k[up], t[up]
+    order = np.argsort(k, kind='stable'); k, t = k[order], t[order]
+    for a in range(0, len(k), 60000):
+        i, j = k[a:a + 60000], t[a:a + 60000]; s = o[i] - tree.T[j, 0]; e1, e2 = tree.e1[j], tree.e2[j]; q = np.cross(s, e1); c = np.einsum('ij,ij->i', e2, q)
+        R = v[i] @ np.stack([np.cross(e2, e1), np.cross(e2, s), q], 2); det = R[:, :, 0]; good = np.abs(det) > 1e-14; w = 1 / np.where(good, det, 1); u, z, far = R[:, :, 1] * w, R[:, :, 2] * w, c[:, None] * w
+        d = np.where(good & (u >= 0) & (z >= 0) & (u + z <= 1) & (far > 0) & (far < reach), far, np.inf)
+        # A ray along an edge or a plane: rounding decides, so those few are counted one by one, the way cast() does
+        x, y = np.nonzero(good & (np.minimum(np.minimum(u, z), np.minimum(1 - u - z, far)) > -1e-7) & (np.minimum(np.minimum(np.abs(u), np.abs(z)), np.minimum(np.abs(1 - u - z), np.abs(far))) < 1e-7) & (far < reach + 1e-7))
+        if len(x):
+            D, s1, a1, a2 = v[i[x], y], s[x], e1[x], e2[x]; p = np.cross(D, a2); det = (a1 * p).sum(1); ok = np.abs(det) > 1e-14; w = 1 / np.where(ok, det, 1); u = (s1 * p).sum(1) * w; q = np.cross(s1, a1); z = (q * D).sum(1) * w; far = (a2 * q).sum(1) * w
+            d[x, y] = np.where(ok & (u >= 0) & (z >= 0) & (u + z <= 1) & (far > 0) & (far < reach), far, np.inf)
+        first = np.flatnonzero(np.r_[True, i[1:] != i[:-1]]); best[i[first]] = np.minimum(best[i[first]], np.minimum.reduceat(d, first, 0))
+    return best
+
+
 def shade(pos, nrm, count, mat, size, air):
     T, f = fan(count); T = T[~np.isin(mat[f], (2, 6))]; ao = np.ones(len(pos))
     if not len(T): return ao
     tree = Tree(pos[T]); reach = min(.8, max(.12, size * .35)); ground = pos[:, 2].min() > -.35 and not air
     _, first, back = np.unique(np.column_stack([np.round(pos, 3), np.round(nrm, 1) + 0.]), axis=0, return_index=True, return_inverse=True); p, n = pos[first], nrm[first]; hit = np.zeros(len(p))
-    for a in range(0, len(p), 3000):
-        q, m = p[a:a + 3000], n[a:a + 3000]; v = DIRS[None] + m[:, None] * 1.05; v /= np.linalg.norm(v, axis=2, keepdims=True); o = np.repeat(q + m * .004, len(DIRS), 0); v = v.reshape(-1, 3); d = tree.cast(o, v, reach)
-        if ground:
-            z = np.repeat(q[:, 2], len(DIRS)); g = np.where((v[:, 2] < -.05) & (z >= 0), -z / np.minimum(v[:, 2], -.05), np.inf); d = np.where(g < reach, np.minimum(d, g), d)
-        hit[a:a + 3000] = np.where(np.isfinite(d), 1 - d / reach, 0).reshape(len(q), -1).sum(1)
+    for a in range(0, len(p), 1000):
+        q, m = p[a:a + 1000], n[a:a + 1000]; v = DIRS[None] + m[:, None] * 1.05; v /= np.linalg.norm(v, axis=2, keepdims=True); d = hits(tree, q + m * .004, m, v, reach)
+        if ground: g = np.where((v[:, :, 2] < -.05) & (q[:, 2:] >= 0), -q[:, 2:] / np.minimum(v[:, :, 2], -.05), np.inf); d = np.where(g < reach, np.minimum(d, g), d)
+        hit[a:a + 1000] = np.where(np.isfinite(d), 1 - d / reach, 0).sum(1)
     return (1 - hit / len(DIRS))[back.ravel()]
 
 

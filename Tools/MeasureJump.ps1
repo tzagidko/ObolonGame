@@ -1,6 +1,7 @@
 ﻿# Проверяет управление и измеряет прыжки без открытия окна. Результат: Saved\MovementProbe.txt
 # С ключом -City проверяет персонажа, машину, самокат, лошадь, коновязи, парковки, рельеф, оружейную, бой, смерть и охрану в городе: части идут одновременно. Результат: Saved\CityProbe.txt
-#   Tools\MeasureJump.ps1 -City -Only Horse   только одна часть: City, Scooter, Horse, Hitching, Parking, Terrain, Climb, Armory, Combat, Death, Stealth, Raid, Fists, Pass, Bag, Trade, Smoke, Outpost, OutpostNight, OutpostDay или Outposts
+#   Tools\MeasureJump.ps1 -City -Only Horse   только одна часть: City, Scooter, Horse, Hitching, Parking, Terrain, Climb, Armory, Combat, Death, Stealth, Raid, Fists, Pass, Bag, Trade, Smoke, Outpost, OutpostNight, OutpostDay, Outposts, Map, Walk, Face или Outposts
+#   Tools\MeasureJump.ps1 -City -Only Horse,Hitching -Extra "-ProbeSize=1.08" -Tag Big   то же с рослой лошадью; 0.92 — с малой
 #   Tools\MeasureJump.ps1 -View -Fps 30      только камера и ноги пешего героя при 30, 60 или 120 кадрах в секунду
 #   Tools\MeasureJump.ps1 -Hands -Fps 30     руки с каждым оружием: суставы, хват, скорость кистей, отдача, редкие движения. Результат: Saved\HandsProbe_30.txt
 #                                            -Scene "смена": только сцены с этим словом; -Trace: каждый кадр в Saved\Logs\HandsProbe_30.log
@@ -8,10 +9,11 @@
 #   Tools\MeasureJump.ps1 -Slide -Fps 30     подкат, двуручное оружие на подъёме, герой в середине кадра, повороты тела. Результат: Saved\SlideProbe_30.txt
 #   Tools\MeasureJump.ps1 -Carry             оружие за спиной: зазор до тела, брони и рюкзака стоя и в движении. Результат: Saved\CarryProbe_60.txt
 #   Tools\MeasureJump.ps1 -City -Only Outposts -Scene OP3   один аванпост из четырёх
+#   Tools\MeasureJump.ps1 -City -Only Walk -Fps 30 -Scene Market   герой идёт по линии карты от дома до рынка; OP1–OP5 — до заставы, без -Scene — всюду
 #   Tools\MeasureJump.ps1 -City -Only Raid -Extra "-ObolonThrift"   люди дальше шести метров считаются невидимыми: поза и шаг реже, как у тех, кто вне кадра
 #   Tools\MeasureJump.ps1 -City -Only Fists -Tag A   та же часть под своим именем: повторы с разными метками идут одновременно
 param([switch]$City, [string[]]$Only = @(), [switch]$View, [switch]$Hands, [switch]$Mantle, [switch]$Slide, [switch]$Carry, [int]$Fps = 60, [string]$Scene, [string]$Extra, [switch]$Trace, [string]$Tag)
-$parts = 'City', 'Scooter', 'Horse', 'Hitching', 'Parking', 'Terrain', 'Climb', 'Armory', 'Combat', 'Death', 'Stealth', 'Raid', 'Fists', 'Pass', 'Bag', 'Trade', 'Smoke', 'Outpost', 'OutpostNight', 'OutpostDay', 'Outposts'
+$parts = 'City', 'Scooter', 'Horse', 'Hitching', 'Parking', 'Terrain', 'Climb', 'Armory', 'Combat', 'Death', 'Stealth', 'Raid', 'Fists', 'Pass', 'Bag', 'Trade', 'Smoke', 'Outpost', 'OutpostNight', 'OutpostDay', 'Outposts', 'Map', 'Walk', 'Face'
 $Only = @($Only -split ',' | Where-Object { $_ })   # -File передаёт список одной строкой
 if (-not $Only.Count) { $Only = $parts }
 $parts += 'OldSave'   # сама не запускается: нужна копия записи игрока, Saved\SaveGames\ProbeOldSave_Checkpoint.sav
@@ -35,7 +37,7 @@ foreach ($part in $(if ($City) { $Only } else { '' })) {
     if ($View) { $list += '-ProbeView' }
     if ($Mantle) { $list += '-ProbeMantle'; if ($Trace) { $list += '-HandsTrace' } }
     if ($Slide) { $list += '-ProbeSlide' }
-    if ($Carry) { $list += '-ProbeCarry'; if ($Trace) { $list += '-HandsTrace'; if (-not $Scene -or $Scene -like 'Стоя*') { $list += '-DumpBack' } }; if ($Scene) { $list += "-HandsOnly=`"$Scene`"" } }
+    if ($Carry) { $list += '-ProbeCarry'; if ($Trace) { $list += '-HandsTrace'; if (-not $Scene -or $Scene -like 'Стоя*') { $list += '-DumpBack' }; if ($Scene -like '*лошадь*') { $list += '-DumpSeat' } }; if ($Scene) { $list += "-HandsOnly=`"$Scene`"" } }
     if ($Hands) { $list += '-ProbeHands'; if ($Scene) { $list += "-HandsOnly=`"$Scene`"" }; if ($Trace) { $list += '-HandsTrace' } }
     if ($Extra) { $list += $Extra }
     $run += @{ Name = $name; Out = $out; P = Start-Process (Join-Path $engine 'Engine\Binaries\Win64\UnrealEditor-Cmd.exe') -PassThru -NoNewWindow -RedirectStandardOutput (Join-Path $env:TEMP "$name.out") -ArgumentList $list }

@@ -116,6 +116,11 @@ private:
     void ClearProps();
     void AddDeathChecks();
     void AddStealthChecks();
+    /** Карта (ObolonProbeMap.cpp): маршруты, цель, замеченные люди, мышь и геймпад; Walk — герой проходит линию ногами. */
+    void AddMapChecks();
+    void AddRouteWalks();
+    /** Мимика (ObolonProbeFace.cpp). */
+    void AddFaceChecks();
     void AddRaidChecks();
     /** Герой идёт на охрану с голыми кулаками: она должна драться, а не убегать. */
     void AddFistChecks();

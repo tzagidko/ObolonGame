@@ -2,7 +2,7 @@
 Every corner carries: position, normal, UV0 (metres / 2, or the atlas rectangle), tint, layer of TA_Env, wear.
 Tools/Env/meshes.py describes the models with it, Tools/Env/blender_export.py writes the FBX files.
 """
-import json, math, random
+import json, math, random, sys
 from contextlib import contextmanager
 from pathlib import Path
 import numpy as np
@@ -78,9 +78,10 @@ class Model:
         return np.clip(c * (1 + self.r.uniform(-k, k)), 0, 1)
 
     # --- solids
-    def box(self, c, s, layer='paint', col='white', yaw=0, pitch=0, roll=0, b=.012, jit=0., grain=None, plank=False, fixed=False, solid=False, mat='Env', edge=1.16, wear=None):
+    def box(self, c, s, layer='paint', col='white', yaw=0, pitch=0, roll=0, b=.012, jit=0., grain=None, plank=False, fixed=False, solid=False, mat='Env', edge=1.16, wear=None, skip=()):
         """Box with chamfered, lighter edges. grain: axis (0..2) the texture's vertical runs along. fixed: texture follows the model's
-        own coordinates, so neighbouring modules join; otherwise every box starts at a random place of the texture."""
+        own coordinates, so neighbouring modules join; otherwise every box starts at a random place of the texture. skip: sides left out,
+        (axis, -1 or 1), for what is sunk into a wall."""
         s = np.asarray(s, float); h = s / 2
         b = min(b, *(h * .45))
         col = self.tone(col, .05)
@@ -103,6 +104,7 @@ class Model:
             for ax in range(3):
                 u, v = (ax + 1) % 3, (ax + 2) % 3
                 for sg in (-1, 1):
+                    if (ax, sg) in skip: continue
                     ring = []
                     for a, d in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
                         k = [0, 0, 0]; k[ax] = sg; k[u] = a; k[v] = d
@@ -321,8 +323,29 @@ def mesh(cat, *names, **opts):
     return deco
 
 
+def apart(m, least=8):
+    """Next Stage 1: faces of different look that lie in one plane flicker. The smaller one comes 6 mm or a little more out of the
+    larger: a joint out of the wall, the floor of a balcony out of the one it runs into. Places under least / 16 m2 stay."""
+    if len(m.faces) < 2: return 0
+    if str(HERE.parent) not in sys.path: sys.path.append(str(HERE.parent))
+    from rays import together
+    moved = set()
+    for far in (.006, .009, .014, .022, .03, .03):
+        pos = np.array(m.pos); n = np.array([len(f) for f in m.faces]); first = np.cumsum(n) - n; q = np.repeat(np.arange(len(n)), n - 2); s = np.arange(len(q)) - np.repeat(np.cumsum(n - 2) - (n - 2), n - 2)
+        T = np.stack([pos[first[q]], pos[first[q] + s + 1], pos[first[q] + s + 2]], 1); mat = np.array(m.mat)[q]; col = np.rint(np.array(m.col)[first[q]][:, :3] * 255).astype('i8'); lay = np.rint(np.array(m.lay)[first[q]][:, 0] * 1024).astype('i8')
+        kind = (mat * 2048 + lay) * (1 << 24) + (col[:, 0] << 16 | col[:, 1] << 8 | col[:, 2]); keep = np.flatnonzero(mat != MATS.index('Foliage')); C = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); size = np.bincount(q, np.linalg.norm(C, axis=1)); hit = set()
+        for flat, i, j, p in together(T[keep], kind[keep], .0045):
+            a, b = q[keep[i]], q[keep[j]]; _, g, c = np.unique(np.round(p / 6).astype(int), axis=0, return_inverse=True, return_counts=True); big = c[g.reshape(-1)] >= least; hit |= set(np.where(size[a] < size[b] - 1e-6, a, np.where(size[b] < size[a] - 1e-6, b, np.maximum(a, b)))[big].tolist())
+        if not hit: break
+        for f in hit:
+            v = C[q == f].sum(0); v = v / np.linalg.norm(v) * far
+            for w in m.faces[f]: m.pos[w] = m.pos[w] + v
+        moved |= hit
+    return len(moved)
+
+
 def build(cat, name, f, i, count, opts, lod=0):
     m = Model(cat, name)
     m.opts, m.lod, m.base = opts, lod, opts.get('base', 'Env')
-    f(m, i) if count > 1 else f(m)
+    f(m, i) if count > 1 else f(m); m.moved = apart(m)
     return m

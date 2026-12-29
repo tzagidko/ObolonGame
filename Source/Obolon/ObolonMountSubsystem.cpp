@@ -47,10 +47,38 @@ void UObolonMountSubsystem::OnWorldBeginPlay(UWorld& InWorld)
         const bool bHome = Post && AObolonMountStand::PlaceOf(*Post, S.Slot, Place);
         if (!S.Stand.IsNone() && !bHome) UE_LOG(LogObolonMounts, Warning, TEXT("Mount %s: no place %d at %s"), *S.Id.ToString(), S.Slot, *S.Stand.ToString());
         if (bHome) { At = FVector2D(Place.GetLocation()) / 100; Yaw = Place.Rotator().Yaw; }
-        if (Put(S.Id, Class, At, Yaw, bHome ? S.Stand : NAME_None, S.Slot)) ++Good;
+        if (Put(S.Id, Class, At, Yaw, bHome ? S.Stand : NAME_None, S.Slot, LookOf(S))) ++Good;
         else UE_LOG(LogObolonMounts, Error, TEXT("Mount %s is not placed: class %s at %.1f %.1f"), *S.Id.ToString(), *S.Class.ToString(), S.X, S.Y);
     }
     UE_LOG(LogObolonMounts, Log, TEXT("Mounts placed: %d of %d"), Good, Spots.Num());
+}
+
+const FObolonHorseCoat* UObolonMountSubsystem::FindCoat(FName Name) const
+{
+    const FObolonHorseCoat* C = Coats.FindByPredicate([Name](const FObolonHorseCoat& X) { return X.Name == Name; });
+    return C ? C : Coats.Num() ? &Coats[0] : nullptr;
+}
+
+UObolonMountSubsystem::FLook UObolonMountSubsystem::LookOf(const FObolonMountSpot& S)
+{
+    FLook Out;
+    if (S.Coat.IsNone()) return Out;
+    Out.Add(TEXT("Coat"), S.Coat.ToString());
+    Out.Add(TEXT("Size"), FString::SanitizeFloat(S.Size));
+    Out.Add(TEXT("Marks"), FString::Printf(TEXT("%.2f %.2f %.2f"), S.Marks.X, S.Marks.Y, S.Marks.Z));
+    return Out;
+}
+
+UObolonMountSubsystem::FLook UObolonMountSubsystem::LookOf(FName Id) const
+{
+    if (!Coats.Num()) return {};
+    FRandomStream R(int32(FCrc::StrCrc32(*Id.ToString())));
+    FObolonMountSpot S;
+    S.Coat = Coats[R.RandHelper(Coats.Num())].Name;
+    static const float Sizes[] = {.92f, 1, 1.08f};
+    S.Size = Sizes[R.RandHelper(3)];
+    for (int32 I = 0; I < 3; ++I) S.Marks[I] = R.FRand() < .45f ? R.FRandRange(.25f, .85f) : 0;
+    return LookOf(S);
 }
 
 int32 UObolonMountSubsystem::PlaceStands()
@@ -98,7 +126,7 @@ FName UObolonMountSubsystem::FindAt(FName Stand, int32 Slot, FName Except) const
     return NAME_None;
 }
 
-bool UObolonMountSubsystem::Put(FName Id, UClass* Class, FVector2D Metres, float Yaw, FName Stand, int32 Slot)
+bool UObolonMountSubsystem::Put(FName Id, UClass* Class, FVector2D Metres, float Yaw, FName Stand, int32 Slot, const FLook& Look)
 {
     const AObolonCity* City = AObolonCity::Get(this);
     auto* Registry = UObolonWorldRegistrySubsystem::Get(this);
@@ -107,6 +135,7 @@ bool UObolonMountSubsystem::Put(FName Id, UClass* Class, FVector2D Metres, float
     O.ObjectId = Id;
     O.Category = Category;
     O.ActorClass = Class;
+    O.Params = Look;
     O.Transform = FTransform(FRotator(0, Yaw, 0), FVector(Metres * 100, City->GroundZ(Metres) + 90)); // точно на пол поставит UObolonMountSeat::Settle
     if (!Stand.IsNone()) { O.Params.Add(TEXT("Stand"), Stand.ToString()); O.Params.Add(TEXT("Slot"), FString::FromInt(Slot)); }
     return Registry->RegisterCellObject(O);
@@ -126,6 +155,7 @@ void UObolonMountSubsystem::Restore(const TArray<FObolonCellObjectState>& Saved)
         O.ObjectId = S.ObjectId;
         O.Category = Category;
         O.ActorClass = Class;
+        O.Params = LookOf(S.ObjectId);
         O.Transform = S.Transform;
         Registry->RegisterCellObject(O); // состояние уже в реестре, актор получит его сам
     }
@@ -140,7 +170,8 @@ static void PutBefore(UWorld* World, UClass* Class, const TCHAR* Name)
     auto* Mounts = Who ? UObolonMountSubsystem::Get(Who) : nullptr;
     if (!Mounts) return;
     const FVector2D At = FVector2D(Who->GetActorLocation() + Who->GetActorForwardVector() * 300) / 100;
-    Mounts->Put(FName(*FString::Printf(TEXT("%s.%s"), Name, *FGuid::NewGuid().ToString(EGuidFormats::Short))), Class, At, Who->GetActorRotation().Yaw + 90);
+    const FName Id(*FString::Printf(TEXT("%s.%s"), Name, *FGuid::NewGuid().ToString(EGuidFormats::Short)));
+    Mounts->Put(Id, Class, At, Who->GetActorRotation().Yaw + 90, NAME_None, 0, Mounts->LookOf(Id));
 }
 static FAutoConsoleCommandWithWorld ObolonPutScooter(TEXT("Obolon.Scooter"), TEXT("One more scooter in front of the player"),
     FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* World) { PutBefore(World, AObolonScooterPawn::StaticClass(), TEXT("Mount.Extra.Scooter")); }));

@@ -39,8 +39,8 @@ void UObolonRopeComponent::Lay(const FVector& A, const FVector& B, double Floor,
         {
             P.Z = FMath::Max(P.Z, Floor + Radius + .5);
             // Грудь и передние ноги: верёвка обходит их спереди.
-            FVector L = Body.InverseTransformPositionNoScale(P);
-            if (FMath::Abs(L.Y) < 48 && L.X < 98 && L.X > -120 && L.Z < 165) { L.X = 98; P = Body.TransformPositionNoScale(L); }
+            FVector L = Body.InverseTransformPosition(P);
+            if (FMath::Abs(L.Y) < 48 && L.X < 98 && L.X > -120 && L.Z < 165) { L.X = 98; P = Body.TransformPosition(L); }
         }
         Line[I] = P;
     }
@@ -382,7 +382,8 @@ void AObolonHitchingPost::Tick(float Dt)
         if (!Ropes.IsValidIndex(I) || !Ropes[I]) continue;
         const AObolonHorseCharacter* Horse = Cast<AObolonHorseCharacter>(Registry->GetCellObjectActor(GetOccupant(I)));
         if (!Horse || !Horse->GetSeat()->IsTied() || Horse->GetSeat()->IsLed(true) || Far > RopeFar) { Ropes[I]->Hide(); continue; }
-        const FTransform Ground = Horse->GetSeat()->GetGroundTransform();
+        FTransform Ground = Horse->GetSeat()->GetGroundTransform();
+        Ground.SetScale3D(Horse->GetActorScale3D()); // грудь и ноги — от роста лошади
         Ropes[I]->Lay(GetTie(I), Horse->GetHalterRing(), Ground.GetLocation().Z, Ground, bNear ? 16 : 7, FMath::Sin(GetWorld()->GetTimeSeconds() * 1.3 + I * 2));
         ++Updates;
     }

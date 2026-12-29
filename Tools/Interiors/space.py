@@ -157,6 +157,7 @@ class Space:
         return r3(dict(InteriorID=self.id, BuildingID=self.building, Kind=self.kind, CellID=dict(X=i, Y=j), Bounds=b, PreloadDistance=self.preload, DetailDistance=self.detail, Acoustics=self.acoustics, Discoveries=self.found, Covers=self.covers))
 
     def data(self):
+        import settle; self.items, self.settled = settle.settle(self.items)   # nothing lies in the plane of another thing
         names = sorted({INFO[i[0]]['path'] for i in self.items} | {s[3] for s in self.sounds}); at = {n: k for k, n in enumerate(names)}
         def strings(v): return struct.pack('<I', len(v)) + b''.join(struct.pack('<H', len(s.encode())) + s.encode() for s in v)
         b = bytearray(struct.pack('<I', 0x314E494F)) + strings(names) + strings(self.power) + struct.pack('<I', len(self.items))

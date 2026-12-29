@@ -219,6 +219,15 @@
    "note": "Mossberg 190, издали, левый канал"
   },
   {
+   "file": "Raw/SawedOff/S_SawedOff_Reload.wav",
+   "source": "Shotgun Sawed Off (Sound effect).mp3",
+   "source_start": 0.15,
+   "source_end": 2.4,
+   "duration": 2.25,
+   "gain_db": 0.0,
+   "note": "обрез: открытие, гильзы, два патрона, закрытие; прислал владелец проекта, источник и лицензия не указаны"
+  },
+  {
    "file": "Raw/Kar98k/S_Kar98k_Fire_01.wav",
    "source": "The Free Firearm Sound Library / Mosin Nagant/M_21P.wav",
    "source_start": 1.031,

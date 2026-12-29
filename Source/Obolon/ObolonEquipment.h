@@ -28,6 +28,9 @@ struct FObolonGearPart
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon") FName Point;
 };
 
+/** Как герой держится: от этого зависит, где на теле висит оружие. На самокате он стоит, поэтому места там пешие. */
+enum class EObolonSeat : uint8 { Foot, Scooter, Horse, Car };
+
 /** Предмет экипировки. Новый — новый файл этого типа в /Game/Weapons/Gear. */
 UCLASS(BlueprintType)
 class OBOLON_API UObolonArmor : public UDataAsset
@@ -143,7 +146,9 @@ public:
     float GetVisibilityScale() const { return VisibilityScale; }
 
     /** Фигура, на которой сейчас всё висит: пешая или в седле. На прежней не остаётся ничего. */
-    void Dress(UObolonRiderFigure* Figure, bool bSeat = false);
+    void Dress(UObolonRiderFigure* Figure, EObolonSeat Seat = EObolonSeat::Foot);
+    /** Как герой сейчас держится. */
+    EObolonSeat GetSeat() const { return Seat; }
     /** Вещи и места для оружия сняты с пальто героя. Тело потоньше притягивает их к себе: доли глубины и ширины. Вызывать до первого Dress. */
     void Fit(float Depth, float Width);
     UObolonRiderFigure* GetFigure() const { return Figure.Get(); }
@@ -186,12 +191,14 @@ private:
     /** Место точки в осях кости и сама кость. */
     bool Attach(USceneComponent* What, FName Point, const FTransform& Extra = FTransform::Identity) const;
     /** Оружие на теле: за какой костью ходит, где висит в покое и вокруг чего качается. */
-    struct FPlaced { FName Bone; FTransform At; FVector Top = FVector::ZeroVector, Away = FVector(-1, 0, 0); float Length = 0, Usual = 0; const struct FObolonMount* Mount = nullptr; bool bSwings = false; };
+    struct FPlaced { TArray<FVector> Strap; FName Bone; FTransform At; FVector Top = FVector::ZeroVector, Away = FVector(-1, 0, 0); float Length = 0, Usual = 0; const struct FObolonMount* Mount = nullptr; bool bSwings = false; };
     bool PlaceOf(EObolonWeaponPlace Place, const UObolonWeaponDisplayComponent* Model, FPlaced& Out) const;
+    /** Место для одной посадки; PlaceOf плавно ведёт от прежней к нынешней. */
+    bool PlaceFor(EObolonSeat For, EObolonWeaponPlace Place, const UObolonWeaponDisplayComponent* Model, FPlaced& Out) const;
     /** То же с качанием и отступив от ног. */
     FTransform Swung(const FPlaced& P, EObolonWeaponPlace Place) const;
     /** Крепление этого оружия в этом месте; Key — какое именно. */
-    const struct FObolonMount* MountOf(EObolonWeaponPlace Place, const UObolonWeapon* W, FName& Key) const;
+    const struct FObolonMount* MountOf(EObolonSeat For, EObolonWeaponPlace Place, const UObolonWeapon* W, FName& Key) const;
     void LaySlings(float Dt);
     void PutModel(EObolonWeaponPlace Place, UObolonWeaponDisplayComponent* Model) const;
     /** На сколько градусов отвести ствол, чтобы он не вошёл в таз и ноги. */
@@ -219,7 +226,9 @@ private:
     void DropLoose();
     FName Way = TEXT("Back"), HipWay = TEXT("Back_Hip");
     FVector Build = FVector::OneVector; // тело потоньше: глубина и ширина
-    bool bSeated = false;
+    EObolonSeat Seat = EObolonSeat::Foot, SeatWas = EObolonSeat::Foot;
+    /** Насколько оружие уже перешло на место для нынешней посадки, 0–1. */
+    float Moved = 1;
     /** Качание: вбок вдоль спины и от спины, градусы; Room — отступ от ног у каждого своего места. */
     float Side = 0, SideRate = 0, Lift = 0, LiftRate = 0, Room[2] = {0, 0};
     FVector SwingAt = FVector::ZeroVector, SwingRate = FVector::ZeroVector, SwingPush = FVector::ZeroVector;

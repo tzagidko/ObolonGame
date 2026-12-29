@@ -10,6 +10,7 @@ What is measured and the limits: Docs/Roads/RoadValidation.md.
 from common import *
 import argparse, csv, sys, time
 from multiprocessing import Pool
+import shapely
 from scipy import ndimage as nd
 from cells import scan
 import roads as rd
@@ -121,6 +122,16 @@ def check(k):
                 for s_ in (-1, 1):          # the height at the edge itself: a slope beside it is no lip
                     n1, n3 = (m[:, 2] - tops.at(m[:, :2] + n_ * s_ * u_, m[:, 2], .6) for u_ in (.01, .03)); e.append(np.where(np.abs(n1 - n3) < .02, n1 + (n1 - n3) / 2, n3))          # a merged face may stand up to 2 cm aside: there only 3 cm counts
                 e = np.stack(e); e = np.where(np.isnan(e), 9., e); b_ = e[np.argmin(np.abs(e), 0), np.arange(len(q))]; b_ = np.where(b_ > 1, 0, b_); w_ = b_ > worst; worst[w_] = b_[w_]; at_[w_] = m[w_]
+            sus_ = np.nonzero(worst >= .004)[0]          # a face that ends exactly at the edge of a surface has its top there, however narrow that surface is
+            if len(sus_):
+                rims_ = []
+                for a_ in (-1, 0, 1):
+                    for b_ in (-1, 0, 1):
+                        for s_ in (0, 4):
+                            m_ = cell((k[0] + a_, k[1] + b_))[0].get(s_)
+                            if m_: p_ = m_[0]['p'].astype('f8'); t_ = m_[1][up(p_, m_[1])[0] > .3]; c_ = p_[t_]; w_ = ((c_[:, :, :2].max(1) > at_[sus_, :2].min(0) - .1) & (c_[:, :, :2].min(1) < at_[sus_, :2].max(0) + .1)).all(1); rims_.append(c_[w_])
+                rims_ = np.concatenate(rims_); a_, b_ = np.concatenate([rims_[:, 0], rims_[:, 1], rims_[:, 2]]), np.concatenate([rims_[:, 1], rims_[:, 2], rims_[:, 0]]); i_, j_ = shapely.STRtree(shapely.linestrings(np.stack([a_[:, :2], b_[:, :2]], 1))).query(shapely.points(at_[sus_, :2]), 'dwithin', distance=.012)
+                f_ = b_[j_] - a_[j_]; u_ = np.clip(((at_[sus_][i_, :2] - a_[j_, :2]) * f_[:, :2]).sum(1) / np.maximum((f_[:, :2] ** 2).sum(1), 1e-12), 0, 1); worst[np.unique(sus_[i_[np.abs(a_[j_, 2] + f_[:, 2] * u_ - at_[sus_][i_, 2]) < .004]])] = 0
             done_ = set()
             for i_ in np.argsort(-worst):
                 if worst[i_] < .004: break

@@ -110,7 +110,7 @@ class Works:
                     if not L.blocked(p, FACE): L.place(model, x, y, yaw, force=True); break
                 else: self.n[model + ' REFUSED'] += 1; continue
                 self.n[model] += 1; mine.append(u + s); doors.append((x, y)); self.note('Dream ' + colour + ', portal', x, y, osm)
-                f = L.at(x, y, yaw); f.light(1.7, 0, 3.3, glow, 9., radius=8., flicker=r.random() < .35); f.decal(13, 2.8, 0, .03, 5, 4, alpha=.7)
+                f = L.at(x, y, yaw); f.light(1.7, 0, 3.3, glow, 9., radius=8., flicker=r.random() < .35, mains=True); f.decal(13, 2.8, 0, .03, 5, 4, alpha=.7)
                 f.place(r.choice(BLOCKS), 3.4, 2.9, r.uniform(-12, 12)); f.place(r.choice(BAGS), 1.6, -3.7); f.place(r.choice(LITTER), 3.2, -.8, r.uniform(0, 90))
             # between the portals: broken shop windows, posters, soot and leaks on the wall
             u = 3.
@@ -121,7 +121,7 @@ class Works:
                         if q < .52:
                             L.put('SM_Comm_Window_Broken' if q < .34 else 'SM_Comm_Shutter_Dented' if q < .44 else 'SM_Comm_Shutter', x + nx * .05, y + ny * .05, z, yaw, flags=NOCOL); self.n['shop windows'] += 1
                             if q % .1 < .06: L.put('SM_Comm_Sign_' + r.choice(('Coffee', 'Flowers', 'Keys', 'Press', 'Products', 'Repair')), x + nx * .05, y + ny * .05, z + 2.8, yaw)
-                            if q % .1 < .02: L.light(x + nx * 1.2, y + ny * 1.2, z + 2.6, glow, 5., radius=6.5, flicker=True)
+                            if q % .1 < .02: L.light(x + nx * 1.2, y + ny * 1.2, z + 2.6, glow, 5., radius=6.5, flicker=True, mains=True)
                         elif q < .74: L.decal(r.choice((4, 7, 8, 15)), x, y, z + r.uniform(1.4, 4.5), r.uniform(2.4, 4.2), r.uniform(2, 4), yaw=yaw + 180, wall=True, alpha=.8); self.n['wall marks'] += 1
                 u += r.uniform(3.0, 5.6)
         # squares at the ends: advertising, a stop of crates, old barricade
@@ -149,7 +149,7 @@ class Works:
                 if inside.contains(Point(x, y)) and free(x, y) and lay(L, kit, x, y, base + step * r.randrange(4), (osm, kit, k), note=osm, grow=.5): done += 1; self.n['market ' + kit] += 1
         self.many(['SM_Comm_Umbrella' if 'SM_Comm_Umbrella' in INFO else 'SM_Comm_Crates_B', 'SM_Land_Cart', 'SM_Trash_Pile', 'SM_Trash_Carton_Stack', 'SM_Comm_Crates_A'], inside, 'market small', 26)
         p = self.one('SM_Land_Watchpost', 92, -602, 90, reach=14); c = p or (92, -602); self.note('Оболонський ринок, watch post', *c, osm)
-        for k in range(5): a = inside.representative_point(); x, y = r.uniform(x0, x1), r.uniform(y0, y1); L.light(x, y, top(x, y) + 3.0, WARM, 5., radius=8., flicker=k % 2 == 0) if inside.contains(Point(x, y)) and not flags_at(x, y) & BUILT else None
+        for k in range(5): a = inside.representative_point(); x, y = r.uniform(x0, x1), r.uniform(y0, y1); L.light(x, y, top(x, y) + 3.0, WARM, 5., radius=8., flicker=k % 2 == 0, mains=True) if inside.contains(Point(x, y)) and not flags_at(x, y) & BUILT else None
         g = self.g('w478650582'); x0, y0, x1, y1 = g.bounds; done = 0
         for k in range(160):                                  # «Люкс»: a small row market
             if done >= 5: break
@@ -171,7 +171,7 @@ class Works:
             r = rng('brew wall', k); yaw = math.degrees(math.atan2(ny, nx)); u = 6
             while u < l - 4:
                 x, y = a[0] + (b[0] - a[0]) * u / l, a[1] + (b[1] - a[1]) * u / l; z = top(x + nx, y + ny); L.decal(r.choice((4, 5, 5, 15, 9)), x, y, z + r.uniform(2, 6), r.uniform(3, 5), r.uniform(3, 5), yaw=yaw + 180, wall=True, alpha=.85); self.n['wall marks'] += 1; u += r.uniform(8, 15)
-            if k < 3: x, y = (a[0] + b[0]) / 2 + nx * .6, (a[1] + b[1]) / 2 + ny * .6; L.light(x, y, top(x, y) + 3.4, WARM, 8., radius=9., flicker=k == 1)
+            if k < 3: x, y = (a[0] + b[0]) / 2 + nx * .6, (a[1] + b[1]) / 2 + ny * .6; L.light(x, y, top(x, y) + 3.4, WARM, 8., radius=9., flicker=k == 1, mains=True)
 
     # ------------------------------------------------------------ embankment
     def quay(self):
@@ -191,7 +191,7 @@ class Works:
                     if k % 2: put('SM_Street_Lantern', 2.1); put(('SM_Street_Bench_A', 'SM_Street_Bench_B', 'SM_Street_Bench_Broken')[k // 2 % 3], 2.4, 2.4); put(BINS[k % 3], 2.3, 4.6)
                     else: put(('SM_Yard_Flowerbed_Round', 'SM_Debris_Chunk_B', 'SM_Yard_Flowerbed_Bricks', 'SM_Debris_Slab_B', 'SM_Dead_Log')[k // 2 % 5], 3.4)
                     if k % 5 == 0: L.decal(0 if k % 2 else 9, x, y, top(x, y) + .02, 3, 2.6, yaw=r.uniform(0, 360), alpha=.8)
-                    if k % 4 == 1: p = (x - nx * 2.1, y - ny * 2.1); L.light(*p, top(*p) + 3.1, WARM, 7., radius=8., flicker=k % 8 == 1)
+                    if k % 4 == 1: p = (x - nx * 2.1, y - ny * 2.1); L.light(*p, top(*p) + 3.1, WARM, 7., radius=8., flicker=k % 8 == 1, mains=True)
                     if k % 9 == 4 and w.distance(Point(x, y)) < 40:    # a pier across the edge of the water, a boat beside it, a buoy on the bank
                         l = math.dist((x, y), (w.x, w.y)); ux, uy = (w.x - x) / l, (w.y - y) / l; t = math.degrees(math.atan2(uy, ux)); z = top(w.x - ux * 1.5, w.y - uy * 1.5)
                         for s in range(2): L.place('SM_Land_Pier', w.x + ux * (1.2 + 5.9 * s), w.y + uy * (1.2 + 5.9 * s), t, z=z + .25, force=True, sink=0)
@@ -223,7 +223,7 @@ class Works:
                     if self.one(BENCHES[k % 3 if r.random() < .5 else 2], x + nx * (o + .9), y + ny * (o + .9), yaw, reach=.6): self.one(r.choice(BINS), x + nx * (o + .8) + tx * 1.7, y + ny * (o + .8) + ty * 1.7, yaw, reach=.6)
                 else: self.one(r.choice(('SM_Yard_Flowerbed_Round', 'SM_Yard_Flowerbed_Bricks', 'SM_Debris_Slab_B', 'SM_Dead_Stump')), x + nx * (o + 1.6), y + ny * (o + 1.6), yaw, reach=.9)
                 if k % 6 == 0: L.decal(r.choice((0, 9, 13)), x, y, top(x, y) + .02, 2.6, 2.2, yaw=r.uniform(0, 360), alpha=.8)
-                if k % 9 == 0: L.light(x + nx * (o + .5), y + ny * (o + .5), top(x, y) + 3.1, WARM, 6., radius=7.5, flicker=k % 2 == 0)
+                if k % 9 == 0: L.light(x + nx * (o + .5), y + ny * (o + .5), top(x, y) + 3.1, WARM, 6., radius=7.5, flicker=k % 2 == 0, mains=True)
         self.kit('yard_sport', *g.representative_point().coords[0], 0, osm, reach=20); self.note(name, *g.representative_point().coords[0], osm, f'arches {len(gates)}, gazebos {done}')
 
     # ------------------------------------------------------------ tower
@@ -253,7 +253,7 @@ class Works:
                     if done and 'Car' in what and k < 500: q = done[0]; s = r.choice((-2, -1, 1, 2)); u = r.choice((-1, 0, 1)); t = math.radians(yaw); x, y = q[0] + math.cos(t) * 15.6 * u - math.sin(t) * 4.2 * s, q[1] + math.sin(t) * 15.6 * u + math.cos(t) * 4.2 * s    # cars stand on parallel tracks
                     if g.contains(Point(x, y)) and not L.place(what, x, y, turn, pad=.4): done.append((x, y)); self.n[what] += 1; self.note(name + ', ' + what[8:], x, y, osm); break
                 else: self.n[what + ' REFUSED'] += 1
-            for x, y in done[:3]: L.light(x + 2.5, y + 2.5, top(x, y) + 4, WARM, 9., radius=10., flicker=r.random() < .5)
+            for x, y in done[:3]: L.light(x + 2.5, y + 2.5, top(x, y) + 4, WARM, 9., radius=10., flicker=r.random() < .5, mains=True)
 
     # ------------------------------------------------------------ big crossroads
     def crossroads(self, city, least=3):

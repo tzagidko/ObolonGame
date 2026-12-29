@@ -144,6 +144,7 @@ AObolonPlayer::AObolonPlayer()
 {
     Discovery = CreateDefaultSubobject<UObolonDiscoveryComponent>(TEXT("Discovery"));
     Inventory = CreateDefaultSubobject<UObolonInventory>(TEXT("Inventory"));
+    Guide = CreateDefaultSubobject<UObolonGuide>(TEXT("Guide"));
     Discovery->OnDiscovered.AddDynamic(this, &AObolonPlayer::ShowDiscovery);
 }
 
@@ -187,6 +188,7 @@ void AObolonPlayer::PlayerTick(float Dt)
     ReturnToSaddle();
     if (auto* Points = UObolonCheckpointSubsystem::Get(this); Points && Points->IsWaiting()) { Points->Run(this); return; }
     if (bPanel) { RunPanel(); return; }
+    if (const AObolonHUD* Hud = GetHUD<AObolonHUD>(); Hud && Hud->TakesKeys()) return; // Esc закрывает карту, а не открывает меню
     // В редакторе Esc останавливает игру, поэтому меню там на F10.
     if (WasInputKeyJustPressed(EKeys::F10) || WasInputKeyJustPressed(EKeys::Gamepad_Special_Right) || (!GIsEditor && WasInputKeyJustPressed(EKeys::Escape))) { OpenPanel(AObolonMenu::Get(GetWorld())); return; }
     // Пешком Tab — у кругового меню: короткое нажатие оно возвращает сюда (UObolonWeaponWheelComponent::OnTap).
@@ -425,6 +427,9 @@ bool AObolonPlayer::SaveTo(const FString& Slot, FName Checkpoint, const FText& N
     Save->Health = Who->Stats->GetHealth();
     if (const AObolonPawn* Car = City->GetCar()) { Save->CarAt = Car->GetXY(); Save->CarYaw = Car->GetYaw(); Save->CarLevel = Car->GetLevel(); }
     Save->Hours = City->GetHours();
+    Save->Clock = City->IsClockOn();
+    if (const UObolonSky* Sky = City->GetSky()) Save->Sky = Sky->GetState();
+    Save->Guide = Guide->GetState();
     Save->bArms = true;
     Save->Weapons = Inventory->GetWeapons();
     Save->bCells = true;
@@ -535,7 +540,10 @@ bool AObolonPlayer::LoadFrom(const FString& Slot)
     Discovery->Load(Save->Discoveries);
     LoadArms(*Save, *Who);
     if (AObolonPawn* Car = City->GetCar(); Car && !Save->CarAt.IsZero()) Car->SetAt(Save->CarAt, Save->CarYaw, Save->CarLevel);
+    if (Save->Sky.Seed && !AObolonCity::IsStaged()) City->LoadWeather(Save->Sky);
     if (Save->Hours >= 0) City->SetHours(Save->Hours);
+    if (Save->Clock >= 0 && !AObolonCity::IsStaged()) City->SetClock(Save->Clock != 0);
+    Guide->SetState(Save->Guide);
     City->PlaceAt(Who, Save->Feet, Save->View);
     Saddle = Save->RidingMount;
     SaddleUntil = GetWorld()->GetTimeSeconds() + 60;

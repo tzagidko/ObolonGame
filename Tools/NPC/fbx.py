@@ -70,3 +70,19 @@ def save(path, version, top, foot):
     for k in top: write(k)
     out.extend(bytes(size)); out.extend(foot)
     open(path, 'wb').write(out)
+
+
+def shapes(objects, links, moves, first=873000000):
+    """Каналы мимики: moves — имя -> сдвиг каждой вершины сетки. objects и links — узлы Objects и Connections. Нормали не трогает: у нарисованных лиц они и так сглажены."""
+    ours = lambda v: isinstance(v, int) and first <= v < first + 1000          # каналы, записанные раньше: у героя свои, а его файл — шаблон для людей
+    objects.kids = [k for k in objects.kids if not (k.props and ours(k.value))]; links.kids = [k for k in links.kids if not any(t == 'L' and ours(v) for t, v in k.props)]
+    if not moves: return
+    mesh = next(k for k in objects.kids if k.name == 'Geometry').value
+    sep = b'\x00\x01'; row = lambda a, b: Node('C', [('S', b'OO'), ('L', a), ('L', b)]); base = first
+    objects.kids.append(Node('Deformer', [('L', base), ('S', b'Face' + sep + b'Deformer'), ('S', b'BlendShape')], [Node('Version', [('I', 100)])])); links.kids.append(row(base, mesh))
+    for i, (name, d) in enumerate(moves.items()):
+        shape, channel, n = base + 1 + 2 * i, base + 2 + 2 * i, name.encode(); at = np.flatnonzero(np.abs(d).max(1) > .002)
+        if not len(at): at = np.array([0])
+        objects.kids.append(Node('Geometry', [('L', shape), ('S', n + sep + b'Geometry'), ('S', b'Shape')], [Node('Version', [('I', 100)]), Node('Indexes', [('i', at)]), Node('Vertices', [('d', d[at].ravel())]), Node('Normals', [('d', np.zeros(len(at) * 3))])]))
+        objects.kids.append(Node('Deformer', [('L', channel), ('S', n + sep + b'SubDeformer'), ('S', b'BlendShapeChannel')], [Node('Version', [('I', 100)]), Node('DeformPercent', [('D', 0.)]), Node('FullWeights', [('d', np.array([100.]))])]))
+        links.kids += [row(channel, base), row(shape, channel)]

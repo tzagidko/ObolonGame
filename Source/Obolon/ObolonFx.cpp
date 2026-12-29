@@ -1,6 +1,8 @@
 ﻿#include "ObolonFx.h"
+#include "Obolon.h"
 #include "ObolonInterior.h"
 #include "ObolonWeapon.h"
+#include "Components/AudioComponent.h"
 #include "Components/DecalComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
@@ -18,49 +20,43 @@
 
 namespace ObolonFx
 {
-    constexpr float TracerSpeed = 30000, TracerLength = 420, TracerWidth = 1.6f;
+    constexpr float TracerSpeed = 30000, TracerLength = 260, TracerWidth = 2.4f;
     constexpr int32 MaxMarks = 120, MaxBits = 600, MaxShells = 48, MaxPuffs = 160, MaxDrops = 4;
     constexpr float DropLife = 7;
     static const TCHAR* SurfaceNames[] = {TEXT("Concrete"), TEXT("Asphalt"), TEXT("Metal"), TEXT("Wood"), TEXT("Glass"), TEXT("Ground"), TEXT("Sand"), TEXT("Water"), TEXT("Armor"), TEXT("Flesh"), TEXT("Cloth")};
-    // Крошка каждого покрытия: цвет, доля искр, размер, разлёт, жизнь.
-    struct FChip { FLinearColor Color; float Sparks, Size, Speed, Life; int32 Count; };
+    // Крошка каждого покрытия: цвет, доля искр, размер, разлёт, жизнь, сколько, форма; затем рисунок в точке удара: какой, цвет, размер, жизнь.
+    struct FChip { FLinearColor Color; float Sparks, Size, Speed, Life; int32 Count; EObolonBit Kind; EObolonCard Card; FLinearColor Tint; float Wide, Hold; };
     static const FChip Chips[] = {
-        {FLinearColor(.45f, .42f, .38f), .35f, 3.4f, 300, .45f, 10},  // бетон
-        {FLinearColor(.07f, .07f, .08f), .25f, 2.8f, 320, .45f, 9},   // асфальт
-        {FLinearColor(.5f, .5f, .52f), .9f, 1.6f, 620, .3f, 11},      // металл
-        {FLinearColor(.42f, .24f, .1f), 0, 3.8f, 260, .55f, 10},      // дерево: щепки
-        {FLinearColor(.55f, .8f, .82f), .1f, 3.2f, 340, .6f, 14},     // стекло
-        {FLinearColor(.13f, .085f, .045f), 0, 4.6f, 330, .6f, 12},    // земля
-        {FLinearColor(.62f, .5f, .3f), 0, 3.6f, 260, .5f, 12},        // песок
-        {FLinearColor(.5f, .66f, .72f), 0, 3.4f, 420, .5f, 12},       // вода
-        {FLinearColor(.2f, .22f, .2f), .7f, 1.8f, 480, .3f, 10},      // броня
-        {FLinearColor(.26f, .012f, .01f), 0, 2.4f, 190, .4f, 7},      // тело
-        {FLinearColor(.3f, .28f, .24f), 0, 2.6f, 160, .4f, 6}};       // ткань
+        {FLinearColor(.45f, .42f, .38f), .3f, 4.6f, 300, .5f, 10, EObolonBit::Chip, EObolonCard::Dust, FLinearColor(.5f, .47f, .43f), 34, .5f},        // бетон
+        {FLinearColor(.07f, .07f, .08f), .25f, 3.8f, 320, .5f, 9, EObolonBit::Chip, EObolonCard::Dust, FLinearColor(.17f, .17f, .18f), 24, .4f},       // асфальт
+        {FLinearColor(.5f, .5f, .52f), .9f, 1.6f, 620, .3f, 11, EObolonBit::Chip, EObolonCard::Star, FLinearColor(14, 9, 3), 26, .13f},                // металл
+        {FLinearColor(.42f, .24f, .1f), 0, 3.f, 280, .6f, 10, EObolonBit::Splinter, EObolonCard::Dust, FLinearColor(.46f, .32f, .19f), 20, .35f},      // дерево: щепки
+        {FLinearColor(.55f, .8f, .82f), .1f, 4.2f, 340, .65f, 14, EObolonBit::Shard, EObolonCard::Star, FLinearColor(.72f, .88f, .9f), 24, .16f},      // стекло
+        {FLinearColor(.13f, .085f, .045f), 0, 5.f, 330, .65f, 12, EObolonBit::Clod, EObolonCard::Dust, FLinearColor(.2f, .14f, .085f), 40, .55f},      // земля
+        {FLinearColor(.62f, .5f, .3f), 0, 3.6f, 260, .5f, 10, EObolonBit::Clod, EObolonCard::Dust, FLinearColor(.62f, .5f, .32f), 44, .6f},            // песок
+        {FLinearColor(.5f, .66f, .72f), 0, 3.6f, 420, .55f, 12, EObolonBit::Drop, EObolonCard::Splash, FLinearColor(.58f, .74f, .8f), 60, .5f},        // вода
+        {FLinearColor(.2f, .22f, .2f), .7f, 1.8f, 480, .3f, 10, EObolonBit::Chip, EObolonCard::Star, FLinearColor(14, 9, 3), 20, .11f},                // броня
+        {FLinearColor(.26f, .012f, .01f), 0, 2.6f, 190, .4f, 7, EObolonBit::Drop, EObolonCard::Puff, FLinearColor::Black, 0, 0},                       // тело
+        {FLinearColor(.3f, .28f, .24f), 0, 2.6f, 160, .4f, 6, EObolonBit::Splinter, EObolonCard::Dust, FLinearColor(.36f, .34f, .3f), 12, .3f}};       // ткань
 }
 
 AObolonFx::AObolonFx()
 {
     PrimaryActorTick.bCanEverTick = true;
-    Mesh = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("Bits"));
-    SetRootComponent(Mesh);
-    Mesh->SetMobility(EComponentMobility::Movable);
-    Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-    Mesh->SetCastShadow(false);
-    Mesh->SetCanEverAffectNavigation(false);
-    Mesh->NumCustomDataFloats = 3; // цвет
-    for (const TCHAR* Name : {TEXT("ShellPistol"), TEXT("ShellAuto"), TEXT("ShellRifle"), TEXT("ShellShot"), TEXT("Balls")})
+    SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("Root")));
+    for (const TCHAR* Name : {TEXT("BitChip"), TEXT("BitSplinter"), TEXT("BitShard"), TEXT("BitClod"), TEXT("BitDrop"), TEXT("BitSpark"), TEXT("ShellPistol"), TEXT("ShellAuto"), TEXT("ShellRifle"), TEXT("ShellShot"), TEXT("Cards")})
     {
         auto* C = CreateDefaultSubobject<UInstancedStaticMeshComponent>(Name);
-        if (Shells.Num() < 4) Shells.Add(C); else Balls = C;
-        C->SetupAttachment(Mesh);
+        if (Forms.Num() < int32(EObolonBit::Num)) Forms.Add(C); else if (Shells.Num() < 4) Shells.Add(C); else Cards = C;
+        C->SetupAttachment(RootComponent);
         C->SetMobility(EComponentMobility::Movable);
         C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         C->SetCastShadow(false);
         C->SetCanEverAffectNavigation(false);
-        C->NumCustomDataFloats = 3;
+        C->NumCustomDataFloats = C == Cards ? 4 : 3; // цвет, у карточки ещё кадр
     }
     Glow = CreateDefaultSubobject<UPointLightComponent>(TEXT("Glow"));
-    Glow->SetupAttachment(Mesh);
+    Glow->SetupAttachment(RootComponent);
     Glow->SetUsingAbsoluteLocation(true);
     Glow->SetCastShadows(false);
     Glow->SetVisibility(false);
@@ -76,10 +72,16 @@ AObolonFx* AObolonFx::Get(const UObject* Context)
 void AObolonFx::BeginPlay()
 {
     Super::BeginPlay();
-    Mesh->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
     // Крошка освещена улицей, искры светятся сами: M_Bits решает по яркости цвета.
-    UMaterialInterface* Chips = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Weapons/Materials/M_Bits.M_Bits"), nullptr, LOAD_NoWarn | LOAD_Quiet);
-    Mesh->SetMaterial(0, Chips ? Chips : LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Weapons/M_Fx.M_Fx")));
+    auto Model = [](const TCHAR* Name)
+    {
+        UStaticMesh* Found = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Weapons/Meshes/Fx/SM_Fx%s.SM_Fx%s"), Name, Name));
+        if (!Found) UE_LOG(LogTemp, Error, TEXT("ObolonFx: no model SM_Fx%s"), Name);
+        return Found;
+    };
+    const TCHAR* Bit[] = {TEXT("Chip"), TEXT("Splinter"), TEXT("Shard"), TEXT("Clod"), TEXT("Drop"), TEXT("Spark")};
+    for (int32 I = 0; I < Forms.Num(); ++I) Forms[I]->SetStaticMesh(Model(Bit[I]));
+    Cards->SetStaticMesh(Model(TEXT("Card")));
     const TCHAR* Cases[] = {TEXT("Pistol"), TEXT("Auto"), TEXT("Rifle"), TEXT("Shot")};
     for (int32 I = 0; I < Shells.Num(); ++I)
     {
@@ -87,10 +89,6 @@ void AObolonFx::BeginPlay()
         if (!Case) UE_LOG(LogTemp, Error, TEXT("ObolonFx: no model of the spent case %s"), Cases[I]);
         Shells[I]->SetStaticMesh(Case);
     }
-    UStaticMesh* Puff = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Weapons/Meshes/Throw/SM_Puff.SM_Puff"), nullptr, LOAD_NoWarn | LOAD_Quiet);
-    Balls->SetStaticMesh(Puff ? Puff : LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere")));
-    Balls->SetMaterial(0, LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Weapons/Materials/M_Smoke.M_Smoke"), nullptr, LOAD_NoWarn | LOAD_Quiet));
-    if (!Balls->GetMaterial(0) || Balls->GetMaterial(0)->GetName() != TEXT("M_Smoke")) Balls->SetMaterial(0, Mesh->GetMaterial(0));
     Hole = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Weapons/M_BulletHole.M_BulletHole"));
     Scorch = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Weapons/Materials/M_Scorch.M_Scorch"), nullptr, LOAD_NoWarn | LOAD_Quiet);
     for (const TCHAR* Kind : {TEXT("Shell"), TEXT("Hull")})
@@ -113,20 +111,25 @@ void AObolonFx::BeginPlay()
     Away->Attenuation.LPFFrequencyAtMin = 16000;
     Away->Attenuation.LPFFrequencyAtMax = 1800;
 
-    // Пылинка перед игроком заранее собирает шейдер искр.
+    // Пылинки и клубок перед игроком заранее собирают шейдеры: иначе первый выстрел был бы серым.
     if (const APlayerController* PC = GetWorld()->GetFirstPlayerController())
     {
         FVector Eye;
         FRotator View;
         PC->GetPlayerViewPoint(Eye, View);
-        FBit B;
-        B.Pos = Eye + View.Vector() * 200;
-        B.Velocity = FVector(0, 0, 250);
-        B.Rotation = FRotator::ZeroRotator;
-        B.Color = FLinearColor::Black;
-        B.Size = 0.05f;
-        B.Life = 0.5f;
-        Bits.Add(B);
+        for (int32 I = 0; I < int32(EObolonBit::Num); ++I)
+        {
+            FBit B;
+            B.Pos = Eye + View.Vector() * 200;
+            B.Velocity = FVector(0, 0, 250);
+            B.Rotation = FRotator::ZeroRotator;
+            B.Color = FLinearColor::Black;
+            B.Size = 0.05f;
+            B.Life = 0.5f;
+            B.Kind = EObolonBit(I);
+            Bits.Add(B);
+        }
+        Draw(EObolonCard::Puff, Eye + View.Vector() * 200, FVector::ZeroVector, .6f, .5f, FLinearColor::Black);
     }
 }
 
@@ -138,8 +141,13 @@ void AObolonFx::Tracer(FVector From, FVector To, FLinearColor Color)
     B.Pos = From;
     B.Velocity = (To - From) / Distance * ObolonFx::TracerSpeed;
     B.Rotation = B.Velocity.Rotation();
-    B.Color = Color;
+    // Ночью глаз привык к темноте: тот же след кажется ярче. Больше двадцати — M_Bits светит сильнее искры.
+    FVector Sun;
+    const AObolonCity* City = AObolonCity::Get(this);
+    const float Dark = City ? 1 - FMath::Clamp(City->GetDaylight(Sun), 0.f, 1.f) : 0;
+    B.Color = Color * FMath::Lerp(1.f, 1.7f, Dark);
     B.Distance = Distance;
+    B.Kind = EObolonBit::Spark;
     Bits.Add(B);
 }
 
@@ -193,10 +201,13 @@ void AObolonFx::Impact(const FHitResult& Hit, bool bTarget, bool bSound, bool bA
         B.Rotation = FRotator(FMath::FRandRange(0.f, 360.f), FMath::FRandRange(0.f, 360.f), 0);
         B.Color = bTarget && !bFlesh ? FLinearColor(9, 1.6f, 0.4f) : bSpark ? FLinearColor(14, 8, 2) : Chip.Color * FMath::FRandRange(.7f, 1.25f);
         B.Size = FMath::FRandRange(1.f, bSpark ? 2.2f : Chip.Size);
-        if (LastSurface == EObolonSurface::Wood && !bSpark) B.Stretch = 3;
+        B.Kind = bSpark ? EObolonBit::Spark : Chip.Kind;
+        if (bSpark) B.Stretch = FMath::FRandRange(3.f, 6.f);
+        else if (B.Kind == EObolonBit::Splinter) B.Stretch = 3;
         B.Life = FMath::FRandRange(0.12f, bSpark ? .4f : Chip.Life);
         Bits.Add(B);
     }
+    if (Chip.Wide > 0) Draw(Chip.Card, Hit.ImpactPoint, N, Chip.Wide * FMath::FRandRange(.85f, 1.2f), Chip.Hold * FMath::FRandRange(.85f, 1.15f), Chip.Tint);
     if (bSound) Knock(LastSurface, Hit.ImpactPoint, 0.7f);
     // На теле и воде следов нет. Остальные следы сами пропадают через полминуты: дорога после боя остаётся чистой.
     if (!Hole || !Hit.GetComponent() || bFlesh || LastSurface == EObolonSurface::Water) return;
@@ -270,7 +281,7 @@ void AObolonFx::DropMagazine(const UStaticMeshComponent* Of, FVector Velocity)
         C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         C->SetCanEverAffectNavigation(false);
         C->SetCastShadow(false);
-        C->SetupAttachment(Mesh);
+        C->SetupAttachment(RootComponent);
         C->RegisterComponent();
         Magazines.Add(C);
         D.Part = Magazines.Num() - 1;
@@ -394,17 +405,28 @@ void AObolonFx::Light(FVector At, FLinearColor Color, float Power, float Reach, 
     GlowPower = Power;
 }
 
+void AObolonFx::Draw(EObolonCard Card, FVector At, FVector Up, float Size, float Life, FLinearColor Color)
+{
+    if (Puffs.Num() >= ObolonFx::MaxPuffs) return;
+    FPuff P{At, Size, 0, Life, FMath::FRand(), Color, 0};
+    P.Card = Card;
+    P.Up = Up;
+    Puffs.Add(P);
+}
+
 void AObolonFx::Blast(FVector At, float Radius)
 {
     const float K = Radius / 600;
     Light(At + FVector(0, 0, 60), FLinearColor(1, .58f, .24f), 60000, Radius * 3, .35f);
     Sparks(At + FVector(0, 0, 10), FVector(0, 0, 1300 * K), 46);
-    // Огненное ядро гаснет сразу, дым уходит вверх.
-    for (int32 I = 0; I < 12; ++I) Puffs.Add({At + FMath::VRand() * 90 * K + FVector(0, 0, 60), FMath::FRandRange(130.f, 260.f) * K, 0, FMath::FRandRange(.16f, .34f), FMath::FRand(), FLinearColor(10, FMath::FRandRange(1.8f, 4.6f), .4f), 60});
+    // Нарисованная вспышка гаснет сразу, огненные клубы держатся чуть дольше, дым уходит вверх.
+    Draw(EObolonCard::Fire, At + FVector(0, 0, 90 * K), FVector::ZeroVector, 640 * K, .3f, FLinearColor(12, 6, 1.4f));
+    for (int32 I = 0; I < 5; ++I) Draw(EObolonCard::Fire, At + FMath::VRand() * 130 * K + FVector(0, 0, 80 * K), FVector::ZeroVector, FMath::FRandRange(180.f, 320.f) * K, FMath::FRandRange(.18f, .36f), FLinearColor(10, FMath::FRandRange(2.4f, 5.f), .5f));
+    for (int32 I = 0; I < 7; ++I) Puffs.Add({At + FMath::VRand() * 90 * K + FVector(0, 0, 60), FMath::FRandRange(150.f, 260.f) * K, -FMath::FRandRange(0.f, .05f), FMath::FRandRange(.24f, .46f), FMath::FRand(), FLinearColor(10, FMath::FRandRange(1.8f, 4.6f), .4f), 120});
     for (int32 I = 0; I < 20; ++I)
     {
-        const float G = FMath::FRandRange(.02f, .1f);
-        Puffs.Add({At + FMath::VRand() * 130 * K + FVector(0, 0, 70), FMath::FRandRange(150.f, 320.f) * K, -FMath::FRandRange(0.f, .15f), FMath::FRandRange(1.1f, 2.6f), FMath::FRand(), FLinearColor(G, G, G * 1.05f), 90});
+        const float G = FMath::FRandRange(.05f, .16f);
+        Puffs.Add({At + FMath::VRand() * 130 * K + FVector(0, 0, 70), FMath::FRandRange(170.f, 340.f) * K, -FMath::FRandRange(.04f, .2f), FMath::FRandRange(1.1f, 2.6f), FMath::FRand(), FLinearColor(G, G * .96f, G * .94f), 90});
     }
     for (int32 I = 0; I < 40 && Bits.Num() < ObolonFx::MaxBits; ++I)
     {
@@ -413,8 +435,9 @@ void AObolonFx::Blast(FVector At, float Radius)
         B.Velocity = FMath::VRandCone(FVector::UpVector, 1.25f) * FMath::FRandRange(300.f, 1100.f) * K;
         B.Rotation = B.Velocity.Rotation();
         B.Color = FLinearColor(.12f, .1f, .08f) * FMath::FRandRange(.6f, 1.6f);
-        B.Size = FMath::FRandRange(2.f, 7.f);
+        B.Size = FMath::FRandRange(2.5f, 9.f);
         B.Life = FMath::FRandRange(.5f, 1.2f);
+        B.Kind = I % 3 ? EObolonBit::Clod : EObolonBit::Chip;
         Bits.Add(B);
     }
     if (Scorch)
@@ -425,7 +448,8 @@ void AObolonFx::Flare(FVector At, float Radius)
 {
     Light(At + FVector(0, 0, 40), FLinearColor(.92f, .96f, 1), 260000, Radius * 2.5f, .5f);
     Sparks(At, FVector(0, 0, 900), 30);
-    for (int32 I = 0; I < 5; ++I) Puffs.Add({At + FMath::VRand() * 20 + FVector(0, 0, 30), FMath::FRandRange(60.f, 120.f), 0, .18f, FMath::FRand(), FLinearColor(18, 19, 20), 20});
+    Draw(EObolonCard::Star, At + FVector(0, 0, 40), FVector::ZeroVector, 420, .2f, FLinearColor(18, 19, 20));
+    for (int32 I = 0; I < 3; ++I) Draw(EObolonCard::Fire, At + FMath::VRand() * 20 + FVector(0, 0, 30), FVector::ZeroVector, FMath::FRandRange(110.f, 190.f), .18f, FLinearColor(18, 19, 20));
 }
 
 void AObolonFx::Cloud(FVector At, float Radius, float Seconds)
@@ -433,15 +457,17 @@ void AObolonFx::Cloud(FVector At, float Radius, float Seconds)
     for (int32 I = 0; I < 46; ++I)
     {
         const FVector2D Flat = FMath::RandPointInCircle(Radius * .8f);
-        const float High = FMath::FRandRange(30.f, 240.f), G = FMath::FRandRange(.34f, .52f);
-        Puffs.Add({At + FVector(Flat.X, Flat.Y, High), FMath::FRandRange(190.f, 330.f), -FMath::FRandRange(0.f, 1.4f), Seconds + FMath::FRandRange(-.8f, 1.2f), FMath::FRand(), FLinearColor(G, G, G * 1.03f), 3});
+        const float High = FMath::FRandRange(30.f, 240.f), G = FMath::FRandRange(.4f, .56f);
+        Puffs.Add({At + FVector(Flat.X, Flat.Y, High), FMath::FRandRange(210.f, 350.f), -FMath::FRandRange(0.f, 1.4f), Seconds + FMath::FRandRange(-.8f, 1.2f), FMath::FRand(), FLinearColor(G, G, G * 1.03f), 3});
     }
     while (Puffs.Num() > ObolonFx::MaxPuffs) Puffs.RemoveAt(0);
 }
 
-void AObolonFx::Wisp(FVector At, FVector Dir)
+void AObolonFx::Wisp(FVector At, FVector Dir, float Heat)
 {
-    if (Puffs.Num() < ObolonFx::MaxPuffs) Puffs.Add({At + Dir * 6, FMath::FRandRange(5.f, 9.f), 0, FMath::FRandRange(.35f, .6f), FMath::FRand(), FLinearColor(.3f, .3f, .31f), 45});
+    if (Puffs.Num() >= ObolonFx::MaxPuffs) return;
+    const float G = FMath::FRandRange(.42f, .56f);
+    Puffs.Add({At + Dir * 5 + FMath::VRand() * 1.5, FMath::FRandRange(8.f, 13.f) * (1 + Heat * .8f), 0, FMath::FRandRange(.4f, .65f) * (1 + Heat * .9f), FMath::FRand(), FLinearColor(G, G, G * 1.02f), 34, Dir * FMath::FRandRange(20.f, 46.f) + FMath::VRand() * 8});
 }
 
 void AObolonFx::Haze(FVector At, FVector Drift, float Size, float Life, float Rise, float Tone)
@@ -460,11 +486,14 @@ void AObolonFx::Drops(FVector At, int32 Count)
         B.Color = FLinearColor(.22f, .01f, .008f);
         B.Size = FMath::FRandRange(1.f, 1.9f);
         B.Life = FMath::FRandRange(.35f, .55f);
+        B.Kind = EObolonBit::Drop;
+        B.Stretch = 1.4f;
         Bits.Add(B);
     }
 }
 
-// Клубы: растут, стоят, тают. Дымовая завеса — те же клубы, только живут дольше.
+// Каждый клуб — карточка с рисунком, лицом к камере. Кадры листа: 0–2 растёт, 3 стоит, 4–7 распадается на куски и тает.
+// Дымовая завеса — те же клубы, только третий кадр держится, сколько ей положено.
 void AObolonFx::TickPuffs(float Dt)
 {
     if (GlowLeft > 0)
@@ -473,9 +502,11 @@ void AObolonFx::TickPuffs(float Dt)
         Glow->SetIntensity(GlowPower * FMath::Square(FMath::Max(0.f, GlowLeft / GlowFull)));
         if (GlowLeft <= 0) Glow->SetVisibility(false);
     }
-    if (Puffs.IsEmpty() && Balls->GetInstanceCount() == 0) return;
+    if (Puffs.IsEmpty() && Cards->GetInstanceCount() == 0) return;
+    const APlayerController* PC = GetWorld()->GetFirstPlayerController();
+    const FVector Eye = PC && PC->PlayerCameraManager ? PC->PlayerCameraManager->GetCameraLocation() : FVector::ZeroVector;
     TArray<FTransform> Where;
-    TArray<FLinearColor> Colors;
+    TArray<TTuple<FLinearColor, float>> Looks;
     for (int32 I = Puffs.Num() - 1; I >= 0; --I)
     {
         FPuff& P = Puffs[I];
@@ -483,17 +514,45 @@ void AObolonFx::TickPuffs(float Dt)
         if (P.Age <= 0) continue; // ещё не вырвался
         P.Pos.Z += P.Rise * Dt;
         if (!P.Drift.IsZero()) { P.Pos += P.Drift * Dt; P.Drift *= FMath::Exp(-1.9f * Dt); }
-        const float In = FMath::SmoothStep(0.f, FMath::Min(.9f, P.Life * .4f), P.Age), Out = 1 - FMath::SmoothStep(P.Life - FMath::Min(1.6f, P.Life * .6f), P.Life, P.Age);
-        const float Size = P.Size * In * FMath::Sqrt(Out) * (1 + .06f * FMath::Sin(P.Age * 1.7f + P.Phase * 6)) / 100;
-        if (Size < .004f) continue;
-        Where.Emplace(FRotator(P.Phase * 70 - 35, P.Phase * 1080 + P.Age * 8, 0), P.Pos, FVector(Size, Size, Size * .86f) * 1.12f);
-        Colors.Add(P.Color);
+        const float In = FMath::Min(.5f, P.Life * .3f), Out = FMath::Min(1.8f, P.Life * .55f), Left = P.Life - P.Age;
+        const float Frame = P.Age < In ? 3 * P.Age / In : Left < Out ? 3 + 5 * (1 - Left / Out) : 3;
+        const FVector Look = (Eye - P.Pos).GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector);
+        const bool bPuff = P.Card == EObolonCard::Puff;
+        int32 Row = bPuff ? FMath::Min(3, int32(P.Phase * 4)) : int32(P.Card);
+        float Size = P.Size * (bPuff ? 1.45f * (1 + .04f * FMath::Sin(P.Age * 1.7f + P.Phase * 6)) : 1);
+        FVector At = P.Pos;
+        FQuat Turn;
+        if (!P.Up.IsZero() && (P.Card == EObolonCard::Dust || P.Card == EObolonCard::Splash))
+        {
+            // Пыль растёт от стены. Если смотреть прямо на стену, её веера не видно: там обычный клубок.
+            if (FMath::Abs(Look | P.Up) < .82f)
+            {
+                Turn = FRotationMatrix::MakeFromZX(P.Up, Look).ToQuat();
+                At += P.Up * Size * .42;
+            }
+            else
+            {
+                Turn = Look.ToOrientationQuat();
+                Row = FMath::Min(3, int32(P.Phase * 4));
+                Size *= .8f;
+                At += P.Up * 3;
+            }
+        }
+        else
+        {
+            // Искры разлетаются как попало, а свет на клубах всегда слева сверху: их сильно не повернуть.
+            Turn = Look.ToOrientationQuat() * FQuat(FVector::ForwardVector, FMath::DegreesToRadians(P.Card == EObolonCard::Star || P.Card == EObolonCard::Fire ? P.Phase * 360 : FMath::Frac(P.Phase * 7) * 32 - 16));
+            if (!P.Up.IsZero()) At += Look * 4;
+        }
+        Where.Emplace(Turn, At, FVector(Size / 100));
+        Looks.Emplace(P.Color, float(Row * 8 + FMath::Clamp(int32(Frame), 0, 7)));
     }
-    Lay(Balls, Where);
-    for (int32 I = 0; I < Colors.Num(); ++I)
+    Lay(Cards, Where);
+    for (int32 I = 0; I < Looks.Num(); ++I)
     {
-        const float RGB[] = {Colors[I].R, Colors[I].G, Colors[I].B};
-        Balls->SetCustomData(I, MakeArrayView(RGB, 3), false);
+        const FLinearColor& C = Looks[I].Get<0>();
+        const float Data[] = {C.R, C.G, C.B, Looks[I].Get<1>()};
+        Cards->SetCustomData(I, MakeArrayView(Data, 4), false);
     }
 }
 
@@ -510,28 +569,26 @@ void AObolonFx::Sparks(FVector At, FVector Dir, int32 Count)
         B.Size = FMath::FRandRange(.5f, 1.1f);
         B.Stretch = FMath::FRandRange(3.f, 7.f);
         B.Life = FMath::FRandRange(.14f, .42f);
+        B.Kind = EObolonBit::Spark;
         Bits.Add(B);
     }
 }
 
 void AObolonFx::Smoke(FVector At, FVector Drift, float Size)
 {
-    if (Bits.Num() >= ObolonFx::MaxBits / 2) return; // дым не вытесняет трассеры и искры
-    FBit B;
-    B.Pos = At + FMath::VRand() * Size * .3f;
-    B.Velocity = Drift + FMath::VRand() * 14 + FVector(0, 0, 40);
-    B.Rotation = FRotator(FMath::FRandRange(0.f, 360.f), FMath::FRandRange(0.f, 360.f), 0);
-    const float Grey = FMath::FRandRange(.035f, .09f);
-    B.Color = FLinearColor(Grey, Grey, Grey * 1.05f);
-    B.Size = Size * FMath::FRandRange(.6f, 1.2f);
-    B.Weight = -.04f;
-    B.Life = FMath::FRandRange(.8f, 1.6f);
-    Bits.Add(B);
+    if (Puffs.Num() >= ObolonFx::MaxPuffs / 2) return; // дым мотора не вытесняет завесу и взрыв
+    const float Grey = FMath::FRandRange(.05f, .12f);
+    Puffs.Add({At + FMath::VRand() * Size * .3f, Size * FMath::FRandRange(1.f, 1.8f), 0, FMath::FRandRange(.8f, 1.6f), FMath::FRand(), FLinearColor(Grey, Grey, Grey * 1.05f), 46, Drift + FMath::VRand() * 14});
 }
 
 void AObolonFx::Play(USoundBase* Sound, FVector At, float Volume, bool bNear)
 {
     if (Sound) UGameplayStatics::PlaySoundAtLocation(this, Sound, At, Volume, FMath::FRandRange(0.95f, 1.05f), 0, bNear ? Near : Falloff);
+}
+
+UAudioComponent* AObolonFx::Voice(USoundBase* Sound, AActor* On, float Volume, float Pitch)
+{
+    return Sound && On ? UGameplayStatics::SpawnSoundAttached(Sound, On->GetRootComponent(), NAME_None, FVector::ZeroVector, EAttachLocation::KeepRelativeOffset, true, Volume, Pitch, 0, Falloff) : nullptr;
 }
 
 float AObolonFx::GetListenerOff(FVector At) const
@@ -560,36 +617,41 @@ void AObolonFx::Tick(float Dt)
     TickShells(Dt);
     TickDrops(Dt);
     TickPuffs(Dt);
-    if (Bits.IsEmpty() && Mesh->GetInstanceCount() == 0) return;
-    TArray<FTransform> Where;
-    TArray<FLinearColor> Colors;
+    TArray<FTransform> Where[int32(EObolonBit::Num)];
+    TArray<FLinearColor> Colors[int32(EObolonBit::Num)];
     for (int32 I = Bits.Num() - 1; I >= 0; --I)
     {
         FBit& B = Bits[I];
+        const int32 Kind = int32(B.Kind);
         B.Age += Dt;
         if (B.Distance > 0)
         {
-            // Полоска света летит от дула до точки попадания.
+            // Штрих света летит от дула до точки попадания: спереди толстый, сзади сходит на нет.
             const float Head = FMath::Min(B.Distance, B.Age * ObolonFx::TracerSpeed), Tail = FMath::Max(0.f, B.Age * ObolonFx::TracerSpeed - ObolonFx::TracerLength);
             if (Tail >= B.Distance) { Bits.RemoveAtSwap(I); continue; }
             const FVector Dir = B.Velocity.GetSafeNormal();
-            Where.Emplace(B.Rotation, B.Pos + Dir * (Head + Tail) / 2, FVector(Head - Tail, ObolonFx::TracerWidth, ObolonFx::TracerWidth) / 100);
+            Where[Kind].Emplace(B.Rotation, B.Pos + Dir * (Head + Tail) / 2, FVector(Head - Tail, ObolonFx::TracerWidth, ObolonFx::TracerWidth) / 100);
         }
         else
         {
             if (B.Age >= B.Life) { Bits.RemoveAtSwap(I); continue; }
             B.Velocity.Z -= 980 * B.Weight * Dt;
             B.Pos += B.Velocity * Dt;
-            const float Left = 1 - B.Age / B.Life, Now = B.Size / 100 * (B.Weight < 0 ? FMath::Sqrt(FMath::Max(0.f, FMath::Sin(PI * Left))) : Left); // дым сперва растёт
+            const float Now = B.Size / 100 * (1 - B.Age / B.Life);
             if (B.Stretch > 1) B.Rotation = B.Velocity.Rotation();
-            Where.Emplace(B.Rotation, B.Pos, FVector(Now * B.Stretch, Now, Now));
+            else if (B.Kind != EObolonBit::Spark) B.Rotation += FRotator(520, 340, 0) * Dt; // осколки кувыркаются
+            Where[Kind].Emplace(B.Rotation, B.Pos, FVector(Now * B.Stretch, Now, Now));
         }
-        Colors.Add(B.Color);
+        Colors[Kind].Add(B.Color);
     }
-    Lay(Mesh, Where);
-    for (int32 I = 0; I < Colors.Num(); ++I)
+    for (int32 K = 0; K < Forms.Num(); ++K)
     {
-        const float RGB[] = {Colors[I].R, Colors[I].G, Colors[I].B};
-        Mesh->SetCustomData(I, MakeArrayView(RGB, 3), false);
+        if (Where[K].IsEmpty() && Forms[K]->GetInstanceCount() == 0) continue;
+        Lay(Forms[K], Where[K]);
+        for (int32 I = 0; I < Colors[K].Num(); ++I)
+        {
+            const float RGB[] = {Colors[K][I].R, Colors[K][I].G, Colors[K][I].B};
+            Forms[K]->SetCustomData(I, MakeArrayView(RGB, 3), false);
+        }
     }
 }

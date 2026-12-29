@@ -118,6 +118,12 @@ public:
     /** Прыжок на преграду, которую не перелететь, быстрее этого — тоже падение, см/с. 0 — никогда. */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Horse|Crash", meta=(ClampMin=0)) float JumpCrashSpeed = 550;
 
+    /** Рост: 1 — обычная лошадь. Вся лошадь, её столкновения, шаг, седло и верёвка пересчитываются от него; всадник — нет. */
+    float GetSize() const { return Size; }
+    FName GetCoat() const { return Coat; }
+    /** Белое на морде, передних и задних ногах, доли от 0 до 1. */
+    FVector GetMarks() const { return Marks; }
+
     /** Громкость копыт и голоса. Звуки S_Horse_* лежат рядом с моделью. */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Horse|Sound", meta=(ClampMin=0, ClampMax=2)) float HoofVolume = .8f;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Horse|Sound", meta=(ClampMin=0, ClampMax=2)) float VoiceVolume = .85f;
@@ -199,6 +205,8 @@ private:
     /** На привязи время от времени переступает. */
     void Shuffle();
     void ShowHalter(bool bOn);
+    /** Масть и отметины: свои цвета у общего материала. */
+    void Paint();
     void LoadSounds();
     /** Удар копыта: мягкий на шаге, звонкий на рыси и галопе. */
     void Hoof(bool bHard, float Volume);
@@ -237,6 +245,9 @@ private:
     FObolonHorseAnim Anim;
     FObolonMountInput Input;
     EObolonHorseGait Wanted = EObolonHorseGait::Idle;
+    float Size = 1;
+    FName Coat;
+    FVector Marks = FVector::ZeroVector;
     float Pace = 0, Steer = 0, Phase = 0, SaddleZ = 0, HoldBack = 0, Rest = 0;
     float JumpWish = 0, FlyPace = 0, FallSpeed = 0, AirLean = 0, Dip = 0;
     FQuat SaddleTurn = FQuat::Identity; // от осей кости седла к осям лошади

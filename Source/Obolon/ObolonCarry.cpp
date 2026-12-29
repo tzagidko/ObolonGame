@@ -42,6 +42,10 @@ namespace ObolonCarry
     static const FKey PistolKeys[] = {{0, Hold, {}, Same, .5f}, {.17f, Hold, {}, Same, .35f}, {.25f, Side, {20, -31, 14}, Same, .3f, true}, {.325f, Back, {}, Down, .35f}, {.37f, Back, {}, Down, .6f},
         {.435f, Side, {19, -29, 20}, Same, .58f, true}, {.505f, Load, {-2, -2, -11}, Under, .55f, true}, {.535f, Load, {}, Under, .4f}, {.59f, Load, {}, Under, .3f},
         {.685f, Rack, {2, 0, 1}, Atop, .3f}, {.71f, Rack, {2, 0, 0}, Atop, .62f}, {.775f, Rack, {-1, 0, 0}, Atop, .64f}, {.85f, Rack, {-1, 0, 0}, Atop, .6f}, {.885f, Rack, {-4, -4, 2}, Atop, .3f}, {1, Hold, {}, Same, .5f}};
+    // ПМ, как в записи: левая рывком ставит затвор на задержку, дальше как выше, в конце срывает затвор с задержки.
+    static const FKey SlideKeys[] = {{0, Hold, {}, Same, .5f}, {.05f, Rack, {2, 0, .4}, Atop, .45f}, {.062f, Rack, {2, 0, 0}, Atop, .62f}, {.105f, Rack, {-1, 0, 0}, Atop, .64f}, {.128f, Rack, {-5, -5, 2}, Atop, .35f}, {.24f, Side, {20, -31, 14}, Same, .3f, true},
+        {.325f, Back, {}, Down, .35f}, {.37f, Back, {}, Down, .6f}, {.435f, Side, {19, -29, 20}, Same, .58f, true}, {.505f, Load, {-2, -2, -11}, Under, .55f, true}, {.535f, Load, {}, Under, .4f}, {.59f, Load, {}, Under, .3f},
+        {.69f, Rack, {-1, 0, 1}, Atop, .3f}, {.71f, Rack, {-1, 0, 0}, Atop, .62f}, {.79f, Rack, {-1.7, 0, 0}, Atop, .64f}, {.85f, Rack, {-1.9, 0, 0}, Atop, .56f}, {.885f, Rack, {-5, -4, 2}, Atop, .3f}, {1, Hold, {}, Same, .5f}};
     // Револьвер: патроны из-за бедра, по одному в барабан (Peck ниже), ладонью закрыть.
     static const FKey CylinderKeys[] = {{0, Hold, {}, Same, .5f}, {.08f, Hold, {}, Same, .45f}, {.19f, Back, {}, Down, .4f}, {.235f, Back, {}, Down, .58f}, {.28f, Side, {22, -26, 25}, Same, .55f, true},
         {.335f, Load, {}, Feed, .56f}, {.722f, Load, {}, Feed, .56f}, {.79f, Shut, {-.5, -.7, 5}, Feed, .25f}, {.85f, Shut, {-.5, -.7, 1}, Feed, .25f}, {.863f, Shut, {-.5, -.9, 1.6}, Feed, .28f},
@@ -59,6 +63,7 @@ namespace ObolonCarry
         {
         case EReload::Cylinder: return {CylinderKeys, .22f, FirstRound + 5 * NextRound + .003f, CylinderKeys[5], {.075f, FirstRound - .019f, FirstRound + 4 * NextRound - .002f, .86f, .12f, FirstRound - .019f, NextRound}, FVector(-1, 0, 0), 2.5f};
         case EReload::Clip: return {ClipKeys, .37f, .6f, ClipKeys[10], {.15f, .5f, .545f, .71f}, FVector(0, 0, 1), 2, 7.5f};
+        case EReload::Slide: return {SlideKeys, .35f, .54f, SlideKeys[10], {.062f, .165f, .525f, .71f, .165f}, FVector(0, 0, -1), 8};
         default: return {PistolKeys, .35f, .54f, PistolKeys[7], {.12f, .165f, .525f, .71f, .165f}, FVector(0, 0, -1), 8};
         }
     }
@@ -143,7 +148,8 @@ namespace ObolonCarry
     static float OpenAt(const FCarry& C)
     {
         const float T = C.ReloadAt;
-        return T <= 0 ? 0 : C.Style == EReload::Cylinder ? Bump(.045f, .105f, .795f, .855f, T) : C.Style == EReload::Clip ? Bump(.16f, .21f, .735f, .785f, T) : Bump(.71f, .775f, .85f, .866f, T);
+        return T <= 0 ? 0 : C.Style == EReload::Cylinder ? Bump(.045f, .105f, .795f, .855f, T) : C.Style == EReload::Clip ? Bump(.16f, .21f, .735f, .785f, T)
+            : C.Style == EReload::Slide ? Bump(.062f, .105f, .85f, .866f, T) : Bump(.71f, .775f, .85f, .866f, T);
     }
 
     /** Правая рука, корпус и голова при перезарядке: сняты с видео. */

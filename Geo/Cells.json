@@ -2198,8 +2198,8 @@
     ]
   ],
   "totals":{
-    "vertices":4711486,
-    "triangles":3062733,
+    "vertices":5280414,
+    "triangles":3528651,
     "instances":100870,
     "splines":3652
   },
@@ -2260,6 +2260,7 @@
     "signs":164,
     "balconies":148,
     "P04":39,
+    "doubled_houses":2,
     "furniture_moved":433,
     "furniture_left_out":6,
     "lamp":2357,
@@ -2270,7 +2271,10 @@
     "poplar":1715,
     "lime":1738,
     "shrub":1710,
-    "trees_off_road":67
+    "trees_off_road":67,
+    "tris_skirts":465384,
+    "skirts_m":442047,
+    "moved_apart":1235
   },
   "trees_and_shrubs":10352
 }

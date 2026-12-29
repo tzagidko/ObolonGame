@@ -88,6 +88,8 @@ public:
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Obolon") TObjectPtr<UObolonMotionComponent> Motion;
     /** Подъёмы на препятствия с земли и из полёта. */
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Obolon") TObjectPtr<UObolonMantleComponent> Mantle;
+    /** Мимика. */
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Obolon") TObjectPtr<class UObolonFaceComponent> Face;
     /** Кувырок на приземлении. */
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Obolon") TObjectPtr<UObolonRollComponent> Roll;
     /** Подкат со спринта. */
@@ -264,6 +266,8 @@ public:
     bool WantsFire() const;
     bool IsFlashing() const { return FlashLeft > 0; }
     uint64 FlashFrame = 0; // кадр выстрела: в нём вспышка видна всегда, каким бы долгим он ни был
+    float FlashFull = .08f; // вся жизнь вспышки, с: на неё приходится шесть нарисованных кадров
+    float BarrelHeat = 0, WispDebt = 0; // ствол греется от выстрелов и дымит, пока не остынет
     /** То, на что подействует кнопка взаимодействия прямо сейчас, или nullptr. */
     AActor* FindUsable() const;
     /** Нажать и отпустить кнопку взаимодействия. */
@@ -370,6 +374,8 @@ private:
     UPROPERTY() TObjectPtr<UObolonWeaponDisplayComponent> Gun;
     UPROPERTY() TObjectPtr<USceneComponent> Muzzle;
     UPROPERTY() TObjectPtr<USceneComponent> Flash;
+    /** Рисунок вспышки: SM_FxFlash с кадрами из T_FxFlash. */
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> FlashDrawn;
     UPROPERTY() TObjectPtr<UPointLightComponent> FlashLight;
     UPROPERTY() TObjectPtr<USpotLightComponent> Torch; // фонарик, клавиша F, если он есть в инвентаре
     int32 Steps = 0;
@@ -442,6 +448,10 @@ public:
     /** Большая карта района или города (клавиша M). */
     UFUNCTION(BlueprintCallable, Category="Obolon") void SetBigMap(bool bOpen);
     UFUNCTION(BlueprintPure, Category="Obolon") bool IsBigMapOpen() const { return bBigMap; }
+    /** Карта открыта или закрыта этим же кадром: её кнопки больше никому не достаются. */
+    bool TakesKeys() const { return bBigMap || GFrameCounter == MapClosed; }
+    struct FObolonMapUse& GetMapUse() { return *Use; }
+    const TSharedPtr<FObolonMap>& GetMap() const { return Map; }
     const UObolonInteractionWidget* GetPrompt() const { return Prompt; }
     UObolonCombatHudWidget* GetCombat() const { return Combat; }
     /** Район: сколько контуров у карты. Город: сколько ячеек сетки в картинке. 0 — карты нет. */
@@ -458,7 +468,11 @@ private:
     /** Одна подсказка на игрока: персонажи меняются, она остаётся. */
     UPROPERTY(Transient) TObjectPtr<UObolonInteractionWidget> Prompt;
     UPROPERTY(Transient) TObjectPtr<UObolonCombatHudWidget> Combat;
-    bool bBigMap = false;
+    /** Кто стоял, когда карту открыли: ему и вернуть управление. */
+    TWeakObjectPtr<AObolonCharacter> MapPawn;
+    TSharedPtr<struct FObolonMapUse> Use;
+    uint64 MapClosed = 0;
+    bool bBigMap = false, bMapHands = false;
     float Reach = 0;
 };
 

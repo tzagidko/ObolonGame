@@ -12,7 +12,7 @@ void AObolonProbe::AddHitchChecks()
     auto Free = [this](FName Id, double X, double Y)
     {
         Reg(this)->UnregisterCellObject(Id);
-        Reg(this)->RegisterCellObject(Record(Id, AObolonHorseCharacter::StaticClass(), UObolonMountSubsystem::Category, FTransform(FRotator(0, -89, 0), Track(X, Y, 1)), {}));
+        Reg(this)->RegisterCellObject(Record(Id, AObolonHorseCharacter::StaticClass(), UObolonMountSubsystem::Category, FTransform(FRotator(0, -89, 0), Track(X, Y, 1)), Tall()));
     };
     auto Look = [this](const FVector& At) { Me()->LookAt(At); };
 
@@ -72,7 +72,7 @@ void AObolonProbe::AddHitchChecks()
         {
             Lowest = FMath::Min(Lowest, L[I].Z - M->GetGround().Z);
             if (I) Long += FVector::Dist(L[I], L[I - 1]);
-            const FVector P = Body.InverseTransformPosition(L[I]); // грудь и туловище лошади
+            const FVector P = Body.InverseTransformPosition(L[I]) / H->GetSize(); // грудь и туловище лошади
             Inside += P.X < 62 && P.X > -95 && FMath::Abs(P.Y) < 24 && P.Z > 72 && P.Z < 150;
         }
         Check(TEXT("Верёвка от стойки до недоуздка"), A < 12 && B < 9, FString::Printf(TEXT("от кольца стойки %.1f см, от кольца недоуздка %.1f см"), A, B));
@@ -164,6 +164,32 @@ void AObolonProbe::AddHitchChecks()
         for (AStaticMeshActor* A : Walls) if (A) A->Destroy();
         Walls.Reset();
         for (const FName Id : {Post, Broken, Horse}) Reg(this)->UnregisterCellObject(Id);
+    }, Now);
+
+    // ---- Лошади города: сколько их, все привязанные на своих местах, у одной коновязи нет одинаковых.
+    Then([this]
+    {
+        const auto* Mounts = UObolonMountSubsystem::Get(this);
+        int32 All = 0, Tied = 0;
+        TSet<FName> Coats;
+        TSet<float> Sizes;
+        TMap<FName, TArray<FString>> Posts;
+        FString Twins, Lost;
+        for (const FObolonMountSpot& H : Mounts->Spots)
+        {
+            if (!H.Id.ToString().StartsWith(TEXT("Mount.Horse."))) continue;
+            ++All;
+            Coats.Add(H.Coat);
+            Sizes.Add(H.Size);
+            if (!Mounts->Coats.ContainsByPredicate([&H](const FObolonHorseCoat& C) { return C.Name == H.Coat; })) Lost += TEXT(" ") + H.Id.ToString() + TEXT(" без масти");
+            if (H.Stand.IsNone()) continue;
+            if (Mounts->FindAt(H.Stand, H.Slot) == H.Id) ++Tied; else Lost += TEXT(" ") + H.Id.ToString();
+            const FString Look = FString::Printf(TEXT("%s %.2f %s"), *H.Coat.ToString(), H.Size, *H.Marks.ToString());
+            if (Posts.FindOrAdd(H.Stand).Contains(Look)) Twins += TEXT(" ") + H.Id.ToString();
+            Posts[H.Stand].Add(Look);
+        }
+        Check(TEXT("Лошадей в городе 18–20, у коновязей не меньше двенадцати"), All >= 18 && All <= 20 && Tied >= 12 && Lost.IsEmpty(), FString::Printf(TEXT("всего %d, привязано %d%s"), All, Tied, *Lost));
+        Check(TEXT("Шесть мастей, три роста, у одной коновязи нет одинаковых"), Coats.Num() == 6 && Sizes.Num() == 3 && Twins.IsEmpty(), FString::Printf(TEXT("мастей %d, ростов %d%s"), Coats.Num(), Sizes.Num(), *Twins));
     }, Now);
 
     AddStandTrip(EObolonMountKind::Horse, TEXT("HITCH.MIN.1"));

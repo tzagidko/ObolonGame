@@ -50,7 +50,8 @@ enum class EObolonReloadStyle : uint8
     Rear,     // буллпап: магазин за рукоятью
     Cylinder, // револьвер: барабан в сторону
     Break,    // обрез: стволы вниз
-    Clip      // Kar98k: затвор назад, обойма сверху
+    Clip,     // Kar98k: затвор назад, обойма сверху
+    Slide     // пистолет, как в записи: затвор назад и на задержку, магазин, затвор вперёд
 };
 
 /**
@@ -103,6 +104,17 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Reload") TObjectPtr<USoundBase> MagazineOut;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Reload") TObjectPtr<USoundBase> MagazineIn;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Reload") TObjectPtr<USoundBase> ReloadEnd;
+    /** Вся перезарядка одной записью. Если есть, звучит один раз с её начала, а четыре звука выше молчат. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Reload") TObjectPtr<USoundBase> ReloadFull;
+    /** Сколько секунд этой записи идёт движение: от начала до руки, вернувшейся на место. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Reload", meta=(ClampMin=0)) float ReloadLength = 0;
+    /** Движение под запись: X — секунда записи, Y — ход движения 0–1, который в этот миг виден. По возрастанию. Пусто — движение идёт ровно. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Reload") TArray<FVector2D> ReloadMarks;
+    /** Перезарядка медленнее записи больше чем на 5 %: те же звуки по частям, четыре поля выше. X — с какой секунды полной записи начинается часть, Y — её главный удар от начала части. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Reload") TArray<FVector2D> ReloadParts;
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Reload", meta=(ClampMin=0, ClampMax=4)) float ReloadVolume = 1;
+    /** Ход движения при такой доле времени перезарядки: плавно через отметки, назад не возвращается. */
+    float GetReloadMotion(float Share) const;
     /** Ещё один патрон вошёл в барабан: первый и пятый звучат как MagazineOut и MagazineIn. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Reload") TObjectPtr<USoundBase> Round;
     /** Затвор вручную, взмах ножа, чека гранаты. */
@@ -404,6 +416,12 @@ public:
     bool IsRaising() const { return RaiseWait >= 0; }
     /** 0..1, вне перезарядки 0. */
     float GetReloadProgress() const { return ReloadLeft > 0 ? 1 - ReloadLeft / FMath::Max(.01f, ReloadFull) : 0; }
+    /** Ход движения рук: у оружия с записью всей перезарядки он идёт под неё. */
+    float GetReloadMotion() const;
+    /** Во сколько раз ускорена запись перезарядки, 0 — её нет или она звучит по частям. */
+    float GetReloadPitch() const { return bWholeLoad ? LoadPitch : 0; }
+    /** Сколько звуков перезарядки ещё звучит. */
+    int32 NumReloadVoices() const;
     /** 1 сразу после переключения, 0 — готово к стрельбе. */
     float GetEquipLeft() const { return EquipLeft > 0 ? EquipLeft / FMath::Max(.01f, EquipFull) : 0; }
     /** Прежнее оружие ещё в руке и едет на место: 0–1; доставание нового: 0–1. */
@@ -477,6 +495,12 @@ private:
     float RaiseWait = -1; // сколько выстрел ждёт поднятый ствол, меньше нуля — не ждёт
     float KickUp = 0, KickSide = 0, KickDebt = 0, LastPitch = 0;
     double NextShot = 0, LastShot = -100;
+    /** Звуки перезарядки: их можно оборвать. */
+    void Voice(USoundBase* Sound, float Volume = 1, float Pitch = 0);
+    void Hush();
+    UPROPERTY() TArray<TObjectPtr<class UAudioComponent>> Voices;
+    float LoadPitch = 0;
+    bool bWholeLoad = false;
     FObolonHitMark HitMark;
     FTimerHandle FireTimer;
 };

@@ -18,6 +18,9 @@ namespace ObolonCarryCheck
         const TCHAR* Limb = TEXT(""); // в какую часть тела
         float Room = 0;        // на сколько градусов ствол отвело от таза и ног
         float Top = 0;         // верх оружия над затылком стоящего, см: меньше нуля — ниже
+        float Ride = 1e6f;     // самое близкое место до лошади и седла, см; меньше нуля — вошло
+        FVector RideAt = FVector::ZeroVector;
+        float Aside = 0;       // на сколько дуло левее или правее позвоночника, см
     };
     /** По одной записи на каждое оружие за спиной. */
     TArray<FFit> Measure(const AObolonCharacter* Man);

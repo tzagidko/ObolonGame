@@ -33,7 +33,7 @@ class Riverside(Works):
         self.n['tree REFUSED'] += 1; return None
     def lamp(self, x, y, on=True, col=WARM, power=6.):
         p = self.set('SM_Street_Lantern', x, y, 0, .7)
-        if p and on: self.L.light(*p, top(*p) + 3.1, col, power, radius=8., flicker=rng('lamp', x, y).random() < .35); self.lamps += 1
+        if p and on: self.L.light(*p, top(*p) + 3.1, col, power, radius=8., flicker=rng('lamp', x, y).random() < .35, mains=True); self.lamps += 1
     def row(self, name, a, b, step, yaw=None, gaps=(), chance=1., off=0., key='', **k):
         """Models along a line; gaps: parts of the line (metres from a) that stay open."""
         l = math.dist(a, b); tx, ty = (b[0] - a[0]) / l, (b[1] - a[1]) / l; r = rng('row', name, a, key); n = 0
@@ -119,7 +119,7 @@ class Riverside(Works):
         for k, (x, y, yaw, s) in enumerate(self.doors):
             f = L.at(x, y, yaw); r = rng('door', k); side = r.choice((-1, 1)); where = dict(paths=False)
             f.place(('SM_Street_Bench_B', 'SM_Street_Bench_Broken', 'SM_Street_Bench_Broken')[s], -1.95, side * 2.9, r.uniform(-5, 5), **where); f.place(r.choice(BINS), -2.1, -side * 2.0, r.uniform(-20, 20), **where)
-            if s == 0: f.place('SM_Yard_Flowerbed_Tire', -.6, -side * 1.9, 0, **where); f.place('SM_Yard_Flowerbed_Tire', -.6, side * 1.8, 0, **where); L.light(*f.p(-1.3, 0), top(x, y) + 2.5, WARM, 4., radius=5.5, flicker=k % 3 == 0); self.lamps += 1
+            if s == 0: f.place('SM_Yard_Flowerbed_Tire', -.6, -side * 1.9, 0, **where); f.place('SM_Yard_Flowerbed_Tire', -.6, side * 1.8, 0, **where); L.light(*f.p(-1.3, 0), top(x, y) + 2.5, WARM, 4., radius=5.5, flicker=k % 3 == 0, mains=True); self.lamps += 1
             if s == 1: f.place(r.choice(BAGS), -2.0, -side * 2.9, r.uniform(0, 90), **where); f.place(r.choice(('SM_Trash_Carton_Open', 'SM_Home_Chair_Broken', 'SM_Trash_Newspapers')), -1.4, side * 1.9, r.uniform(0, 90), **where)
             if s == 2: f.place(r.choice(('SM_Debris_Rubble_M', 'SM_Debris_BrickHeap')), -1.4, -side * 2.8, r.uniform(0, 180), tilt=1, **where); f.place('SM_Barr_Wood_C', .9, side * 1.7, 80, **where)
             self.n['doors furnished'] += 1
@@ -128,7 +128,7 @@ class Riverside(Works):
             what = (CRATES + ('SM_Comm_Crates_A',), ('SM_Trash_Carton_Stack', 'SM_Trash_Bags', 'SM_Trash_Carton_Open', 'SM_Ind_Pallet'), ('SM_Debris_Chunk_B', 'SM_Barr_Wood_B', 'SM_Debris_Rubble_S', 'SM_Trash_Pile'))[s]
             f.place(r.choice(what), .75, side * 2.0, r.uniform(-12, 12), **where); r.random() < .6 and f.place(r.choice(what), .7, -side * 2.1, r.uniform(0, 90), **where)
             if s < 2: L.put('SM_Comm_Sign_' + r.choice(('Coffee', 'Flowers', 'Keys', 'Press', 'Products', 'Repair')), *f.p(.12, 0), top(x, y) + 2.7, yaw, flags=NOCOL)
-            if s == 0: L.light(*f.p(1.0, 0), top(x, y) + 2.4, WARM, 4., radius=5., flicker=True); self.lamps += 1
+            if s == 0: L.light(*f.p(1.0, 0), top(x, y) + 2.4, WARM, 4., radius=5., flicker=True, mains=True); self.lamps += 1
             if s == 2: f.decal(5, .5, r.uniform(-1, 1), .03, 2.4, 2., alpha=.8)
             self.n['shops furnished'] += 1
         for k, ((x, y), h, s) in enumerate(self.towers):          # what fell from the walls lies at their foot, never in front of a door

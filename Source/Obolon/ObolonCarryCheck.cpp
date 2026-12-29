@@ -2,9 +2,12 @@
 #include "ObolonCharacter.h"
 #include "ObolonEquipment.h"
 #include "ObolonMount.h"
+#include "ObolonMountComponent.h"
+#include "ObolonMountable.h"
 #include "ObolonWeapon.h"
 #include "ObolonWeaponDisplay.h"
 #include "Components/PoseableMeshComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
@@ -57,7 +60,7 @@ namespace ObolonCarryCheck
         return S->At;
     }
 
-    static void AddBody(const UPoseableMeshComponent* Body, FSurface& Out)
+    static void AddBody(const USkinnedMeshComponent* Body, FSurface& Out)
     {
         const USkeletalMesh* Mesh = Cast<USkeletalMesh>(Body->GetSkinnedAsset());
         const FSkeletalMeshModel* Model = Mesh ? Mesh->GetImportedModel() : nullptr;
@@ -197,6 +200,33 @@ namespace ObolonCarryCheck
             if (((Raw.At[I] - Mid).GetSafeNormal() | Raw.Out[I]) < .15) continue;
             Skin.At.Add(Raw.At[I]); Skin.Out.Add(Raw.Out[I]); Skin.Gear.Add(Raw.Gear[I]); Skin.Limb.Add(Which);
         }
+        // Лошадь с седлом: оружие не должно их задевать.
+        FSurface Beast;
+        const AActor* Ride = Man->Mount && Man->Mount->IsMounted() ? Man->Mount->GetMount() : nullptr;
+        if (const IObolonMountable* Is = Cast<IObolonMountable>(Ride); Is && Is->GetKind() == EObolonMountKind::Horse)
+            if (const USkeletalMeshComponent* M = Ride->FindComponentByClass<USkeletalMeshComponent>()) AddBody(M, Beast);
+        // -DumpSeat: спина седока и лошадь под ним за всю сцену, для Tools/Weapons/mounts.py: 0 и 1 — в осях груди, 2 и 3 — таза (на нём висит обрез).
+        static const bool bSeat = FParse::Param(FCommandLine::Get(), TEXT("DumpSeat"));
+        if (bSeat && Beast.At.Num())
+        {
+            static TSet<FIntVector> Sets[4];
+            static int32 Beat = 0;
+            FTransform Hips = Chest;
+            F->FindBodyPoint(TEXT("pelvis"), FTransform::Identity, Hips);
+            auto Keep = [](TSet<FIntVector>& To, const FTransform& Axes, const FVector& At)
+            {
+                const FVector P = Axes.InverseTransformPositionNoScale(At);
+                if (P.X < 8 && P.X > -120 && FMath::Abs(P.Y) < 70 && P.Z > 30 && P.Z < 165) To.Add(FIntVector(FMath::RoundToInt(P.X), FMath::RoundToInt(P.Y), FMath::RoundToInt(P.Z)));
+            };
+            for (int32 I = 0; I < Skin.At.Num(); ++I) if (!Skin.Gear[I] && (Skin.Limb[I] < 5 || Skin.Limb[I] == 9)) { Keep(Sets[0], Chest, Skin.At[I]); Keep(Sets[2], Hips, Skin.At[I]); }
+            for (const FVector& P : Beast.At) { Keep(Sets[1], Chest, P); Keep(Sets[3], Hips, P); }
+            if (++Beat % 60 == 0)
+            {
+                FString Text;
+                for (int32 K = 0; K < 4; ++K) for (const FIntVector& P : Sets[K]) Text += FString::Printf(TEXT("%d %d %d %d\n"), K, P.X, P.Y, P.Z);
+                FFileHelper::SaveStringToFile(Text, *(FPaths::ProjectSavedDir() / TEXT("Seat.txt")));
+            }
+        }
         // -DumpBack: спина стоящего героя для Tools/Weapons/mounts.py.
         static bool bDumped = !FParse::Param(FCommandLine::Get(), TEXT("DumpBack"));
         if (!bDumped)
@@ -212,6 +242,8 @@ namespace ObolonCarryCheck
         TMap<FIntVector, TArray<int32>> Cells;
         auto Cell = [](const FVector& P) { return FIntVector(FMath::FloorToInt(P.X / Step), FMath::FloorToInt(P.Y / Step), FMath::FloorToInt(P.Z / Step)); };
         for (int32 I = 0; I < Skin.At.Num(); ++I) Cells.FindOrAdd(Cell(Skin.At[I])).Add(I);
+        TMap<FIntVector, TArray<int32>> Hide;
+        for (int32 I = 0; I < Beast.At.Num(); ++I) if (FVector::DistSquared(Beast.At[I], Chest.TransformPosition(FVector(-20, 0, 90))) < 130 * 130) Hide.FindOrAdd(Cell(Beast.At[I])).Add(I);
         for (const EObolonWeaponPlace Place : {EObolonWeaponPlace::Primary, EObolonWeaponPlace::Secondary})
         {
             const UObolonWeaponDisplayComponent* Gun = E->GetShown(Place);
@@ -237,6 +269,20 @@ namespace ObolonCarryCheck
                     int32 Best = INDEX_NONE;
                     double Near = 1e9;
                     const FIntVector At = Cell(P);
+                    if (Own.Z < 95 && FMath::Abs(Own.Y) > FMath::Abs(R.Aside)) R.Aside = float(Own.Y);
+                    if (Hide.Num())
+                    {
+                        int32 Coat = INDEX_NONE;
+                        double Far = 1e9;
+                        for (int32 X = -2; X <= 2; ++X) for (int32 Y = -2; Y <= 2; ++Y) for (int32 Z = -2; Z <= 2; ++Z)
+                            if (const TArray<int32>* L = Hide.Find(At + FIntVector(X, Y, Z)))
+                                for (const int32 I : *L) if (const double D = FVector::DistSquared(Beast.At[I], P); D < Far) { Far = D; Coat = I; }
+                        if (Coat != INDEX_NONE)
+                        {
+                            const double Along = (P - Beast.At[Coat]) | Beast.Out[Coat], Off = Along < 0 && -Along > FMath::Sqrt(Far) * .7 ? Along : FMath::Sqrt(Far);
+                            if (Off < R.Ride) { R.Ride = float(Off); R.RideAt = Own; }
+                        }
+                    }
                     for (int32 X = -2; X <= 2; ++X) for (int32 Y = -2; Y <= 2; ++Y) for (int32 Z = -2; Z <= 2; ++Z)
                         if (const TArray<int32>* L = Cells.Find(At + FIntVector(X, Y, Z)))
                             for (const int32 I : *L) if (const double D = FVector::DistSquared(Skin.At[I], P); D < Near) { Near = D; Best = I; }

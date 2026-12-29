@@ -15,6 +15,7 @@ HERE = Path(__file__).resolve().parent
 INFO = json.loads((HERE / 'meshes.json').read_text(encoding='utf8'))
 VEG = {'Trees', 'Bushes', 'Grass', 'Weeds', 'DeadVegetation'}
 NEAR, NOCOL, NOSHADOW, UNDER, LARGE, OBSTACLE = 1, 2, 4, 8, 16, 32   # OBSTACLE: put on the carriageway on purpose
+MAINS = False       # street lamps, porches, shop signs, floodlights of the works: Docs/World/Daylight.md
 GRID = 4032
 ROAD, BUILT, WATER, OUTSIDE = 0x1000, 0x2000, 0x4000, 0x8000
 ground = np.fromfile(OUT / 'Runtime' / 'Ground.bin', '<u2').reshape(GRID, GRID)
@@ -95,7 +96,9 @@ class Layer:
         if not d['hulls'] or d['size'][2] * s[2] < .2 and d['cat'] in ('Debris', 'Garbage'): flags |= NOCOL   # low rubble must not trip the player
         self.items[cell or cell_of(x, y)].append((name, flags, (x, y, z), (pitch, yaw % 360, roll), s)); self.names[name] += 1
 
-    def light(self, x, y, z, color, power, radius=7., yaw=0, pitch=0, cone=0, shadow=False, flicker=False):
+    def light(self, x, y, z, color, power, radius=7., yaw=0, pitch=0, cone=0, shadow=False, flicker=False, mains=False):
+        """mains: a lamp that would need the power of the city. There is none after the disaster, so it never burns; the call stays and marks where the lamp hangs."""
+        if mains and not MAINS: return
         self.lights[cell_of(x, y)].append(((x, y, z), color, power, radius, yaw, pitch, cone, (1 if shadow else 0) | (2 if flicker else 0)))
 
     def decal(self, tile, x, y, z, w, h, yaw=0, wall=False, bright=.5, alpha=1., depth=.25):

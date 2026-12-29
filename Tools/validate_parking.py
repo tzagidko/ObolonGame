@@ -8,8 +8,8 @@ sys.path[:0] = [str(Path(__file__).resolve().parent / 'Env')]
 import parking
 from parking_find import *
 
-WANT = {'Horse': 24, 'Scooter': 31}
-SHARES = {'MIN': (2, 3), 'PLZ': (1, 2), 'RES': (1, 2), 'MKT': (3, 2), 'DRM': (1, 3), 'OBO': (1, 2), 'HER': (2, 2), 'CHU': (1, 1), 'QUA': (2, 4), 'NAT': (2, 2), 'ARE': (2, 2), 'IND': (2, 1), 'YRD': (4, 5)}
+WANT = {'Horse': 36, 'Scooter': 31}
+SHARES = {'MIN': (2, 3), 'PLZ': (1, 2), 'RES': (1, 2), 'MKT': (3, 2), 'DRM': (1, 3), 'OBO': (1, 2), 'HER': (2, 2), 'CHU': (1, 1), 'QUA': (5, 4), 'NAT': (2, 2), 'ARE': (2, 2), 'IND': (5, 1), 'YRD': (4, 5), 'OUT': (5, 0), 'HOM': (1, 0)}
 BRANDS = ('bolt', 'lime', 'uber', 'tier', 'bird', 'jet', 'whoosh', 'scroll', 'xiaomi', 'ninebot', 'segway')
 
 

@@ -55,6 +55,10 @@
 | `Tools\MeasureJump.ps1 -City -Only OldSave` | открывает копию записи игрока (`Saved/SaveGames/ProbeOldSave_Checkpoint.sav`): вещи, место, повторное сохранение. Сама не запускается |
 | `Tools\MeasureJump.ps1 -City -Only Outposts` | все пять аванпостов: люди и вещи на местах, путь от пролома до каждой комнаты, свет, хранилище, зачистка. `-Scene OP3` — одно место | Saved\CityProbe_Outposts.txt |
 | `Tools\MeasureJump.ps1 -Carry -Fps 60` | оружие на теле: места, проход рук и ремней мимо тела, доставание | Saved\CarryProbe_60.txt |
+| `python Tools\validate_edges.py`, `python Tools\validate_models.py` | открытые кромки и поверхности в одной плоскости: город, модели, улицы, помещения ([TerrainTests.md](Tests/TerrainTests.md)) | Saved\Terrain |
+| `Tools\MeasureJump.ps1 -City -Only Map`, `-Only Walk` | карта и маршруты: 200 пар точек, время поиска; герой сам доходит по линии ([Map.md](World/Map.md)) | Saved\CityProbe_*.txt |
+| `Tools\MeasureJump.ps1 -City -Only Face` | мимика героя и людей: каждое состояние, порядок, расстояние ([Faces.md](Art/Faces.md)) | Saved\CityProbe_*.txt |
+| `Tools\Shots.ps1 -Extra "-ShotTurn"` | камера обходит круг: на сколько ступеней гуляет экспозиция ([Daylight.md](World/Daylight.md)) | exposure.csv в папке снимков |
 | `Tools\Flicker.ps1 -Out Saved\Flicker\now` | рябь линий на пяти видах | Saved\Flicker |
 | `Tools\PerfArms.ps1` | время кадра в стрельбе, меню, оружейной и бою | Saved\PerfArms.csv |
 | `Tools\ArmsShots.ps1` | снимки оружия в руках и на теле, меню, оружейной, охраны, эффектов | Saved\ArmsShots |

@@ -27,10 +27,10 @@ WEAPONS = {
     spread_per_shot=1.5, max_shot_spread=3.2, spread_recovery=4.5, recoil_up=3.3, recoil_side=.7, recoil_return=.8, durability_cost=.07, kick_back=4.8, flash_size=1.1, noise=108,
     mesh='SM_Revolver', mag='SM_Revolver_Round', act='SM_Revolver_Cylinder', travel=(0, 0, 0), turn=(0, 0, 60), open=(0, 0, -68), pivot=(0, -1.2, -3.4), kit_sounds=True,
     slots=slots('Rail', None, False, look=(.8, 1.7, 2.1)), hold=dict(hold='PISTOL', stock=45, blade=-38, one_hand=True, reload='CYLINDER', cycle_time=.24, holster_time=.46)),
- 'Makarov': dict(PISTOL, name='Макаров', cat='PISTOL', damage=23, rounds_per_minute=270, magazine_size=8, ammo='AmmoPistol', start_reserve=40, max_reserve=120, reload_time=2.05, equip_time=.38, weight=.73, accuracy=48, spread_per_shot=.5, max_shot_spread=2.6,
+ 'Makarov': dict(PISTOL, name='Макаров', cat='PISTOL', damage=23, rounds_per_minute=270, magazine_size=8, ammo='AmmoPistol', start_reserve=40, max_reserve=120, reload_time=3.12, equip_time=.38, weight=.73, accuracy=48, spread_per_shot=.5, max_shot_spread=2.6,
     recoil_up=1.05, recoil_side=.3, kick_back=2.2, durability_cost=.03, noise=92, mesh='SM_Makarov', mag='SM_Makarov_Mag', act='SM_Makarov_Slide', travel=(-2.9, 0, 0), kit_sounds=True,
-    slots=slots(None, look=(.85, 1.75, 1.9)), hold=dict(hold='PISTOL', stock=45, blade=7, cycle_time=.07, holster_time=.4)),
- 'C96': dict(PISTOL, name='Маузер', cat='PISTOL', damage=30, head_multiplier=2.1, range=12000, rounds_per_minute=260, magazine_size=10, ammo='AmmoPistol', start_reserve=40, max_reserve=120, reload_time=2.7, equip_time=.48, weight=1.2, accuracy=64, base_spread=.8, spread_per_shot=.6,
+    slots=slots(None, look=(.85, 1.75, 1.9)), hold=dict(hold='PISTOL', stock=45, blade=7, reload='SLIDE', cycle_time=.07, holster_time=.4)),
+ 'C96': dict(PISTOL, name='Маузер', cat='PISTOL', damage=30, head_multiplier=2.1, range=12000, rounds_per_minute=260, magazine_size=10, ammo='AmmoPistol', start_reserve=40, max_reserve=120, reload_time=2.9, equip_time=.48, weight=1.2, accuracy=64, base_spread=.8, spread_per_shot=.6,
     max_shot_spread=2.6, recoil_up=1.7, recoil_side=.4, kick_back=3.4, durability_cost=.045, noise=98, mesh='SM_C96', mag='SM_C96_Clip', act='SM_C96_Bolt', travel=(-4, 0, 0), kit_sounds=True,
     slots=slots(None, mag=False, look=(.8, 1.8, 1.9)), hold=dict(hold='PISTOL', stock=45, blade=-38, one_hand=True, reload='CLIP', cycle_time=.07, holster_time=.48)),
  'Beretta': dict(PISTOL, name='Beretta', cat='PISTOL', damage=27, rounds_per_minute=390, magazine_size=15, ammo='AmmoPistol', start_reserve=45, max_reserve=120, reload_time=1.95, equip_time=.4, weight=.95, accuracy=56, spread_per_shot=.62, max_shot_spread=3.,
@@ -130,7 +130,25 @@ AMMO_NAMES = {'AmmoPistol': 'Пистолетные', 'AmmoMagnum': 'Револ�
 # Sounds: which file plays when. {id} is the weapon's own file
 SHOTS = dict(Revolver=2, Makarov=2, C96=2, AK47=4, VulkanM=2, Beretta=3, Saiga=2, SawedOff=2, Kar98k=4, Hopak=3)   # recorded variants of the shot, up to four
 FAR = ('AK47', 'VulkanM', 'Beretta', 'Saiga', 'SawedOff', 'Kar98k')   # and the same shot heard from afar
+# The whole reload in one recording, from the Fab pack (never edited, only pointed at). marks: second of the recording, how far the motion is by then - read off its waveform, the motion goes to the sound.
+# parts: the same recording in four pieces for a slower reload - where each starts in the whole, its main strike from its own start. The reload plays 5 % faster than recorded: reload_time = length / 1.05
+RECORDS = dict(
+    # hand on the slide, slide on its catch, magazine out, new one at the well, home, hand on the slide, slide lets go, shut
+    Makarov=dict(kind=3, length=3.28, volume=2., marks=((.1, .058), (.365, .105), (.8, .165), (1.83, .505), (1.92, .535), (2.66, .705), (2.96, .85), (2.985, .866)), parts=((0, .24), (.564, .234), (1.596, .324), (2.599, .26))),
+    # hand on the bolt, bolt back, hand in the pouch, out with the clip, clip at the guide, in it, rounds pressed, all down, hand on the bolt, bolt shut
+    C96=dict(kind=2, length=3.05, volume=1.5, marks=((.225, .16), (.475, .21), (.955, .355), (1.37, .385), (1.86, .535), (1.93, .548), (2.04, .556), (2.165, .6), (2.42, .71), (2.68, .785)), parts=((0, .484), (.91, .43), (1.774, .396), (2.634, .057))))
+
+
+def record(i):
+    r = RECORDS[i]; at = '/Game/MW_Pistol_SK/CUE/Reload/Type_0%d/SQ_Pistol_Reload_Type_%d_%%s_Cue' % (r['kind'], r['kind'])
+    return dict(reload_full=at % 'Full', reload_start=at % 'Slide_1', magazine_out=at % 'Eject_Mag', magazine_in=at % 'Insert_Mag', reload_end=at % 'Slide_2', reload_length=r['length'], reload_marks=r['marks'], reload_parts=r['parts'], reload_volume=r['volume'])
+
+
 def sound_set(i, d):
+    return dict(own_sounds(i, d), **record(i) if i in RECORDS else {})
+
+
+def own_sounds(i, d):
     c = d['cat']
     if c in ('PISTOL', 'AUTOMATIC', 'SHOTGUN', 'RIFLE'):
         big = 'Pistol' if c == 'PISTOL' else 'Shotgun' if c == 'SHOTGUN' else 'Rifle'

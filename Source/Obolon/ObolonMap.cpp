@@ -8,12 +8,16 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/HUD.h"
+#include "GameFramework/PlayerController.h"
 #include "GlobalRenderResources.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Obolon.h"
 #include "ObolonCharacter.h"
+#include "ObolonExplore.h"
+#include "ObolonGuide.h"
 #include "ObolonHorse.h"
+#include "ObolonInteraction.h"
 #include "ObolonMount.h"
 #include "ObolonMountComponent.h"
 #include "ObolonMountSubsystem.h"
@@ -176,6 +180,92 @@ namespace ObolonMapDraw
         else { ScooterIcon(Out, C, Size, Dark, 2.f * S); ScooterIcon(Out, C, Size, Tone); }
     }
 
+    const FLinearColor GoalViolet(0.62f, 0.12f, 0.95f);
+    const FLinearColor EnemyRed(0.95f, 0.03f, 0.02f);
+    const FLinearColor WarnYellow(1.0f, 0.72f, 0.02f);
+    const FLinearColor CalmLight(0.86f, 0.9f, 0.95f);
+
+    FLinearColor PlaceTone(EObolonPlace Kind, bool bCleared)
+    {
+        switch (Kind)
+        {
+        case EObolonPlace::Home: return FLinearColor(0.95f, 0.93f, 0.85f);
+        case EObolonPlace::Trader: return FLinearColor(1.0f, 0.6f, 0.05f);
+        case EObolonPlace::Outpost: return bCleared ? FLinearColor(0.16f, 0.72f, 0.3f) : FLinearColor(0.85f, 0.08f, 0.05f);
+        case EObolonPlace::Metro: return FLinearColor(0.08f, 0.3f, 0.85f);
+        case EObolonPlace::Landmark: return FLinearColor(0.75f, 0.62f, 0.35f);
+        case EObolonPlace::Workbench: case EObolonPlace::Armory: return FLinearColor(0.42f, 0.5f, 0.55f);
+        default: return FLinearColor(0.62f, 0.6f, 0.55f);
+        }
+    }
+
+    /** Значок места: круг своего цвета с рисунком. Size — радиус круга. */
+    void PlaceIcon(FTris& Out, const FVector2D& C, float Size, EObolonPlace Kind, bool bCleared, float S)
+    {
+        const FLinearColor Ink = Kind == EObolonPlace::Metro || Kind == EObolonPlace::Outpost ? FLinearColor::White : Dark;
+        Fan(Out, Circle(C, Size + 2 * S, 22), Dark);
+        Fan(Out, Circle(C, Size, 22), PlaceTone(Kind, bCleared));
+        const float U = Size * .62f;
+        auto Box = [&](float X0, float Y0, float X1, float Y1) { Fan(Out, {C + FVector2D(X0, Y0) * U, C + FVector2D(X1, Y0) * U, C + FVector2D(X1, Y1) * U, C + FVector2D(X0, Y1) * U}, Ink); };
+        auto Bar = [&](FVector2D A, FVector2D B, float Width) { const FVector2D N = FVector2D(A.Y - B.Y, B.X - A.X).GetSafeNormal() * Width; Fan(Out, {C + (A + N) * U, C + (B + N) * U, C + (B - N) * U, C + (A - N) * U}, Ink); };
+        switch (Kind)
+        {
+        case EObolonPlace::Home:
+            Fan(Out, {C + FVector2D(0, -1.1f) * U, C + FVector2D(1.1f, -.05f) * U, C + FVector2D(-1.1f, -.05f) * U}, Ink);
+            Box(-.75f, -.05f, .75f, .85f);
+            break;
+        case EObolonPlace::Trader: // сумка
+            Fan(Out, {C + FVector2D(-.7f, -.25f) * U, C + FVector2D(.7f, -.25f) * U, C + FVector2D(.95f, .9f) * U, C + FVector2D(-.95f, .9f) * U}, Ink);
+            for (int32 K = 0; K < 6; ++K)
+            {
+                const float A0 = PI * (1 + K / 6.f), A1 = PI * (1 + (K + 1) / 6.f);
+                Bar(FVector2D(FMath::Cos(A0) * .42f, FMath::Sin(A0) * .75f - .2f), FVector2D(FMath::Cos(A1) * .42f, FMath::Sin(A1) * .75f - .2f), .1f);
+            }
+            break;
+        case EObolonPlace::Outpost: // флаг
+            Box(-.6f, -1, -.35f, 1);
+            Fan(Out, {C + FVector2D(-.35f, -1) * U, C + FVector2D(.95f, -.5f) * U, C + FVector2D(-.35f, .05f) * U}, Ink);
+            break;
+        case EObolonPlace::Metro:
+            Bar({-.8f, .8f}, {-.45f, -.8f}, .17f);
+            Bar({-.5f, -.75f}, {0, .45f}, .17f);
+            Bar({0, .45f}, {.5f, -.75f}, .17f);
+            Bar({.45f, -.8f}, {.8f, .8f}, .17f);
+            break;
+        case EObolonPlace::Landmark: // звезда
+            for (int32 K = 0; K < 5; ++K)
+            {
+                auto At = [&](float Step, float R) { const float A = PI * (-.5f + .4f * (K + Step)); return C + FVector2D(FMath::Cos(A), FMath::Sin(A)) * R * U; };
+                Fan(Out, {C, At(-.5f, .48f), At(0, 1.15f), At(.5f, .48f)}, Ink);
+            }
+            break;
+        case EObolonPlace::Workbench: // молоток
+            Bar({-.75f, .85f}, {.25f, -.3f}, .15f);
+            Bar({-.25f, -.85f}, {.85f, .1f}, .28f);
+            break;
+        case EObolonPlace::Armory: // прицел
+            Ring(Out, C, .55f * U, .8f * U, Ink, 20);
+            Box(-.1f, -1.1f, .1f, -.35f); Box(-.1f, .35f, .1f, 1.1f); Box(-1.1f, -.1f, -.35f, .1f); Box(.35f, -.1f, 1.1f, .1f);
+            break;
+        case EObolonPlace::Hitch: HorseIcon(Out, C, U * 1.05f, Ink); break;
+        case EObolonPlace::Dock: ScooterIcon(Out, C, U * .95f, Ink); break;
+        default: break;
+        }
+    }
+
+    /** Цель: капля остриём в точку. */
+    void GoalIcon(FTris& Out, const FVector2D& Tip, float Size, float S)
+    {
+        const FVector2D C = Tip - FVector2D(0, Size * 1.5f);
+        for (const float Grow : {2.f * S, 0.f})
+        {
+            const FLinearColor Tone = Grow > 0 ? Dark : GoalViolet;
+            Fan(Out, Circle(C, Size + Grow, 22), Tone);
+            Fan(Out, {C + FVector2D(-.86f * Size - Grow, .5f * Size), C + FVector2D(.86f * Size + Grow, .5f * Size), Tip + FVector2D(0, Grow * 1.6f)}, Tone);
+        }
+        Fan(Out, Circle(C, Size * .4f, 14), FLinearColor::White);
+    }
+
     /** Вид транспорта по записи реестра: актора может не быть. */
     bool IsHorse(const UObolonWorldRegistrySubsystem& Registry, FName Id)
     {
@@ -193,6 +283,7 @@ struct FObolonMapClip
     TArray<FVector2D> P;
     FVector2D Mid;
     float Inner = 0, Outer = 0;
+    bool bBox = false;
 
     static FObolonMapClip Round(const FVector2D& C, float Radius)
     {
@@ -211,6 +302,7 @@ struct FObolonMapClip
         Clip.Mid = (Min + Max) / 2;
         Clip.Inner = FMath::Min(Max.X - Min.X, Max.Y - Min.Y) / 2;
         Clip.Outer = (Max - Min).Size() / 2;
+        Clip.bBox = true;
         return Clip;
     }
     /** Обрезает выпуклый многоугольник по окну (Сазерленд — Ходжмен). false — ничего не осталось. */
@@ -247,10 +339,11 @@ struct FObolonMapClip
     {
         if (Cut(Poly)) Fan(Out, Poly, C);
     }
-    bool Inside(const FVector2D& Q, float Margin) const { return FVector2D::Distance(Q, Mid) < Inner - Margin; }
+    bool Inside(const FVector2D& Q, float Margin) const { return bBox ? Q.X > P[0].X + Margin && Q.Y > P[0].Y + Margin && Q.X < P[2].X - Margin && Q.Y < P[2].Y - Margin : FVector2D::Distance(Q, Mid) < Inner - Margin; }
     /** Точка за краем круга прижимается к краю в свою сторону. */
     FVector2D Pin(const FVector2D& Q, float Margin) const
     {
+        if (bBox) return FVector2D(FMath::Clamp(Q.X, P[0].X + Margin, P[2].X - Margin), FMath::Clamp(Q.Y, P[0].Y + Margin, P[2].Y - Margin));
         return Inside(Q, Margin) ? Q : Mid + (Q - Mid).GetSafeNormal() * (Inner - Margin);
     }
 };
@@ -542,7 +635,14 @@ void FObolonMap::Fill(TArray<FCanvasUVTri>& Out, const FObolonMapView& View, con
 void FObolonMap::Paint(TArray<FCanvasUVTri>& Out, const FObolonMapView& View, const FObolonMapClip& Clip) const
 {
     auto Uv = [&](const FVector2D& Q) { return (View.ToWorld(Q) - PicMin) / PicSize; };
-    const TArray<FVector2D>& P = Clip.P;
+    // Окно бывает шире картинки: рисуется только их общая часть.
+    TArray<FVector2D> P;
+    if (Clip.bBox)
+    {
+        P = {View(PicMin), View(PicMin + FVector2D(PicSize.X, 0)), View(PicMin + PicSize), View(PicMin + FVector2D(0, PicSize.Y))};
+        if (!Clip.Cut(P)) return;
+    }
+    else P = Clip.P;
     for (int32 I = 1; I + 1 < P.Num(); ++I)
     {
         FCanvasUVTri& T = Out.AddDefaulted_GetRef();
@@ -556,6 +656,14 @@ void FObolonMap::Paint(TArray<FCanvasUVTri>& Out, const FObolonMapView& View, co
     }
 }
 
+/** Точек экрана на метр (при высоте 1080), начиная с которых на большой карте видны коновязи и парковки. */
+static constexpr float CloseScale = .75f;
+
+static FString Metres(double M)
+{
+    return M < 1000 ? FString::Printf(TEXT("%.0f м"), FMath::RoundToDouble(M / 5) * 5) : FString::Printf(TEXT("%.1f км"), M / 1000).Replace(TEXT("."), TEXT(","));
+}
+
 void FObolonMap::CityMarks(const AHUD* HUD, TArray<FCanvasUVTri>& Lines, TArray<FCanvasUVTri>& Top, const FObolonMapView& View, const FObolonMapClip& Clip, float S, bool bBig) const
 {
     const AObolonCity* City = AObolonCity::Get(HUD);
@@ -565,31 +673,74 @@ void FObolonMap::CityMarks(const AHUD* HUD, TArray<FCanvasUVTri>& Lines, TArray<
     for (int32 I = 0, J = Edge.Num() - 1; I < Edge.Num(); J = I++)
         Segment(Lines, Clip, View(Edge[J]), View(Edge[I]), (bBig ? 1.4f : 1.2f) * S, EdgeRed);
 
-    if (bBig)
+    const UObolonGuide* Guide = UObolonGuide::Get(HUD);
+    const FVector2D Me = HUD->GetOwningPawn() ? FVector2D(HUD->GetOwningPawn()->GetActorLocation()) / 100 : View.Centre;
+    auto Shows = [&](int32 Row) { return !Guide || !bBig || Guide->Shows(Row); };
+    // Путь: от игрока до цели, пройденное не рисуется. Где по земле не пройти — пунктир.
+    if (Guide && Guide->HasGoal() && Guide->GetRoute().bOk)
     {
-        // Места 1–9 (цифры на цифровой клавиатуре): белые кольца.
-        const TArray<FVector2D>& Places = City->GetPlaces();
-        for (int32 I = 0; I < FMath::Min(Places.Num(), 9); ++I)
+        const FObolonRoute& Way = Guide->GetRoute();
+        const float Width = (bBig ? 3.f : 3.4f) * S;
+        for (const bool bUnder : {true, false})
         {
-            Ring(Top, View(Places[I]), 6 * S, 10 * S, Dark, 24);
-            Ring(Top, View(Places[I]), 7 * S, 9 * S, FLinearColor::White, 24);
+            FVector2D A = View(Guide->GetOn());
+            for (int32 K = Guide->GetLeg() + 1; K < Way.Line.Num(); ++K)
+            {
+                const FVector2D B = View(Way.Line[K]);
+                // Мельче точки экрана отрезки сливаются в один.
+                if (K + 1 < Way.Line.Num() && K != Way.Rest && K != Way.Head && FVector2D::DistSquared(A, B) < FMath::Square(2 * S)) continue;
+                const FLinearColor Tone = bUnder ? FLinearColor(0.02f, 0.01f, 0.03f, 0.75f) : GoalViolet;
+                const float Half = Width / 2 + (bUnder ? 1.6f * S : 0);
+                if ((Way.Rest != INDEX_NONE && K > Way.Rest) || K <= Way.Head)
+                {
+                    const int32 N = FMath::Clamp(FMath::CeilToInt32(FVector2D::Distance(A, B) / (12 * S)), 1, 200);
+                    for (int32 D = 0; D < N; ++D) Segment(Lines, Clip, FMath::Lerp(A, B, double(D) / N), FMath::Lerp(A, B, (D + .55) / N), Half * .8f, Tone);
+                }
+                else
+                {
+                    Segment(Lines, Clip, A, B, Half, Tone);
+                    if (Width > 2 && Clip.Inside(B, Half)) Fan(Lines, Circle(B, Half, 8), Tone); // стык без щели
+                }
+                A = B;
+            }
         }
     }
-    // Точки маршрута: пройденные серые, следующая крупнее. На миникарте только следующая, за краем — прижата к краю.
-    const TArray<FVector2D>& Stops = City->GetStops();
-    const int32 Next = City->GetNextStop();
-    for (int32 K = 1; K < Stops.Num(); ++K)
+    // Контрольные точки тестовой трассы и места 1–9 — только в режиме разработки: с путём игрока их не отличить.
+    if (UObolonGuide::IsDevelop())
     {
-        if (!bBig && K != Next) continue;
-        const float Size = (K == Next ? 7.5f : 5.5f) * S;
-        // Прижатый значок держится внутри круга, чтобы его не закрывала буква севера на ободе.
-        const FVector2D Q = bBig ? View(Stops[K]) : Clip.Pin(View(Stops[K]), Size + 14 * S);
-        Fan(Top, Circle(Q, Size + 2.5f * S, 20), Dark);
-        Fan(Top, Circle(Q, Size, 20), K < Next ? FLinearColor(0.5f, 0.5f, 0.5f) : RouteYellow);
+        if (bBig) for (int32 I = 0; I < FMath::Min(City->GetPlaces().Num(), 9); ++I)
+        {
+            const FVector2D Q = View(City->GetPlaces()[I]);
+            if (Clip.Inside(Q, 10 * S)) { Ring(Top, Q, 6 * S, 10 * S, Dark, 24); Ring(Top, Q, 7 * S, 9 * S, FLinearColor::White, 24); }
+        }
+        const TArray<FVector2D>& Stops = City->GetStops();
+        const int32 Next = City->GetNextStop();
+        for (int32 K = 1; K < Stops.Num(); ++K)
+        {
+            const float Size = (K == Next ? 7.5f : 5.5f) * S;
+            const FVector2D Q = View(Stops[K]);
+            if ((!bBig && K != Next) || !Clip.Inside(Q, Size)) continue;
+            Fan(Top, Circle(Q, Size + 2.5f * S, 20), Dark);
+            Fan(Top, Circle(Q, Size, 20), K < Next ? FLinearColor(0.5f, 0.5f, 0.5f) : RouteYellow);
+        }
+    }
+    // Места. На миникарте — ближние; дом и ближайшая застава прижимаются к краю, чтобы было видно, в какой они стороне.
+    if (Guide)
+    {
+        const FObolonPlace* Post = bBig ? nullptr : Guide->NearestOutpost(Me);
+        for (int32 Pass = 0; Pass < 2; ++Pass) for (const FObolonPlace& P : Guide->GetPlaces())
+        {
+            const bool bMain = P.Kind <= EObolonPlace::Landmark; // главные места — поверх остальных
+            if (bMain != (Pass == 1) || !Guide->Knows(P) || !Shows(int32(P.Kind)) || (P.bClose && (!bBig || View.Scale < CloseScale * S))) continue;
+            const bool bPinned = !bBig && (P.Kind == EObolonPlace::Home || &P == Post);
+            const float Size = (bMain ? 10.f : 8.f) * S * (bBig ? 1.15f : 1);
+            const FVector2D Q = bPinned ? Clip.Pin(View(P.At), Size + 6 * S) : View(P.At);
+            if (Clip.Inside(Q, Size)) PlaceIcon(Top, Q, bPinned && !Clip.Inside(View(P.At), Size + 6 * S) ? Size * .8f : Size, P.Kind, Guide->IsCleared(P), S);
+        }
     }
     // Машина, пока игрок не в ней.
     const AObolonPawn* Car = City->GetCar();
-    if (Car && Car != HUD->GetOwningPawn())
+    if (Car && Car != HUD->GetOwningPawn() && Shows(UObolonGuide::Rides) && (!bBig || Clip.Inside(View(Car->GetXY()), 10 * S)))
     {
         const float A = FMath::DegreesToRadians(Car->GetYaw());
         const FVector2D From = View(Car->GetXY());
@@ -602,36 +753,218 @@ void FObolonMap::CityMarks(const AHUD* HUD, TArray<FCanvasUVTri>& Lines, TArray<
     const auto* Registry = UObolonWorldRegistrySubsystem::Get(HUD);
     const AObolonCharacter* Who = Cast<AObolonCharacter>(HUD->GetOwningPawn());
     const AActor* Mine = Who ? Who->Mount->GetMount() : nullptr;
-    if (Registry) for (const FName Id : Registry->GetObjects(UObolonMountSubsystem::Category))
+    if (Registry && Shows(UObolonGuide::Rides)) for (const FName Id : Registry->GetObjects(UObolonMountSubsystem::Category))
     {
         FTransform At;
         if (!Registry->GetObjectPlace(Id, At) || (Mine && Registry->GetCellObjectActor(Id) == Mine)) continue;
         const FVector2D Q = View(FVector2D(At.GetLocation()) / 100);
-        if (bBig || Clip.Inside(Q, 12 * S)) MountIcon(Top, Q, 10 * S, IsHorse(*Registry, Id), S);
+        if (Clip.Inside(Q, 12 * S)) MountIcon(Top, Q, 10 * S, IsHorse(*Registry, Id), S);
+    }
+    // Замеченные люди: враг красный, предупреждает — жёлтый, остальные светлые. Метка стоит на последнем известном месте и гаснет.
+    if (Guide && Shows(UObolonGuide::People)) for (const auto& Pair : Guide->GetSeen())
+    {
+        const FVector2D Q = View(Pair.Value.At);
+        if (!Clip.Inside(Q, 7 * S)) continue;
+        const float Fade = Guide->GetFade(Pair.Value);
+        FLinearColor Tone = Pair.Value.Tone == FObolonSeen::ETone::Enemy ? EnemyRed : Pair.Value.Tone == FObolonSeen::ETone::Warns ? WarnYellow : CalmLight, Under = Dark;
+        Tone.A = Fade;
+        Under.A *= Fade;
+        Fan(Top, Circle(Q, 6.5f * S, 16), Under);
+        Fan(Top, Circle(Q, 4.7f * S, 16), Tone);
+    }
+    if (Guide && Guide->HasGoal())
+    {
+        const FVector2D Q = View(Guide->GetGoal());
+        // На миникарте за краем — круглый значок у края, внутри — капля.
+        if (!bBig && !Clip.Inside(Q, 26 * S)) { const FVector2D E = Clip.Pin(Q, 15 * S); Fan(Top, Circle(E, 9.5f * S, 20), Dark); Fan(Top, Circle(E, 7.5f * S, 20), GoalViolet); Fan(Top, Circle(E, 3 * S, 12), FLinearColor::White); }
+        else if (Clip.Inside(Q, 4 * S)) GoalIcon(Top, Q, 8.5f * S, S);
     }
 }
 
-void FObolonMap::CityLabels(AHUD* HUD, const FObolonMapView& View, const FVector2D& Min, const FVector2D& Max, float S) const
+void FObolonMap::CityLabels(AHUD* HUD, const FObolonMapView& View, const FObolonMapClip& Clip, float S) const
 {
     const AObolonCity* City = AObolonCity::Get(HUD);
+    const UObolonGuide* Guide = UObolonGuide::Get(HUD);
     if (!City) return;
-    // Места слева от кольца, номера точек маршрута справа от кружка: они часто стоят рядом.
-    // Названия в порядке Content/Obolon/Runtime/Places.txt, как в README (строка «Телепорт»).
-    static const TCHAR* Names[] = {TEXT("Оболонь"), TEXT("Мінська"), TEXT("Героїв Дніпра"), TEXT("DREAM yellow"), TEXT("berry"),
-                                   TEXT("набережная"), TEXT("парк"), TEXT("Богатырская"), TEXT("Бандеры")};
-    const TArray<FVector2D>& Places = City->GetPlaces();
-    for (int32 I = 0; I < FMath::Min(Places.Num(), 9); ++I)
+    // Подпись ставится, только если не ложится на прежние: сначала важное, у остального имя появится при приближении.
+    TArray<FBox2D> Taken;
+    auto Put = [&](const FString& Text, const FVector2D& At, const FLinearColor& Colour, float Scale, bool bAlways)
     {
-        const FString Text = FString::Printf(TEXT("%d %s"), I + 1, Names[I]);
         float TW = 0, TH = 0;
-        HUD->GetTextSize(Text, TW, TH, GEngine->GetLargeFont(), 0.85f * S);
-        Label(HUD, Text, View(Places[I]) + FVector2D(-14 * S - TW, 0), FLinearColor::White, 0.85f, S, false);
+        HUD->GetTextSize(Text, TW, TH, GEngine->GetLargeFont(), Scale * S);
+        const FVector2D Half(TW / 2 + 3 * S, TH / 2);
+        const FBox2D Box(At - Half, At + Half);
+        if (!Clip.Inside(At - Half, 0) || !Clip.Inside(At + Half, 0)) return;
+        if (!bAlways) for (const FBox2D& B : Taken) if (B.Intersect(Box)) return;
+        Taken.Add(Box);
+        Label(HUD, Text, At, Colour, Scale, S);
+    };
+    if (Guide && Guide->HasGoal())
+    {
+        const FString Name = Guide->GetGoalName(), Off = Guide->GetRoute().bOk || Guide->IsSearching() || !Guide->GetWays() ? Metres(Guide->GetLeft()) : FString(TEXT("пути нет"));
+        Put(Name.IsEmpty() ? Off : Name + TEXT(", ") + Off, View(Guide->GetGoal()) + FVector2D(0, 13 * S), FLinearColor(0.9f, 0.72f, 1.f), 1.f, true);
     }
-    const TArray<FVector2D>& Stops = City->GetStops();
-    for (int32 K = 1; K < Stops.Num(); ++K)
-        Label(HUD, FString::FromInt(K), View(Stops[K]) + FVector2D(13 * S, 0), K < City->GetNextStop() ? FLinearColor(0.75f, 0.75f, 0.75f) : RouteYellow, 0.85f, S, false);
-    const AObolonPawn* Car = City->GetCar();
-    if (Car && Car != HUD->GetOwningPawn()) Label(HUD, TEXT("машина"), View(Car->GetXY()) + FVector2D(0, 20 * S), FLinearColor(0.6f, 0.8f, 1.f), 0.8f, S);
+    if (Guide)
+    {
+        // Значки занимают место раньше подписей: чужое имя поверх значка не читается.
+        for (const FObolonPlace& P : Guide->GetPlaces())
+            if (Guide->Knows(P) && Guide->Shows(int32(P.Kind)) && !P.bClose) { const FVector2D Q = View(P.At); Taken.Add(FBox2D(Q - 9 * S, Q + 9 * S)); }
+        for (int32 Kind = 0; Kind < int32(EObolonPlace::Num); ++Kind) for (const FObolonPlace& P : Guide->GetPlaces())
+        {
+            if (int32(P.Kind) != Kind || !Guide->Knows(P) || !Guide->Shows(Kind) || P.bClose || (Guide->HasGoal() && Guide->GetState().Place == P.Id)) continue;
+            Put(Guide->IsCleared(P) ? P.Name + TEXT(" — вільно") : P.Name, View(P.At) + FVector2D(0, 23 * S), FLinearColor::White, .85f, false);
+        }
+    }
+    if (UObolonGuide::IsDevelop())
+    {
+        // Названия в порядке Content/Obolon/Runtime/Places.txt, как в README (строка «Телепорт»).
+        static const TCHAR* Names[] = {TEXT("Оболонь"), TEXT("Мінська"), TEXT("Героїв Дніпра"), TEXT("DREAM yellow"), TEXT("berry"),
+                                       TEXT("набережная"), TEXT("парк"), TEXT("Богатырская"), TEXT("Бандеры")};
+        for (int32 I = 0; I < FMath::Min(City->GetPlaces().Num(), 9); ++I) Put(FString::Printf(TEXT("%d %s"), I + 1, Names[I]), View(City->GetPlaces()[I]) - FVector2D(0, 18 * S), FLinearColor::White, .8f, false);
+        const TArray<FVector2D>& Stops = City->GetStops();
+        for (int32 K = 1; K < Stops.Num(); ++K) Put(FString::FromInt(K), View(Stops[K]) + FVector2D(15 * S, 0), K < City->GetNextStop() ? FLinearColor(0.75f, 0.75f, 0.75f) : RouteYellow, .85f, true);
+    }
+}
+
+// Большая карта города: окно слева, список видов справа. Всё считается от размера экрана, чтобы рисование и мышь сходились.
+struct FObolonMapSheet
+{
+    float S;
+    FVector2D Min, Max, List;
+    static constexpr float Row = 40;
+    explicit FObolonMapSheet(const FVector2D& Screen) : S(Screen.Y / 1080), Min(40 * S, 92 * S), Max(Screen.X - 330 * S, Screen.Y - 60 * S), List(Screen.X - 306 * S, 104 * S) {}
+    int32 RowOf(const FVector2D& P) const
+    {
+        const int32 K = FMath::FloorToInt32((P.Y - List.Y) / (Row * S));
+        return P.X >= List.X - 8 * S && P.X <= List.X + 280 * S && K >= 0 && K < UObolonGuide::Rows ? K : INDEX_NONE;
+    }
+    bool InMap(const FVector2D& P) const { return P.X > Min.X && P.Y > Min.Y && P.X < Max.X && P.Y < Max.Y; }
+};
+
+FVector2D FObolonMap::RowAt(const FVector2D& Screen, int32 Row)
+{
+    const FObolonMapSheet Sheet(Screen);
+    return Sheet.List + FVector2D(120, (Row + .5f) * FObolonMapSheet::Row) * Sheet.S;
+}
+
+FObolonMapView FObolonMap::BigView(const FObolonMapUse& Use, const FVector2D& Screen) const
+{
+    const FObolonMapSheet Sheet(Screen);
+    return FObolonMapView(Use.Centre, (Sheet.Min + Sheet.Max) / 2, (Sheet.Max.Y - Sheet.Min.Y) / BigSpan * FMath::Max(Use.Zoom, .1f), BigYaw);
+}
+
+FVector2D FObolonMap::ToScreen(const FObolonMapUse& Use, const FVector2D& Screen, const FVector2D& At) const { return BigView(Use, Screen)(At); }
+
+void FObolonMap::Hold(FObolonMapUse& Use, const FVector2D& Screen) const
+{
+    Use.Zoom = FMath::Clamp(Use.Zoom, 1.f, 12.f);
+    // За край города карта не уезжает: на каждой оси либо середина, либо край картинки у края окна.
+    const FObolonMapSheet Sheet(Screen);
+    const FVector2D Half = (Sheet.Max - Sheet.Min) / 2 / BigView(Use, Screen).Scale;
+    for (int32 A = 0; A < 2; ++A)
+    {
+        const double Lo = BigCentre[A] - BigSpan / 2 + Half[A], Hi = BigCentre[A] + BigSpan / 2 - Half[A];
+        Use.Centre[A] = Lo < Hi ? FMath::Clamp(Use.Centre[A], Lo, Hi) : BigCentre[A];
+    }
+}
+
+void FObolonMap::Open(FObolonMapUse& Use, const FVector& Where) const
+{
+    if (Use.Zoom <= 0) Use.Zoom = 2.2f;
+    Use.Centre = FVector2D(Where) / 100;
+    Use.bHeld = false;
+    Use.Row = INDEX_NONE;
+}
+
+void FObolonMap::Run(FObolonMapUse& Use, APlayerController* PC, UObolonGuide& Guide, const FVector2D& Screen, float Dt) const
+{
+    const FObolonMapSheet Sheet(Screen);
+    const float S = Sheet.S;
+    auto Hit = [PC](const FKey& K) { return PC->WasInputKeyJustPressed(K); };
+    auto Zoom = [&](float By, const FVector2D& About)
+    {
+        const FVector2D Was = BigView(Use, Screen).ToWorld(About);
+        Use.Zoom = FMath::Clamp(Use.Zoom * By, 1.f, 12.f);
+        Use.Centre += Was - BigView(Use, Screen).ToWorld(About); // точка под указателем остаётся на месте
+    };
+    // Стики: левый двигает, правый вверх и вниз — масштаб. Указатель тогда — середина окна.
+    auto Stick = [PC](const FKey& X, const FKey& Y) { const FVector2D V(PC->GetInputAnalogKeyState(X), -PC->GetInputAnalogKeyState(Y)); const double L = V.Size(); return L < .2 ? FVector2D::ZeroVector : V / L * FMath::Square((FMath::Min(L, 1.) - .2) / .8); };
+    const FVector2D Pan = Stick(EKeys::Gamepad_LeftX, EKeys::Gamepad_LeftY), Turn = Stick(EKeys::Gamepad_RightX, EKeys::Gamepad_RightY);
+    float X = 0, Y = 0;
+    const bool bMouse = Use.Hand.IsSet() || PC->GetMousePosition(X, Y);
+    const FVector2D Mouse = Use.Hand.Get(FVector2D(X, Y)), Mid = (Sheet.Min + Sheet.Max) / 2;
+    if (!Pan.IsZero() || !Turn.IsZero() || Hit(EKeys::Gamepad_FaceButton_Bottom) || Hit(EKeys::Gamepad_DPad_Up) || Hit(EKeys::Gamepad_DPad_Down)) { Use.bPad = true; Use.bHeld = false; }
+    else if (bMouse && (FVector2D::Distance(Mouse, Use.Last) > 2 || Hit(EKeys::LeftMouseButton))) Use.bPad = false;
+    if (Use.bPad)
+    {
+        Use.Cursor = Mid;
+        Use.Centre += FVector2D(Pan) * (900 * S * Dt / BigView(Use, Screen).Scale);
+        if (!Turn.IsZero()) Zoom(FMath::Exp(-float(Turn.Y) * 1.8f * Dt), Mid);
+        if (const int32 Step = int32(Hit(EKeys::Gamepad_DPad_Down)) - int32(Hit(EKeys::Gamepad_DPad_Up))) Use.Row = Use.Row == INDEX_NONE ? (Step > 0 ? 0 : UObolonGuide::Rows - 1) : (Use.Row + Step + UObolonGuide::Rows) % UObolonGuide::Rows;
+        if (Hit(EKeys::Gamepad_FaceButton_Left) && Use.Row != INDEX_NONE) Guide.Toggle(Use.Row);
+    }
+    else if (bMouse)
+    {
+        Use.Cursor = Mouse;
+        Use.Row = Sheet.RowOf(Mouse);
+        if (const int32 Wheel = int32(Hit(EKeys::MouseScrollUp)) - int32(Hit(EKeys::MouseScrollDown)); Wheel && Sheet.InMap(Mouse)) Zoom(Wheel > 0 ? 1.25f : .8f, Mouse);
+    }
+    bool bPick = Use.bPad && Hit(EKeys::Gamepad_FaceButton_Bottom);
+    if (Hit(EKeys::LeftMouseButton) && !Use.bPad)
+    {
+        if (Use.Row != INDEX_NONE) Guide.Toggle(Use.Row);
+        else if (Sheet.InMap(Mouse)) { Use.bHeld = true; Use.Pulled = 0; Use.Last = Mouse; }
+    }
+    if (Use.bHeld)
+    {
+        const FVector2D Step = Mouse - Use.Last;
+        Use.Pulled += Step.Size();
+        // Пока мышь почти на месте, это ещё нажатие, а не перетаскивание.
+        if (Use.Pulled > 6 * S) Use.Centre -= Step / BigView(Use, Screen).Scale;
+        if (!PC->IsInputKeyDown(EKeys::LeftMouseButton)) { Use.bHeld = false; bPick = Use.Pulled <= 6 * S; }
+    }
+    if (bMouse) Use.Last = Mouse;
+    Hold(Use, Screen);
+    if (Hit(EKeys::RightMouseButton) && !Use.bPad) Guide.ClearGoal();
+    if (!bPick) return;
+    // Цель под указателем снимается, значок ведёт к своему месту, иначе цель — сама точка.
+    const FObolonMapView View = BigView(Use, Screen);
+    if (Guide.HasGoal() && (FVector2D::Distance(View(Guide.GetGoal()) - FVector2D(0, 12 * S), Use.Cursor) < 17 * S || FVector2D::Distance(View(Guide.GetGoal()), Use.Cursor) < 10 * S)) { Guide.ClearGoal(); return; }
+    const FObolonPlace* Best = nullptr;
+    double Off = 15 * S;
+    for (const FObolonPlace& P : Guide.GetPlaces())
+    {
+        if (!Guide.Knows(P) || !Guide.Shows(int32(P.Kind)) || (P.bClose && View.Scale < CloseScale * S)) continue;
+        if (const double D = FVector2D::Distance(View(P.At), Use.Cursor); D < Off) { Off = D; Best = &P; }
+    }
+    const FVector2D At = Best ? Best->At : View.ToWorld(Use.Cursor);
+    const AObolonCity* City = AObolonCity::Get(PC);
+    if (Best || (City && City->InsideArea(At))) Guide.SetGoal(At, Best ? Best->Id : NAME_None);
+}
+
+void FObolonMap::CityList(AHUD* HUD, UCanvas* Canvas, const UObolonGuide& Guide, const FObolonMapUse& Use, float S) const
+{
+    const FObolonMapSheet Sheet(FVector2D(Canvas->SizeX, Canvas->SizeY));
+    static const TCHAR* Names[] = {TEXT("Дом"), TEXT("Торговец"), TEXT("Заставы"), TEXT("Метро"), TEXT("Ориентиры"), TEXT("Верстаки"), TEXT("Оружейные"), TEXT("Коновязи"), TEXT("Парковки самокатов"), TEXT("Люди"), TEXT("Транспорт")};
+    static_assert(UE_ARRAY_COUNT(Names) == UObolonGuide::Rows);
+    FTris Back, Top;
+    const float Row = FObolonMapSheet::Row * S;
+    for (int32 K = 0; K < UObolonGuide::Rows; ++K)
+    {
+        const FVector2D A = Sheet.List + FVector2D(-8 * S, K * Row + 2 * S), B = Sheet.List + FVector2D(280 * S, (K + 1) * Row - 2 * S), C = Sheet.List + FVector2D(16 * S, (K + .5f) * Row);
+        Fan(Back, {A, FVector2D(B.X, A.Y), B, FVector2D(A.X, B.Y)}, K == Use.Row ? FLinearColor(.16f, .15f, .13f, .95f) : FLinearColor(.03f, .03f, .035f, .8f));
+        if (K < int32(EObolonPlace::Num)) PlaceIcon(Top, C, 10.5f * S, EObolonPlace(K), false, S);
+        else if (K == UObolonGuide::People) for (int32 I = 0; I < 3; ++I) { Fan(Top, Circle(C + FVector2D((I - 1) * 9 * S, 0), 5.5f * S, 14), Dark); Fan(Top, Circle(C + FVector2D((I - 1) * 9 * S, 0), 4.2f * S, 14), I == 0 ? EnemyRed : I == 1 ? WarnYellow : CalmLight); }
+        else MountIcon(Top, C, 9 * S, true, S);
+        // Выключенное — затенено.
+        if (!Guide.Shows(K)) Fan(Top, {A, FVector2D(B.X, A.Y), B, FVector2D(A.X, B.Y)}, FLinearColor(.02f, .02f, .02f, .72f));
+    }
+    Flush(Canvas, Back);
+    Flush(Canvas, Top);
+    for (int32 K = 0; K < UObolonGuide::Rows; ++K) Label(HUD, Names[K], Sheet.List + FVector2D(42 * S, (K + .5f) * Row), FLinearColor(1, 1, 1, Guide.Shows(K) ? 1.f : .4f), .95f, S, false);
+    const TCHAR* Help[2][5] = {{TEXT("ЛКМ — цель, ещё раз — снять"), TEXT("Колесо — масштаб"), TEXT("Тянуть ЛКМ — двигать"), TEXT("Строка списка — показать, скрыть"), TEXT("M — закрыть")},
+                               {TEXT("A — цель, ещё раз — снять"), TEXT("Правый стик — масштаб"), TEXT("Левый стик — двигать"), TEXT("Крестовина и X — показать, скрыть"), TEXT("B — закрыть")}};
+    for (int32 K = 0; K < 5; ++K) Label(HUD, Help[Use.bPad][K], FVector2D(Sheet.List.X, Sheet.Max.Y - (4.5f - K) * 25 * S), FLinearColor(1, 1, 1, .8f), .85f, S, false);
 }
 
 void FObolonMap::DrawMini(AHUD* HUD, UCanvas* Canvas, const FVector& Where, float Yaw, float Facing, float S, float Reach) const
@@ -682,16 +1015,24 @@ void FObolonMap::DrawMini(AHUD* HUD, UCanvas* Canvas, const FVector& Where, floa
     Flush(Canvas, Lines);
     Flush(Canvas, Top);
     Label(HUD, TEXT("С"), NP, FLinearColor::White, 0.9f, S);
+    if (const UObolonGuide* Guide = Picture ? UObolonGuide::Get(HUD) : nullptr; Guide && Guide->HasGoal())
+    {
+        // Расстояние рядом со значком цели, но внутри круга.
+        const FVector2D G = View(Guide->GetGoal()), Q = Clip.Inside(G, 26 * S) ? G + FVector2D(0, 11 * S) : Clip.Pin(G, 15 * S) + (Mid - Clip.Pin(G, 15 * S)).GetSafeNormal() * 26 * S;
+        Label(HUD, Guide->GetRoute().bOk || Guide->IsSearching() || !Guide->GetWays() ? Metres(Guide->GetLeft()) : FString(TEXT("пути нет")), Q, FLinearColor(0.93f, 0.8f, 1.f), .85f, S);
+    }
     Label(HUD, TEXT("M — карта"), Mid + FVector2D(0, R + 26 * S), FLinearColor(1, 1, 1, 0.85f), 0.95f, S);
 }
 
-void FObolonMap::DrawBig(AHUD* HUD, UCanvas* Canvas, const FVector& Where, float Yaw, float S) const
+void FObolonMap::DrawBig(AHUD* HUD, UCanvas* Canvas, const FVector& Where, float Yaw, float S, const FObolonMapUse& Use) const
 {
     const float W = Canvas->SizeX, H = Canvas->SizeY;
     HUD->DrawRect(FLinearColor(0, 0, 0, 0.6f), 0, 0, W, H);
     const float Side = FMath::Min(H * 0.86f, W * 0.9f);
-    const FVector2D Mid(W / 2, H / 2 + 12 * S), Min = Mid - Side / 2, Max = Mid + Side / 2;
-    const FObolonMapView View(BigCentre, Mid, Side / BigSpan, BigYaw);
+    const FObolonMapSheet Sheet(FVector2D(W, H));
+    const bool bCity = IsCity();
+    const FVector2D Mid = bCity ? (Sheet.Min + Sheet.Max) / 2 : FVector2D(W / 2, H / 2 + 12 * S), Min = bCity ? Sheet.Min : Mid - Side / 2, Max = bCity ? Sheet.Max : Mid + Side / 2;
+    const FObolonMapView View = bCity ? BigView(Use, FVector2D(W, H)) : FObolonMapView(BigCentre, Mid, Side / BigSpan, BigYaw);
     const FObolonMapClip Clip = FObolonMapClip::Rect(Min, Max);
 
     FTris Back, Pic, Lines, Top;
@@ -719,31 +1060,21 @@ void FObolonMap::DrawBig(AHUD* HUD, UCanvas* Canvas, const FVector& Where, float
     const FVector2D Me = View(FVector2D(Where) / 100);
     const float A = FMath::DegreesToRadians(Yaw);
     const FVector2D Dir = (View(FVector2D(Where) / 100 + FVector2D(FMath::Cos(A), FMath::Sin(A))) - Me).GetSafeNormal();
-    Fan(Top, Circle(Me, 15 * S, 24), FLinearColor(1, 1, 1, 0.25f));
-    Arrow(Top, Me, Dir, 13 * S, Dark);
-    Arrow(Top, Me, Dir, 10 * S, FLinearColor::White);
-    // Масштаб в левом нижнем углу.
-    const float Bar = ScaleBar * View.Scale;
+    if (Clip.Inside(Me, 14 * S))
+    {
+        Fan(Top, Circle(Me, 15 * S, 24), FLinearColor(1, 1, 1, 0.25f));
+        Arrow(Top, Me, Dir, 13 * S, Dark);
+        Arrow(Top, Me, Dir, 10 * S, FLinearColor::White);
+    }
+    // Геймпад: указатель — середина окна.
+    if (bCity && Use.bPad) for (const FVector2D& D : {FVector2D(1, 0), FVector2D(-1, 0), FVector2D(0, 1), FVector2D(0, -1)}) { Segment(Top, Clip, Mid + D * 5 * S, Mid + D * 17 * S, 2.6f * S, Dark); Segment(Top, Clip, Mid + D * 6 * S, Mid + D * 16 * S, 1.3f * S, FLinearColor::White); }
+    // Масштаб в левом нижнем углу: круглое число метров, около десятой части окна.
+    float Metre = ScaleBar;
+    if (bCity) for (const float M : {500.f, 200.f, 100.f, 50.f, 20.f}) if (M * View.Scale < 190 * S) { Metre = M; break; }
+    const float Bar = Metre * View.Scale;
     const FVector2D B0 = FVector2D(Min.X + 20 * S, Max.Y - 22 * S);
     Fan(Top, {B0 - FVector2D(2, 2) * S, B0 + FVector2D(Bar + 2 * S, -2 * S), B0 + FVector2D(Bar + 2 * S, 7 * S), B0 + FVector2D(-2 * S, 7 * S)}, Dark);
     Fan(Top, {B0, B0 + FVector2D(Bar, 0), B0 + FVector2D(Bar, 5 * S), B0 + FVector2D(0, 5 * S)}, FLinearColor::White);
-
-    // Легенда города в правом нижнем углу.
-    const float Row = 25 * S;
-    const FVector2D Key0(Max.X - 230 * S, Max.Y - 6 * Row - 14 * S);
-    if (Picture)
-    {
-        Fan(Lines, {Key0 - FVector2D(14, 14) * S, FVector2D(Max.X - 8 * S, Key0.Y - 14 * S), Max - 8 * S, FVector2D(Key0.X - 14 * S, Max.Y - 8 * S)}, FLinearColor(0.02f, 0.02f, 0.02f, 0.8f));
-        const FVector2D C0 = Key0 + FVector2D(4 * S, 0);
-        Fan(Top, Circle(C0, 9 * S, 20), Dark);
-        Fan(Top, Circle(C0, 6.5f * S, 20), RouteYellow);
-        Ring(Top, C0 + FVector2D(0, Row), 7 * S, 9 * S, FLinearColor::White, 24);
-        CarIcon(Top, C0 + FVector2D(0, 2 * Row), FVector2D(1, 0), 8 * S, CarBlue);
-        MountIcon(Top, C0 + FVector2D(0, 3 * Row), 8 * S, false, S);
-        MountIcon(Top, C0 + FVector2D(0, 4 * Row), 8 * S, true, S);
-        const FVector2D L0 = C0 + FVector2D(0, 5 * Row);
-        Fan(Top, {L0 + FVector2D(-9, -1.5f) * S, L0 + FVector2D(9, -1.5f) * S, L0 + FVector2D(9, 1.5f) * S, L0 + FVector2D(-9, 1.5f) * S}, EdgeRed);
-    }
     Flush(Canvas, Back);
     Flush(Canvas, Pic, Picture ? Picture->GetResource() : nullptr);
     Flush(Canvas, Lines);
@@ -753,17 +1084,19 @@ void FObolonMap::DrawBig(AHUD* HUD, UCanvas* Canvas, const FVector& Where, float
     for (const FMark& Site : Sites) Label(HUD, Site.Name, View(Site.P + FVector2D(Site.R + 8, 0)), FLinearColor(1, 0.25f, 0.2f), 1.05f, S);
     for (const FMark& L : Landmarks) Label(HUD, L.Name, View(L.P) + FVector2D(0, 19 * S), FLinearColor(1, 1, 1, 0.95f), 0.85f, S);
     if (bTower) Label(HUD, TEXT("Башня"), View(Tower) + FVector2D(0, 24 * S), FLinearColor(0.5f, 1, 0.7f), 1.0f, S);
-    if (Picture)
+    if (bCity)
     {
-        CityLabels(HUD, View, Min, Max, S);
-        const TCHAR* Keys[] = {TEXT("точка маршрута"), TEXT("место Num 1–9, дробовик"), TEXT("машина"), TEXT("самокат"), TEXT("лошадь"), TEXT("граница")};
-        for (int32 I = 0; I < 6; ++I) Label(HUD, Keys[I], Key0 + FVector2D(22 * S, I * Row), FLinearColor(1, 1, 1, 0.9f), 0.8f, S, false);
+        CityLabels(HUD, View, Clip, S);
+        if (const UObolonGuide* Guide = UObolonGuide::Get(HUD)) CityList(HUD, Canvas, *Guide, Use, S);
     }
-    Label(HUD, FString::Printf(TEXT("%.0f м"), ScaleBar), B0 + FVector2D(Bar + 12 * S, 2 * S), FLinearColor::White, 0.85f, S, false);
+    Label(HUD, FString::Printf(TEXT("%.0f м"), Metre), B0 + FVector2D(Bar + 12 * S, 2 * S), FLinearColor::White, 0.85f, S, false);
     Label(HUD, Title, FVector2D(Min.X, Min.Y - 26 * S), FLinearColor::White, 1.4f, S, false);
-    float TW = 0, TH = 0;
-    HUD->GetTextSize(TEXT("M — закрыть"), TW, TH, GEngine->GetLargeFont(), 1.05f * S);
-    Label(HUD, TEXT("M — закрыть"), FVector2D(Max.X - TW, Min.Y - 26 * S), FLinearColor(1, 1, 1, 0.9f), 1.05f, S, false);
+    if (!bCity)
+    {
+        float TW = 0, TH = 0;
+        HUD->GetTextSize(TEXT("M — закрыть"), TW, TH, GEngine->GetLargeFont(), 1.05f * S);
+        Label(HUD, TEXT("M — закрыть"), FVector2D(Max.X - TW, Min.Y - 26 * S), FLinearColor(1, 1, 1, 0.9f), 1.05f, S, false);
+    }
     // Север вверху: стрелка с буквой в правом верхнем углу.
     FTris NorthMark;
     Peak(NorthMark, FVector2D(Max.X - 26 * S, Min.Y + 16 * S), 9 * S, Dark);

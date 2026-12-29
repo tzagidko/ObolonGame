@@ -121,6 +121,11 @@ bool UObolonRiderFigure::Bind(USkeletalMesh* Model)
     Driven.Init(INDEX_NONE, Bones.GetNum());
     for (int32 K = 0; K < FObolonRiderRig::Count; ++K)
         if (const int32 I = Bones.FindBoneIndex(FObolonRiderRig::NameOf(K)); I != INDEX_NONE) Driven[I] = K;
+    JawBone = Bones.FindBoneIndex(TEXT("jaw"));
+    EyeBone[0] = Bones.FindBoneIndex(TEXT("eye_l"));
+    EyeBone[1] = Bones.FindBoneIndex(TEXT("eye_r"));
+    for (int32 I = 0; I < ObolonFace::Count; ++I)
+        if (!Model->FindMorphTargetAndIndex(ObolonFace::NameOf(I), Morphs[I])) Morphs[I] = INDEX_NONE;
     Body = NewObject<UPoseableMeshComponent>(GetOwner());
     Body->SetupAttachment(this);
     Body->SetUsingAbsoluteLocation(true);
@@ -280,7 +285,14 @@ void UObolonRiderFigure::Update(float Dt)
         Blend = FMath::Min(1.f, Blend + Dt / FMath::Max(.01f, BlendTime));
         // Моргает раз в несколько секунд.
         if ((NextBlink -= Dt) < 0) NextBlink = FMath::FRandRange(1.8f, 5.5f);
-        P.Blink = FMath::Max(P.Blink, FMath::Clamp(1 - FMath::Abs(NextBlink - .09f) / .09f, 0.f, 1.f)); // прищур уже мог задать тот, кто дал позу
+        const float Wink = !bFace || bBlinksNow ? FMath::Clamp(1 - FMath::Abs(NextBlink - .09f) / .09f, 0.f, 1.f) : 0;
+        P.Blink = FMath::Max(P.Blink, Wink); // прищур уже мог задать тот, кто дал позу
+        if (Body && Morphs[ObolonFace::BlinkL] != INDEX_NONE)
+        {
+            // У модели с каналами мимики веки закрывает канал: он ведёт их вокруг глаза, а кость — вокруг прямой.
+            Mimic(bFace ? Wink : P.Blink);
+            P.Blink = 0;
+        }
         Pose(P, Dt);
         if (Dt > 0) for (int32 S = 0; S < 2; ++S)
         {
@@ -377,8 +389,45 @@ void UObolonRiderFigure::Limb(int32 First, const FVector& A, const FVector& B, f
     Bone(First + 1, Middle, A + Dir * D, 9);
 }
 
+bool UObolonRiderFigure::SeesFace(float Range) const
+{
+    const APlayerController* PC = GetWorld()->GetFirstPlayerController();
+    if (!bShown || !Body || !PC || !PC->PlayerCameraManager) return false;
+    FTransform Head;
+    if (!FindBone(TEXT("head"), Head)) return false;
+    // В прицеле далёкий так же велик, как близкий без него.
+    const FVector To = PC->PlayerCameraManager->GetCameraLocation() - Head.GetLocation();
+    if (To.Size() * FMath::Tan(FMath::DegreesToRadians(PC->PlayerCameraManager->GetFOVAngle() * .5)) / .84 > Range) return false;
+    if (FVector::DotProduct(To.GetSafeNormal(), Head.GetUnitAxis(EAxis::X)) < -.35) return false; // затылок
+    return !FApp::CanEverRender() || GetWorld()->GetTimeSeconds() - Body->GetLastRenderTimeOnScreen() < .3f;
+}
+
+void UObolonRiderFigure::Mimic(float Closed)
+{
+    const USkeletalMesh* Model = Cast<USkeletalMesh>(Body->GetSkinnedAsset());
+    if (!Model) return;
+    const auto& All = Model->GetMorphTargets();
+    Body->MorphTargetWeights.SetNumZeroed(All.Num());
+    Body->ActiveMorphTargets.Reset();
+    for (int32 I = 0; I < ObolonFace::Count; ++I)
+    {
+        const int32 M = Morphs[I];
+        if (!All.IsValidIndex(M)) continue;
+        float W = bFace ? Face.Weight[I] : 0;
+        if (I == ObolonFace::BlinkL || I == ObolonFace::BlinkR) W = FMath::Max(W, Closed);
+        // Прищур и подъём щеки тоже поднимают нижнее веко: вместе с закрытым глазом они увели бы его сквозь верхнее.
+        else if (I == ObolonFace::SquintL || I == ObolonFace::SquintR || I == ObolonFace::CheekRaiseL || I == ObolonFace::CheekRaiseR) W *= 1 - .8f * Closed;
+        Body->MorphTargetWeights[M] = W;
+        if (W > .004f) Body->ActiveMorphTargets.Add(All[M], M);
+    }
+}
+
 void UObolonRiderFigure::Skin(const FVector& Origin)
 {
+    // Челюсть и глаза — от головы: на сколько лицо попросило.
+    const FQuat Skull = Rig.Turn[FObolonRiderRig::Head];
+    const FVector Right = Skull.RotateVector(Rig.GetRestBody().GetRightVector()), Above = Skull.RotateVector(Rig.GetRestBody().GetUpVector());
+    const FQuat Mouth = FQuat(Right, FMath::DegreesToRadians(bFace ? Face.Jaw : 0)), Look = FQuat(Above, FMath::DegreesToRadians(bFace ? Face.Gaze.X : 0)) * FQuat(Right, FMath::DegreesToRadians(bFace ? -Face.Gaze.Y : 0));
     // Повороты заданы в пространстве компонента; кости, о которых Rig не знает, идут за родителем.
     TArray<FQuat, TInlineAllocator<80>> Turn, Whole;
     Turn.SetNum(Parents.Num());
@@ -387,6 +436,8 @@ void UObolonRiderFigure::Skin(const FVector& Origin)
     {
         const int32 Up = Parents[I], K = Driven[I];
         Turn[I] = K != INDEX_NONE ? Rig.Turn[K] : Up != INDEX_NONE ? Turn[Up] : FQuat::Identity;
+        if (bFace && K == INDEX_NONE && I == JawBone) Turn[I] = Mouth * Turn[I];
+        if (bFace && K == INDEX_NONE && (I == EyeBone[0] || I == EyeBone[1])) Turn[I] = Look * Turn[I];
         Whole[I] = Turn[I] * RestWhole[I].GetRotation();
         FTransform Local = RestLocal[I];
         Local.SetRotation((Up != INDEX_NONE ? Whole[Up].Inverse() * Whole[I] : Whole[I]).GetNormalized());
