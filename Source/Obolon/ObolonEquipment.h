@@ -151,6 +151,8 @@ public:
     EObolonSeat GetSeat() const { return Seat; }
     /** Вещи и места для оружия сняты с пальто героя. Тело потоньше притягивает их к себе: доли глубины и ширины. Вызывать до первого Dress. */
     void Fit(float Depth, float Width);
+    /** Вещь на голове под чужую голову: сдвиг и масштаб от сустава. */
+    void FitHead(const FTransform& Head);
     UObolonRiderFigure* GetFigure() const { return Figure.Get(); }
     /** Убранное оружие по местам. InHand — то, что в руке: на теле его нет. */
     void ShowWeapons(const TArray<FObolonSlot>& Slots, const FGuid& InHand);

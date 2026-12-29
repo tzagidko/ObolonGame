@@ -69,6 +69,7 @@ class OBOLON_API UObolonSky : public UObject
 {
     GENERATED_BODY()
 public:
+    UObolonSky();
     /** bStaged — съёмка, замер или проверка: небо всегда одно и то же и само не меняется. */
     void Start(AActor* City, class USceneComponent* Base, bool bStaged);
     /** Идёт время: GameHours прошло на часах, Seconds — настоящих. Правда — погода сейчас меняется. */
@@ -92,6 +93,8 @@ private:
     void Go(FName To);
     void Next();
     void Blend();
+    /** Купол движка. Ссылка из конструктора: иначе сборка игры его не берёт, и неба в ней нет. */
+    UPROPERTY() TObjectPtr<class UStaticMesh> Ball;
     UPROPERTY() TObjectPtr<class UStaticMeshComponent> Dome;
     UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> Paint;
     FObolonSkyState State;

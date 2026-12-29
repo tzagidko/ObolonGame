@@ -339,6 +339,8 @@ bool UObolonEquipmentComponent::PlaceFor(EObolonSeat For, EObolonWeaponPlace Pla
     const FVector In = Out.At.InverseTransformVectorNoScale(-Out.Away);
     auto Reach = [&In](const FBox& B) { double D = 0; for (int32 I = 0; I < 3; ++I) D += FMath::Max(In[I] * B.Min[I], In[I] * B.Max[I]); return D; };
     Out.At.AddToTranslation(Out.Away * ((bHip ? FMath::Max(0.f, Thickness) : Thickness) + FMath::Clamp(Reach(Box) - Reach(Bare), 0., 9.)));
+    // На самокате ствол качается, а у тяжёлого жилета сзади толстая плита: второму нужен зазор.
+    if (For == EObolonSeat::Scooter && bSecond && !bHip && Way == TEXT("Heavy")) Out.At.AddToTranslation(Out.Away * 2.4);
     // С глушителем и длинным стволом оружие висит чуть выше, чтобы не доставать до колен.
     const FVector Barrel = Out.At.GetUnitAxis(EAxis::X);
     // Место на лошади уже высчитано по крупу: сдвигает только то, что надели на дуло.
@@ -557,6 +559,11 @@ void UObolonEquipmentComponent::Fit(float Depth, float Width)
         P.Value.At.ScaleTranslation(FVector(Depth, Width, 1));
         if (P.Key == TEXT("Armor_Chest") || P.Key == TEXT("Backpack") || P.Key == TEXT("Belt")) P.Value.At.SetScale3D(FVector(Depth, Width, 1));
     }
+}
+
+void UObolonEquipmentComponent::FitHead(const FTransform& Head)
+{
+    if (FObolonBodyPoint* P = Points.Find(TEXT("Helmet"))) P->At = Head * P->At;
 }
 
 void UObolonEquipmentComponent::Rebuild()

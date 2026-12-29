@@ -22,6 +22,8 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Npc") EObolonGuardRole Role = EObolonGuardRole::Sentry;
     /** Модели на скелете SK_Rider. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Look") TArray<TObjectPtr<USkeletalMesh>> Heads;
+    /** Шапка, маска и капюшон на каждой голове из Heads: сдвиг вперёд и масштаб. Tools/NPC/heads.json. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Look") TArray<FTransform> HeadFits;
     /** Голоса, по одному на лицо из Heads; меньше — по кругу, пусто — только субтитры. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Look") TArray<TObjectPtr<UObolonVoice>> Voices;
     /** Материал формы: слой Uniform и погоны. */

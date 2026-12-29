@@ -618,6 +618,7 @@ void AObolonGuard::Setup(const FObolonCellObject& O)
     Grenades = int32(O.Number(TEXT("Grenades"), Npc ? Npc->Grenades : 0));
     Heals = int32(O.Number(TEXT("Heals"), Npc ? Npc->Heals : 1));
     if (Npc && Npc->GearDepth > 0) Equipment->Fit(Npc->GearDepth, Npc->GearWidth);
+    if (Npc && Npc->Heads.Num()) if (const int32 I = HeadPick % Npc->Heads.Num(); Npc->HeadFits.IsValidIndex(I)) Equipment->FitHead(Npc->HeadFits[I]);
     if (Npc && Npc->Health > 0) Left = Stats->MaxHealth = Npc->Health;
     bHolds = O.Number(TEXT("Hold")) > 0;
     bReserve = O.Number(TEXT("Reserve")) > 0;

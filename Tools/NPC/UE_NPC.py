@@ -148,12 +148,15 @@ ROLES = dict(
 
 
 def data():
+    CROWN = json.load(open(os.path.join(ROOT, 'Tools', 'NPC', 'heads.json')))   # npc_build.py: crown
     for i, (role, title, heads, wears, arms, gear, grenades, heals, pace, stoop, health) in ROLES.items():
         p = DIR + '/DA_NPC_' + i
-        if E.does_asset_exist(p) and not RESET: continue
-        a = E.load_asset(p) if E.does_asset_exist(p) else None
+        a = E.load_asset(p) if E.does_asset_exist(p) else None; fits = [u.Transform(u.Vector(CROWN[h][0], 0, 0), u.Rotator(), u.Vector(*CROWN[h][1:])) for h in heads]
+        if a and not RESET:   # только размеры голов: они из модели, остальное правят в редакторе
+            if [x.get_name() for x in a.get_editor_property('heads')] == ['SK_' + h for h in heads]: a.set_editor_property('head_fits', fits); E.save_loaded_asset(a, False); u.log(LOG + 'heads of %s fitted' % i)
+            continue
         if not a: f = u.DataAssetFactory(); f.set_editor_property('data_asset_class', u.ObolonNpc); a = TOOLS.create_asset('DA_NPC_' + i, DIR, u.ObolonNpc, f)
-        fill(a, role=getattr(u.ObolonGuardRole, role.upper()), title=title, heads=[E.load_asset(DIR + '/SK_' + h) for h in heads], wears=[E.load_asset(DIR + '/Materials/' + ('MI_Npc_Coat' if w == 'Coat' else 'MI_Wear_' + w)) for w in wears],
+        fill(a, role=getattr(u.ObolonGuardRole, role.upper()), title=title, heads=[E.load_asset(DIR + '/SK_' + h) for h in heads], head_fits=fits, wears=[E.load_asset(DIR + '/Materials/' + ('MI_Npc_Coat' if w == 'Coat' else 'MI_Wear_' + w)) for w in wears],
              pads=i == 'Guard', patch=i != 'Guard', gear_depth=1. if i == 'Boss' else .8, gear_width=1. if i == 'Boss' else .88, weapons=list(arms), gear=list(gear), grenades=grenades, heals=heals, pace=pace, stoop=stoop, health=health)
         E.save_loaded_asset(a, False)
     u.log(LOG + 'data %d' % len(ROLES))

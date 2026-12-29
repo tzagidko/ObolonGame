@@ -4,6 +4,7 @@
 #include "GameFramework/Actor.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "ObolonDaylight.h"
+#include "UObject/ConstructorHelpers.h"
 
 namespace
 {
@@ -20,11 +21,16 @@ namespace
     }
 }
 
+UObolonSky::UObolonSky()
+{
+    static ConstructorHelpers::FObjectFinder<UStaticMesh> Sphere(TEXT("/Engine/EngineSky/SM_SkySphere.SM_SkySphere"));
+    Ball = Sphere.Object;
+}
+
 void UObolonSky::Start(AActor* City, USceneComponent* Base, bool bStaged)
 {
     bFixed = bStaged;
     const auto* Paints = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Obolon/Sky/M_ObolonSky.M_ObolonSky"));
-    auto* Ball = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/EngineSky/SM_SkySphere.SM_SkySphere"));
     FObolonSkyState New;
     New.Seed = bStaged ? 1 : (FMath::Rand32() & 0xffffff) | 1;
     SetState(New);

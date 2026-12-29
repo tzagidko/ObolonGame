@@ -310,7 +310,7 @@ void AObolonProbe::AddHandChecks()
     }
     // Запись всей перезарядки: каждый слышный удар совпадает с тем, что видно. Медленнее записи — те же звуки по частям; прерванная замолкает.
     struct FStrike { float Heard, Seen = -1; const TCHAR* What; };
-    struct FTape { TArray<FStrike> All; float Was = 0, Open = 0, Home = 0, Pitch = 0, Full = 0; int32 Voices = 0, Drops = 0; };
+    struct FTape { TArray<FStrike> All; float Was = 0, Home = 0, Pitch = 0, Full = 0; int32 Voices = 0, Drops = 0; bool bOpen = false; };
     TMap<FString, TArray<FStrike>> Tapes;
     Tapes.Add(TEXT("Makarov"), {{.365f, -1, TEXT("затвор на задержке")}, {.798f, -1, TEXT("магазин вышел")}, {1.92f, -1, TEXT("новый на месте")}, {2.985f, -1, TEXT("затвор закрыт")}});
     Tapes.Add(TEXT("C96"), {{.475f, -1, TEXT("затвор открыт")}, {2.165f, -1, TEXT("патроны вошли")}, {2.68f, -1, TEXT("затвор закрыт")}});
@@ -339,8 +339,9 @@ void AObolonProbe::AddHandChecks()
                 Mark(TEXT("магазин вышел"), bGone);
                 Mark(TEXT("новый на месте"), bGone && M->IsVisible() && Off < .4f && R->Home > .4f);
                 Mark(TEXT("патроны вошли"), bClip && A->GetReloadMotion() > .598f);
-                Mark(TEXT("затвор закрыт"), R->Open > .5f && Open < .05f && A->GetReloadMotion() > .5f);
-                R->Open = Open; R->Home = Off;
+                Mark(TEXT("затвор закрыт"), R->bOpen && Open < .05f);
+                R->bOpen |= Open > .5f && A->GetReloadMotion() > .5f; // в конце, а не когда его только отводят
+                R->Home = Off;
                 R->Pitch = FMath::Max(R->Pitch, A->GetReloadPitch());
                 R->Voices = FMath::Max(R->Voices, A->NumReloadVoices());
             }

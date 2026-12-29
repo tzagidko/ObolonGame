@@ -27,10 +27,10 @@ WEAPONS = {
     spread_per_shot=1.5, max_shot_spread=3.2, spread_recovery=4.5, recoil_up=3.3, recoil_side=.7, recoil_return=.8, durability_cost=.07, kick_back=4.8, flash_size=1.1, noise=108,
     mesh='SM_Revolver', mag='SM_Revolver_Round', act='SM_Revolver_Cylinder', travel=(0, 0, 0), turn=(0, 0, 60), open=(0, 0, -68), pivot=(0, -1.2, -3.4), kit_sounds=True,
     slots=slots('Rail', None, False, look=(.8, 1.7, 2.1)), hold=dict(hold='PISTOL', stock=45, blade=-38, one_hand=True, reload='CYLINDER', cycle_time=.24, holster_time=.46)),
- 'Makarov': dict(PISTOL, name='Макаров', cat='PISTOL', damage=23, rounds_per_minute=270, magazine_size=8, ammo='AmmoPistol', start_reserve=40, max_reserve=120, reload_time=3.12, equip_time=.38, weight=.73, accuracy=48, spread_per_shot=.5, max_shot_spread=2.6,
+ 'Makarov': dict(PISTOL, name='Макаров', cat='PISTOL', damage=23, rounds_per_minute=270, magazine_size=8, ammo='AmmoPistol', start_reserve=40, max_reserve=120, reload_time=3.13, equip_time=.38, weight=.73, accuracy=48, spread_per_shot=.5, max_shot_spread=2.6,
     recoil_up=1.05, recoil_side=.3, kick_back=2.2, durability_cost=.03, noise=92, mesh='SM_Makarov', mag='SM_Makarov_Mag', act='SM_Makarov_Slide', travel=(-2.9, 0, 0), kit_sounds=True,
     slots=slots(None, look=(.85, 1.75, 1.9)), hold=dict(hold='PISTOL', stock=45, blade=7, reload='SLIDE', cycle_time=.07, holster_time=.4)),
- 'C96': dict(PISTOL, name='Маузер', cat='PISTOL', damage=30, head_multiplier=2.1, range=12000, rounds_per_minute=260, magazine_size=10, ammo='AmmoPistol', start_reserve=40, max_reserve=120, reload_time=2.9, equip_time=.48, weight=1.2, accuracy=64, base_spread=.8, spread_per_shot=.6,
+ 'C96': dict(PISTOL, name='Маузер', cat='PISTOL', damage=30, head_multiplier=2.1, range=12000, rounds_per_minute=260, magazine_size=10, ammo='AmmoPistol', start_reserve=40, max_reserve=120, reload_time=2.98, equip_time=.48, weight=1.2, accuracy=64, base_spread=.8, spread_per_shot=.6,
     max_shot_spread=2.6, recoil_up=1.7, recoil_side=.4, kick_back=3.4, durability_cost=.045, noise=98, mesh='SM_C96', mag='SM_C96_Clip', act='SM_C96_Bolt', travel=(-4, 0, 0), kit_sounds=True,
     slots=slots(None, mag=False, look=(.8, 1.8, 1.9)), hold=dict(hold='PISTOL', stock=45, blade=-38, one_hand=True, reload='CLIP', cycle_time=.07, holster_time=.48)),
  'Beretta': dict(PISTOL, name='Beretta', cat='PISTOL', damage=27, rounds_per_minute=390, magazine_size=15, ammo='AmmoPistol', start_reserve=45, max_reserve=120, reload_time=1.95, equip_time=.4, weight=.95, accuracy=56, spread_per_shot=.62, max_shot_spread=3.,
@@ -103,7 +103,7 @@ GEAR = {
  'Mask': dict(name='Маска с фильтром', slot='FACE', parts=[('SM_Gear_Mask', 'Mask')], durability=0, protection=0., zones=[], mass=.3, visible=.95),
  'Gloves': dict(name='Кожаные перчатки', slot='HANDS', parts=[('SM_Gear_GloveL', 'Glove_L'), ('SM_Gear_GloveR', 'Glove_R')], durability=30, protection=.10, zones=['HANDS'], kinds=dict(SOFT, BLADE=2.), mass=.3),
  'KneePads': dict(name='Наколенники', slot='LEGS', parts=[('SM_Gear_Knee', 'Knee_L'), ('SM_Gear_Knee', 'Knee_R')], durability=50, protection=.15, zones=['LEFT_LEG', 'RIGHT_LEG'], kinds=dict(SOFT, FALL=2.), mass=1.2, stamina=1.02),
- 'BackpackSmall': dict(name='Маленький рюкзак', slot='BACK', parts=[('SM_Gear_BackpackSmall', 'Backpack')], durability=0, protection=0., zones=[], mass=.8, extra=6, carry='Pack', thick=-2.6),
+ 'BackpackSmall': dict(name='Маленький рюкзак', slot='BACK', parts=[('SM_Gear_BackpackSmall', 'Backpack')], durability=0, protection=0., zones=[], mass=.8, extra=6, carry='Pack', thick=-4.1),
  'BackpackLarge': dict(name='Большой рюкзак', slot='BACK', parts=[('SM_Gear_BackpackLarge', 'Backpack')], durability=0, protection=0., zones=[], mass=3.2, move=.98, stamina=1.05, extra=14, carry='Pack', thick=7),
  'Rig': dict(name='Разгрузочный жилет', slot='RIG', parts=[('SM_Gear_Rig', 'Armor_Chest')], durability=0, protection=0., zones=[], mass=1.1, extra=4, thick=1),
  'Backpack': dict(name='Обычный рюкзак', slot='BACK', parts=[('SM_Gear_Backpack', 'Backpack')], durability=0, protection=0., zones=[], mass=2, move=.99, stamina=1.03, extra=10, carry='Pack'),
@@ -134,9 +134,9 @@ FAR = ('AK47', 'VulkanM', 'Beretta', 'Saiga', 'SawedOff', 'Kar98k')   # and the 
 # parts: the same recording in four pieces for a slower reload - where each starts in the whole, its main strike from its own start. The reload plays 5 % faster than recorded: reload_time = length / 1.05
 RECORDS = dict(
     # hand on the slide, slide on its catch, magazine out, new one at the well, home, hand on the slide, slide lets go, shut
-    Makarov=dict(kind=3, length=3.28, volume=2., marks=((.1, .058), (.365, .105), (.8, .165), (1.83, .505), (1.92, .535), (2.66, .705), (2.96, .85), (2.985, .866)), parts=((0, .24), (.564, .234), (1.596, .324), (2.599, .26))),
+    Makarov=dict(kind=3, length=3.28, volume=2., marks=((.2, .058), (.365, .105), (.8, .165), (1.83, .505), (1.92, .535), (2.66, .705), (2.96, .85), (2.985, .866)), parts=((0, .24), (.564, .234), (1.596, .324), (2.599, .26))),
     # hand on the bolt, bolt back, hand in the pouch, out with the clip, clip at the guide, in it, rounds pressed, all down, hand on the bolt, bolt shut
-    C96=dict(kind=2, length=3.05, volume=1.5, marks=((.225, .16), (.475, .21), (.955, .355), (1.37, .385), (1.86, .535), (1.93, .548), (2.04, .556), (2.165, .6), (2.42, .71), (2.68, .785)), parts=((0, .484), (.91, .43), (1.774, .396), (2.634, .057))))
+    C96=dict(kind=2, length=3.12, volume=1.5, marks=((.32, .16), (.475, .21), (.955, .355), (1.37, .385), (1.86, .535), (1.93, .548), (2.04, .556), (2.165, .6), (2.44, .71), (2.68, .785)), parts=((0, .484), (.91, .43), (1.774, .396), (2.634, .057))))
 
 
 def record(i):

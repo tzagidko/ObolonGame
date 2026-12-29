@@ -24,7 +24,7 @@ namespace ObolonCarryCheck
 {
 #if WITH_EDITOR
     /** Поверхность: середины мелких треугольников, куда они смотрят и какая это часть тела. */
-    struct FSurface { TArray<FVector> At, Out; TArray<bool> Gear; TArray<uint8> Limb; };
+    struct FSurface { TArray<FVector> At, Out; TArray<uint8> Gear, Limb; }; // Gear: 0 — тело, иначе номер вещи с единицы
 
     /** Крупный треугольник делится, пока сторона не станет короче двух с половиной сантиметров: иначе до его середины дальше, чем до него самого. */
     template <class T> static void Split(const FVector& X, const FVector& Y, const FVector& Z, const T& Add, int32 Left = 5)
@@ -87,7 +87,7 @@ namespace ObolonCarryCheck
                 const uint32 I = S.BaseIndex + T * 3;
                 const FVector X = V[Lod.IndexBuffer[I] - S.BaseVertexIndex], Y = V[Lod.IndexBuffer[I + 1] - S.BaseVertexIndex], Z = V[Lod.IndexBuffer[I + 2] - S.BaseVertexIndex];
                 const FVector N = ((Z - X) ^ (Y - X)).GetSafeNormal();
-                Split(X, Y, Z, [&Out, &N](const FVector& Mid) { Out.At.Add(Mid); Out.Out.Add(N); Out.Gear.Add(false); });
+                Split(X, Y, Z, [&Out, &N](const FVector& Mid) { Out.At.Add(Mid); Out.Out.Add(N); Out.Gear.Add(0); });
             }
         }
     }
@@ -169,13 +169,15 @@ namespace ObolonCarryCheck
         if (!F || !F->GetBody() || !F->FindBodyPoint(TEXT("spine_03"), FTransform::Identity, Chest)) return List;
         FSurface Raw;
         AddBody(F->GetBody(), Raw);
+        TArray<FString> Things = {FString()};
         for (const UStaticMeshComponent* C : E->GetModels())
         {
             if (!C || !C->GetStaticMesh()) continue;
             TArray<FVector> Out;
             const TArray<FVector>& At = PointsOf(C->GetStaticMesh(), &Out);
             const FTransform T = C->GetComponentTransform();
-            for (int32 I = 0; I < At.Num(); ++I) { Raw.At.Add(T.TransformPosition(At[I])); Raw.Out.Add(T.TransformVectorNoScale(Out[I])); Raw.Gear.Add(true); }
+            Things.Add(C->GetStaticMesh()->GetName());
+            for (int32 I = 0; I < At.Num(); ++I) { Raw.At.Add(T.TransformPosition(At[I])); Raw.Out.Add(T.TransformVectorNoScale(Out[I])); Raw.Gear.Add(uint8(Things.Num() - 1)); }
         }
         // Изнанка ткани и внутренние стенки не в счёт: только то, что смотрит от тела.
         static const FName Limbs[][2] = {{TEXT("pelvis"), TEXT("neck_01")}, {TEXT("thigh_l"), TEXT("calf_l")}, {TEXT("thigh_r"), TEXT("calf_r")}, {TEXT("calf_l"), TEXT("foot_l")}, {TEXT("calf_r"), TEXT("foot_r")},
@@ -288,11 +290,18 @@ namespace ObolonCarryCheck
                             for (const int32 I : *L) if (const double D = FVector::DistSquared(Skin.At[I], P); D < Near) { Near = D; Best = I; }
                     if (Best == INDEX_NONE) continue;
                     // Мимо края вещи — снаружи, даже если край смотрит в другую сторону.
-                    const double Far = FMath::Sqrt(Near), Along = (P - Skin.At[Best]) | Skin.Out[Best], Off = Along < 0 && -Along < Far * .7 ? Far : Along;
+                    const double Far = FMath::Sqrt(Near);
+                    double Along = (P - Skin.At[Best]) | Skin.Out[Best];
+                    // У кромки лямки ближайшей бывает боковая грань. Внутри вещи точка та, для которой так говорят все грани рядом.
+                    if (Along < 0 && Skin.Gear[Best])
+                        for (int32 X = -2; X <= 2; ++X) for (int32 Y = -2; Y <= 2; ++Y) for (int32 Z = -2; Z <= 2; ++Z)
+                            if (const TArray<int32>* L = Cells.Find(At + FIntVector(X, Y, Z)))
+                                for (const int32 I : *L) if (Skin.Gear[I] == Skin.Gear[Best] && FVector::DistSquared(Skin.At[I], P) < FMath::Square(Far + 1)) Along = FMath::Max(Along, (P - Skin.At[I]) | Skin.Out[I]);
+                    const double Off = Along < 0 && -Along < Far * .7 ? Far : Along;
                     if (const float Air = float(Off < 0 ? 0 : Far); Air < R.Air) { R.Air = Air; R.AirAt = Own; }
                     const int32 Which = Skin.Limb[Best];
                     if (Which >= 5 && Which < 9) { if (-Off > R.Arm) { R.Arm = float(-Off); ArmAt = Own; ArmIs = Which; } continue; }
-                    if (-Off > R.Deep) { R.Deep = float(-Off); R.At = Own; R.bGear = Skin.Gear[Best]; R.Limb = Names[Which]; }
+                    if (-Off > R.Deep) { R.Deep = float(-Off); R.At = Own; R.bGear = Skin.Gear[Best] > 0; R.Thing = Things[Skin.Gear[Best]]; R.Limb = Names[Which]; }
                 }
             }
             // -HandsTrace: где в этот миг суставы, в осях груди.

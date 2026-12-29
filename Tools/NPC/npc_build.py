@@ -324,6 +324,12 @@ def write(name, template, P, T, N, UV, slot, weights, names, moves):
     fbx.shapes(O, C, moves); fbx.save(os.path.join(OUT, f'SK_{name}.fbx'), version, top, foot)
 
 
+def crown(P):
+    """Насколько голова меньше той, по которой сделаны шапка, маска и капюшон (skull в Tools/Weapons/m_parts.py): сдвиг вперёд и масштаб вещи, см."""
+    q = P[(P[:, 2] > 155.3 + 9.4) & (np.abs(P[:, 0]) < 15)]; band = q[q[:, 2] < 155.3 + 19]; side, front, back, top = np.abs(band[:, 0]).max(), -band[:, 1].min(), band[:, 1].max(), q[:, 2].max() - 155.3; room = .7
+    x = ((front + back) / 2 + room) / 13.1; return [round(float(v), 3) for v in ((front - back) / 2 - .2 * x, x, (side + room) / 11.5, (top + room) / 25.3)]
+
+
 def main(only):
     _, top, _ = fbx.load(RIDER); O = next(k for k in top if k.name == 'Objects')
     rider = {k.props[1][1].split(b'\0')[0].decode(): np.linalg.inv(k.get('Transform').value.reshape(4, 4).T) for k in O.kids if k.name == 'Deformer' and k.props[2][1] == b'Cluster'}
@@ -331,7 +337,8 @@ def main(only):
     g, common, _ = load('Stilko'); pic = g.image(common['mat']['pbrMetallicRoughness']['baseColorTexture']['index']); os.makedirs(OUT, exist_ok=True); pic.resize((CLOTH, CLOTH), Image.LANCZOS).save(os.path.join(OUT, 'T_Uniform.png')); dark_coat().save(os.path.join(OUT, 'T_Coat_Dark.png'))
     # Маска перекраски: куртка, брюки, ботинки, рубашка — по каналу.
     m = Image.open(os.path.join(SRC, 'Clothes', 'T_Uniform_Mask.png')).convert('RGB').resize((CLOTH, CLOTH)); m.putalpha(Image.open(os.path.join(SRC, 'Clothes', 'T_Uniform_Mask_Shirt.png')).convert('L').resize((CLOTH, CLOTH))); m.save(os.path.join(OUT, 'T_Uniform_Mask.png'))
-    return {n: build(n, rider, pairs, RIDER, common) for n in only or PEOPLE}
+    out = {n: build(n, rider, pairs, RIDER, common) for n in only or PEOPLE}; path = os.path.join(HERE, 'heads.json'); sizes = json.load(open(path)) if os.path.exists(path) else {}
+    sizes.update({n: crown(b['P']) for n, b in out.items()}); json.dump(sizes, open(path, 'w'), indent=1, sort_keys=True); return out
 
 
 if __name__ == '__main__': main(sys.argv[1:])

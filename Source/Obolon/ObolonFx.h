@@ -29,6 +29,8 @@ class OBOLON_API AObolonFx : public AActor
 public:
     AObolonFx();
     static AObolonFx* Get(const UObject* Context);
+    /** 0 днём, 1 ночью: ночью кадр светлее снятого, и нарисованному огню нужно меньше яркости, чтобы не выцвести. */
+    float GetDark() const;
 
     void Tracer(FVector From, FVector To, FLinearColor Color);
     /** Искры, след и (по желанию) звук удара. bTarget — попали в цель, а не в стену; bArmor — удар приняла её броня. */

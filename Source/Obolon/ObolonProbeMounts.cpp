@@ -685,14 +685,15 @@ void AObolonProbe::AddTrackChecks()
                 bAir = F && F->IsMountDown() && Me()->Mount->IsWatchingFall() && PC->GetViewTarget() == Me() && !Me()->Mount->TryMount(Find(this, Id));
                 Check(What + TEXT("упали оба, видно со стороны, сквозь преграду не прошли"), bAir && Low > Stop - 4 && Low < Stop - 1, FString::Printf(TEXT("лошадь на %.1f м, преграда на %.0f, состояние игрока %d"), Low, Stop, int32(Me()->Mount->GetState())));
                 ReleaseAll();
-            }, [this, Along](float T)
+            }, [this, Along, bJump](float T)
             {
                 // Самая дальняя точка тел: руки, головы, копыта не заходят за преграду.
                 const FVector Dir = FRotator(0, -89, 0).Vector(), Zero = Track(0, 0);
+                // Через низкий забор рослая лошадь свешивает шею и голову: это не дыра. Голову проверяет стена.
                 auto Far = [&](const FObolonRagdoll& Body)
                 {
                     double Most = 0;
-                    for (int32 I = 0; I < Body.Num(); ++I) Most = FMath::Max(Most, (FVector::DotProduct(Body.GetNode(I) - Zero, Dir) + Body.GetSize(I)) / 100);
+                    for (int32 I = 0; I < Body.Num(); ++I) if (!bJump || I < FObolonHorseBody::NeckMid || I > FObolonHorseBody::Nose) Most = FMath::Max(Most, (FVector::DotProduct(Body.GetNode(I) - Zero, Dir) + Body.GetSize(I)) / 100);
                     return Most;
                 };
                 if (const AObolonHorseCharacter* H = Cast<AObolonHorseCharacter>(Find(this, Id)))

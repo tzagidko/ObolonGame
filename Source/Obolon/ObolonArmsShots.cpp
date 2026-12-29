@@ -32,6 +32,8 @@
 #include "ObolonFx.h"
 #include "ObolonFace.h"
 #include "ObolonGuard.h"
+#include "ObolonGuide.h"
+#include "ObolonMap.h"
 #include "ObolonHome.h"
 #include "ObolonInteract.h"
 #include "NiagaraSystem.h"
@@ -329,6 +331,17 @@ struct FObolonArmsShots : public FTickableGameObject
                 P->ToggleInventory();
             }, true);
             Add(FString(), Front, Body, .3f, [this] { AObolonPlayer::Get(Me())->ClosePanel(); }, true);
+        }
+        if (Part(TEXT("Map")))
+        {
+            // Обе карты с путём до рынка: миникарта, большая карта целиком, вблизи и список мест.
+            auto Big = [this](float Zoom) { return [this, Zoom] { if (auto* Hud = Cast<AObolonHUD>(PC->GetHUD())) { if (!Hud->IsBigMapOpen()) Hud->SetBigMap(true); Hud->GetMapUse().Zoom = Zoom; } }; };
+            Add(FString(), Front, Body, 5.f, [this] { Empty(); City->PlaceOnFoot(Me(), City->GetPlaces()[0], 40); }, true);
+            Add(TEXT("Map_1mini"), Front, Body, 2.f, [this] { if (auto* G = UObolonGuide::Get(this->Me())) if (const FObolonPlace* P = G->FindPlace(TEXT("Market"))) G->SetGoal(P->At, P->Id); }, true);
+            Add(TEXT("Map_2big"), Front, Body, .6f, Big(2.2f), true);
+            Add(TEXT("Map_3near"), Front, Body, .4f, Big(6), true);
+            Add(TEXT("Map_4whole"), Front, Body, .4f, Big(1), true);
+            Add(FString(), Front, Body, .3f, [this] { if (auto* Hud = Cast<AObolonHUD>(PC->GetHUD())) Hud->SetBigMap(false); if (auto* G = UObolonGuide::Get(this->Me())) G->ClearGoal(); }, true);
         }
         if (Part(TEXT("Bag")))
         {

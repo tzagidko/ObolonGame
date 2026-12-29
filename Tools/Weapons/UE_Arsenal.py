@@ -123,13 +123,13 @@ float3 t = Texture2DSample(Sheet, SheetSampler, q).rgb; float w = max(fwidth(t.r
 float3 c = lerp(float3(.012, .006, .008), float3(1, .19, .012), saturate((t.r - .57) / w)); c = lerp(c, float3(1, .58, .04), saturate((t.g - .5) / w + .5)); c = lerp(c, float3(1, .92, .7) * 1.5, saturate((t.b - .5) / w + .5));
 return float4(c * Light, t.r);""", 4, 'Obolon | flash of a shot', sheet(g, 'T_FxFlash'), ('UV', g.expr('TextureCoordinate')), ('C', g.expr('VertexColor'), ''), g.num('Kind', 0., 0), g.num('Frame', 1., 1), g.num('Light', 1., 2))
     g.out(g.mask(n, 'rgb'), '', 'EMISSIVE_COLOR'); g.out(g.mask(n, 'a'), '', 'OPACITY_MASK'); g.done()
-    # Puffs, dust, splashes. Custom data of a copy: 0-2 colour, 3 cell of the sheet. Brighter than one is fire, the rest takes the light as the ground does
+    # Puffs, dust, splashes. Custom data of a copy: 0-2 colour, 3 cell of the sheet. Brighter than one is fire (full from ten on), the rest takes the light as the ground does
     g = Graph('M_FxPuff'); g.set(blend_mode=u.BlendMode.BLEND_MASKED, opacity_mask_clip_value=.5, two_sided=True, tangent_space_normal=False); rgb = g.expr('PerInstanceCustomData3Vector', data_index=0, const_default_value=u.LinearColor(.6, .6, .58, 1)); cell = g.expr('PerInstanceCustomData', data_index=3, const_default_value=2.)
     n = g.custom("""float k = floor(Cell + .5); float2 q = (float2(fmod(k, 8), floor(k / 8)) + clamp(UV, .006, .994)) / 8;
 float3 t = Texture2DSample(Sheet, SheetSampler, q).rgb; float w = max(fwidth(t.r), .004); float m = max(C.r, max(C.g, C.b));
 float tone = lerp(.07, .5, saturate((t.r - .57) / w)); tone = lerp(tone, .78, saturate((t.b - .5) / w + .5)); tone = lerp(tone, 1.12, saturate((t.g - .5) / w + .5));
 if (m <= 1) return float4(C * tone, t.r);
-float3 f = C / m; f = tone < .3 ? f * .02 : lerp(f * float3(.8, .3, .2), lerp(f, 1, .55) * 1.5, saturate((tone - .5) / .62)); return float4(f, t.r);""", 4, 'Obolon | drawn puff', sheet(g, 'T_FxPuff'), ('UV', g.expr('TextureCoordinate')), ('C', rgb), ('Cell', cell))
+float3 f = C / m; f = tone < .3 ? f * .02 : lerp(f * float3(.8, .3, .2), lerp(f, 1, .55) * 1.5, saturate((tone - .5) / .62)); return float4(f * saturate(m / 10), t.r);""", 4, 'Obolon | drawn puff', sheet(g, 'T_FxPuff'), ('UV', g.expr('TextureCoordinate')), ('C', rgb), ('Cell', cell))
     hot = lambda code, text: g.custom(code, 3, text, ('N', n), ('C', rgb)); g.out(hot('return max(C.r, max(C.g, C.b)) > 1 ? 0 : N.rgb;', 'Obolon | smoke'), '', 'BASE_COLOR'); g.out(hot('return max(C.r, max(C.g, C.b)) > 1 ? N.rgb : 0;', 'Obolon | fire'), '', 'EMISSIVE_COLOR')
     g.out(g.mask(n, 'a'), '', 'OPACITY_MASK'); g.out(g.custom('return normalize(float3(0, 0, 1) + V * .4);', 3, 'Obolon | lit from above', ('V', g.expr('CameraVectorWS'))), '', 'NORMAL'); g.out(g.expr('Constant', r=1.), '', 'ROUGHNESS'); g.out(g.expr('Constant', r=0.), '', 'SPECULAR'); g.done(ISM)
     # Crumbs take the light of the street, sparks (brighter than one) glow by themselves, a tracer (brighter than twenty) more than they do

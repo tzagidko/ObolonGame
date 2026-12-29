@@ -15,6 +15,7 @@ namespace ObolonCarryCheck
         FVector At = FVector::ZeroVector; // где глубже всего, в осях стоящего человека
         FVector AirAt = FVector::ZeroVector; // где ближе всего до поверхности
         bool bGear = false;    // вошло в вещь, а не в тело
+        FString Thing;         // в какую вещь
         const TCHAR* Limb = TEXT(""); // в какую часть тела
         float Room = 0;        // на сколько градусов ствол отвело от таза и ног
         float Top = 0;         // верх оружия над затылком стоящего, см: меньше нуля — ниже

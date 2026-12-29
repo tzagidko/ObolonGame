@@ -133,6 +133,13 @@ void AObolonFx::BeginPlay()
     }
 }
 
+float AObolonFx::GetDark() const
+{
+    FVector Sun;
+    const AObolonCity* City = AObolonCity::Get(this);
+    return City ? 1 - FMath::Clamp(City->GetDaylight(Sun), 0.f, 1.f) : 0;
+}
+
 void AObolonFx::Tracer(FVector From, FVector To, FLinearColor Color)
 {
     const float Distance = FVector::Dist(From, To);
@@ -142,10 +149,7 @@ void AObolonFx::Tracer(FVector From, FVector To, FLinearColor Color)
     B.Velocity = (To - From) / Distance * ObolonFx::TracerSpeed;
     B.Rotation = B.Velocity.Rotation();
     // Ночью глаз привык к темноте: тот же след кажется ярче. Больше двадцати — M_Bits светит сильнее искры.
-    FVector Sun;
-    const AObolonCity* City = AObolonCity::Get(this);
-    const float Dark = City ? 1 - FMath::Clamp(City->GetDaylight(Sun), 0.f, 1.f) : 0;
-    B.Color = Color * FMath::Lerp(1.f, 1.7f, Dark);
+    B.Color = Color * FMath::Lerp(1.f, 1.7f, GetDark());
     B.Distance = Distance;
     B.Kind = EObolonBit::Spark;
     Bits.Add(B);
@@ -548,9 +552,11 @@ void AObolonFx::TickPuffs(float Dt)
         Looks.Emplace(P.Color, float(Row * 8 + FMath::Clamp(int32(Frame), 0, 7)));
     }
     Lay(Cards, Where);
+    // Ярче единицы — огонь: M_FxPuff рисует его в полную силу от десяти.
+    const float Fire = FMath::Lerp(1.f, .18f, GetDark());
     for (int32 I = 0; I < Looks.Num(); ++I)
     {
-        const FLinearColor& C = Looks[I].Get<0>();
+        const FLinearColor C = Looks[I].Get<0>() * (Looks[I].Get<0>().GetMax() > 1 ? Fire : 1);
         const float Data[] = {C.R, C.G, C.B, Looks[I].Get<1>()};
         Cards->SetCustomData(I, MakeArrayView(Data, 4), false);
     }

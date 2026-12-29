@@ -1335,7 +1335,8 @@ void AObolonCharacter::ShowShot()
     {
         FlashDrawn->SetCustomPrimitiveDataFloat(0, Kind);
         FlashDrawn->SetCustomPrimitiveDataFloat(1, 1); // первый кадр выстрела — уже полная вспышка: на шестидесяти кадрах маленькую не успеть увидеть
-        FlashDrawn->SetCustomPrimitiveDataFloat(2, 1);
+        const AObolonFx* Sky = AObolonFx::Get(this);
+        FlashDrawn->SetCustomPrimitiveDataFloat(2, Sky ? FMath::Lerp(1.f, .18f, Sky->GetDark()) : 1);
     }
     Flash->SetVisibility(bGunShown && Bright > .15f, true);
     FlashLight->SetIntensity(2600 * FMath::Min(1.5f, Bright));

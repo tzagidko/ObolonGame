@@ -222,6 +222,7 @@ void FObolonRiderBody::Start(const FObolonRiderRig& Rig, const FVector& Origin, 
         Rod(KneeL + K, ToeL + K, (Toe - Rig.Rest[R::Calf + S * R::Side]).Size() * 1.03, .25f);
         Gap(ShoulderL + S, WristL + K, (Upper + Lower) * .45);
         Gap(HipL + S, AnkleL + K, (Thigh + Shin) * .45);
+        for (int32 Which : {ShoulderL, ShoulderR}) Gap(Which, AnkleL + K, (Thigh + Shin) * .55); // ступня не долетает до лопаток, даже если тело сложило назад
         Gap(ElbowL + K, Belly, 21);
         Gap(WristL + K, Belly, 19);
         Gap(WristL + K, HipL + S, 15);

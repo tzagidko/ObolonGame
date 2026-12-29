@@ -86,7 +86,7 @@ namespace ObolonProbeCarry
             {
                 const ObolonCarryCheck::FFit& F = P.Value;
                 bOk &= F.Deep <= MostDeep && F.Air <= MostAir + FMath::Min(2.f, F.Room * .3f) && F.Top < MostTop && F.Ride > .5f && (F.Ride > 1e5f || FMath::Abs(F.Aside) <= 28);
-                Out += FString::Printf(TEXT("%s%s внутрь %.1f (%s %.0f,%.0f,%.0f; %.2f с), в руку %.1f, до тела %.1f, до затылка %.0f, ближе всего %.0f,%.0f,%.0f, отведено на %.1f°"), Out.IsEmpty() ? TEXT("") : TEXT("; "), *F.Name, F.Deep, F.bGear ? TEXT("вещь") : F.Limb, F.At.X, F.At.Y, F.At.Z, DeepAt.FindRef(P.Key), F.Arm, F.Air, F.Top, F.AirAt.X, F.AirAt.Y, F.AirAt.Z, F.Room);
+                Out += FString::Printf(TEXT("%s%s внутрь %.1f (%s%s %.0f,%.0f,%.0f; %.2f с), в руку %.1f, до тела %.1f, до затылка %.0f, ближе всего %.0f,%.0f,%.0f, отведено на %.1f°"), Out.IsEmpty() ? TEXT("") : TEXT("; "), *F.Name, F.Deep, F.bGear ? *(F.Thing + TEXT(", ")) : TEXT(""), F.Limb, F.At.X, F.At.Y, F.At.Z, DeepAt.FindRef(P.Key), F.Arm, F.Air, F.Top, F.AirAt.X, F.AirAt.Y, F.AirAt.Z, F.Room);
                 if (F.Ride < 1e5f) Out += FString::Printf(TEXT(", до лошади %.1f (%.0f,%.0f,%.0f; %.2f с), дуло вбок %.1f (%.2f с)"), F.Ride, F.RideAt.X, F.RideAt.Y, F.RideAt.Z, RideAt.FindRef(P.Key), F.Aside, AsideAt.FindRef(P.Key));
             }
             return Out + FString::Printf(TEXT(" — кадров %d"), Frames);
