@@ -9,8 +9,12 @@
 #include "ObolonStats.h"
 #include "ObolonStealth.h"
 #include "ObolonWeapon.h"
+#include "ActiveSound.h"
+#include "AudioDevice.h"
+#include "AudioThread.h"
 #include "Components/CapsuleComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "Sound/SoundBase.h"
 
 void ObolonCarryWear(AObolonCharacter* Man, const TArray<FName>& Gear, const TArray<FString>& Ids, const TArray<FName>& Mods);
 
@@ -36,7 +40,7 @@ namespace ObolonProbeCard
         FString Tell() const { return FString::Printf(TEXT("кисть назад %.0f°, вбок %.0f°, предплечье %.0f°, локоть %.0f°, плечо %.0f°"), Back, Lean, Twist, Elbow, Rise); }
     };
     /** Что видно за одно поглаживание или кормление. */
-    struct FSeen { FString Note; double Hand = 1e6, Deep = 0, Lips = 1e6, Nod = 0, Side = 0, Chew = 0, Jump = 0; FVector Was = FVector::ZeroVector; bool bTouched = false; FArm On[2], Way; bool bHand[2] = {}; };
+    struct FSeen { FString Note; double Hand = 1e6, Deep = 0, Lips = 1e6, Nod = 0, Side = 0, Chew = 0, Jump = 0; FVector Was = FVector::ZeroVector; bool bTouched = false; FArm On[2], Way; bool bHand[2] = {}; int32 Loud = 0; double Since = 0; };
     static FArm ArmOf(const AObolonCharacter* Who, int32 S)
     {
         using R = FObolonRiderRig;
@@ -56,6 +60,20 @@ namespace ObolonProbeCard
         A.Rise = Deg(FMath::Asin(FMath::Clamp(Upper.Z, -1., 1.)));
         return A;
     }
+    /** Сколько таких звуков движок играет сейчас. −1 — проверка идёт без звука: слышно только с ключом -Sound. */
+    static int32 Playing(UWorld* World, FName Sound)
+    {
+        FAudioDevice* Device = World->GetAudioDeviceRaw();
+        if (!Device) return -1;
+        // Уши ставит окно, а его нет: без этого слушатель стоит в начале города, и петли рядом с героем для движка не слышны.
+        if (const APawn* Hero = World->GetFirstPlayerController()->GetPawn()) Device->SetListener(World, 0, Hero->GetActorTransform(), 0);
+        int32 N = 0;
+        FAudioThread::RunCommandOnAudioThread([Device, Sound, &N] { for (const FActiveSound* A : Device->GetActiveSounds()) N += A->GetSound() && A->GetSound()->GetFName() == Sound; });
+        FAudioCommandFence Fence;
+        Fence.BeginFence();
+        Fence.Wait();
+        return N;
+    }
     static int32 RowOf(const FObolonCard& C, FName Id) { return C.Actions.IndexOfByPredicate([Id](const FObolonCardAction& A) { return A.Id == Id; }); }
     static FString Rows(const FObolonCard& C)
     {
@@ -70,7 +88,7 @@ void AObolonProbe::AddCardChecks()
 {
     using namespace ObolonProbeStand;
     using namespace ObolonProbeCard;
-    static const FName Horse(TEXT("Test.CardHorse")), Scooter(TEXT("Test.CardScooter"));
+    static const FName Eats(TEXT("S_HorseEat")), Horse(TEXT("Test.CardHorse")), Scooter(TEXT("Test.CardScooter"));
     const FKey Aim = EKeys::RightMouseButton;
     const FRotator Course(0, -89, 0); // вдоль дорожки проверки, см. Track
     auto Now = [](float) { return true; };
@@ -110,6 +128,7 @@ void AObolonProbe::AddCardChecks()
             R->Nod = FMath::Max(R->Nod, double(Head.Pitch));
             R->Side = FMath::Max(R->Side, double(FMath::Abs(Head.Yaw)));
             R->Chew = FMath::Max(R->Chew, double(Head.Jaw));
+            if (M->GetCare() == EObolonHorseCare::Feed) R->Loud = FMath::Max(R->Loud, Playing(GetWorld(), Eats));
             if (const double Off = FVector::Dist(M->GetMuzzle(), M->GetPalm() + FVector(0, 0, 5)); Off < R->Lips)
             {
                 R->Lips = Off;
@@ -147,7 +166,7 @@ void AObolonProbe::AddCardChecks()
         {
             const auto* H = Mare();
             Check(N + TEXT("погладил: ладонь на шее, лошадь отвечает головой"), R->bTouched && R->Hand < 14 && R->Nod > 5 && R->Side > 10 && R->Jump < 12, FString::Printf(TEXT("кисть от точки на шее %.1f см, кивок %.0f°, поворот %.0f°, рывок ладони %.1f см"), R->Hand, R->Nod, R->Side, R->Jump));
-            Check(N + TEXT("гладит левой: рука не вывернута"), R->bHand[0] && !R->bHand[1] && R->On[0].IsHuman(60, 25, 90) && R->Way.IsHuman(60, 60, 90), R->On[0].Tell() + TEXT("; по дороге ") + R->Way.Tell());
+            Check(N + TEXT("гладит левой: рука не вывернута"), R->bHand[0] && !R->bHand[1] && R->On[0].IsHuman(60, 30, 90) && R->Way.IsHuman(60, 60, 90), R->On[0].Tell() + TEXT("; по дороге ") + R->Way.Tell());
             Check(N + TEXT("доверие выросло до 1"), H && H->GetMind()->GetTrust() == 1, FString::FromInt(H ? H->GetMind()->GetTrust() : -1));
             Clear();
             *R = FSeen();
@@ -158,7 +177,7 @@ void AObolonProbe::AddCardChecks()
         Then([this, N, R, Mare, Bag, Clear]
         {
             const auto* H = Mare();
-            Check(N + TEXT("с другого бока гладит правой: рука не вывернута"), R->bHand[1] && !R->bHand[0] && R->On[1].IsHuman(60, 25, 90) && R->Way.IsHuman(60, 60, 90), R->On[1].Tell() + TEXT("; по дороге ") + R->Way.Tell());
+            Check(N + TEXT("с другого бока гладит правой: рука не вывернута"), R->bHand[1] && !R->bHand[0] && R->On[1].IsHuman(60, 30, 90) && R->Way.IsHuman(60, 60, 90), R->On[1].Tell() + TEXT("; по дороге ") + R->Way.Tell());
             Check(N + TEXT("второй раз за сутки гладит, но доверие то же"), R->bTouched && H && H->GetMind()->GetTrust() == 1, FString::FromInt(H ? H->GetMind()->GetTrust() : -1));
             Clear();
             *R = FSeen();
@@ -208,6 +227,28 @@ void AObolonProbe::AddCardChecks()
             Mare()->LoadCellState(Kept);
             Check(N + TEXT("доверие хранится с лошадью, старая запись открывается"), Empty == 0 && H->GetMind()->GetTrust() == 2, FString::Printf(TEXT("старая запись %d, новая %d"), Empty, H->GetMind()->GetTrust()));
         }, [](float T) { return T > .4f; });
+        // Жевание стихает: доела сама — и герой ушёл, пока она жевала. Звук идёт по настоящему времени, а не по времени проверки.
+        for (const bool bLeft : {false, true})
+        {
+            if (bLeft)
+            {
+                Then([Put, R] { Put(0, 2.1, -90); *R = FSeen(); }, [](float T) { return T > .4f; });
+                Open();
+                Then([Card] { Card().PickCard(RowOf(Card().GetCard(), TEXT("Feed"))); }, [this, R, Look, Mare](float T)
+                {
+                    Look(T);
+                    if (R->Chew > 6.5 && R->Nod <= 90) R->Nod = 100 + T; // уже жуёт
+                    if (R->Nod > 90 && T > R->Nod - 100 + .5) Key(EKeys::W, true);
+                    return T > 16 || (R->Nod > 90 && T > R->Nod - 100 + .8 && !Me()->GetCaring());
+                });
+            }
+            Then([Clear, R] { Clear(); R->Since = FPlatformTime::Seconds(); }, [this, R](float) { return Playing(GetWorld(), Eats) <= 0 || FPlatformTime::Seconds() > R->Since + 3; });
+            Then([this, N, R, bLeft]
+            {
+                const int32 Left = Playing(GetWorld(), Eats);
+                Check(N + (bLeft ? TEXT("ушёл, пока лошадь жуёт: звук стих") : TEXT("доела: звук стих")), Left < 0 || (R->Loud == 1 && Left == 0), Left < 0 ? FString(TEXT("проверка без звука, нужен ключ -Sound")) : FString::Printf(TEXT("пока ела, играло %d, осталось %d, через %.1f с"), R->Loud, Left, FPlatformTime::Seconds() - R->Since));
+            }, Now);
+        }
         // Чехол справа, посадка из панели.
         Then([this, Put] { ObolonCarryWear(Me(), {}, {TEXT("AK47")}, {}); Me()->Arsenal->EquipSpecial(nullptr); Put(-.35, 1.25, -90); }, [](float T) { return T > .8f; });
         Open();

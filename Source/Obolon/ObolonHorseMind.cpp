@@ -17,6 +17,7 @@
 #include "ObolonStats.h"
 #include "ObolonStealth.h"
 #include "AnimationRuntime.h"
+#include "Components/AudioComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -278,6 +279,13 @@ void UObolonHorseMind::StopCare()
     Time = Eaten = -1;
     Weight = 0;
     if (Morsel) Morsel->SetVisibility(false);
+    Hush(.25f);
+}
+
+void UObolonHorseMind::Hush(float Seconds)
+{
+    if (Chewing.IsValid()) { if (Seconds > 0) Chewing->FadeOut(Seconds, 0); else Chewing->Stop(); }
+    Chewing = nullptr;
 }
 
 void UObolonHorseMind::PlayAt(const TCHAR* Sound, const FVector& At, float Volume) const
@@ -343,9 +351,14 @@ void UObolonHorseMind::TickHero(AObolonCharacter* Who, float Dt)
             if (!P || !P->Inventory->Remove(Food)) { StopCare(); return; }
             Eaten = Time;
             Morsel->SetVisibility(false);
-            PlayAt(TEXT("S_HorseEat"), GetMuzzle(), .8f);
+            // Запись жевания — петля: она идёт, пока её не остановит Hush.
+            Hush(0);
+            USoundBase* Sound = LoadObject<USoundBase>(nullptr, TEXT("/Game/Obolon/Sound/City/S_HorseEat.S_HorseEat"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+            if (AObolonFx* Fx = AObolonFx::Get(this)) Chewing = Fx->Voice(Sound, GetOwner(), .8f, FMath::FRandRange(.95f, 1.05f));
+            if (Chewing.IsValid()) Chewing->SetWorldLocation(GetMuzzle());
         }
     }
+    if (bAte && Time > Eaten + ObolonMind::EatTime - .5f) Hush(.5f); // вместе с движением челюсти, см. Aim
     Weight = ObolonMind::Smooth(0, .5f, Time) * (bAte ? 1 - ObolonMind::Smooth(.35f, .95f, Time - Eaten) : 1);
     if (!bAte || Time < Eaten + ObolonMind::EatTime) return;
     StopCare();
@@ -395,8 +408,8 @@ void UObolonHorseMind::Pose(FObolonRiderPose& P, float Yaw)
         const FVector Up = (On(NeckAt(Z + 4)) - On(NeckAt(Z - 4))).GetSafeNormal(), Ahead = (On(Rest + FVector(4, 0, 0)) - Spot).GetSafeNormal();
         const FVector Off = ((Ahead ^ Up) * -Side).GetSafeNormal(); // от шеи к герою
         At = Spot + Off * (2.4 + 3.5 * Lift);
-        // Пальцы продолжают предплечье: оно поднимается к шее почти отвесно, поэтому и они смотрят вверх, к гриве.
-        Turn = FRotationMatrix::MakeFromYX(S ? Off : -Off, Up - Ahead * .45).ToQuat();
+        // Пальцы продолжают предплечье: оно поднимается к шее почти отвесно, поэтому и они смотрят вверх. За осью шеи не идут: лошадь её наклоняет, а рука остаётся где была.
+        Turn = FRotationMatrix::MakeFromYX(S ? Off : -Off, FVector::UpVector + H->GetActorForwardVector() * .06).ToQuat();
         P.Head = FQuat::Slerp(P.Head.Quaternion(), FRotator(-6, Yaw + (S ? 30 : -30), 0).Quaternion(), Weight * .8f).Rotator(); // смотрит на морду
     }
     else

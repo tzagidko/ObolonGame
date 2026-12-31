@@ -12,7 +12,8 @@
 #   Tools\MeasureJump.ps1 -City -Only Walk -Fps 30 -Scene Market   герой идёт по линии карты от дома до рынка; OP1–OP5 — до заставы, без -Scene — всюду
 #   Tools\MeasureJump.ps1 -City -Only Raid -Extra "-ObolonThrift"   люди дальше шести метров считаются невидимыми: поза и шаг реже, как у тех, кто вне кадра
 #   Tools\MeasureJump.ps1 -City -Only Fists -Tag A   та же часть под своим именем: повторы с разными метками идут одновременно
-param([switch]$City, [string[]]$Only = @(), [switch]$View, [switch]$Hands, [switch]$Mantle, [switch]$Slide, [switch]$Carry, [int]$Fps = 60, [string]$Scene, [string]$Extra, [switch]$Trace, [string]$Tag)
+#   Tools\MeasureJump.ps1 -City -Only Card -Sound   со звуковым устройством: части, которые слушают, проверяют, что звук начался и кончился. Окна нет, поэтому колонки молчат
+param([switch]$City, [string[]]$Only = @(), [switch]$View, [switch]$Hands, [switch]$Mantle, [switch]$Slide, [switch]$Carry, [int]$Fps = 60, [string]$Scene, [string]$Extra, [switch]$Trace, [string]$Tag, [switch]$Sound)
 $parts = 'City', 'Scooter', 'Horse', 'Hitching', 'Parking', 'Terrain', 'Climb', 'Armory', 'Combat', 'Death', 'Stealth', 'Raid', 'Fists', 'Pass', 'Bag', 'Trade', 'Smoke', 'Outpost', 'OutpostNight', 'OutpostDay', 'Outposts', 'Map', 'Walk', 'Face', 'Sound', 'Card', 'Kiosk', 'Drunk'
 $Only = @($Only -split ',' | Where-Object { $_ })   # -File передаёт список одной строкой
 if (-not $Only.Count) { $Only = $parts }
@@ -32,13 +33,14 @@ foreach ($part in $(if ($City) { $Only } else { '' })) {
     $out = Join-Path $root "Saved\$name.txt"
     if (Test-Path -LiteralPath $out) { Remove-Item -LiteralPath $out }
     $list = @("`"$(Join-Path $root 'Obolon.uproject')`"", $map,
-        '-game', '-ObolonProbe', '-nullrhi', '-nosound', '-unattended', '-benchmark', "-fps=$Fps", "-ObolonSlot=Probe$part$Tag$(if ($Hands) { "Hands$Fps" } elseif ($Mantle) { "Mantle$Fps" } elseif ($Slide) { "Slide$Fps" } elseif ($Carry) { "Carry$Fps" })", "-LOG=$name.log")
+        '-game', '-ObolonProbe', '-nullrhi', '-unattended', $(if ($Sound) { '-UseFixedTimeStep' } else { '-benchmark' }), "-fps=$Fps", "-ObolonSlot=Probe$part$Tag$(if ($Hands) { "Hands$Fps" } elseif ($Mantle) { "Mantle$Fps" } elseif ($Slide) { "Slide$Fps" } elseif ($Carry) { "Carry$Fps" })", "-LOG=$name.log")
     if ($part) { $list += "-ProbePart=$part"; if ($Tag) { $list += "-ProbeTag=$Tag" }; if ($Scene) { $list += "-ProbePlace=$Scene" }; if ($Trace) { $list += '-LogCmds="LogTemp Verbose"'; if ($part -eq 'Outposts') { $list += '-DumpGrid' } } }
     if ($View) { $list += '-ProbeView' }
     if ($Mantle) { $list += '-ProbeMantle'; if ($Trace) { $list += '-HandsTrace' } }
     if ($Slide) { $list += '-ProbeSlide' }
     if ($Carry) { $list += '-ProbeCarry'; if ($Trace) { $list += '-HandsTrace'; if (-not $Scene -or $Scene -like 'Стоя*') { $list += '-DumpBack' }; if ($Scene -like '*лошадь*') { $list += '-DumpSeat' } }; if ($Scene) { $list += "-HandsOnly=`"$Scene`"" } }
     if ($Hands) { $list += '-ProbeHands'; if ($Scene) { $list += "-HandsOnly=`"$Scene`"" }; if ($Trace) { $list += '-HandsTrace' } }
+    if (-not $Sound) { $list += '-nosound' }
     if ($Extra) { $list += $Extra }
     $run += @{ Name = $name; Out = $out; P = Start-Process (Join-Path $engine 'Engine\Binaries\Win64\UnrealEditor-Cmd.exe') -PassThru -NoNewWindow -RedirectStandardOutput (Join-Path $env:TEMP "$name.out") -ArgumentList $list }
 }

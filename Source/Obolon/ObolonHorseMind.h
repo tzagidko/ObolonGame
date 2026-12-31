@@ -126,6 +126,8 @@ private:
     void Aim(float Dt);
     void Watch(bool bOn);
     void Quiet();
+    /** Жевание стихает за столько секунд. */
+    void Hush(float Seconds);
     void PlayAt(const TCHAR* Sound, const FVector& At, float Volume) const;
 
     FText Name, Breed;
@@ -149,6 +151,7 @@ private:
     TWeakObjectPtr<const AActor> Glance;
     double GlanceTill = 0;
     UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Morsel;
+    TWeakObjectPtr<class UAudioComponent> Chewing;
 
     EGoing Going = EGoing::None;
     bool bReady = false;
