@@ -1038,8 +1038,10 @@ void AObolonHorseCharacter::LoadCellState(const FObolonCellObjectState& State)
 {
     FObolonMountSaveState Own;
     HaltMount();
+    if (Case) Case->Finish(); // раньше Seat->Load: конец движения помечает лошадь тронутой
     Seat->Load(State, Own);
     Stored = Own.Scabbard;
     Mind->Load(Own);
-    if (Case) { Case->Finish(); Case->SetItem(Stored); }
+    if (Case) Case->SetItem(Stored);
+    if (auto* Mounts = UObolonMountSubsystem::Get(this)) Mounts->Forget();
 }

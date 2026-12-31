@@ -75,8 +75,7 @@ bool UObolonScabbard::FindPlace(const UObolonWeapon* W, FTransform& Out) const
 void UObolonScabbard::SetItem(const FObolonWeaponInstance& In)
 {
     Item = In;
-    Rest();
-    OnChanged.Broadcast();
+    Rest(); // OnChanged молчит: так ставит только загрузка, лошадь от неё не меняется
 }
 
 // Оружие спокойно лежит в чехле. Пустой — модели нет.
