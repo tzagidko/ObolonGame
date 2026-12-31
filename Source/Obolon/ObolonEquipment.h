@@ -171,6 +171,8 @@ public:
     /** Back, Vest, Heavy или Pack: решает надетое. */
     FName GetWay() const { return Way; }
     const TArray<TObjectPtr<UStaticMeshComponent>>& GetModels() const { return Models; }
+    /** Держатели оружия: петли, карабины, кобуры. */
+    const TArray<TObjectPtr<UStaticMeshComponent>>& GetRig() const { return Rig; }
     bool FindPoint(FName Point, FTransform& Out) const;
     UObolonWeaponDisplayComponent* GetShown(EObolonWeaponPlace Place) const { return Shown.FindRef(Place); }
     /** На сколько градусов ствол за спиной отведён от таза и ног. */

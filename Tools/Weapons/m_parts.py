@@ -625,6 +625,50 @@ def sheath(m):
     m.plate([(5.6, -2.5), (6.4, -2.8), (20, -2.4), (25.4, .2), (24, 1.8), (18, 2.4), (6.4, 2.6), (5.6, 2.3)], .85, .4, 'cloth', '5a4632', n=2); m.box((8.4, 1.1, 0), (4.6, .5, 6.4), 'cloth', '3c2e20', b=.2); m.cyl((8.4, 0, 0), (8.4, 1.5, 0), .5, .4, 8, 'metal', BRASS)
 
 
+# The scabbard of the saddle. Origin: the Saddle bone of SK_Horse, axes of the horse. The barrel looks down and forward, the top of the gun forward: the magazine stays outside at the back.
+SCABBARD = dict(mouth=(-13.7, 43., -30.), lean=65., length=50.)   # the middle of the mouth (Y to the right), degrees below the horizon, how deep; Tools/Weapons/mounts.py puts the guns into it
+
+SCABBARD_STRAPS = [[(-15, 19.7, 152), (-17, 25.5, 146), (-20, 29.6, 139), (-23, 31.2, 131), (-25, 34.5, 126), (-26, 38.6, 122)], [(-14, 13, 163), (-20, 15.4, 158), (-26, 17.5, 153), (-31, 25, 147), (-34, 29.8, 141), (-34.5, 34, 135), (-33, 38.6, 128)],
+    [(-15, 38.6, 104.5), (-10, 35, 104), (-4, 33.4, 104), (4, 33.8, 104), (12, 33.6, 104), (20, 32, 104), (27, 28.8, 104)]]   # forward, right, up from the ground on the horse of the common size
+SCABBARD_RINGS = [(-15, 20.8, 151), (27, 29.6, 104)]
+
+
+def bucket(t):
+    """The leather at t from the mouth (0) to the nose (1): half width, lower and upper edge, centimetres from the line of the barrel."""
+    return 4.3 - 1.0 * t, -7.8 + 6.0 * min(1, t * 1.5) ** .8, 11.0 - .4 * t
+
+
+@model('Gear', 'SM_Gear_SaddleScabbard')
+def saddle_scabbard(m):
+    LEATHER_, DARK_, THREAD = '7a4a2c', '472a1a', 'c09a66'; x0, y0, z0 = SCABBARD['mouth']; L = SCABBARD['length']
+    def ring(t, a, out=0.):   # a: 0..1 round the section
+        w, lo, hi = bucket(t); q = 2 * math.pi * a; c, s = math.cos(q), math.sin(q); return (w + out) * math.copysign(abs(c) ** .62, c), (lo + hi) / 2 + ((hi - lo) / 2 + out) * math.copysign(abs(s) ** .62, s)
+    with m.at(x0, -y0, z0, pitch=-SCABBARD['lean']):
+        def leather(u, v):
+            t = v; y, z = ring(t, u)
+            if v > .93: k = math.cos((v - .93) / .07 * math.pi / 2); mid = sum(bucket(t)[1:]) / 2; y, z = y * (.35 + .65 * k), mid + (z - mid) * (.55 + .45 * k)
+            return L * t + (1.6 * (z / 11) if v < .02 else 0), y, z   # the mouth is cut aslant, higher at the top
+        m.grid(leather, 28, 12, 'cloth', LEATHER_, thick=.45)
+        nose = ring(1, 0); w, lo, hi = bucket(1); m.box((L - .1, 0, (lo + hi) / 2), (1.0, w * .9, (hi - lo) * .62), 'cloth', DARK_, b=.4)
+        band = lambda t, r=.5, out=.55, col=DARK_: m.tube([(L * t, *ring(t, a, out)) for a in np.linspace(0, 1, 29)], r, 6, 'cloth', col, caps=False)
+        m.tube([(1.6 * (ring(0, a)[1] / 11), *ring(0, a, .2)) for a in np.linspace(0, 1, 29)], .42, 6, 'cloth', DARK_, caps=False)
+        for t in (.12, .56):   # a strap round the bucket, its buckle outside
+            for d in (-.016, 0, .016): band(t + d)
+            y = -ring(t, 0, 1.0)[0]; zc = sum(bucket(t)[1:]) / 2 - 1
+            m.box((L * t, y - .2, zc), (3.6, .5, 4.4), 'metal', BRASS, b=.15); m.box((L * t, y - .35, zc), (2.0, .5, 2.8), 'cloth', DARK_, b=.1)
+        for k in (.55, 1.35): m.tube([(L * t, 0, bucket(t)[1] - .1 - k * .55 + .5) for t in np.linspace(.05, .9, 14)], .16, 5, 'cloth', THREAD)   # the welt at the back
+        m.plate([(3, bucket(.06)[1] + .3), (L * .9, bucket(.9)[1] + .3), (L * .9, bucket(.9)[1] - 1.0), (3, bucket(.06)[1] - 1.0)], .42, .15, 'cloth', DARK_)
+        plate_ = [(L * .72, 0.2), (L * .97, .9), (L * .97, 8.2), (L * .72, 8.6)]; m.plate(plate_, bucket(.8)[0] + .75, .3, 'cloth', DARK_, taper=lambda x, z: 1 - .14 * (x > L * .9))
+    # straps to the saddle; points of the horse: forward, right, up, a little over the hair
+    def strap(path, wide=3.2, col=DARK_):
+        P = np.array(curve([(x + 15, -y, z - 160) for x, y, z in path], 4)); T = np.gradient(P, axis=0); T /= np.linalg.norm(T, axis=1)[:, None]; out = np.array((0, -1., .45)); out /= np.linalg.norm(out); S = np.cross(T, out); S /= np.linalg.norm(S, axis=1)[:, None]
+        def f(u, v): k = u * (len(P) - 1); i = min(int(k), len(P) - 2); q = P[i] + (P[i + 1] - P[i]) * (k - i); return tuple(q + S[i] * wide * (v - .5))
+        m.grid(f, len(P) - 1, 1, 'cloth', col, thick=.5)
+    for path in SCABBARD_STRAPS: strap(path)
+    for x, y, z in SCABBARD_RINGS:
+        c = np.array((x + 15, -y - .6, z - 160)); m.tube([c + (1.9 * math.cos(t), 0, 1.9 * math.sin(t)) for t in np.linspace(0, 2 * math.pi, 17)], .32, 6, 'metal', BRASS, caps=False)
+
+
 @model('Gear', 'SM_Gear_Pouch')
 def grenade_pouch(m): m.box((0, 0, 0), (4.6, 7.4, 7.0), 'cloth', '5b6044', b=.8); m.box((.3, 0, 2.4), (5.0, 7.8, 3.0), 'cloth', '4b4f38', b=.5)
 

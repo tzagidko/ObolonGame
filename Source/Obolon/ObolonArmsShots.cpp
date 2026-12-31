@@ -18,7 +18,9 @@
 #include "ObolonCombat.h"
 #include "ObolonExplore.h"
 #include "ObolonMedicine.h"
+#include "ObolonHorse.h"
 #include "ObolonMelee.h"
+#include "ObolonMountComponent.h"
 #include "ObolonSmoking.h"
 #include "ObolonStats.h"
 #include "ObolonStatusEffects.h"
@@ -53,6 +55,7 @@ struct FObolonArmsShots : public FTickableGameObject
     TWeakObjectPtr<AObolonCity> City;
     TWeakObjectPtr<ACameraActor> Cam;
     TArray<TWeakObjectPtr<AActor>> Stand;
+    TWeakObjectPtr<AObolonHorseCharacter> Horse;
     TWeakObjectPtr<AActor> Frame; // вместо героя: чьи оси и чьё место у камеры
     int32 At = 0;
     float Clock = 0;
@@ -200,6 +203,39 @@ struct FObolonArmsShots : public FTickableGameObject
                     });
                 }
                 ++N;
+            }
+            // Сбоку и в седле: рюкзак, ствол рядом с ним, петля, чехол. Второй ствол уходит в чехол сам.
+            struct FSide { const TCHAR* Name; TArray<FName> Gear; const TCHAR* Guns[2]; float Size; };
+            static const TArray<FSide> Sides = {{TEXT("small"), {TEXT("BackpackSmall")}, {TEXT("VulkanM"), TEXT("Kar98k")}, .92f}, {TEXT("mid"), {TEXT("Backpack"), TEXT("VestLight")}, {TEXT("AK47"), TEXT("Hopak")}, 1}, {TEXT("big"), {TEXT("BackpackLarge")}, {TEXT("Hopak"), TEXT("Saiga")}, 1.08f}};
+            for (const FSide& V : Sides)
+            {
+                Add(FString::Printf(TEXT("Rear_side_%s_left"), V.Name), FVector(-30, -190, 130), FVector(-10, 0, 110), 1.f, [this, V]
+                {
+                    Empty();
+                    Wear(V.Gear);
+                    for (const TCHAR* Id : V.Guns) Me()->Arsenal->AddInstance(Make(Id, 92), false);
+                    Me()->Arsenal->EquipSpecial(nullptr);
+                });
+                Add(FString::Printf(TEXT("Rear_side_%s_right"), V.Name), FVector(-30, 190, 130), FVector(-10, 0, 110), .2f);
+                Add(FString::Printf(TEXT("Rear_side_%s_hand"), V.Name), LeftBack, FVector(0, 0, 105), 1.6f, [this] { Me()->Arsenal->EquipInstance(FGuid(Me()->Arsenal->GetSlots()[0].Item.InstanceID)); });
+                Add(FString(), Back, Body, 1.4f, [this] { Me()->Arsenal->EquipSpecial(nullptr); });
+                Add(FString(), Back, Body, 1.3f, [this, V]
+                {
+                    FObolonCellObject O;
+                    O.Params.Add(TEXT("Size"), FString::SanitizeFloat(V.Size));
+                    const FTransform At(Me()->GetActorRotation(), Me()->GetActorLocation() + Me()->GetActorRightVector() * 130 + FVector(0, 0, 10));
+                    AObolonHorseCharacter* H = GetTickableGameObjectWorld()->SpawnActorDeferred<AObolonHorseCharacter>(AObolonHorseCharacter::StaticClass(), At, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+                    H->Setup(O);
+                    H->FinishSpawning(At);
+                    Horse = H;
+                    Me()->Mount->TryMount(H);
+                });
+                for (int32 K = 0; K < 4; ++K) Add(FString::Printf(TEXT("Rear_seat_%s_stow%d"), V.Name, K + 1), FVector(-130, 210, 160), FVector(0, 10, 95), .42f);
+                Add(FString::Printf(TEXT("Rear_seat_%s_back"), V.Name), FVector(-270, -40, 190), FVector(0, 0, 95), 1.2f);
+                Add(FString::Printf(TEXT("Rear_seat_%s_right"), V.Name), FVector(10, 290, 130), FVector(0, 0, 70), .2f);
+                Add(FString::Printf(TEXT("Rear_seat_%s_left"), V.Name), FVector(-60, -260, 170), FVector(-10, 0, 100), .2f);
+                Add(FString(), Back, Body, 2.f, [this] { Me()->Mount->TryDismount(); });
+                Add(FString(), Back, Body, .5f, [this] { if (Horse.IsValid()) Horse->Destroy(); });
             }
             Add(FString(), Back, Body, .1f, [this] { Wear({}); });
         }

@@ -2,9 +2,11 @@
 #include "Obolon.h"
 #include "ObolonCharacter.h"
 #include "ObolonExplore.h"
+#include "ObolonHorse.h"
 #include "ObolonInteraction.h"
 #include "ObolonMount.h"
 #include "ObolonRider.h"
+#include "ObolonScabbard.h"
 #include "ObolonStats.h"
 #include "ObolonWalkCamera.h"
 #include "ObolonWeapon.h"
@@ -107,6 +109,17 @@ void UObolonMountComponent::SetupInput(UEnhancedInputComponent* E)
     UInputAction* LeaveA = Action(TEXT("IA_Dismount"), EInputActionValueType::Boolean, {});
     for (const auto& Pair : Contexts) for (const FKey& K : UObolonInteractionSettings::Get().InteractKeys) Pair.Value->MapKey(LeaveA, K);
     E->BindAction(LeaveA, ETriggerEvent::Started, this, &UObolonMountComponent::OnLeave);
+    // Чехол у седла — на второй клавише взаимодействия, только верхом.
+    UInputAction* CaseA = NewObject<UInputAction>(this, MakeUniqueObjectName(this, UInputAction::StaticClass(), TEXT("IA_MountCase")));
+    CaseA->ValueType = EInputActionValueType::Boolean;
+    for (const FKey& K : UObolonInteractionSettings::Get().AlternateKeys) Contexts[EObolonMountKind::Horse]->MapKey(CaseA, K);
+    E->BindAction(CaseA, ETriggerEvent::Started, this, &UObolonMountComponent::OnCase);
+}
+
+void UObolonMountComponent::OnCase()
+{
+    // На галопе обе руки на поводьях.
+    if (const AObolonHorseCharacter* Horse = Cast<AObolonHorseCharacter>(Ride.Get()); Horse && Horse->GetCase() && IsMounted() && Horse->GetGait() != EObolonHorseGait::Gallop && !Horse->IsMountAirborne()) Horse->GetCase()->UseMounted(Who());
 }
 
 void UObolonMountComponent::OnDrive(const FInputActionValue& Value)
@@ -297,7 +310,7 @@ void UObolonMountComponent::Attach(float Blend)
     bLooking = true;
 }
 
-void UObolonMountComponent::Sit()
+void UObolonMountComponent::Sit(bool bFresh)
 {
     AObolonCharacter* P = Who();
     P->SetFootControls(false); // кнопки, нажатые в том же кадре, что и E
@@ -307,6 +320,7 @@ void UObolonMountComponent::Sit()
     P->DressBody();
     SetDriving(true);
     SetState(EObolonMountState::Mounted);
+    if (const AObolonHorseCharacter* Horse = bFresh ? Cast<AObolonHorseCharacter>(Ride.Get()) : nullptr; Horse && Horse->GetCase()) Horse->GetCase()->UseMounted(P, true);
 }
 
 // ---------------------------------------------------------------- Высадка
@@ -385,6 +399,7 @@ void UObolonMountComponent::Release(float Blend)
 {
     AObolonCharacter* P = Who();
     SetDriving(false);
+    if (const AObolonHorseCharacter* Horse = Cast<AObolonHorseCharacter>(Ride.Get()); Horse && Horse->GetCase()) Horse->GetCase()->Finish();
     if (IsValid(Ride)) Ride->OnEndPlay.RemoveDynamic(this, &UObolonMountComponent::OnRideEnded);
     P->DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
     const UObolonRiderFigure* Was = nullptr;
@@ -550,7 +565,11 @@ bool UObolonMountComponent::GetFigurePose(FObolonRiderPose& P) const
     const IObolonMountable* M = IsRiding() && IsValid(Ride) ? Face() : nullptr;
     if (!M || !Setup.Seat) return false;
     P = M->GetRiderPose();
-    if (State == EObolonMountState::Mounted) return true;
+    if (State == EObolonMountState::Mounted)
+    {
+        if (const AObolonHorseCharacter* Horse = Cast<AObolonHorseCharacter>(Ride.Get()); Horse && Horse->GetCase()) Horse->GetCase()->Pose(P);
+        return true;
+    }
     const float Part = State == EObolonMountState::Mounting ? Clock / FMath::Max(.01f, Setup.MountTime) : 1 - Clock / FMath::Max(.01f, Setup.DismountTime);
     P = ObolonRider::Climb(Beside, P, FTransform(Ride->GetActorQuat(), Setup.Seat->GetSocketLocation(Setup.Socket)), M->GetKind() == EObolonMountKind::Horse, Part);
     return true;
@@ -666,7 +685,7 @@ void UObolonMountComponent::TickComponent(float Dt, ELevelTick Type, FActorCompo
         const float A = FMath::SmoothStep(0.f, 1.f, Clock / FMath::Max(.01f, Setup.MountTime));
         P->SetActorRelativeLocation(FMath::Lerp(From.GetLocation(), Setup.Offset, double(A)));
         P->SetActorRelativeRotation(FQuat::Slerp(From.GetRotation(), FQuat::Identity, A));
-        if (Clock >= Setup.MountTime) Sit();
+        if (Clock >= Setup.MountTime) Sit(true);
         break;
     }
     case EObolonMountState::Mounted:

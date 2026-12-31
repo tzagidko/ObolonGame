@@ -6,6 +6,7 @@
 #include "ObolonInteriorTypes.h"
 #include "ObolonMountable.h"
 #include "ObolonRagdoll.h"
+#include "ObolonWeaponInstance.h"
 #include "ObolonWorldTypes.h"
 #include "ObolonMount.generated.h"
 
@@ -49,6 +50,8 @@ struct OBOLON_API FObolonMountSaveState
     UPROPERTY(SaveGame) bool bCharging = false;
     /** Процентов; меньше нуля — не записано. */
     UPROPERTY(SaveGame) float BatteryCharge = -1;
+    /** Оружие в чехле у седла. Пусто — чехол пустой; в сохранениях до чехла поля нет. */
+    UPROPERTY(SaveGame) FObolonWeaponInstance Scabbard;
 
     /** Стойка, к которой приставлен, и номер места. NAME_None — ни к какой. */
     FName Stand() const { return bOccupied ? NAME_None : bTethered ? HitchingPostID : bParked ? ParkingStationID : NAME_None; }
@@ -400,6 +403,8 @@ public:
     /** Запись реестра: номер и стойка, у которой транспорт стоит с начала игры. */
     void Setup(const FObolonCellObject& Object);
     FName GetObjectId() const { return ObjectId; }
+    /** Изменилось то, что хранит запись: теперь она пишется в сохранение, даже если транспорт с места не сходил. */
+    void Touch() { bMoved = true; Track(true); }
     /** Транспорт сдвинулся: сообщает реестру, когда сменилась ячейка. */
     void Track(bool bAlways);
     void Save(FObolonCellObjectState& State, FObolonMountSaveState Own) const;

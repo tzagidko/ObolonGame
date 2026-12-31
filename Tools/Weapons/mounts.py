@@ -133,6 +133,9 @@ def field(*clouds):
     return distance_transform_edt(on).astype(np.float32)
 
 
+PACK_LEAN, PACK_TOP = (0, 12), 172.   # beside a rucksack the gun stands upright in the saddle too: the long ones rise until they clear the croup
+
+
 def look(D, p):
     k = np.round(p - LO).astype(int); inside = ((k >= 0) & (k < SIZE)).all(-1); k = np.clip(k, 0, np.array(SIZE) - 1); return np.where(inside, D[k[..., 0], k[..., 1], k[..., 2]], 60.)
 
@@ -144,13 +147,13 @@ def ride(gun, near, horse, frames, butts, belly, below=95., croup=CROUP):
         if best: return best
 
 
-def fit(gun, near, horse, frames, butts, belly, below, croup, aside):
+def fit(gun, near, horse, frames, butts, belly, below, croup, aside, top=TOP, others=(), hold=None):
     """The closest place to the clothes (field near) in which no point of the gun comes to them nearer than CLOTH or to the horse nearer than CROUP. frames: how it may be turned; butts: where the end of the stock may be.
-    belly: what must stay in front of the gun (the back as a height map), or None for a gun beside a rucksack."""
+    belly: what must stay in front of the gun (the back as a height map), or None for a gun beside a rucksack. others: rucksacks of other sizes, each with the way the game moves the gun for it; the place has to do for them all. hold: what the gun is strapped to, it should touch it."""
     p = gun[np.unique((gun / 3.2).round().astype(int), axis=0, return_index=True)[1]]; low = gun[:, 0].min(); end = gun[gun[:, 0] < low + 1.5]; end = np.array((low, 0., (end[:, 2].min() + end[:, 2].max()) / 2)); best = None
     at = np.array([b[0] for b in butts], float); raised = np.array([b[1] for b in butts], float)
     for F, turned in frames:
-        w = ((p - end) @ F)[None] + at[:, None]; ok = (w[..., 2].max(1) <= TOP) & (np.where(w[..., 2] < below, abs(w[..., 1]), 0).max(1) <= aside)
+        w = ((p - end) @ F)[None] + at[:, None]; ok = (w[..., 2].max(1) <= top) & (np.where(w[..., 2] < below, abs(w[..., 1]), 0).max(1) <= aside)
         if not ok.any(): continue
         w, r = w[ok], raised[ok]
         if belly is not None:   # straight back until it lies on the clothes
@@ -159,13 +162,17 @@ def fit(gun, near, horse, frames, butts, belly, below, croup, aside):
         if not ok.any(): continue
         w, d, r = w[ok], d[ok], r[ok]; ok = look(horse, w).min(1) >= croup
         if not ok.any(): continue
-        w, d, r = w[ok], d[ok], r[ok]; cost = np.clip(d, 0, 14).mean(1) + .25 * d.min(1) + r + turned; k = int(cost.argmin())
+        w, d, r = w[ok], d[ok], r[ok]
+        for field_, push in others:
+            ok = (look(field_, w + push).min(1) >= CLOTH) & (look(horse, w + push).min(1) >= croup - .7); w, d, r = w[ok], d[ok], r[ok]
+        if not len(w): continue
+        cost = np.clip(d, 0, 14).mean(1) + .25 * d.min(1) + r + turned + (0 if hold is None else look(hold, w).min(1)); k = int(cost.argmin())
         if best is None or cost[k] < best[0]: best = (float(cost[k]), F, w[k, 0] - p[0] @ F)
     return best
 
 
 def saddle(guns, out, P):
-    """Horse_*: the same guns on a rider. The barrel goes aslant over the croup, two guns cross, beside a rucksack the gun leans back."""
+    """Horse_*: the same guns on a rider. The barrel goes aslant over the croup, two guns cross, beside a rucksack the gun stands upright, as on foot."""
     back, horse, hips, under = seat(); at = lambda m, z=CHEST: cloud(m, 1.) + (0, 0, z); rows = lambda c: lay(np.full((NZ, NY), -99.), None, 0, c); H = field(horse); names = GUNS[:5]
     worn = dict(Back=[], Vest=[at(P('VestLight')), at(P('VestHomemade'))], Heavy=[at(P('VestHeavy'))]); pack = [at(P('Backpack')), at(P('VestHomemade'))]; tan = lambda a: math.tan(math.radians(a)); told = []
     def keep(i, way, gun, best, D):
@@ -188,14 +195,33 @@ def saddle(guns, out, P):
         S = [back] + more; D = field(*S); B = rows(np.concatenate(S)); first = [keep(i, w + '_First', guns[i], ride(guns[i], D, H, list(slant(1)), ends(1), B), D) for i in names]
         S += first + [hip['Hip' if w == 'Back' else w + '_Hip']]; D2 = field(*S); B2 = rows(np.concatenate(S))
         for i in names: keep(i, w + '_Second', guns[i], ride(guns[i], D2, H, list(slant(-1)), ends(-1), B2), D2)
-    D = field(back, *pack)
+    # Beside a rucksack the gun stands as it does on foot, only higher: the croup is under the muzzle
+    D, bag = field(back, *pack), field(pack[0]); sizes = [(field(back, at(P('Backpack' + n)), pack[1]), arsenal.GEAR['Backpack' + n]['thick']) for n in ('Small', 'Large')]
     for s, way in ((1, 'Pack_First'), (-1, 'Pack_Second')):
-        turns = [(frame((-tan(a), -s * tan(b), -1.), (1, 0, -tan(a))), abs(a - 33) * .05) for a in range(LEAN[0], LEAN[1] + 1, 2) for b in range(-4, 17, 2) if math.degrees(math.atan(math.hypot(tan(a), tan(b)))) <= LEAN[1] + .5]
-        for i in names: keep(i, way, guns[i], ride(guns[i], D, H, turns, [((x, s * y, z), max(0, z - 148) * .12) for x in range(-24, 5, 4) for y in range(16, 30, 2) for z in range(144, 159, 3)], None), D)
+        away = np.array((-.35, s * .94, 0)); away /= np.linalg.norm(away); others = [(F, away * t) for F, t in sizes]   # as in UObolonEquipmentComponent::PlaceFor
+        turns = [(frame((-tan(a), -s * tan(b), -1.), (1, 0, -tan(a))), abs(a - 4) * .08 + abs(b) * .08) for a in range(PACK_LEAN[0], PACK_LEAN[1] + 1, 2) for b in range(-6, 7, 2)]
+        butts = [((x, s * y, z), max(0, z - 148) * .12) for x in range(-46, 5, 2) for y in range(12, 30, 2) for z in range(144, 174, 2)]
+        for i in names: keep(i, way, guns[i], fit(guns[i], D, H, turns, butts, None, 95., CROUP, ASIDE[-1], PACK_TOP, others, bag), D)
     print('\n'.join(told))
 
 
 # ------------------------------------------------------------------ slings
+def scabbard(guns, out):
+    """Scabbard: the gun in the scabbard of the saddle, from the Saddle bone, axes of the horse. As deep as it goes: the magazine, a grip under the barrel and the bolt handle stay outside. The horse may be small, the gun never is."""
+    S, small = m_parts.SCABBARD, .92; a = math.radians(S['lean']); d = np.array((math.cos(a), 0, -math.sin(a))); up = np.array((math.sin(a), 0, math.cos(a))); F = frame(d, up); told = []
+    for i in GUNS[:5]:
+        g = guns[i]; best = None
+        for drop in np.arange(-2.5, 1.1, .25):
+            for deep in np.arange(4, 40, 1.):   # deep: from the grip to the mouth, the smaller the deeper
+                q = g[g[:, 0] > deep]; t = (q[:, 0] - deep) / small / S['length']
+                if t.max() > .97: continue
+                w, lo, hi = np.array([m_parts.bucket(k) for k in np.linspace(0, 1, 101)]).T[:, np.round(t * 100).astype(int)] * small
+                if (abs(q[:, 1]) < w - .5).all() and (q[:, 2] + drop > lo + .5).all() and (q[:, 2] + drop < hi - .5).all(): best = min(best or (99, 0), (deep + abs(drop) * .1, drop)); break
+        assert best, i; deep = round(best[0] - abs(best[1]) * .1); at = np.array(S['mouth']) - d * deep + up * best[1]
+        out[i]['Scabbard'] = dict(at=[round(float(v), 2) for v in at], turn=[round(float(v), 2) for v in rotator(F)]); told.append(f'{i}: scabbard, {g[:, 0].max() - deep:.0f} cm inside')
+    print('\n'.join(told))
+
+
 def body_cloud(step=1.):
     """The clothes of the hero without the arms, points all over: X forward, Y right, Z up."""
     sys.path.insert(0, str(HERE.parent / 'NPC')); import fbx
@@ -266,7 +292,7 @@ def main():
     for w, S in U.items(): x, z, (y, h) = HIP; cost, F, at, lean, g = rest(S, guns['SawedOff'], x, z, (y, h - 4 * (w == 'Pack_Hip'))); put('SawedOff', w, None, F, at, lean, cost)
     for size, s, way in (('Small', 1, 'Pack_First'), ('Small', -1, 'Pack_Second'), ('Large', 1, 'Pack_First'), ('Large', -1, 'Pack_Second')): S = beside(P('Backpack' + size), s); need = [-(gap(S, aside(guns[i] @ turn(*out[i][way]['turn']) + out[i][way]['at'], s)).min() + 1.) for i in GUNS[:5]]; print('%s rucksack %-12s moves the guns %.1f..%.1f cm' % (size.lower(), way, min(need), max(need)))
     for n, T in thin.items(): need = [-(gap(T, guns[i] @ turn(*out[i][w]['turn']) + out[i][w]['at']).min() + 1.2) for i in GUNS[:5] for w in ('Back_First', 'Back_Second')]; print('%-14s moves the guns %.1f..%.1f cm' % (n, min(need), max(need)))
-    saddle(guns, out, P); slings(out, P)
+    saddle(guns, out, P); scabbard(guns, out); slings(out, P)
     (HERE / 'mounts.json').write_text(json.dumps(out, indent=0), encoding='utf8'); return out, guns
 
 

@@ -662,7 +662,7 @@ void UObolonEquipmentComponent::ShowRig()
     for (const FObolonSlot& S : LastSlots) if (S.Weapon) bPlace[FMath::Min(int32(S.Place), 5)] = true;
     const bool bRight = bPlace[int32(EObolonWeaponPlace::HolsterRight)], bLeft = bPlace[int32(EObolonWeaponPlace::HolsterLeft)], bKnife = bPlace[int32(EObolonWeaponPlace::Melee)];
     FString Key = FString::Printf(TEXT("%d%d%d%d"), bRight, bLeft, bKnife, int32(Seat)) + Way.ToString();
-    for (const FObolonSlot& S : LastSlots) if (S.Weapon && S.Place != EObolonWeaponPlace::Pack) Key += FString::Printf(TEXT("|%d"), int32(S.Place)) + S.Weapon->GetName();
+    for (const FObolonSlot& S : LastSlots) if (S.Weapon && S.Place != EObolonWeaponPlace::Pack) Key += FString::Printf(TEXT("|%d%d"), int32(S.Place), Shown.Contains(S.Place)) + S.Weapon->GetName();
     for (const UObolonWeapon* W : LastThrown) if (W) Key += W->GetName();
     if (Key == RigKey) return;
     RigKey = Key;
@@ -684,7 +684,8 @@ void UObolonEquipmentComponent::ShowRig()
         UStaticMeshComponent* C = MakePart(Mesh);
         Put(C, Attach(C, Point, FTransform(FQuat::Identity, FVector::ZeroVector, FVector(1, bMirror ? -1 : 1, 1))));
     };
-    // Держатели остаются на теле, когда оружие в руках: петля на рюкзаке, карабин на жилете, гнездо обреза на поясе.
+    // Держатели остаются на теле, когда оружие в руках: карабин на жилете, гнездо обреза на поясе. Петля у рюкзака — только вместе со стволом:
+    // она охватывает цевьё ниже дна рюкзака, и пустая висела бы в воздухе.
     int32 Hips = 0;
     for (const FObolonSlot& S : LastSlots)
     {
@@ -693,6 +694,8 @@ void UObolonEquipmentComponent::ShowRig()
         if (!M) continue;
         const bool bHip = Kind.ToString().EndsWith(TEXT("Hip")), bPack = Kind.ToString().StartsWith(TEXT("Pack")) && !bHip, bVest = !bHip && !bPack && !Kind.ToString().StartsWith(TEXT("Back"));
         if ((bHip && Hips++) || (!bHip && !bPack && !bVest)) continue;
+        UObolonWeaponDisplayComponent* Gun = bPack ? Shown.FindRef(S.Place).Get() : nullptr;
+        if (bPack && !IsValid(Gun)) continue;
         static const TCHAR* Models_[] = {TEXT("/Game/Weapons/Meshes/Gear/SM_Gear_Frog.SM_Gear_Frog"), TEXT("/Game/Weapons/Meshes/Gear/SM_Gear_Loop.SM_Gear_Loop"), TEXT("/Game/Weapons/Meshes/Gear/SM_Gear_Clip.SM_Gear_Clip")};
         UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, Models_[bHip ? 0 : bPack ? 1 : 2], nullptr, LOAD_NoWarn | LOAD_Quiet);
         if (!Mesh) continue;
@@ -708,7 +711,16 @@ void UObolonEquipmentComponent::ShowRig()
             // Крепление смотрит на тело: модель сделана для левого бока оружия.
             const FVector In(bHip ? 1 : 0, bHip ? 0 : M->At.GetLocation().Y > 0 ? -1 : 1, 0);
             At.SetScale3D(FVector(1, (In | At.GetUnitAxis(EAxis::Y)) > 0 ? -1 : 1, 1));
-            if (bPack) if (const UStaticMesh* Base = S.Weapon->WeaponMesh.LoadSynchronous()) if (const UStaticMeshSocket* Fore = Base->FindSocket(TEXT("Grip_Left"))) At.SetLocation(At.TransformPosition(FVector(Fore->RelativeLocation.X, 0, 1.5)));
+        }
+        if (bPack)
+        {
+            // Петля едет на самом стволе: с ним отодвигается под размер рюкзака, качается и переходит в седло.
+            UStaticMeshComponent* C = MakePart(Mesh);
+            C->SetupAttachment(Gun);
+            C->SetRelativeTransform(FTransform(FQuat::Identity, FVector(Gun->GetPoint(TEXT("Grip_Left")).GetLocation().X, 0, 1.5), At.GetScale3D()));
+            C->SetVisibility(Gun->IsVisible());
+            Put(C, true);
+            continue;
         }
         At.ScaleTranslation(Build);
         UStaticMeshComponent* C = MakePart(Mesh);

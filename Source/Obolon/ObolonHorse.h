@@ -4,6 +4,7 @@
 #include "ObolonDummy.h"
 #include "ObolonMountable.h"
 #include "ObolonRagdoll.h"
+#include "ObolonWeaponInstance.h"
 #include "ObolonWorldTypes.h"
 #include "ObolonHorse.generated.h"
 
@@ -12,6 +13,7 @@ class UBoxComponent;
 class UCameraComponent;
 class UAudioComponent;
 class UObolonMountArm;
+class UObolonScabbard;
 class USkeletalMesh;
 class USoundAttenuation;
 class USoundBase;
@@ -151,6 +153,8 @@ public:
     void GetFallBalls(TArray<FObolonRagdoll::FBall>& Out) const;
     const FObolonHorseBody& GetFall() const { return Limp; }
     const UObolonReins* GetReins() const { return Reins; }
+    /** Чехол у седла. nullptr — модель лошади ещё не импортирована. */
+    UObolonScabbard* GetCase() const { return Case; }
     int32 GetSoundCount() const { return SoftHooves.Num() + HardHooves.Num() + (Snort != nullptr) + (Neigh != nullptr); }
 
     virtual void Tick(float Dt) override;
@@ -236,6 +240,9 @@ private:
     float LimpShare = 0;          // доля физики в позе
     bool bLimp = false;
     UPROPERTY(Transient) TObjectPtr<UObolonReins> Reins;
+    UPROPERTY(Transient) TObjectPtr<UObolonScabbard> Case;
+    /** Что лежало в чехле по записи: чехол появится в BeginPlay. */
+    FObolonWeaponInstance Stored;
     bool bCrashLeft = false;
 
     UPROPERTY(Transient) TArray<TObjectPtr<USceneComponent>> Legs;

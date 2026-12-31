@@ -2149,6 +2149,29 @@
 ],
 "sockets": {}
 },
+"SM_Gear_SaddleScabbard": {
+"cat": "Gear",
+"size": [
+66.0,
+36.26,
+79.63
+],
+"min": [
+-21.83,
+-48.78,
+-75.35
+],
+"max": [
+44.17,
+-12.52,
+4.28
+],
+"tris": 5376,
+"mats": [
+"Weapon"
+],
+"sockets": {}
+},
 "SM_Gear_Sheath": {
 "cat": "Gear",
 "size": [

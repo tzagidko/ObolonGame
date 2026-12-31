@@ -72,6 +72,14 @@ public:
     static const FName StandCategory;
     /** После загрузки: транспорт из сохранения, которого нет в списке мест. */
     void Restore(const TArray<FObolonCellObjectState>& Saved);
+    /** В чехле у этой лошади лежит оружие: отметка на карте. Выгруженная отвечает своей записью. */
+    bool IsArmed(FName Id) const;
+    /** В каком-то чехле что-то изменилось. */
+    void Forget() const { ArmedAt = -100; }
+
+private:
+    mutable TSet<FName> Armed;
+    mutable double ArmedAt = -100;
 
 protected:
     virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;

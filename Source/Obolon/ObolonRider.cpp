@@ -340,7 +340,7 @@ ObolonRider::FHeld ObolonRider::Carry(FObolonRiderPose& P, const FCarry& C)
     P.Grip = .82f;
     if (C.ReloadAt > 0 || C.Bolt > 0) LoadLong(P, H, C, Left, Shoulder, Way, Fore);
     else if (C.Trick) IdleLong(P, H, C, Left, Shoulder, Way, Fore);
-    if (C.bPlace && C.Away > 0) FromBack(P, H, C, Fore, Free);
+    if (C.bPlace && C.Away > 0) { if (C.bCase) FromCase(P, H, C, Fore, Free); else FromBack(P, H, C, Fore, Free); }
     P.Elbows = FMath::Lerp(.45f, .7f, Ready);
     P.Plumb = Ready;
     return H;

@@ -7,6 +7,7 @@
 #include "ObolonMountSubsystem.h"
 #include "ObolonReins.h"
 #include "ObolonRider.h"
+#include "ObolonScabbard.h"
 #include "AnimationRuntime.h"
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
@@ -172,6 +173,13 @@ void AObolonHorseCharacter::BeginPlay()
         {
             const int32 Bone = Bones.FindBoneIndex(Name);
             RestTurns.Add(Bone != INDEX_NONE ? FAnimationRuntime::GetComponentSpaceTransformRefPose(Bones, Bone).GetRotation() : FQuat::Identity);
+        }
+        if (GetMesh()->DoesSocketExist(SaddleSocket))
+        {
+            Case = NewObject<UObolonScabbard>(this);
+            Case->Hang(GetMesh(), SaddleSocket, SaddleTurn, Size);
+            Case->SetItem(Stored);
+            Case->OnChanged.AddWeakLambda(this, [this] { Seat->Touch(); if (auto* Mounts = UObolonMountSubsystem::Get(this)) Mounts->Forget(); });
         }
         Reins = NewObject<UObolonReins>(this);
         Reins->SetupAttachment(GetMesh());
@@ -937,6 +945,7 @@ void AObolonHorseCharacter::Speak()
 
 void AObolonHorseCharacter::OnUsed_Implementation(AActor* User)
 {
+    if (Case && Case->IsReached(User)) { Case->UseBeside(Cast<AObolonCharacter>(User)); return; }
     EnterVehicle(Cast<AObolonCharacter>(User));
 }
 
@@ -947,7 +956,15 @@ void AObolonHorseCharacter::InteractAlternate(AActor* User)
     Wake(true);
 }
 
-void AObolonHorseCharacter::GetInteractionData(const AActor* User, FObolonInteractionData& Data) const { Seat->Describe(User, Data); }
+void AObolonHorseCharacter::GetInteractionData(const AActor* User, FObolonInteractionData& Data) const
+{
+    Seat->Describe(User, Data);
+    if (!Case || !Case->IsReached(User)) return;
+    Data.bEnabled = true;
+    Data.FailureText = FText();
+    Case->Describe(User, Data);
+}
+
 void AObolonHorseCharacter::Setup(const FObolonCellObject& Object)
 {
     Seat->Setup(Object);
@@ -962,6 +979,7 @@ void AObolonHorseCharacter::SaveCellState(FObolonCellObjectState& State) const
 {
     FObolonMountSaveState Own;
     Own.Kind = GetKind();
+    Own.Scabbard = Case ? Case->GetItem() : Stored;
     Seat->Save(State, Own);
 }
 
@@ -970,4 +988,6 @@ void AObolonHorseCharacter::LoadCellState(const FObolonCellObjectState& State)
     FObolonMountSaveState Own;
     HaltMount();
     Seat->Load(State, Own);
+    Stored = Own.Scabbard;
+    if (Case) { Case->Finish(); Case->SetItem(Stored); }
 }

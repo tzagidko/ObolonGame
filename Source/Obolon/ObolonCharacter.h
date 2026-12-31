@@ -230,6 +230,8 @@ public:
     void SpareBody();
     UObolonWeaponDisplayComponent* GetGun() const { return Gun; }
     /** Тянется правой рукой к точке: подбор, стойка, верстак. */
+    /** Оружие Id берут из чехла у седла или кладут в него: рука идёт туда, а не за спину. nullptr — всё как обычно. */
+    void ReachCase(class UObolonScabbard* At, const FGuid& Id);
     void ReachFor(const FVector& Point, float Seconds = .55f);
     /** Плечо камеры: 1 — правое, -1 — левое. */
     float GetShoulder() const;
@@ -412,6 +414,9 @@ private:
     /** Середина хвата относительно модели: её поворачивает набор движений. */
     FQuat HandTurn = FQuat::Identity;
     FVector ReachPoint = FVector::ZeroVector;
+    /** Чехол у седла, к которому сейчас тянется рука, и чьё это оружие. */
+    TWeakObjectPtr<class UObolonScabbard> AtCase;
+    FGuid CaseItem;
     double ReachAt = -10;
     void UpdateLean(float Dt);
     FTransform LeanEdge;

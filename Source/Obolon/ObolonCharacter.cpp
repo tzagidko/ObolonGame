@@ -9,6 +9,7 @@
 #include "ObolonExplore.h"
 #include "ObolonFx.h"
 #include "ObolonHome.h"
+#include "ObolonHorse.h"
 #include "ObolonInteract.h"
 #include "ObolonInteraction.h"
 #include "ObolonInteractionUI.h"
@@ -23,6 +24,7 @@
 #include "ObolonMountComponent.h"
 #include "ObolonProbe.h"
 #include "ObolonRoll.h"
+#include "ObolonScabbard.h"
 #include "ObolonSlide.h"
 #include "ObolonSmoking.h"
 #include "ObolonStats.h"
@@ -1098,6 +1100,12 @@ void AObolonCharacter::WheelOn()
 void AObolonCharacter::WheelOff() { Wheel->Release(); }
 void AObolonCharacter::ToggleBag() { if (AObolonPlayer* P = Cast<AObolonPlayer>(GetController())) P->ToggleInventory(); }
 
+void AObolonCharacter::ReachCase(UObolonScabbard* At, const FGuid& Id)
+{
+    AtCase = At;
+    CaseItem = Id;
+}
+
 void AObolonCharacter::ReachFor(const FVector& Point, float Seconds)
 {
     ReachPoint = Point;
@@ -1187,6 +1195,7 @@ ObolonRider::FCarry AObolonCharacter::GetCarry() const
         if (C.bBack) C.Place = Figure->ToFigured(C.Place);
         if (const FVector Gone = GetFeet() - PosedFeet; Gone.SizeSquared() < 100 * 100) C.Place.AddToTranslation(Gone);
     }
+    if (Away > 0 && AtCase.IsValid() && Arsenal->GetHandItem().InstanceID == CaseItem && AtCase->FindPlace(W, C.Place)) { C.bPlace = C.bCase = true; C.bBack = C.bLeft = false; }
     if (C.bPlace) C.Away = Away;
     else if (W->WeaponCategory != EObolonWeaponCategory::Fists) C.Raise = Away;
     if (Melee->IsStriking()) { C.Blow = Melee->GetBlow(); C.BlowAt = Melee->GetBlowAt(); }
@@ -1258,7 +1267,7 @@ void AObolonCharacter::LaySling()
     if (bSeldom && Now - SlungAt < .1) return;
     TArray<FVector> Worn;
     float On = 0;
-    if (Held.bPath && Equipment->IsBack(Arsenal->GetHandPlace()))
+    if (Held.bPath && !AtCase.IsValid() && Equipment->IsBack(Arsenal->GetHandPlace()))
     {
         Equipment->FindStrap(Arsenal->GetHandPlace(), Gun, Worn);
         On = Arsenal->IsStowing() ? FMath::SmoothStep(.35f, .85f, Arsenal->GetStow()) : 1 - FMath::SmoothStep(.3f, .74f, Arsenal->GetDraw());
@@ -1574,7 +1583,11 @@ void AObolonHUD::Tick(float Dt)
         FObolonInteractionData Note;
         // В машине и верхом, когда можно сойти: как это сделать.
         if (const AObolonPawn* Wheels = Cast<AObolonPawn>(GetOwningPawn()); Wheels && FMath::Abs(Wheels->GetSpeed()) < 2) Wheels->GetExitData(Note);
-        if (const IObolonMountable* Ride = bRides && Who->Mount->IsMounted() ? Cast<IObolonMountable>(Who->Mount->GetMount()) : nullptr) Ride->GetSeat()->DescribeExit(Note);
+        if (const IObolonMountable* Ride = bRides && Who->Mount->IsMounted() ? Cast<IObolonMountable>(Who->Mount->GetMount()) : nullptr)
+        {
+            Ride->GetSeat()->DescribeExit(Note);
+            if (const AObolonHorseCharacter* Horse = Cast<AObolonHorseCharacter>(Who->Mount->GetMount()); Horse && Horse->GetCase() && !Note.ActionText.IsEmpty()) Note.AlternateText = Horse->GetCase()->GetAction(Who);
+        }
         if (!Who || bRides) Prompt->ShowNote(Note);
         Prompt->SetRenderTranslation(bRides ? FVector2D(0, 190) : Who ? FVector2D(250, -50) : FVector2D::ZeroVector); // под прицелом сам герой: пешком подсказка справа от него, верхом ниже
     }
@@ -1618,6 +1631,7 @@ void AObolonHUD::SetBigMap(bool bOpen)
     AObolonCharacter* Who = Cast<AObolonCharacter>(GetOwningPawn());
     if (Who) Who->Interaction->SetBlocked(bBigMap);
     if (bWas && !bBigMap) MapClosed = GFrameCounter;
+    if (!bWas && bBigMap) if (AObolonCity* City = AObolonCity::Get(this)) City->QuietMoment();
     if (!PlayerOwner || bBigMap == bMapHands || (bBigMap && !Map->IsCity())) return;
     // Карта города берёт мышь и стики: пеший герой стоит, а в седле и за рулём едет дальше по кнопкам, только без взгляда.
     bMapHands = bBigMap;
@@ -1631,7 +1645,6 @@ void AObolonHUD::SetBigMap(bool bOpen)
         PlayerOwner->SetInputMode(Mode);
         if (Who && Who->Mount->IsOnFoot() && !Who->Stats->IsDead())
         {
-    if (!bWas && bBigMap) if (AObolonCity* City = AObolonCity::Get(this)) City->QuietMoment();
             MapPawn = Who;
             Who->ReleaseKeys();
             Who->DisableInput(PlayerOwner);

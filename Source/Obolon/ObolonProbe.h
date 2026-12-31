@@ -108,6 +108,8 @@ private:
     void AddCarryChecks();
     // Доставание и убирание, часть той же проверки (ObolonProbeDraw.cpp).
     void AddDrawChecks();
+    /** Чехол у седла и петля у рюкзака. */
+    void AddCaseChecks();
     void AddSlide(const FString& Name, const FSlideTry& Try, TFunction<bool(const FSlideSeen&, FString&)> Ok);
     /** Подъём с оружием: двуручное уходит за спину и возвращается, одноручное остаётся в руке. */
     void AddLongGun(const FString& Id, float Rise, bool bRun, bool bTwoHands);
@@ -121,10 +123,10 @@ private:
     void AddRouteWalks();
     /** Мимика (ObolonProbeFace.cpp). */
     void AddFaceChecks();
-    void AddRaidChecks();
-    /** Герой идёт на охрану с голыми кулаками: она должна драться, а не убегать. */
     /** Звук города (ObolonProbeSound.cpp). */
     void AddSoundChecks();
+    void AddRaidChecks();
+    /** Герой идёт на охрану с голыми кулаками: она должна драться, а не убегать. */
     void AddFistChecks();
     // Двор склада целиком: скрытно, с боем, смешанно (ObolonProbePass.cpp).
     void AddPassChecks();
