@@ -103,7 +103,7 @@ void UObolonAmbience::Hear(const FVector& Eye)
 
     const auto* Rooms = UObolonInteriorSubsystem::Get(this);
     const FObolonInteriorDefinition* In = Rooms ? Rooms->Find(Rooms->GetOccupied()) : nullptr;
-    const double Above = Eye.Z / 100 - City->GroundZ(P);
+    const double Above = (Eye.Z - City->GroundZ(P)) / 100; // м
     Outside = PlaceAt(P);
     if (In && In->Acoustics != TEXT("Open")) Place = In->Acoustics == TEXT("Stairwell") ? Stairwell : Room;
     else if (Above < -.8) Place = Underpass;
@@ -188,8 +188,9 @@ void UObolonAmbience::Tick(float Dt)
     const bool bSounds = GetWorld()->GetAudioDeviceRaw() != nullptr;
     for (auto& [Name, V] : Voices)
     {
-        // Полный ход — за Fade секунд, какой бы тихой ни была петля.
-        V.Now = FMath::FInterpConstantTo(V.Now, V.Want, Dt, FMath::Max(.05f, FMath::Max(V.Now, V.Want)) / FMath::Max(.1f, Fade));
+        // Ровный ход: до новой громкости — за Fade секунд, какой бы тихой ни была петля.
+        if (FMath::Abs(V.Want - V.Goal) > .01f || V.Rate <= 0) { V.Goal = V.Want; V.Rate = FMath::Max(.05f, FMath::Abs(V.Want - V.Now)) / FMath::Max(.1f, Fade); }
+        V.Now = FMath::FInterpConstantTo(V.Now, V.Want, Dt, V.Rate);
         if (!bSounds) continue;
         TObjectPtr<UAudioComponent>& Who = Players.FindOrAdd(Name);
         const float Now = V.Now * Loud;

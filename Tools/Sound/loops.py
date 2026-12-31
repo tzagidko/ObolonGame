@@ -18,7 +18,7 @@ def period(x,lo,hi):  # where the recording repeats itself
     e=np.abs(signal.hilbert(signal.sosfilt(signal.butter(4,2000,'high',fs=R,output='sos'),x.mean(1)))); e=signal.resample_poly(e,1,480); e-=e.mean(); c=signal.correlate(e,e,'full')[len(e)-1:]; c/=c[0]*np.arange(len(e),0,-1)/len(e); i=int(lo*100)+np.argmax(c[int(lo*100):int(hi*100)]); return i/100,c[i]
 JOB=[('S_Amb_Night_Hum',1,9,60,3,45),('S_Amb_Night_Crickets',2,1,60,3,60),('S_Amb_Night_Storm',3,1,60,4,30),('S_Amb_Day_Still',4,1,61,3,90),('S_Amb_Day_Birds',5,4,60,3,70),('S_Amb_Day_Wind',6,1,61,4,40),('S_Amb_Day_Chirr',7,None,None,1.5,120)]
 for name,i,a,b,fade,cut in JOB:
-    r,x=wavfile.read(fa_dir / f'{i:02}.wav'); x=x.astype('f8')/32768
+    r,x=wavfile.read(a_dir / f'{i:02}.wav'); x=x.astype('f8')/32768
     if a is None: p,c=period(x,20,35); print('period %.2f s, likeness %.2f'%(p,c)); a,b=2,2+p+fade
     x=signal.sosfiltfilt(signal.butter(2,cut,'high',fs=R,output='sos'),x,axis=0)[int(a*R):int(b*R)]
     if i==4:   # hiss of a very quiet one

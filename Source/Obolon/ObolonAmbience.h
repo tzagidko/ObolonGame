@@ -84,7 +84,7 @@ protected:
     virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override { return WorldType == EWorldType::Game || WorldType == EWorldType::PIE; }
 
 private:
-    struct FVoice { float Now = 0, Want = 0; bool bMuffled = false; };
+    struct FVoice { float Now = 0, Want = 0, Goal = 0, Rate = 0; bool bMuffled = false; };
     void Hear(const FVector& Eye);
     void Call(const FVector& Eye);
     USoundBase* Find(const FString& Name);
