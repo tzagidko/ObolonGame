@@ -123,6 +123,8 @@ private:
     void AddFaceChecks();
     void AddRaidChecks();
     /** Герой идёт на охрану с голыми кулаками: она должна драться, а не убегать. */
+    /** Звук города (ObolonProbeSound.cpp). */
+    void AddSoundChecks();
     void AddFistChecks();
     // Двор склада целиком: скрытно, с боем, смешанно (ObolonProbePass.cpp).
     void AddPassChecks();

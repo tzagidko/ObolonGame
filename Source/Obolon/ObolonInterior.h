@@ -178,7 +178,7 @@ private:
     void Enter(int32 Index);
     void Drop(int32 Index);
     void ShowCover(int32 Index, bool bOn);
-    void Listen(const FVector& Eye, float Dt);
+    void Listen();
     bool IsLarge(const FObolonInteriorDefinition& D) const { return D.Kind == EObolonInteriorKind::Streamed; }
     float PreloadOf(const FObolonInteriorDefinition& D) const { return D.PreloadDistance > 0 ? D.PreloadDistance : IsLarge(D) ? PreloadLarge : PreloadSmall; }
 
@@ -194,5 +194,4 @@ private:
     float SurveyLeft = 0;
     int32 Loads = 0;
     UPROPERTY(Transient) TArray<TObjectPtr<AObolonInterior>> Actors;
-    UPROPERTY(Transient) TObjectPtr<UAudioComponent> Wind;
 };

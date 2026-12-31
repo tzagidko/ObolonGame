@@ -5,7 +5,7 @@
 #include "ObolonMenu.generated.h"
 
 /**
- * Изображение: сглаживание, масштаб рендера, тушь. Лежит в Saved/Config/<платформа>/ObolonVideo.ini и действует сразу.
+ * Изображение и звук: сглаживание, масштаб рендера, тушь, громкость окружения. Лежит в Saved/Config/<платформа>/ObolonVideo.ini и действует сразу.
  * Настройки ставятся с приоритетом меню: консоль и командная строка (замеры в Tools) сильнее.
  */
 UCLASS(Config=ObolonVideo, ConfigDoNotCheckDefaults)
@@ -22,6 +22,8 @@ public:
     UPROPERTY(Config) int32 Pen = 100;
     /** Полосы тона и штриховка. */
     UPROPERTY(Config) bool bHatch = true;
+    /** Громкость звука города, проценты: UObolonAmbience. */
+    UPROPERTY(Config) int32 Ambience = 100;
     void Apply(const UObject* World) const;
     /** Следующее значение строки меню, по кругу. */
     void Next(FName Row);

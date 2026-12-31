@@ -20,7 +20,7 @@ namespace
         for (int32 I = 0; I < N; ++I) if (List[I] == Now) return List[(I + 1) % N];
         return List[0];
     }
-    const int32 GSmoothing[] = {4, 2, 1}, GScale[] = {100, 85, 75, 67, 120}, GPen[] = {100, 125, 150, 0, 75};
+    const int32 GSmoothing[] = {4, 2, 1}, GScale[] = {100, 85, 75, 67, 120}, GPen[] = {100, 125, 150, 0, 75}, GAmbience[] = {100, 125, 150, 0, 25, 50, 75};
 }
 
 void UObolonVideo::Apply(const UObject* World) const
@@ -40,6 +40,7 @@ void UObolonVideo::Next(FName Row)
     else if (Row == TEXT("Scale")) Scale = After(GScale, Scale);
     else if (Row == TEXT("Pen")) Pen = After(GPen, Pen);
     else if (Row == TEXT("Hatch")) bHatch = !bHatch;
+    else if (Row == TEXT("Ambience")) Ambience = After(GAmbience, Ambience);
     SaveConfig();
 }
 
@@ -48,6 +49,7 @@ FText UObolonVideo::Say(FName Row) const
     if (Row == TEXT("Smoothing")) return FText::FromString(Smoothing == 4 ? TEXT("TSR") : Smoothing == 2 ? TEXT("TAA") : Smoothing == 1 ? TEXT("FXAA") : TEXT("другое"));
     if (Row == TEXT("Scale")) return FText::FromString(FString::Printf(TEXT("%d %%"), Scale));
     if (Row == TEXT("Pen")) return FText::FromString(Pen ? FString::Printf(TEXT("%d %%"), Pen) : FString(TEXT("нет")));
+    if (Row == TEXT("Ambience")) return FText::FromString(Ambience ? FString::Printf(TEXT("%d %%"), Ambience) : FString(TEXT("нет")));
     return FText::FromString(bHatch ? TEXT("есть") : TEXT("нет"));
 }
 
@@ -98,6 +100,16 @@ void AObolonMenu::FillPage(FObolonPanelPage& Page) const
         Row(0, TEXT("Main"), TEXT("Назад"));
         return;
     }
+    if (At == TEXT("Sound"))
+    {
+        Page.Title = FText::FromString(TEXT("Звук"));
+        Page.Text = FText::FromString(TEXT("Окружение — ветер, птицы, дождь и вода. Шаги, речь и выстрелы звучат как прежде."));
+        Page.Heads[0] = FText::FromString(TEXT("Настройка"));
+        Page.Verb = FText::FromString(TEXT("Сменить"));
+        Row(0, TEXT("Ambience"), TEXT("Окружение"), UObolonVideo::Get().Say(TEXT("Ambience")));
+        Row(0, TEXT("Main"), TEXT("Назад"));
+        return;
+    }
     if (At == TEXT("Credits"))
     {
         Page.Title = FText::FromString(TEXT("Титры"));
@@ -115,6 +127,7 @@ void AObolonMenu::FillPage(FObolonPanelPage& Page) const
     Row(0, TEXT("Save"), TEXT("Сохранить"), FText::FromString(TEXT("F6")));
     Row(0, TEXT("Load"), TEXT("Загрузить"), FText::FromString(TEXT("F7")));
     Row(0, TEXT("Video"), TEXT("Изображение"));
+    Row(0, TEXT("Sound"), TEXT("Звук"));
     Row(0, TEXT("Credits"), TEXT("Титры"));
     Row(0, TEXT("Quit"), TEXT("Выйти из игры"));
 }
@@ -122,8 +135,8 @@ void AObolonMenu::FillPage(FObolonPanelPage& Page) const
 bool AObolonMenu::Pick(int32, FName Row, bool, AActor*)
 {
     AObolonPlayer* P = AObolonPlayer::Get(this);
-    if (Row == TEXT("Main") || Row == TEXT("Video") || Row == TEXT("Credits")) { At = Row; Part = 0; return true; }
-    if (At == TEXT("Video")) { UObolonVideo& V = UObolonVideo::Get(); V.Next(Row); V.Apply(this); return true; }
+    if (Row == TEXT("Main") || Row == TEXT("Video") || Row == TEXT("Sound") || Row == TEXT("Credits")) { At = Row; Part = 0; return true; }
+    if (At == TEXT("Video") || At == TEXT("Sound")) { UObolonVideo& V = UObolonVideo::Get(); V.Next(Row); V.Apply(this); return true; }
     if (At == TEXT("Credits")) { Part = FCString::Atoi(*Row.ToString().Mid(1)); return true; }
     if (!P || Row == TEXT("Resume")) return false;
     if (Row == TEXT("Save")) { P->Say(FText::FromString(P->SaveGame() ? TEXT("Игра сохранена") : TEXT("Сейчас сохранить нельзя"))); return false; }

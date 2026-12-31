@@ -843,6 +843,7 @@ void AObolonProbe::AddMountChecks()
     if (Part(TEXT("Death"))) AddDeathChecks();
     if (Part(TEXT("Stealth"))) AddStealthChecks();
     if (Part(TEXT("Map"))) AddMapChecks();
+    if (Part(TEXT("Sound"))) AddSoundChecks();
     if (Part(TEXT("Face"))) AddFaceChecks();
     if (Part(TEXT("Walk"))) AddRouteWalks();
     if (Part(TEXT("Raid"))) AddRaidChecks();

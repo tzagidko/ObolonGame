@@ -417,7 +417,7 @@ void UObolonInteriorSubsystem::Tick(float Dt)
     Busy.Sort([this](int32 A, int32 B) { return Entries[A].Distance < Entries[B].Distance; });
     const double Deadline = FPlatformTime::Seconds() + (bRush ? RushMs : BuildMs) / 1000;
     for (int32 I : Busy) { Step(I, Deadline); if (FPlatformTime::Seconds() >= Deadline) break; }
-    Listen(Eye, Dt);
+    Listen();
 }
 
 bool UObolonInteriorSubsystem::IsQuiet() const
@@ -684,25 +684,13 @@ void UObolonInteriorSubsystem::NotifyPower(FName Id)
     }
 }
 
-void UObolonInteriorSubsystem::Listen(const FVector& Eye, float Dt)
+// Эхо помещения. Фон города и ветер — UObolonAmbience.
+void UObolonInteriorSubsystem::Listen()
 {
     if (!GetWorld()->GetAudioDeviceRaw()) return;
-    if (!Wind)
-    {
-        USoundBase* Loop = LoadObject<USoundBase>(nullptr, TEXT("/Game/Obolon/Interiors/Audio/S_CityWind.S_CityWind"), nullptr, LOAD_NoWarn | LOAD_Quiet);
-        if (Loop) Wind = UGameplayStatics::SpawnSound2D(this, Loop, .01f, 1, 0, nullptr, false, false);
-    }
     const FObolonInteriorDefinition* D = Find(Occupied);
     const FName Now = D ? D->Acoustics : NAME_None;
     const bool bInside = D && Now != TEXT("Open");
-    if (Wind)
-    {
-        // В помещении ветер и город слышны глухо, на крыше — сильнее, чем на улице.
-        const float Want = bInside ? .12f : Eye.Z > 2500 ? 1.f : .45f;
-        Wind->SetVolumeMultiplier(FMath::FInterpTo(Wind->VolumeMultiplier, Want, Dt, 2));
-        Wind->SetLowPassFilterEnabled(bInside);
-        Wind->SetLowPassFilterFrequency(700);
-    }
     if (Now == Acoustics) return;
     if (!Acoustics.IsNone()) UGameplayStatics::DeactivateReverbEffect(this, TEXT("ObolonRoom"));
     Acoustics = Now;
