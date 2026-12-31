@@ -56,9 +56,9 @@ def glass():
     return g.done(ISM)
 
 
-def signs(tex):
+def signs(tex, name='M_IntSigns'):
     """As M_EnvSigns, with the second atlas; readable in a dark room but dimmer than a lamp."""
-    g = Graph('M_IntSigns'); g.set(blend_mode=u.BlendMode.BLEND_MASKED, opacity_mask_clip_value=.4)
+    g = Graph(name); g.set(blend_mode=u.BlendMode.BLEND_MASKED, opacity_mask_clip_value=.4)
     t = g.expr('TextureSample', -700, 0, texture=tex); vc = g.expr('VertexColor', -700, 260)
     n = g.custom(-350, 0, 'return T * .82 * lerp(float3(.45,.43,.5), 1, saturate((A - .42) / .58));', F3, 'Obolon | signs', [('T', t, 'RGB'), ('A', vc, 'A')])
     g.out(n, '', 'BASE_COLOR'); g.out(t, 'A', 'OPACITY_MASK')
@@ -90,6 +90,7 @@ def cover():
 
 def main():
     if os.environ.get('OBOLON_ONLY') == 'shaft': shaft(); return u.log(LOG + 'interior materials done')
+    if os.environ.get('OBOLON_ONLY') == 'kiosk': signs(picture('T_KioskSigns'), 'M_KioskSigns'); return u.log(LOG + 'interior materials done')
     src = os.path.join(SRC, 'SourceArt', 'Interiors'); layers = [E.load_asset('/Game/Obolon/Materials/' + n[:-4]) for n in sorted(os.listdir(os.path.join(SRC, 'SourceArt', 'Env'))) if n.startswith('T_Env_') and n.endswith('.png')]
     layers += [picture(n[:-4]) for n in sorted(os.listdir(src)) if n.startswith('T_Int_') and n.endswith('.png')]
     if len(layers) != 32 or None in layers: raise RuntimeError('32 surfaces expected, got %d' % len(layers))
@@ -101,7 +102,7 @@ def main():
     instance('MI_IntBurned', m, BurnAmount=.85, DirtAmount=1.4, DustAmount=1., PaintPeeling=.9, DamageAmount=.6)
     instance('MI_IntWet', m, LocalWet=.7, DirtAmount=1.35, DustAmount=0., PaintPeeling=.8)
     instance('MI_IntRuin', m, DirtAmount=1.5, DustAmount=1.2, PaintPeeling=1., DamageAmount=1., RustAmount=1.2)
-    instance('MI_IntWindow', window()); instance('MI_IntGlass', glass()); signs(picture('T_IntSigns')); cover(); shaft()
+    instance('MI_IntWindow', window()); instance('MI_IntGlass', glass()); signs(picture('T_IntSigns')); signs(picture('T_KioskSigns'), 'M_KioskSigns'); cover(); shaft()
     u.log(LOG + 'interior materials done')
 
 

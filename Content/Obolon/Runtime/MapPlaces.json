@@ -16,6 +16,14 @@
   "See": "always"
  },
  {
+  "Id": "Kiosk",
+  "Kind": "Trader",
+  "Name": "Кіоск",
+  "X": -50.1,
+  "Y": -123.1,
+  "See": "always"
+ },
+ {
   "Id": "Metro.n5362524991",
   "Kind": "Metro",
   "Name": "Метро «Оболонь»",

@@ -79,7 +79,7 @@ void UObolonStats::TickComponent(float Dt, ELevelTick Type, FActorComponentTickF
     SinceSpent += Dt;
     RegenBlock = FMath::Max(0.f, RegenBlock - Dt);
     if (IsDead() || RegenBlock > 0) return;
-    if (SinceSpent >= StaminaRegenDelay) SetStamina(Stamina + StaminaRegen * Dt);
+    if (SinceSpent >= StaminaRegenDelay) SetStamina(Stamina + StaminaRegen * RegenScale * Dt);
     if (HealthRegen > 0) SetHealth(Health + HealthRegen * Dt);
 }
 

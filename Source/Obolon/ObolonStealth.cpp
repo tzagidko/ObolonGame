@@ -50,6 +50,12 @@ EObolonAlert UObolonStealthSubsystem::GetAlert() const
     return Most;
 }
 
+bool UObolonStealthSubsystem::IsFight(const FVector& At, float Radius) const
+{
+    for (const auto& W : Watchers) if (W.Key.IsValid() && W.Value.Alert == EObolonAlert::Alarmed && FVector::DistSquared(W.Key->GetActorLocation(), At) < FMath::Square(Radius)) return true;
+    return false;
+}
+
 const AActor* UObolonStealthSubsystem::GetNoticer() const
 {
     const AActor* Best = nullptr;

@@ -69,11 +69,12 @@ public:
     bool Leave(double Deadline);
     bool IsBuilt() const{return bReady;}
 private:
-    void Finish();
+    /** Объекты игрового слоя ставятся до срока Deadline; false — не все, позвать в следующем кадре. */
+    bool Finish(double Deadline);
     UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> Road;
     TSharedPtr<FObolonCellData> Source;
     int32 NextWall=0,NextWear=0,NextBatch=0;
-    bool bStreamed=false,bSurface=false,bReady=false;
+    bool bStreamed=false,bSurface=false,bTold=false,bReady=false; // bTold — реестр уже знает о ячейке
 };
 
 /** Город: подгрузка ячеек вокруг игрока, свет и погода, маршрут, границы. Один на уровень, создаёт его AObolonMode. */
@@ -120,6 +121,8 @@ public:
     void PlaceAt(AObolonCharacter* Who, FVector Feet, FRotator View);
     void ResetRun();
     bool IsHolding() const { return bHolding; }
+    /** Тихий миг: открылась карта или окно, экран тёмный, герой толкнул дверь. Уборка памяти (один кадр около 20 мс) идёт сейчас, а не посреди боя. */
+    void QuietMoment();
 
     AObolonPawn* GetCar() const { return Car; }
     /** Время суток, 0..24. */
@@ -136,8 +139,12 @@ public:
     bool IsClockOn() const { return bClock; }
     void SetClock(bool bOn) { bClock = bOn; }
     static bool IsStaged();
+    /** Замер «без этого»: sky — купол, capture — съёмка света неба каждый кадр, moon, ink — тушь. Только для ObolonHitch.cpp. */
+    void Cut(const FString& What);
     /** Тушь: толщина линий (1 — как задумано, 0 — без них) и тон со штриховкой. */
     void SetInk(float Pen, bool bHatch);
+    /** Пьяный взгляд: линии туши плывут на столько точек (при высоте 1080) и двоятся, 0–1. */
+    void SetWave(float Points, float Double);
     /** Сила фар по времени суток, 0 днём. Для любого транспорта. */
     float GetLampPower() const;
     /** Дневной свет 0–1 и сторона, где солнце. */
@@ -183,6 +190,7 @@ private:
     bool StreamCells(FVector Pos, double Deadline);
     bool StreamEnvironment(FVector Pos, double Deadline);
     void CollectGarbageWhenNeeded(bool bNow);
+    double SweptAt = 0;
     void Tune(const TCHAR* Name, const FString& Value);
     void UpdateSun();
     /** Мокрые материалы и дороги — по погоде. */
@@ -244,6 +252,8 @@ public:
     virtual void Tick(float Dt) override;
     virtual void OnUsed_Implementation(AActor* User) override;
     virtual void GetInteractionData(const AActor* User, FObolonInteractionData& Data) const override;
+    virtual void FillCard(const AActor* User, FObolonCard& Card) const override;
+    virtual void PickAction(AActor* User, FName Id) override;
     virtual bool CanEnterVehicle(const AObolonCharacter* Who, FText& Why) const override;
     virtual bool EnterVehicle(AObolonCharacter* Who) override;
     virtual bool CanExitVehicle(FText& Why) const override;

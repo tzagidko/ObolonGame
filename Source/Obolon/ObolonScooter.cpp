@@ -3,6 +3,8 @@
 #include "ObolonCharacter.h"
 #include "ObolonExplore.h"
 #include "ObolonFx.h"
+#include "ObolonInteract.h"
+#include "ObolonInventory.h"
 #include "ObolonMount.h"
 #include "ObolonMountComponent.h"
 #include "ObolonStand.h"
@@ -15,6 +17,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "Kismet/GameplayStatics.h"
 #include "Misc/PackageName.h"
 #include "Sound/SoundAttenuation.h"
@@ -739,6 +742,66 @@ void AObolonScooterPawn::GetInteractionData(const AActor* User, FObolonInteracti
     Seat->Describe(User, Data);
     if (Seat->IsTied()) Data.Details = FText::FromString(FString::Printf(TEXT("Заряд %.0f %%%s"), GetCharge(), bCharging ? TEXT(", заряжается") : TEXT("")));
     if (GetWearStage() == EObolonScooterWear::Dead) ObolonUse::Deny(Data, FText::FromString(TEXT("Заглох: больше не поедет")));
+}
+
+AObolonMountStand* AObolonScooterPawn::FindDock(int32& Slot, bool& bPower) const
+{
+    AObolonMountStand* Best = nullptr;
+    double Least = MAX_dbl;
+    for (TActorIterator<AObolonScooterParking> It(GetWorld()); It; ++It)
+    {
+        const double D = FVector::Dist2D(It->GetActorLocation(), GetActorLocation());
+        const int32 Free = D < FMath::Min(Least, double(It->Reach)) && It->bUsable && !It->bDamaged ? It->FindFree(0) : INDEX_NONE;
+        if (Free == INDEX_NONE) continue;
+        Best = *It;
+        Least = D;
+        Slot = Free;
+        bPower = It->CanCharge();
+    }
+    return Best;
+}
+
+void AObolonScooterPawn::FillCard(const AActor* User, FObolonCard& Card) const
+{
+    static const TCHAR* How[] = {TEXT("Исправен"), TEXT("Потрёпан"), TEXT("Искрит, тянет слабее"), TEXT("Мотор сбоит"), TEXT("Заглох")};
+    auto T = [](const FString& S) { return FText::FromString(S); };
+    const FText Taken = Seat->GetRider() ? T(TEXT("Занято")) : FText();
+    FObolonInteractionData Ride;
+    GetInteractionData(User, Ride);
+    Card.Name = Seat->MountName;
+    Card.About = T(FString::Printf(TEXT("Заряд %.0f %%%s"), GetCharge(), bCharging ? TEXT(", заряжается") : TEXT("")));
+    Card.State = T(How[int32(GetWearStage())]);
+    Card.Bar = 1 - Wear;
+    Card.Add(TEXT("Main"), EObolonInteractionType::Mount, Seat->EnterText, Ride.bEnabled ? FText() : Ride.FailureText);
+    const AObolonPlayer* P = AObolonPlayer::Get(this);
+    const int32 Need = GetRepairCost(), Has = P ? P->Inventory->Has(RepairItem) : 0;
+    const FObolonItemDefinition* D = UObolonInventory::Define(RepairItem);
+    const FString Part = D ? D->DisplayName.ToString() : RepairItem.ToString();
+    Card.Add(TEXT("Repair"), EObolonInteractionType::Repair, T(TEXT("Починить")), !Taken.IsEmpty() ? Taken : Wear <= .01f ? T(TEXT("Чинить нечего")) : Has < Need ? T(FString::Printf(TEXT("Нужно: %s ×%d, есть %d"), *Part, Need, Has)) : FText(), RepairTime);
+    if (Seat->IsTied()) { Card.Add(TEXT("Alternate"), EObolonInteractionType::Use, Seat->UntieText, Seat->IsLed(true) ? T(TEXT("Подождите")) : Taken); return; }
+    int32 Slot = INDEX_NONE;
+    bool bPower = false;
+    const AObolonMountStand* Dock = FindDock(Slot, bPower);
+    Card.Add(TEXT("Dock"), EObolonInteractionType::SwitchOn, T(Dock && !bPower ? TEXT("Поставить на парковку") : TEXT("Поставить на зарядку")), !Taken.IsEmpty() ? Taken : Dock ? FText() : T(TEXT("Рядом нет свободной парковки")));
+}
+
+void AObolonScooterPawn::PickAction(AActor* User, FName Id)
+{
+    AObolonPlayer* P = AObolonPlayer::Get(this);
+    if (Id == TEXT("Repair"))
+    {
+        // Вещи уходят, только когда работа закончена.
+        if (!P || Wear <= .01f || Seat->GetRider() || !P->Inventory->Remove(RepairItem, GetRepairCost())) return;
+        SetWear(0);
+        Seat->Touch();
+        ObolonState::Play(this, TEXT("Lever"), .7f);
+        P->Say(FText::FromString(TEXT("Самокат снова в порядке")));
+        return;
+    }
+    if (Id != TEXT("Dock")) return;
+    int32 Slot = INDEX_NONE;
+    bool bPower = false;
+    if (AObolonMountStand* Dock = FindDock(Slot, bPower)) { if (!Dock->Put(this, Slot, User) && P) P->Say(FText::FromString(TEXT("К парковке не проехать"))); }
 }
 
 FText AObolonScooterPawn::GetMountStatus() const

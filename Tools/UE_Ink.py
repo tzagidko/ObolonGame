@@ -18,7 +18,8 @@ FOLDER = '/Game/CityMaterials'
 LOG = 'Obolon materials: '
 TAG = 'ObolonInkSource'
 
-LINES = [('InkWidth', 1.16), ('LineOpacity', .94), ('FoliageInk', .3), ('DetailNear', 3.5), ('DetailFar', 13.), ('FarLine', .34)]
+LINES = [('InkWidth', 1.16), ('LineOpacity', .94), ('FoliageInk', .3), ('DetailNear', 3.5), ('DetailFar', 13.), ('FarLine', .34),
+         ('InkWave', 0.), ('InkDouble', 0.)]   # the drunk hero sees them move: AObolonCity::SetWave
 TONE = [('Bands', 6.), ('Saturation', 1.22), ('Hatch', .27), ('FoliageHatch', .35)]
 
 

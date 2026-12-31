@@ -4,6 +4,7 @@
 #include "ObolonDummy.h"
 #include "ObolonMountable.h"
 #include "ObolonRagdoll.h"
+#include "ObolonWeaponInstance.h"
 #include "ObolonWorldTypes.h"
 #include "ObolonHorse.generated.h"
 
@@ -12,6 +13,8 @@ class UBoxComponent;
 class UCameraComponent;
 class UAudioComponent;
 class UObolonMountArm;
+class UObolonHorseMind;
+class UObolonScabbard;
 class USkeletalMesh;
 class USoundAttenuation;
 class USoundBase;
@@ -72,6 +75,7 @@ public:
     /** Временная модель. */
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Obolon") TObjectPtr<USceneComponent> Model;
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Obolon") TObjectPtr<UObolonMountSeat> Seat;
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Obolon") TObjectPtr<UObolonHorseMind> Mind;
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Obolon") TObjectPtr<UObolonMountArm> Arm;
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Obolon") TObjectPtr<UCameraComponent> Camera;
 
@@ -151,11 +155,23 @@ public:
     void GetFallBalls(TArray<FObolonRagdoll::FBall>& Out) const;
     const FObolonHorseBody& GetFall() const { return Limp; }
     const UObolonReins* GetReins() const { return Reins; }
+    /** Чехол у седла. nullptr — модель лошади ещё не импортирована. */
+    UObolonScabbard* GetCase() const { return Case; }
+    /** Кличка, доверие, ласка и ход без всадника. */
+    UObolonHorseMind* GetMind() const { return Mind; }
+    /** Фыркает в ответ. */
+    void Answer();
+    /** Ржёт с испугу; на привязи дёргается. */
+    void Startle();
+    /** Будит уснувшую: дальше кадр нужен. */
+    void WakeUp() { Wake(true); }
     int32 GetSoundCount() const { return SoftHooves.Num() + HardHooves.Num() + (Snort != nullptr) + (Neigh != nullptr); }
 
     virtual void Tick(float Dt) override;
     virtual void OnUsed_Implementation(AActor* User) override;
     virtual void GetInteractionData(const AActor* User, FObolonInteractionData& Data) const override;
+    virtual void FillCard(const AActor* User, FObolonCard& Card) const override;
+    virtual void PickAction(AActor* User, FName Id) override;
     /** «Отвязать лошадь» на второй клавише. */
     virtual void InteractAlternate(AActor* User) override;
     /** Кольцо недоуздка: конец верёвки. Идёт за головой в любой анимации. */
@@ -236,6 +252,9 @@ private:
     float LimpShare = 0;          // доля физики в позе
     bool bLimp = false;
     UPROPERTY(Transient) TObjectPtr<UObolonReins> Reins;
+    UPROPERTY(Transient) TObjectPtr<UObolonScabbard> Case;
+    /** Что лежало в чехле по записи: чехол появится в BeginPlay. */
+    FObolonWeaponInstance Stored;
     bool bCrashLeft = false;
 
     UPROPERTY(Transient) TArray<TObjectPtr<USceneComponent>> Legs;
@@ -255,4 +274,5 @@ private:
     float RideGaits[4] = {1, 0, 0, 0}, RideAir = 0, RideTurn = 0; // то же, что в анимации лошади, но для всадника: сглажено
     double FloorAhead = 0; // земля впереди, над которой летит
     bool bSkinned = false, bPushed = false, bFlying = false;
+    bool bAlone = false; // идёт сама: на свист, от выстрела, побродить
 };

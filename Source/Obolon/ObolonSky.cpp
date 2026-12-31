@@ -138,6 +138,8 @@ bool UObolonSky::Advance(float GameHours, float Seconds)
     return bChanging;
 }
 
+void UObolonSky::Hide() { if (Dome) Dome->SetVisibility(false); }
+
 void UObolonSky::Follow(const FVector& Eye)
 {
     // Радиус четырнадцать километров: сдвиг на полсотни метров не виден, а двигать купол каждый кадр незачем.

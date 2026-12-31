@@ -6,6 +6,7 @@
 #include "Blueprint/WidgetLayoutLibrary.h"
 #include "Obolon.h"
 #include "ObolonCharacter.h"
+#include "ObolonDrunk.h"
 #include "ObolonCheckpoint.h"
 #include "ObolonCombat.h"
 #include "ObolonGuard.h"
@@ -19,6 +20,7 @@
 #include "ObolonMountSubsystem.h"
 #include "ObolonSmoking.h"
 #include "ObolonStash.h"
+#include "ObolonPreload.h"
 #include "ObolonStats.h"
 #include "ObolonWeapon.h"
 #include "ObolonWorldRegistrySubsystem.h"
@@ -184,11 +186,15 @@ void AObolonPlayer::ShowDiscovery(FName, EObolonDiscoveryType Type, FText Title)
 
 void AObolonPlayer::PlayerTick(float Dt)
 {
+    // Окно строится заранее, когда всё для него прочитано, а не по первому нажатию.
+    if (!Panel && IsLocalController() && !UObolonPreload::IsOld(TEXT("preload"))) if (const auto* Ready = GetWorld()->GetSubsystem<UObolonPreload>(); Ready && Ready->IsReady() && GetWorld()->GetTimeSeconds() > 1) Panel = UObolonPanelWidget::Make(this);
     Super::PlayerTick(Dt);
     ReturnToSaddle();
     if (auto* Points = UObolonCheckpointSubsystem::Get(this); Points && Points->IsWaiting()) { Points->Run(this); return; }
     if (bPanel) { RunPanel(); return; }
     if (const AObolonHUD* Hud = GetHUD<AObolonHUD>(); Hud && Hud->TakesKeys()) return; // Esc закрывает карту, а не открывает меню
+    // Esc закрывает панель на ПКМ, а не открывает меню.
+    if (const auto* Hero = Cast<AObolonCharacter>(GetPawn()); Hero && Hero->Interaction->IsCardOpen() && UObolonInteractionSettings::JustPressed(this, UObolonInteractionSettings::Get().CancelKeys)) { Hero->Interaction->CloseCard(); return; }
     // В редакторе Esc останавливает игру, поэтому меню там на F10.
     if (WasInputKeyJustPressed(EKeys::F10) || WasInputKeyJustPressed(EKeys::Gamepad_Special_Right) || (!GIsEditor && WasInputKeyJustPressed(EKeys::Escape))) { OpenPanel(AObolonMenu::Get(GetWorld())); return; }
     // Пешком Tab — у кругового меню: короткое нажатие оно возвращает сюда (UObolonWeaponWheelComponent::OnTap).
@@ -256,6 +262,7 @@ void AObolonPlayer::OpenPanel(AActor* Source)
     FObolonPanelPage Page;
     S->FillPage(Page);
     if (Panel) Panel->Open(Page);
+    if (AObolonCity* City = AObolonCity::Get(this)) City->QuietMoment();
 }
 
 void AObolonPlayer::ClosePanel()
@@ -405,7 +412,7 @@ bool AObolonPlayer::SaveTo(const FString& Slot, FName Checkpoint, const FText& N
     const AObolonCity* City = AObolonCity::Get(this);
     auto* Registry = UObolonWorldRegistrySubsystem::Get(this);
     auto* Rooms = UObolonInteriorSubsystem::Get(this);
-    if (!Who || !City || !Registry || !Rooms || City->IsHolding() || Who->Stats->IsDead()) return false;
+    if (!Who || !City || !Registry || !Rooms || City->IsHolding() || Who->Stats->IsDead() || Who->Drunk->IsOut()) return false;
     const float Half = Who->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
     FVector Stand = Who->GetActorLocation();
     // В поездке сохраняется и место рядом с транспортом: если седло после загрузки занять не выйдет, игрок останется там.
@@ -530,6 +537,7 @@ bool AObolonPlayer::LoadFrom(const FString& Slot)
     Who->Interaction->CancelInteraction(EObolonInteractionCancel::PlayerState);
     Who->Interaction->ClearFocusedObject();
     Who->Mount->Abort(); // транспорт сейчас переедет на сохранённое место
+    Who->Drunk->Abort();
     Registry->SetAllStates(Save->Objects);
     if (auto* Mounts = UObolonMountSubsystem::Get(this)) Mounts->Restore(Save->Objects);
     TMap<FName, int32> Visits;

@@ -4,9 +4,11 @@
 
 models    every model of the four libraries by itself, as its generator makes it
 streets   every cell: its ground and houses as the game shows them, with everything that Tools/Env/bake.py put there
-rooms     every interior with its floors, walls and furniture
-Two faces that look the same way, differ in colour and are closer than 4 mm on more than 0.5 m2 count. Decals are painted in the
-order of their number, so only two of one place, size and turn count. Result: Models.csv; exit code 1 when something is found."""
+rooms     every interior with its floors, walls and furniture, together with the facade, the windows and the ground of the street round it
+Two faces that look the same way count: in the street closer than 4 mm, of different colour, on more than 0.5 m2; in a room and in a model that
+stands in one closer than 1.2 mm, also of one colour (the wear is drawn differently, so they flicker just as well), on more than 0.01 m2, if
+a person can see the place. Decals are painted in the order of their number, so only two of one place, size and turn count.
+Result: Models.csv; exit code 1 when something is found."""
 import argparse, concurrent.futures as cf, csv, functools, importlib, json, os, struct, sys, time
 os.environ.setdefault('OPENBLAS_NUM_THREADS', '1')          # otherwise each of the processes sets half a gigabyte aside for sixteen threads
 from collections import defaultdict
@@ -14,6 +16,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE)] + [str(HERE / d) for d in ('Interiors', 'Env', 'Outposts')]
 import numpy as np
+from rays import SMALL, places
 from validate_edges import NAMES, OUT, TILE, X0, Y0, coplanar, load
 
 FOLIAGE = 2          # material of leaves: cards on purpose
@@ -38,7 +41,8 @@ def store():
     if f.exists():
         d = json.loads(f.read_text(encoding='utf8'))
         if all(stamp(p) == v for p, v in d['sources'].items()): return frozenset(d['names'])
-    names = sorted(library()); mine = {str(Path(m.__file__).resolve()) for m in list(sys.modules.values()) if getattr(m, '__file__', None) and Path(m.__file__).resolve().is_relative_to(HERE) and Path(m.__file__).stem not in ('parting', 'validate_models', 'validate_edges', 'rays')}          # these only read models; STORE.mkdir(parents=True, exist_ok=True)
+    names = sorted(library()); mine = {str(Path(m.__file__).resolve()) for m in list(sys.modules.values()) if getattr(m, '__file__', None) and Path(m.__file__).resolve().is_relative_to(HERE) and Path(m.__file__).stem not in ('parting', 'validate_models', 'validate_edges', 'rays')}          # these only read models
+    STORE.mkdir(parents=True, exist_ok=True)
     for q in STORE.glob('*.npz'): q.unlink()
     f.write_text(json.dumps(dict(sources={p: stamp(p) for p in sorted(mine)}, names=names)), encoding='utf8'); return frozenset(names)
 
@@ -111,20 +115,77 @@ def report(where, T, S, C, who, names, its, o0):
 def one(job):
     kind, what = job; lost = set()
     if kind == 'models':
-        g = keep(what, *made(what)); return [(what, r[0], str(r[1]), str(r[2]), *r[3:]) for r in coplanar(*g)] if g and len(g[0]) else [], lost
+        g = keep(what, *made(what))
+        if what in indoors(): return itself(what), lost
+        return [(what, r[0], str(r[1]), str(r[2]), *r[3:]) for r in coplanar(*g)] if g and len(g[0]) else [], lost
     b = Path(what).read_bytes()
     if kind == 'streets':
         i, j = struct.unpack_from('<ii', b, 4); n, = struct.unpack_from('<I', b, 20); names, o = strings(b, 24 + 4 * n); its, o = items(b, o, 0); L, = struct.unpack_from('<I', b, o); D = decals(b, o + 4 + 52 * L); o0 = np.array([X0 + i * TILE, Y0 + j * TILE, 0.]); T, S, C = load(str(OUT / 'Cells'), i, j, True); m = S != 1; base = T[m], S[m], C[m], np.full(int(m.sum()), -1)
+        G = tuple(np.concatenate(q) for q in zip(base, scene(names, its, lost))); out = report(Path(what).stem, *G, names, its, o0) if len(G[0]) else []
     else:
-        names, o = strings(b, 4); _, o = strings(b, o); its, o = items(b, o, 6); L, = struct.unpack_from('<I', b, o); D = decals(b, o + 4 + 52 * L); o0 = its['p'].mean(0) / 100 if len(its) else np.zeros(3); base = None
-    G = scene(names, its, lost)
-    if base is not None: G = tuple(np.concatenate(q) for q in zip(base, G))
-    out = report(Path(what).stem, *G, names, its, o0) if len(G[0]) else []; seen = {}
+        names, o = strings(b, 4); _, o = strings(b, o); its, o = items(b, o, 6); L, = struct.unpack_from('<I', b, o); D = decals(b, o + 4 + 52 * L); out = room(what, lost)
+    seen = {}
     for d in D:
         key = (*np.round(d['p'] / 10).astype(int).tolist(), *np.round(d['r']).astype(int).tolist(), *np.round(d['s'][1:] / 5).astype(int).tolist())
         if key in seen: out.append((Path(what).stem, 'decal', f"tile {seen[key]}", f"tile {d['tile']}", '', '', *(d['p'] / 100).round(1).tolist(), round(float(4 * d['s'][1] * d['s'][2]) / 1e4, 2)))
         seen[key] = int(d['tile'])
     return out, lost
+
+
+@functools.lru_cache(None)
+def indoors():
+    """Models that stand in rooms: what the rooms list, their doors and boxes, and the shells with real windows."""
+    out = set()
+    for f in sorted((OUT / 'Interiors/Data/Runtime').glob('*.bin')): out |= {n.split('/')[-1].split('.')[0] for n in strings(f.read_bytes(), 4)[0]}
+    d = json.loads((OUT / 'Interiors/Data/Runtime/Objects.json').read_text(encoding='utf8')); return frozenset(out | {str(o.get('Mesh', '')).split('/')[-1].split('.')[0] for o in d if o.get('InteriorId', 'None') != 'None'})
+
+
+@functools.lru_cache(8)
+def outside(i, j):
+    """What the game draws of a cell round a room: its ground and old houses, and the things of the street with their names."""
+    f = OUT / 'Environment/Cells' / f'e{i:02}_{j:02}.bin'; T, S, _ = load(str(OUT / 'Cells'), i, j, True); parts, names = [T[S != 1]], ['cell']
+    if f.exists():
+        b = f.read_bytes(); n, = struct.unpack_from('<I', b, 20); N, o = strings(b, 24 + 4 * n); its, _ = items(b, o, 0)
+        for it in its:
+            name = N[it['m']].split('/')[-1].split('.')[0]; g = model(name)
+            if g is not None and len(g[0]): q = (g[0] * it['s']) @ turned(it['r']) + it['p'] / 100; parts.append(q[:, ::-1] if np.prod(it['s']) < 0 else q); names.append(name)
+    return np.concatenate(parts), np.repeat(np.arange(len(parts)), [len(p) for p in parts]), names
+
+
+def itself(name):
+    """Inside one model the pieces are its flat faces: two triangles of one face never lie on each other."""
+    T, S, C = model(name); T = T.astype('f8')
+    if not len(T): return []
+    look = C.astype('i8') * 4096 + S; who = np.arange(len(T)); out = []
+    for kind, a, b, p, m2 in merged(places(T, who, .02, .0008), look):
+        if m2 > SMALL: out.append((name, kind, '%d' % S[a], '%d' % S[b], '%06x' % C[a], '%06x' % C[b], *p.round(2).tolist(), round(m2, 3)))
+    return out
+
+
+def merged(rows, look):
+    """Pairs of triangles of the same two looks close to each other are one place."""
+    by = {}
+    for kind, a, b, p, _, m2 in rows:
+        key = (kind, *sorted((int(look[a]), int(look[b]))), *np.round(p / .4).astype(int).tolist()); r = by.setdefault(key, [kind, a, b, p * 0, 0.]); r[3] = r[3] + p * m2; r[4] += m2
+    return [(k, a, b, p / m2, m2) for k, a, b, p, m2 in by.values()]
+
+
+def around(T, reach=.4):
+    """Triangles, numbers and names of the street round the box of a room."""
+    lo, hi = T.min((0, 1)) - reach, T.max((0, 1)) + reach; tt, ww, label = [np.zeros((0, 3, 3))], [np.zeros(0, int)], []
+    for i in range(int((lo[0] - X0) // TILE), int((hi[0] - X0) // TILE) + 1):
+        for j in range(int((lo[1] - Y0) // TILE), int((hi[1] - Y0) // TILE) + 1):
+            t, w, N = outside(i, j); m = ((t.max(1) > lo) & (t.min(1) < hi)).all(1); tt.append(t[m]); ww.append(w[m] + len(label)); label += N
+    return np.concatenate(tt), np.concatenate(ww), label
+
+
+def room(what, lost):
+    """A room with everything round it: what touches the room counts, the street by itself is the business of 'streets'."""
+    b = Path(what).read_bytes(); names, o = strings(b, 4); _, o = strings(b, o); its, _ = items(b, o, 6)
+    G = scene(names, its, lost) if len(its) else ((),)
+    if not len(G[0]): return []
+    t, w, N = around(G[0]); n = len(its); label = [names[q['m']].split('/')[-1].split('.')[0] for q in its] + N; T, who = np.concatenate([G[0], t]), np.concatenate([G[3], w + n]); o0 = T.mean((0, 1)).round()
+    return [(Path(what).stem, k, label[a], label[b_], '', '', *(p + o0).round(2).tolist(), round(m2, 3)) for k, a, b_, p, _, m2 in places(T - o0, who) if a < n]
 
 
 def several(jobs): return [one(j) for j in jobs]

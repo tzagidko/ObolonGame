@@ -9,6 +9,7 @@
 #include "ObolonPen.h"
 #include "ObolonSmoking.h"
 #include "ObolonStats.h"
+#include "ObolonDrunk.h"
 #include "ObolonStatusEffects.h"
 #include "ObolonStealth.h"
 #include "ObolonThrow.h"
@@ -63,6 +64,8 @@ namespace
         if (Id == ObolonEffect::Exhaustion) return {HudAmber, 5};
         if (Id == ObolonEffect::Weakness) return {FColor(0x9A, 0x6F, 0xC4), 6};
         if (Id == ObolonEffect::Regeneration) return {HudGreen, 7};
+        if (Id == ObolonEffect::Drunk) return {FColor(0xD8, 0x96, 0x2E), 9};
+        if (Id == ObolonEffect::Rush) return {FColor(0x4F, 0xC3, 0xE8), 10};
         return {FColor(0x3F, 0xB0, 0xA6), 8};
     }
 
@@ -79,6 +82,8 @@ namespace
         else if (Id == ObolonEffect::Unsteady) L({{-10, 3}, {-6, -5}, {-2, 5}, {2, -6}, {6, 5}, {10, -3}});
         else if (Id == ObolonEffect::Exhaustion) F({{3, -10}, {-6, 2}, {-1, 2}, {-3, 10}, {6, -2}, {1, -2}});
         else if (Id == ObolonEffect::Weakness) { L({{0, -9}, {0, 7}}); L({{-6, 1}, {0, 8}, {6, 1}}); }
+        else if (Id == ObolonEffect::Drunk) { L({{-2.5f, -10}, {-2.5f, -4}, {-6, 0}, {-6, 10}, {6, 10}, {6, 0}, {2.5f, -4}, {2.5f, -10}}, true); L({{-6, 4}, {6, 4}}); } // бутылка
+        else if (Id == ObolonEffect::Rush) { L({{-8, 6}, {-2, 0}, {-8, -6}}); L({{1, 6}, {7, 0}, {1, -6}}); }
         else if (Id == ObolonEffect::Regeneration) { F({{-3, -9}, {3, -9}, {3, 9}, {-3, 9}}); F({{-9, -3}, {9, -3}, {9, 3}, {-9, 3}}); }
         else { L({{-7, 2}, {2, -7}, {7, -2}, {-2, 7}}, true); L({{-2.5f, -2.5f}, {2.5f, 2.5f}}); }
     }
@@ -170,7 +175,13 @@ void UObolonCombatHudWidget::Compare(const AObolonCharacter& P)
         Was = Level;
     }
     const auto Effects = P.Effects->GetEffects();
-    for (const FObolonStatusEffect& E : Effects) if (!Seen.Contains(E.EffectID)) Seen.Add(E.EffectID, Now);
+    for (const FObolonStatusEffect& E : Effects)
+    {
+        const bool bStep = E.EffectID == ObolonEffect::Drunk && E.StackCount != Tipsy; // новая стадия подписана заново
+        if (bStep) Tipsy = E.StackCount;
+        if (bStep || !Seen.Contains(E.EffectID)) Seen.Add(E.EffectID, Now);
+    }
+    if (!P.Effects->Has(ObolonEffect::Drunk)) Tipsy = 0;
     for (auto It = Seen.CreateIterator(); It; ++It) if (!P.Effects->Has(It.Key())) It.RemoveCurrent();
 }
 
@@ -313,6 +324,7 @@ int32 UObolonCombatHudWidget::NativePaint(const FPaintArgs& Args, const FGeometr
     }
     if (GearX > X + 5 * S) Y -= 40 * S;
     auto Effects = P->Effects->GetEffects();
+    if (P->Effects->Has(ObolonEffect::Rush)) Effects.RemoveAll([](const FObolonStatusEffect& E) { return E.EffectID == ObolonEffect::Drunk; }); // «Ривок» его прячет
     Effects.Sort([](const FObolonStatusEffect& L, const FObolonStatusEffect& R) { return MarkOf(L.EffectID).Order < MarkOf(R.EffectID).Order; });
     float EffectX = X;
     for (const FObolonStatusEffect& E : Effects)
@@ -328,7 +340,7 @@ int32 UObolonCombatHudWidget::NativePaint(const FPaintArgs& Args, const FGeometr
         // Новый эффект первые секунды подписан, дальше хватает знака.
         if (const double* From = Seen.Find(E.EffectID); From && Now - *From < 3 && Effects.Num() < 4)
         {
-            const FString Name = UObolonStatusEffectComponent::NameOf(E.EffectID).ToString();
+            const FString Name = (E.EffectID == ObolonEffect::Drunk ? P->Drunk->NameOf(E.StackCount) : UObolonStatusEffectComponent::NameOf(E.EffectID)).ToString();
             Pen.Text(Name, At + FPoint(Box.X + 8 * S, 6 * S), Font(13), M.Color);
             EffectX += FPen::Measure(Name, Font(13)).X + 14 * S;
         }

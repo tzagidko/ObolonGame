@@ -269,6 +269,7 @@ public:
     virtual void GetInteractionData(const AActor* User, FObolonInteractionData& Data) const override;
     virtual void OnUsed_Implementation(AActor* User) override;
     virtual void GetHighlightParts(TArray<UMeshComponent*>& Parts) const override {}
+    virtual bool HasCard() const override; // убитого обыскивают, живой ПКМ не занимает
     const TMap<FName, int32>& GetLoot() const { return Loot; }
     bool IsSearched() const { return bRolled && Loot.IsEmpty(); }
     virtual void LoadCellState(const FObolonCellObjectState& State) override;
@@ -497,7 +498,7 @@ private:
     float Awareness = 0, Wary = 0, Since = 0, Lost = 0, Lag = 0, Burst = 0, Gap = 1, BodyLag = 0, ModeTime = 0, Told = 0, LookYaw = 0;
     /** Рассмотрел стоящего за забором и потерял к нему интерес, секунд. */
     float Bored = 0;
-    double SaidAt = -100, OpenedAt = 0, HeardAt = -100;
+    double SaidAt = -100, DrunkSaidAt = -100, OpenedAt = 0, HeardAt = -100;
     int32 Stop = 0, Stops = 0, Places = 0, Shots = 0, Noises = 0, Heard = 0;
     bool bSees = false, bHostile = false, bFacing = false, bReason = false;
 

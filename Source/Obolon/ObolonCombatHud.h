@@ -53,6 +53,7 @@ private:
     FGuid WasItem;
     TMap<FGuid, int32> GearWear;
     TMap<FName, double> Seen;
+    int32 Tipsy = 0; // стадия, которая уже подписана
     bool bBlocked = false;
     FVector2f BlockedAt = FVector2f::ZeroVector;
     const FSlateBrush* Icon = nullptr;

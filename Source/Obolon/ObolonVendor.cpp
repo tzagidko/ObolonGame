@@ -1,12 +1,18 @@
 #include "ObolonVendor.h"
+#include "Obolon.h"
 #include "ObolonCharacter.h"
 #include "ObolonInteractPrivate.h"
+#include "ObolonInterior.h"
 #include "ObolonInventory.h"
 #include "ObolonMount.h"
+#include "ObolonMountComponent.h"
+#include "ObolonDrunk.h"
+#include "ObolonPreload.h"
 #include "ObolonRider.h"
 #include "ObolonStats.h"
 #include "ObolonWeapon.h"
 #include "ObolonWeaponDisplay.h"
+#include "ObolonWeaponIcon.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
 
@@ -81,6 +87,18 @@ void AObolonVendor::BeginPlay()
     Look = GetActorRotation();
     ShowGoods();
     if (!Profile) return;
+    if (UStaticMesh* Mesh = Profile->Hatch.LoadSynchronous())
+    {
+        // Без столкновений: сквозь закрытое окошко по-прежнему видно, что здесь торгуют, и почему закрыто.
+        Hatch = NewObject<UStaticMeshComponent>(this);
+        Hatch->SetStaticMesh(Mesh);
+        Hatch->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Hatch->SetMobility(EComponentMobility::Movable);
+        Hatch->SetupAttachment(GetRootComponent());
+        Hatch->SetRelativeTransform(Profile->HatchAt);
+        Hatch->SetRelativeScale3D(FVector(1, 1, .07));
+        Hatch->RegisterComponent();
+    }
     // Одежда: те же модели на тех же точках тела, что у героя и охраны.
     TArray<FObolonGearPart> Parts = Profile->Look;
     for (const FName Id : Profile->Wears) if (const UObolonArmor* A = UObolonGearLibrary::Get()->FindArmor(Id)) Parts.Append(A->Parts);
@@ -158,6 +176,30 @@ void AObolonVendor::ShowGoods()
     }
 }
 
+void AObolonVendor::Warm()
+{
+    // Первое открытие окна снимало картинки товара и грузило модели: кадр в 35 мс. Одна картинка за четыре кадра незаметна.
+    const AObolonPlayer* P = AObolonPlayer::Get(this);
+    auto* Icons = UObolonWeaponIcons::Get(this);
+    if (!Icons || !P || P->IsPanelOpen() || !Profile || !Profile->Stock || UObolonPreload::IsOld(TEXT("vendor"))) return;
+    if (!Profile->Stock->Rows.IsValidIndex(WarmRow) || Icons->Num() > UObolonWeaponIcons::Limit * 3 / 4 || ++WarmWait % 4) return;
+    const FObolonStockRow& S = Profile->Stock->Rows[WarmRow];
+    bool bDone = true;
+    if (S.Kind == EObolonGoodsKind::Weapon)
+    {
+        if (const UObolonWeapon* W = UObolonGearLibrary::Get()->FindWeapon(S.ID)) Icons->Find(FObolonWeaponInstance::Make(W, S.Durability));
+    }
+    else
+    {
+        TMap<FName, int32> Seen;
+        FObolonPanelRow R;
+        if (const UObolonArmor* A = UObolonGearLibrary::Get()->FindArmor(S.ID)) R = ObolonGoods::Row(FObolonGearItem::Make(A), *A);
+        else if (UObolonInventory::Define(S.ID)) R = ObolonGoods::Row({S.ID, S.Pack, EObolonPocket::None}, Seen);
+        bDone = R.Mesh.IsNull() || Icons->FindModel(R.Mesh, R.Cells > 1, true) || !Icons->IsWaiting();
+    }
+    if (bDone) ++WarmRow;
+}
+
 // ---------------------------------------------------------------- Поведение
 
 void AObolonVendor::Tick(float Dt)
@@ -175,6 +217,8 @@ void AObolonVendor::Tick(float Dt)
         else if (!bNear && Figure->IsShown()) Figure->Hide();
     }
     if (!bNear) return;
+    if (Off < 1500) Warm();
+    Watch(Cast<AObolonCharacter>(Who), Off, Dt);
     Time += Dt;
     const FRotator Way = GetActorRotation();
     const FRotator Want = To.Rotation();
@@ -187,6 +231,82 @@ void AObolonVendor::Tick(float Dt)
     Look = FMath::RInterpTo(Look, At, Dt, bSees ? 5.f : 2.f);
     HandTime = FMath::Max(0.f, HandTime - Dt);
     Hand = FMath::FInterpTo(Hand, HandTime > 0 ? 1.f : 0.f, Dt, 7);
+}
+
+FText AObolonVendor::Line(FName What)
+{
+    const FObolonVendorLines* L = Profile ? Profile->Lines.Find(What) : nullptr;
+    if (!L || L->Lines.IsEmpty()) return FText();
+    int32& Was = LastLine.FindOrAdd(What, INDEX_NONE);
+    int32 I = FMath::RandRange(0, L->Lines.Num() - 1);
+    if (I == Was) I = (I + 1) % L->Lines.Num();
+    Was = I;
+    return L->Lines[I];
+}
+
+void AObolonVendor::Talk(FName What)
+{
+    const FText Text = Line(What);
+    AObolonPlayer* P = AObolonPlayer::Get(this);
+    if (Text.IsEmpty() || !P) return;
+    Spoken = What;
+    Silent = 0;
+    P->Say(FText::Format(FText::FromString(TEXT("{0}: «{1}»")), Profile->Title, Text));
+}
+
+FName AObolonVendor::MoodOf(const AObolonCharacter* Who) const
+{
+    const AObolonCity* City = AObolonCity::Get(this);
+    if (Who && Who->Drunk->GetShown() >= 3 && Profile && Profile->Lines.Contains(TEXT("Drunk"))) return TEXT("Drunk");
+    if (Who && Who->Mount->IsRiding()) return TEXT("Mounted");
+    return City && (City->GetHours() > 21.5f || City->GetHours() < 5.5f) ? TEXT("Night") : TEXT("Hello");
+}
+
+FText AObolonVendor::WhyClosed() const
+{
+    if (bDark) return T(TEXT("Света нет: заведите генератор"));
+    if (bArmed || Shut > .5f) return T(TEXT("Окошко закрыто: уберите оружие"));
+    return FText();
+}
+
+// Ток, окошко и слова. Всё, чего в профиле нет, его не касается: у торговца на рынке ни генератора, ни окошка.
+void AObolonVendor::Watch(const AObolonCharacter* Who, float Off, float Dt)
+{
+    if (!Profile) return;
+    Silent += Dt;
+    if (!Profile->Power.IsNone() && (PowerIn -= Dt) <= 0)
+    {
+        PowerIn = .25f;
+        const auto* Rooms = UObolonInteriorSubsystem::Get(this);
+        const bool bWas = bDark;
+        bDark = Rooms && !Rooms->HasPower(Profile->Power);
+        if (bDark != bWas && Off < 1400) { bGreeted = true; Talk(bDark ? TEXT("Dark") : TEXT("Light")); }
+    }
+    if (Hatch)
+    {
+        // Достал оружие рядом — ставня вниз сразу. Убрал — подождёт полторы секунды: вдруг снова.
+        const UObolonWeapon* W = Who ? Who->Arsenal->GetHandWeapon() : nullptr;
+        const bool bGun = W && W->WeaponCategory != EObolonWeaponCategory::Fists && !(W->IsThrown() && W->Throw.Effect == EObolonThrowEffect::None) && Off < 900; // кулаки и пустая бутылка её не пугают
+        Calm = bGun ? 0 : Calm + Dt;
+        const bool bWas = bArmed;
+        bArmed = bGun || (bArmed && Calm < 1.5f);
+        if (bArmed != bWas)
+        {
+            ObolonState::Play(this, bArmed ? TEXT("KioskWindowShut") : TEXT("KioskWindowOpen"), .8f);
+            if (bArmed || Off < 900) { bGreeted = true; Talk(bArmed ? TEXT("Armed") : TEXT("Calm")); }
+        }
+        const float To = bArmed || bDark ? 1.f : 0.f;
+        if (Shut != To)
+        {
+            Shut = FMath::FInterpConstantTo(Shut, To, Dt, 2.4f);
+            Hatch->SetRelativeScale3D(FVector(1, 1, FMath::Lerp(.07f, 1.f, FMath::SmoothStep(0.f, 1.f, Shut))));
+        }
+        if (bTrading && !WhyClosed().IsEmpty()) if (AObolonPlayer* P = AObolonPlayer::Get(this)) P->ClosePanel();
+    }
+    // Поздоровается один раз; ушёл на полминуты дальше пятнадцати метров — поздоровается снова.
+    Away = Off < 1500 ? 0 : Away + Dt;
+    if (Away > 30) bGreeted = false;
+    if (Who && !bGreeted && Off < 450 && Silent > 2) { bGreeted = true; Talk(bDark ? FName(TEXT("Dark")) : MoodOf(Who)); }
 }
 
 bool AObolonVendor::PoseBody(FObolonRiderPose& P) const
@@ -213,13 +333,18 @@ void AObolonVendor::GetInteractionData(const AActor*, FObolonInteractionData& D)
     Base(D, VendorID, Profile ? Profile->Title : T(TEXT("Торговец")), S.PriorityTrade, S.UsualDistance + 60);
     ObolonUse::Fill(D, TEXT("Trade.Open"), EObolonInteractionType::Trade, T(TEXT("Торговать")));
     if (!Profile || !Profile->Stock || !Profile->Prices) ObolonUse::Deny(D, T(TEXT("Закрыто")));
+    else if (const FText Why = WhyClosed(); !Why.IsEmpty()) ObolonUse::Deny(D, Why);
 }
 
-void AObolonVendor::OnUsed_Implementation(AActor*)
+void AObolonVendor::OnUsed_Implementation(AActor* User)
 {
     AObolonPlayer* P = AObolonPlayer::Get(this);
     if (!P || !Profile || !Profile->Stock || !Profile->Prices) return;
-    Said = Profile->Hello;
+    if (const FText Why = WhyClosed(); !Why.IsEmpty()) { Deny(Why); if (bDark) Talk(TEXT("Dark")); return; }
+    Said = Line(MoodOf(Cast<AObolonCharacter>(User)));
+    if (Said.IsEmpty()) Said = Profile->Hello;
+    bGreeted = true;
+    Bulk = 0;
     Tab = 0;
     bTrading = true;
     ObolonState::Play(this, TEXT("Trade"), .7f);
@@ -232,7 +357,7 @@ void AObolonVendor::PanelClosed() { bTrading = false; }
 
 FText AObolonVendor::NameOf(EObolonGoodsKind Kind)
 {
-    static const TCHAR* Names[] = {TEXT("Оружие"), TEXT("Боеприпасы"), TEXT("Медицина"), TEXT("Сигареты"), TEXT("Рюкзаки"), TEXT("Экипировка"), TEXT("Модификации"), TEXT("Еда"), TEXT("Инструменты")};
+    static const TCHAR* Names[] = {TEXT("Оружие"), TEXT("Боеприпасы"), TEXT("Медицина"), TEXT("Сигареты"), TEXT("Рюкзаки"), TEXT("Экипировка"), TEXT("Модификации"), TEXT("Еда"), TEXT("Инструменты"), TEXT("Напитки"), TEXT("Корм лошади")};
     return T(Names[FMath::Clamp(int32(Kind), 0, int32(UE_ARRAY_COUNT(Names)) - 1)]);
 }
 
@@ -403,15 +528,23 @@ bool AObolonVendor::Buy(FName ID, int32 Times, AActor* User)
     int32 N = 0;
     for (; Cost > 0 && N < Times && GetLeft(*R); ++N)
     {
-        if (Bag->Has(Money) < Cost) { if (!N) return Deny(T(TEXT("Не хватает талонов"))); break; }
+        if (Bag->Has(Money) < Cost)
+        {
+            if (N) break;
+            if (const FText Own = Line(TEXT("Poor")); !Own.IsEmpty()) Said = Own;
+            return Deny(T(TEXT("Не хватает талонов")));
+        }
         // Сначала товар: не поместился — талоны остаются.
-        if (!Give(*R, *Who)) break;
+        if (!Give(*R, *Who)) { if (const FText Own = N ? FText() : Line(TEXT("Full")); !Own.IsEmpty()) Said = Own; break; }
         verify(Bag->Remove(Money, Cost));
         if (const int32 Many = GetLeft(*R); Many > 0) Left.Add(ID, Many - 1);
     }
     if (!N) return false;
     ObolonState::Play(this, ObolonText::ItemSound(ID), .6f);
-    Done(FText::FromString(FString::Printf(TEXT("Куплено за %d. Ещё что-нибудь?"), Cost * N)));
+    Bulk += N;
+    const FText Own = Line(Bulk >= 6 ? TEXT("Bulk") : TEXT("Buy"));
+    const FString Paid = FString::Printf(TEXT("Куплено за %d. "), Cost * N);
+    Done(FText::FromString(Paid + (Own.IsEmpty() ? FString(TEXT("Ещё что-нибудь?")) : Own.ToString())));
     if (R->Count > 0) ShowGoods();
     return true;
 }
@@ -471,7 +604,8 @@ bool AObolonVendor::Sell(FName Row, bool bAll, AActor* User)
         Bought.Add(Item, N);
     }
     Bag->Add(Money, Sum);
-    Done(FText::FromString(FString::Printf(TEXT("Взял. Держи %d."), Sum)));
+    const FText Own = Line(TEXT("Sell"));
+    Done(Own.IsEmpty() ? FText::FromString(FString::Printf(TEXT("Взял. Держи %d."), Sum)) : FText::Format(Own, FText::AsNumber(Sum)));
     return true;
 }
 

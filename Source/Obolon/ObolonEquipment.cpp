@@ -1,7 +1,9 @@
 #include "ObolonEquipment.h"
+#include "ObolonCharacter.h"
 #include "ObolonInventory.h"
 #include "ObolonSling.h"
 #include "ObolonMount.h"
+#include "ObolonMountComponent.h"
 #include "ObolonStats.h"
 #include "ObolonWeapon.h"
 #include "ObolonWeaponDisplay.h"
@@ -206,7 +208,8 @@ void UObolonEquipmentComponent::SetItems(const TArray<FObolonGearItem>& In)
 void UObolonEquipmentComponent::Recount()
 {
     MoveScale = VisibilityScale = 1;
-    Mass = Thickness = 0;
+    Mass = Thickness = PackThick = 0;
+    PackSize.Reset();
     float Cost = 1;
     static const FName Ways[] = {TEXT("Back"), TEXT("Vest"), TEXT("Heavy"), TEXT("Pack")}; // дальше в списке — важнее
     int32 Rank = 0, Under = 0;
@@ -219,6 +222,7 @@ void UObolonEquipmentComponent::Recount()
         Cost *= A->StaminaScale;
         Mass += A->Mass;
         Thickness += A->Thickness;
+        if (A->Carry == Ways[3] && A->Thickness != 0) { PackThick = A->Thickness; PackSize = PackThick < 0 ? TEXT("_Small") : TEXT("_Large"); }
         for (int32 I = Rank + 1; I < 4; ++I) if (A->Carry == Ways[I]) Rank = I;
         // Поясницу закрывает только большой рюкзак: под малым обрез висит по жилету.
         for (int32 I = Under + 1; I < 4; ++I) if (A->Carry == Ways[I] && (I < 3 || A->Thickness >= 0)) Under = I;
@@ -272,7 +276,7 @@ FName UObolonEquipmentComponent::PointOf(EObolonWeaponPlace Place)
     return Names[FMath::Min(int32(Place), 5)];
 }
 
-const FObolonMount* UObolonEquipmentComponent::MountOf(EObolonSeat For, EObolonWeaponPlace Place, const UObolonWeapon* W, FName& Key) const
+const FObolonMount* UObolonEquipmentComponent::MountOf(EObolonSeat For, EObolonWeaponPlace Place, const UObolonWeapon* W, FName& Key, bool* bSized) const
 {
     static const FName Hip(TEXT("Hip"));
     if (!W || !IsBack(Place)) return nullptr;
@@ -282,8 +286,13 @@ const FObolonMount* UObolonEquipmentComponent::MountOf(EObolonSeat For, EObolonW
     const bool bHip = W->Mounts.Contains(Hip), bPack = !bHip && Way == TEXT("Pack"), bSecond = Place == EObolonWeaponPlace::Secondary || (bHips && !bHip);
     Key = bHip ? (W->Mounts.Contains(HipWay) ? HipWay : Hip) : FName(Way.ToString() + (bSecond ? TEXT("_Second") : TEXT("_First")));
     // В седле свои места: под стволом круп, а полы пальто лежат на нём.
-    if (For == EObolonSeat::Horse) if (const FName Own(TEXT("Horse_") + Key.ToString()); const FObolonMount* M = W->Mounts.Find(Own)) return M;
-    return W->Mounts.Find(Key);
+    const FString Base = Key.ToString(), Saddle = TEXT("Horse_") + Base;
+    const FObolonMount* M = nullptr;
+    // Место, высчитанное под рюкзак именно этого размера: его толщина уже внутри.
+    const bool bOwn = !PackSize.IsEmpty() && Base.StartsWith(TEXT("Pack"));
+    auto Sized = [&](const FString& Name) { M = bOwn ? W->Mounts.Find(FName(Name + PackSize)) : nullptr; if (M && bSized) *bSized = true; return M != nullptr; };
+    if (For == EObolonSeat::Horse && (Sized(Saddle) || (M = W->Mounts.Find(FName(Saddle))) != nullptr)) return M;
+    return Sized(Base) ? M : W->Mounts.Find(Key);
 }
 
 bool UObolonEquipmentComponent::PlaceOf(EObolonWeaponPlace Place, const UObolonWeaponDisplayComponent* Model, FPlaced& Out) const
@@ -294,7 +303,7 @@ bool UObolonEquipmentComponent::PlaceOf(EObolonWeaponPlace Place, const UObolonW
     // Сел или слез: ствол и ремень переходят вместе с ним, а не перескакивают.
     const float S = FMath::SmoothStep(0.f, 1.f, Moved);
     // По дороге чуть дальше от тела: прямой путь срезал бы угол рюкзака.
-    Out.At = FTransform(FQuat::Slerp(Old.At.GetRotation(), Out.At.GetRotation(), S), FMath::Lerp(Old.At.GetLocation(), Out.At.GetLocation(), S) + Out.Away * FMath::Sin(PI * S) * 3);
+    Out.At = FTransform(FQuat::Slerp(Old.At.GetRotation(), Out.At.GetRotation(), S), FMath::Lerp(Old.At.GetLocation(), Out.At.GetLocation(), S) + Out.Away * FMath::Sin(PI * S) * (Way == TEXT("Pack") ? 10 + FMath::Max(0.f, PackThick) * .6 : 3));
     Out.Top = FMath::Lerp(Old.Top, Out.Top, S);
     Out.Away = FMath::Lerp(Old.Away, Out.Away, S).GetSafeNormal();
     if (Old.Strap.Num() == Out.Strap.Num()) for (int32 I = 0; I < Out.Strap.Num(); ++I) Out.Strap[I] = FMath::Lerp(Old.Strap[I], Out.Strap[I], S);
@@ -312,7 +321,8 @@ bool UObolonEquipmentComponent::PlaceFor(EObolonSeat For, EObolonWeaponPlace Pla
     if (!W || !IsBack(Place)) return true;
 
     FName Key;
-    const FObolonMount* M = MountOf(For, Place, W, Key);
+    bool bSized = false;
+    const FObolonMount* M = MountOf(For, Place, W, Key, &bSized);
     if (!M) return true;
     int32 Hips = 0;
     for (const FObolonSlot& S : LastSlots) Hips += S.Weapon && IsBack(S.Place) && S.Weapon->Mounts.Contains(Hip);
@@ -338,7 +348,8 @@ bool UObolonEquipmentComponent::PlaceFor(EObolonSeat For, EObolonWeaponPlace Pla
     // Обвес, который смотрит в тело, отодвигает оружие ровно на столько, на сколько выступает.
     const FVector In = Out.At.InverseTransformVectorNoScale(-Out.Away);
     auto Reach = [&In](const FBox& B) { double D = 0; for (int32 I = 0; I < 3; ++I) D += FMath::Max(In[I] * B.Min[I], In[I] * B.Max[I]); return D; };
-    Out.At.AddToTranslation(Out.Away * ((bHip ? FMath::Max(0.f, Thickness) : Thickness) + FMath::Clamp(Reach(Box) - Reach(Bare), 0., 9.)));
+    const float Thick = Thickness - (bSized ? PackThick : 0);
+    Out.At.AddToTranslation(Out.Away * ((bHip ? FMath::Max(0.f, Thick) : Thick) + FMath::Clamp(Reach(Box) - Reach(Bare), 0., 9.)));
     // На самокате ствол качается, а у тяжёлого жилета сзади толстая плита: второму нужен зазор.
     if (For == EObolonSeat::Scooter && bSecond && !bHip && Way == TEXT("Heavy")) Out.At.AddToTranslation(Out.Away * 2.4);
     // С глушителем и длинным стволом оружие висит чуть выше, чтобы не доставать до колен.
@@ -353,11 +364,36 @@ bool UObolonEquipmentComponent::PlaceFor(EObolonSeat For, EObolonWeaponPlace Pla
 FTransform UObolonEquipmentComponent::Swung(const FPlaced& P, EObolonWeaponPlace Place) const
 {
     if (!P.bSwings) return P.At;
+    const FVector Clear(-Leg[Place == EObolonWeaponPlace::Secondary], 0, 0);
     // Приклад держит ремень, ходит ствол: вдоль спины в обе стороны, от спины — только наружу.
     const FVector Barrel = P.At.GetUnitAxis(EAxis::X), Out = FVector::CrossProduct(Barrel, P.Away).GetSafeNormal();
     const float Off = FMath::Max(Lift + FMath::Abs(Side) * .35f, Room[Place == EObolonWeaponPlace::Secondary]);
     const FQuat Turn = FQuat(Out, FMath::DegreesToRadians(Off)) * FQuat(P.Away, FMath::DegreesToRadians(Side));
-    return FTransform(Turn * P.At.GetRotation(), P.Top + Turn.RotateVector(P.At.GetLocation() - P.Top));
+    return FTransform(Turn * P.At.GetRotation(), P.Top + Turn.RotateVector(P.At.GetLocation() - P.Top) + Clear);
+}
+
+float UObolonEquipmentComponent::FindLeg(const FPlaced& P, const FTransform& Chest) const
+{
+    // Нога со штаниной, ствол и запас: она проходит здесь за десятую секунды.
+    constexpr double Free = 21;
+    double Need = 0;
+    const FVector Butt = P.At.TransformPosition(FVector(-P.Usual * .3, 0, 0)), Muzzle = P.At.TransformPosition(FVector(P.Length * .8, 0, 0));
+    for (const int32 S : {-1, 1})
+    {
+        static const FName Thigh[] = {TEXT("thigh_l"), TEXT("thigh_r")}, Calf[] = {TEXT("calf_l"), TEXT("calf_r")};
+        FTransform Joint[3];
+        if (!Figure->FindBodyPoint(Thigh[S > 0], FTransform(FVector(0, S * 9.5, 88)), Joint[0]) || !Figure->FindBodyPoint(Thigh[S > 0], FTransform(FVector(1, S * 12, 50)), Joint[1])
+            || !Figure->FindBodyPoint(Calf[S > 0], FTransform(FVector(0, S * 13, 14)), Joint[2])) return 0;
+        for (int32 I = 0; I < 2; ++I)
+        {
+            FVector On, Near;
+            FMath::SegmentDistToSegmentSafe(Chest.InverseTransformPosition(Joint[I].GetLocation()), Chest.InverseTransformPosition(Joint[I + 1].GetLocation()), Butt, Muzzle, On, Near);
+            const FVector Off = Near - On;
+            // Отходит только назад: сбоку нога, с другой стороны рюкзак.
+            if (Off.SizeSquared() < Free * Free) Need = FMath::Max(Need, FMath::Sqrt(FMath::Max(0., Free * Free - Off.Y * Off.Y - Off.Z * Off.Z)) + Off.X);
+        }
+    }
+    return FMath::Clamp(float(Need), 0.f, 18.f);
 }
 
 float UObolonEquipmentComponent::FindRoom(const FPlaced& P, const FTransform& Chest) const
@@ -439,7 +475,7 @@ void UObolonEquipmentComponent::TickComponent(float Dt, ELevelTick Type, FActorC
     bSwinging = true;
     const FVector Pull = Chest.InverseTransformVectorNoScale(-SwingPush);
     // В седле ремень подтянут: ствол почти не ходит, иначе бьёт по крупу.
-    const float Loose = Seat != EObolonSeat::Horse ? 1 : Way == TEXT("Pack") ? .05f : .25f;
+    const float Loose = Seat != EObolonSeat::Horse ? 1 : Way == TEXT("Pack") ? .02f : .25f;
     const float Stiff = 95, Damp = 7.5f, Give = .085f * Loose;
     SideRate += (float(Pull.Y) * -Give * 60 / 10 - Side * Stiff - SideRate * Damp) * Dt;
     Side = FMath::Clamp(Side + SideRate * Dt, -4.5f * Loose, 4.5f * Loose);
@@ -450,6 +486,9 @@ void UObolonEquipmentComponent::TickComponent(float Dt, ELevelTick Type, FActorC
     const bool bMoves = Moved < 1;
     Moved = FMath::Min(1.f, Moved + Dt / .45f);
     Figure->Bars.Reset();
+    // Нога уходит назад уже на земле, раньше, чем ствол переходит на своё место в седле.
+    const auto* Man = Cast<AObolonCharacter>(GetOwner());
+    const bool bClimbs = Seat == EObolonSeat::Horse || (bMoves && SeatWas == EObolonSeat::Horse) || (Man && Man->Mount && !Man->Mount->IsOnFoot() && Seat == EObolonSeat::Foot);
     for (const auto& S : Shown)
     {
         FPlaced P;
@@ -473,6 +512,9 @@ void UObolonEquipmentComponent::TickComponent(float Dt, ELevelTick Type, FActorC
         float& R = Room[S.Key == EObolonWeaponPlace::Secondary];
         const float Need = Seat == EObolonSeat::Horse ? 0 : FindRoom(P, Chest);
         R = Need > R ? Need : FMath::FInterpTo(R, Need, Dt, 9); // нога толкает сразу, назад ствол ложится сам
+        float& L = Leg[S.Key == EObolonWeaponPlace::Secondary];
+        const float Past = bClimbs ? FindLeg(P, Chest) : 0;
+        L = Past > L ? FMath::FInterpTo(L, Past, Dt, 55) : FMath::FInterpTo(L, Past, Dt, 9);
         const FTransform Hung = Swung(P, S.Key);
         Figure->Carry(S.Value, P.Bone, Hung);
         Bar(Hung, FObolonRiderRig::Spine3);
@@ -542,7 +584,7 @@ void UObolonEquipmentComponent::Dress(UObolonRiderFigure* To, EObolonSeat NewSea
     SeatWas = Seat;
     Seat = NewSeat;
     bSwinging = false;
-    Room[0] = Room[1] = 0;
+    Room[0] = Room[1] = Leg[0] = Leg[1] = 0;
     // Скрытый актор не рисует своих компонентов, даже прикреплённых к видимому: на лошади модели принадлежат лошади.
     Strip();
     Figure = To;
@@ -662,7 +704,7 @@ void UObolonEquipmentComponent::ShowRig()
     for (const FObolonSlot& S : LastSlots) if (S.Weapon) bPlace[FMath::Min(int32(S.Place), 5)] = true;
     const bool bRight = bPlace[int32(EObolonWeaponPlace::HolsterRight)], bLeft = bPlace[int32(EObolonWeaponPlace::HolsterLeft)], bKnife = bPlace[int32(EObolonWeaponPlace::Melee)];
     FString Key = FString::Printf(TEXT("%d%d%d%d"), bRight, bLeft, bKnife, int32(Seat)) + Way.ToString();
-    for (const FObolonSlot& S : LastSlots) if (S.Weapon && S.Place != EObolonWeaponPlace::Pack) Key += FString::Printf(TEXT("|%d"), int32(S.Place)) + S.Weapon->GetName();
+    for (const FObolonSlot& S : LastSlots) if (S.Weapon && S.Place != EObolonWeaponPlace::Pack) Key += FString::Printf(TEXT("|%d%d"), int32(S.Place), Shown.Contains(S.Place)) + S.Weapon->GetName();
     for (const UObolonWeapon* W : LastThrown) if (W) Key += W->GetName();
     if (Key == RigKey) return;
     RigKey = Key;
@@ -684,7 +726,8 @@ void UObolonEquipmentComponent::ShowRig()
         UStaticMeshComponent* C = MakePart(Mesh);
         Put(C, Attach(C, Point, FTransform(FQuat::Identity, FVector::ZeroVector, FVector(1, bMirror ? -1 : 1, 1))));
     };
-    // Держатели остаются на теле, когда оружие в руках: петля на рюкзаке, карабин на жилете, гнездо обреза на поясе.
+    // Держатели остаются на теле, когда оружие в руках: карабин на жилете, гнездо обреза на поясе. Петля у рюкзака — только вместе со стволом:
+    // она охватывает цевьё ниже дна рюкзака, и пустая висела бы в воздухе.
     int32 Hips = 0;
     for (const FObolonSlot& S : LastSlots)
     {
@@ -693,6 +736,8 @@ void UObolonEquipmentComponent::ShowRig()
         if (!M) continue;
         const bool bHip = Kind.ToString().EndsWith(TEXT("Hip")), bPack = Kind.ToString().StartsWith(TEXT("Pack")) && !bHip, bVest = !bHip && !bPack && !Kind.ToString().StartsWith(TEXT("Back"));
         if ((bHip && Hips++) || (!bHip && !bPack && !bVest)) continue;
+        UObolonWeaponDisplayComponent* Gun = bPack ? Shown.FindRef(S.Place).Get() : nullptr;
+        if (bPack && !IsValid(Gun)) continue;
         static const TCHAR* Models_[] = {TEXT("/Game/Weapons/Meshes/Gear/SM_Gear_Frog.SM_Gear_Frog"), TEXT("/Game/Weapons/Meshes/Gear/SM_Gear_Loop.SM_Gear_Loop"), TEXT("/Game/Weapons/Meshes/Gear/SM_Gear_Clip.SM_Gear_Clip")};
         UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, Models_[bHip ? 0 : bPack ? 1 : 2], nullptr, LOAD_NoWarn | LOAD_Quiet);
         if (!Mesh) continue;
@@ -708,7 +753,16 @@ void UObolonEquipmentComponent::ShowRig()
             // Крепление смотрит на тело: модель сделана для левого бока оружия.
             const FVector In(bHip ? 1 : 0, bHip ? 0 : M->At.GetLocation().Y > 0 ? -1 : 1, 0);
             At.SetScale3D(FVector(1, (In | At.GetUnitAxis(EAxis::Y)) > 0 ? -1 : 1, 1));
-            if (bPack) if (const UStaticMesh* Base = S.Weapon->WeaponMesh.LoadSynchronous()) if (const UStaticMeshSocket* Fore = Base->FindSocket(TEXT("Grip_Left"))) At.SetLocation(At.TransformPosition(FVector(Fore->RelativeLocation.X, 0, 1.5)));
+        }
+        if (bPack)
+        {
+            // Петля едет на самом стволе: с ним отодвигается под размер рюкзака, качается и переходит в седло.
+            UStaticMeshComponent* C = MakePart(Mesh);
+            C->SetupAttachment(Gun);
+            C->SetRelativeTransform(FTransform(FQuat::Identity, FVector(Gun->GetPoint(TEXT("Grip_Left")).GetLocation().X, 0, 1.5), At.GetScale3D()));
+            C->SetVisibility(Gun->IsVisible());
+            Put(C, true);
+            continue;
         }
         At.ScaleTranslation(Build);
         UStaticMeshComponent* C = MakePart(Mesh);

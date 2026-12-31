@@ -101,8 +101,8 @@ public:
     void GetAllStates(TArray<FObolonCellObjectState>& Out);
     void SetAllStates(const TArray<FObolonCellObjectState>& In);
 
-    /** Зовёт AObolonCell. Повторный вызов для той же ячейки ничего не дублирует. */
-    void NotifyCellLoaded(FIntPoint Cell);
+    /** Зовёт AObolonCell. Повторный вызов для той же ячейки ничего не дублирует. false — до срока Deadline поставлены не все объекты: позвать ещё раз. */
+    bool NotifyCellLoaded(FIntPoint Cell, double Deadline = MAX_dbl);
     void NotifyCellUnloaded(FIntPoint Cell);
 
     /** Состояния всех объектов в байты (USaveGame). */
@@ -133,6 +133,8 @@ private:
     TMap<FName, FTransform> Homes;
     TMap<FName, TWeakObjectPtr<AActor>> Live;
     TSet<FIntPoint> LoadedCells;
+    /** Ячейки, где объекты ещё ставятся: кого уже пробовали. */
+    TMap<FIntPoint, TSet<FName>> Tried;
     TSet<FName> LoadedInteriors;
     TMap<FName, TArray<FName>> ByInterior;
     TMap<FName, TArray<FName>> ByPower;

@@ -24,6 +24,9 @@ struct OBOLON_API FObolonMountSpot
     UPROPERTY(Config) FName Coat;
     UPROPERTY(Config) float Size = 1;
     UPROPERTY(Config) FVector Marks = FVector::ZeroVector;
+    /** Лошадь: кличка и порода. Пусто — подберутся по ID и росту. */
+    UPROPERTY(Config) FString Name;
+    UPROPERTY(Config) FString Breed;
 };
 
 /** Масть: цвета тела, гривы с хвостом, тёмных ног и белых отметин. Patch — доля белых пятен у пегой. Маски: Tools/Mounts/horse_coats.py. */
@@ -32,6 +35,8 @@ struct OBOLON_API FObolonHorseCoat
 {
     GENERATED_BODY()
     UPROPERTY(Config) FName Name;
+    /** Как масть называют: рыжая, гнедая. */
+    UPROPERTY(Config) FText Title;
     UPROPERTY(Config) FLinearColor Body = FLinearColor(.4f, .115f, .035f);
     UPROPERTY(Config) FLinearColor Hair = FLinearColor(.3f, .085f, .03f);
     UPROPERTY(Config) FLinearColor Points = FLinearColor(.24f, .07f, .03f);
@@ -72,6 +77,14 @@ public:
     static const FName StandCategory;
     /** После загрузки: транспорт из сохранения, которого нет в списке мест. */
     void Restore(const TArray<FObolonCellObjectState>& Saved);
+    /** В чехле у этой лошади лежит оружие: отметка на карте. Выгруженная отвечает своей записью. */
+    bool IsArmed(FName Id) const;
+    /** В каком-то чехле что-то изменилось. */
+    void Forget() const { ArmedAt = -100; }
+
+private:
+    mutable TSet<FName> Armed;
+    mutable double ArmedAt = -100;
 
 protected:
     virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;

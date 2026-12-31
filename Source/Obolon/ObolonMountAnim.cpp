@@ -1,5 +1,6 @@
 ﻿#include "ObolonMountAnim.h"
 #include "ObolonCharacter.h"
+#include "ObolonHorseMind.h"
 #include "ObolonMountComponent.h"
 #include "Animation/AnimNodeBase.h"
 #include "Animation/AnimSequence.h"
@@ -100,7 +101,12 @@ void UObolonHorseMotion::NativeUpdateAnimation(float Dt)
     Add(Jump, Leap * Length(Jump), Fly);
     Add(bCrashLeft ? CrashL : CrashR, CrashTime, 1);
     FObolonHorseMotionProxy& Proxy = GetProxyOnGameThread<FObolonHorseMotionProxy>();
-    Proxy.Neck = Neck * Keep;
+    // К человеку, к ладони и жевание — поверх клипов: UObolonHorseMind.
+    const FObolonHorseHead Head = Horse->GetMind()->GetHead();
+    Proxy.Neck = (Neck + Head.Yaw) * Keep;
+    Proxy.Bow = Head.Pitch * Keep;
+    Proxy.Jaw = Head.Jaw * Keep;
+    Proxy.Side = Horse->GetMesh()->GetComponentQuat().UnrotateVector(Horse->GetActorRightVector());
     if (!Horse->GetLimp(Proxy.LimpShare, Proxy.LimpTurns, Proxy.LimpPelvis)) Proxy.LimpShare = 0;
 }
 
@@ -124,26 +130,28 @@ bool FObolonHorseMotionProxy::Evaluate(FPoseContext& Output)
     }
     if (Sum <= 0) return false; // клипов нет: поза покоя
 
-    if (FMath::Abs(Neck) >= .1f) TurnNeck(Output);
+    if (FMath::Abs(Neck) >= .1f || FMath::Abs(Bow) >= .1f || Jaw >= .1f) TurnNeck(Output);
     if (LimpShare > 0) GoLimp(Output);
     return true;
 }
 
-// Шея и голова поворачивают вокруг вертикали поверх любого клипа.
+// Шея и голова поворачивают вокруг вертикали и наклоняются вокруг бока поверх любого клипа. Рот открывает челюсть.
 void FObolonHorseMotionProxy::TurnNeck(FPoseContext& Output) const
 {
-    static const FName Names[] = {TEXT("Neck_01"), TEXT("Neck_02"), TEXT("Neck_03"), TEXT("Head")};
-    static const float Shares[] = {.3f, .27f, .23f, .2f};
+    static const FName Names[] = {TEXT("Neck_01"), TEXT("Neck_02"), TEXT("Neck_03"), TEXT("Head"), TEXT("Jaw")};
+    static const float Shares[] = {.3f, .27f, .23f, .2f, 0};
     const FBoneContainer& Bones = Output.Pose.GetBoneContainer();
-    for (int32 I = 0; I < 4; ++I)
+    for (int32 I = 0; I < 5; ++I)
     {
+        const float Down = I == 4 ? Jaw : Bow * Shares[I];
         const int32 Index = Bones.GetPoseBoneIndexForBoneName(Names[I]);
         if (Index == INDEX_NONE) continue;
         const FCompactPoseBoneIndex Bone = Bones.MakeCompactPoseIndex(FMeshPoseBoneIndex(Index));
         if (Bone.GetInt() == INDEX_NONE) continue; // выпала из уровня детализации
         FQuat Turn = Output.Pose[Bone].GetRotation();
         for (FCompactPoseBoneIndex Up = Bones.GetParentBoneIndex(Bone); Up.GetInt() != INDEX_NONE; Up = Bones.GetParentBoneIndex(Up)) Turn = Output.Pose[Up].GetRotation() * Turn;
-        Output.Pose[Bone].SetRotation((Output.Pose[Bone].GetRotation() * FQuat(Turn.UnrotateVector(FVector::UpVector), FMath::DegreesToRadians(Neck * Shares[I]))).GetNormalized());
+        const FQuat Bend = FQuat(FVector::UpVector, FMath::DegreesToRadians(Neck * Shares[I])) * FQuat(Side, FMath::DegreesToRadians(Down));
+        Output.Pose[Bone].SetRotation((Output.Pose[Bone].GetRotation() * (Turn.Inverse() * Bend * Turn)).GetNormalized());
     }
 }
 

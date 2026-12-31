@@ -356,12 +356,12 @@ def sink(m, i):
     m.tube([(.2, 0, .74), (.2, 0, .55), (.12, 0, .48), (.02, 0, .55)], .02, 6, 'paint', 'c9c4b6'); m.hull_box((.24, 0, .45), (.46, .5, .88))
 
 
-@mesh(PLU, 'SM_Plumb_Radiator', 'SM_Plumb_Radiator_Broken', **B)
+@mesh(PLU, 'SM_Plumb_Radiator', 'SM_Plumb_Radiator_Broken', tall=2.68, **B)          # tall: rooms are furnished as if the riser still went to the ceiling, so nothing in them has moved
 def radiator(m, i):
     with m.at(0, 0, 0, roll=9 * i, pitch=-6 * i):
         for k in range(9): m.box((.1, -.36 + k * .09, .4), (.12, .062, .52), 'paint', 'e6dfcd', b=.022)
         for z in (.2, .6): m.cyl((.1, -.42, z), (.1, .42, z), .024, n=8, layer='paint', col='d9d0ba')
-    for z in ((.2, .6) if not i else (.6,)): m.tube([(.1, .42, z), (.1, .52, z), (.05, .55, z), (.05, .55, 0 if z < .3 else 2.68)], .014, 6, 'paint', 'd9d0ba')
+    for z, y in (((.2, .55), (.6, .49)) if not i else ((.6, .55),)): m.tube([(.1, .42, z), (.1, y - .03, z), (.05, y, z), (.05, y, 0)], .014, 6, 'paint', 'd9d0ba')          # both pipes go down: a riser to the ceiling ran through the window sill
     m.hull_box((.1, 0, .4), (.16, .86, .56))
 
 
@@ -1026,7 +1026,27 @@ def i_water(m): m.lathe([(0, 0), (.04, 0), (.042, .02), (.038, .1), (.042, .12),
 
 
 @mesh(ITEM, 'SM_Item_Can', **B)
-def i_can(m): m.cyl((0, 0, 0), (0, 0, .11), .043, n=14, col='c9ccc6'); m.lathe([(.044, .012), (.044, .098)], 14, 'goods', 'd98a4a')
+def i_can(m): from m_kiosk import tin; tin(m)   # «Дніпровські», the label is in kiosk_signs.py
+
+
+# what a horse eats from the hand, and the hero carries: they stand on the ground, the bread lies
+@mesh(ITEM, 'SM_Item_Apple', **B)
+def i_apple(m): m.lathe([(0, .008), (.014, .001), (.026, .006), (.036, .024), (.038, .042), (.031, .06), (.018, .068), (.006, .06), (0, .058)], 14, 'paint', 'b8452f'); m.tube([(0, 0, .057), (.002, .001, .07), (.007, .003, .08)], .0016, 5, 'wood', '5a4030', caps=True); Q = [(.004, .001, .072), (.016, -.007, .08), (.032, -.004, .079), (.018, .008, .077)]; [m.face(q, [(0, 0), (.02, 0), (.03, .01), (.01, .02)], 'paint', '6b8a4a') for q in (Q, Q[::-1])]
+
+
+@mesh(ITEM, 'SM_Item_Carrot', **B)
+def i_carrot(m):
+    L = [(0, 0), (.003, .015), (.012, .017), (.05, .0155), (.11, .011), (.155, .005), (.172, 0)]; X, R = zip(*L)   # along X, on its side
+    m.grid(lambda u, v: (X[int(round(v * 6))], R[int(round(v * 6))] * math.cos(2 * math.pi * u), .017 + R[int(round(v * 6))] * math.sin(2 * math.pi * u)), 10, 6, 'paint', 'd9742f')
+    [m.tube([(-.001, 0, .017), (-.03, .008 * k, .02 + .006 * abs(k)), (-.06 - .006 * abs(k), .02 * k, .014 + .009 * abs(k))], .0022, 4, 'paint', '6b8a4a') for k in (-2, -1, 0, 1, 2)]
+
+
+@mesh(ITEM, 'SM_Item_Bread', **B)
+def i_bread(m):   # a small round loaf
+    arc = [(math.cos(a), math.sin(a)) for a in np.linspace(0, 2 * math.pi, 19)[:-1]]
+    m.grid(lambda u, v: (.095 * math.cos(2 * math.pi * u) * math.cos(v * math.pi / 2) ** .7, .075 * math.sin(2 * math.pi * u) * math.cos(v * math.pi / 2) ** .7, .072 * math.sin(v * math.pi / 2) ** .8), 18, 7, 'paint', 'a8703c')
+    m.face([(.095 * c, .075 * s, .001) for c, s in arc][::-1], [(c * .1, s * .1) for c, s in arc], 'paint', '8a5a30')
+    [m.box((x, 0, .068 - abs(x) * .3), (.006, .07, .008), 'paint', 'd2a468', yaw=18, b=0) for x in (-.04, 0, .04)]
 
 
 @mesh(ITEM, 'SM_Item_Bandage', **B)

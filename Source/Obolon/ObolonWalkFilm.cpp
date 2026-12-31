@@ -68,7 +68,7 @@ struct FObolonWalkFilm : public FTickableGameObject
     static constexpr float Yaw = -89;
 
     virtual TStatId GetStatId() const override { RETURN_QUICK_DECLARE_CYCLE_STAT(FObolonWalkFilm, STATGROUP_Tickables); }
-    virtual bool IsTickable() const override { return !bDone && FParse::Param(FCommandLine::Get(), TEXT("ObolonWalkFilm")); }
+    virtual bool IsTickable() const override { static const bool bOn = FParse::Param(FCommandLine::Get(), TEXT("ObolonWalkFilm")); return bOn && !bDone; }
     virtual UWorld* GetTickableGameObjectWorld() const override
     {
         for (const FWorldContext& C : GEngine->GetWorldContexts()) if (C.WorldType == EWorldType::Game) return C.World();

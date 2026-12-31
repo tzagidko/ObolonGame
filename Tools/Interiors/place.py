@@ -70,7 +70,7 @@ class City2:
             name = h.mesh or module
             if name:
                 d = INFO[name]['size']; old = name == 'SM_Int_Win_Old' and S.r.random() < broken; self.put('SM_Int_Win_Old_Broken' if old else name, x, y, base + o['z0'], o['yaw'], (1, w / max(d[1], .1), k / max(d[2], .1)), LARGE)
-                S.put('SM_Int_Sill', *S.l(o['x'] + ix * .24, o['y'] + iy * .24), base + o['z0'] - S.z0, o['yaw'] - S.yaw, s=(.8, w, 1))
+                S.put('SM_Int_Sill', *S.l(o['x'] + ix * .24, o['y'] + iy * .24), base + o['z0'] - S.z0 + .005, o['yaw'] - S.yaw, s=(.8, w, 1))          # 5 mm over the bottom of the opening: in one plane they flicker
         return n
 
 

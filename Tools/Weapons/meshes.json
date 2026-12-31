@@ -902,6 +902,29 @@
 ],
 "sockets": {}
 },
+"SM_BottleEmpty": {
+"cat": "Throw",
+"size": [
+6.92,
+6.92,
+23.2
+],
+"min": [
+-3.46,
+-3.46,
+-8.5
+],
+"max": [
+3.46,
+3.46,
+14.7
+],
+"tris": 496,
+"mats": [
+"Weapon"
+],
+"sockets": {}
+},
 "SM_C96": {
 "cat": "Guns",
 "size": [
@@ -1803,6 +1826,52 @@
 ],
 "sockets": {}
 },
+"SM_Gear_GrannyScarf": {
+"cat": "Gear",
+"size": [
+32.6,
+22.57,
+44.45
+],
+"min": [
+-21.34,
+-11.43,
+-20.5
+],
+"max": [
+11.26,
+11.14,
+23.95
+],
+"tris": 9088,
+"mats": [
+"Weapon"
+],
+"sockets": {}
+},
+"SM_Gear_GrannyVest": {
+"cat": "Gear",
+"size": [
+54.94,
+60.99,
+54.01
+],
+"min": [
+-24.68,
+-30.5,
+-38.07
+],
+"max": [
+30.27,
+30.5,
+15.94
+],
+"tris": 6534,
+"mats": [
+"Weapon"
+],
+"sockets": {}
+},
 "SM_Gear_Helmet": {
 "cat": "Gear",
 "size": [
@@ -2144,6 +2213,29 @@
 15.45
 ],
 "tris": 2040,
+"mats": [
+"Weapon"
+],
+"sockets": {}
+},
+"SM_Gear_SaddleScabbard": {
+"cat": "Gear",
+"size": [
+84.67,
+37.3,
+84.12
+],
+"min": [
+-40.5,
+-49.78,
+-79.8
+],
+"max": [
+44.17,
+-12.48,
+4.32
+],
+"tris": 5440,
 "mats": [
 "Weapon"
 ],

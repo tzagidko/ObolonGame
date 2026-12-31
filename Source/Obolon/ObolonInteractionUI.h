@@ -59,6 +59,34 @@ private:
     bool bShow = false, bNote = false, bHolding = false;
 };
 
+/** Панель на ПКМ справа от героя: имя, состояние и до пяти действий. Содержимое — UObolonInteractionComponent::GetCard. */
+UCLASS()
+class OBOLON_API UObolonCardWidget : public UUserWidget
+{
+    GENERATED_BODY()
+public:
+    static UObolonCardWidget* Make(APlayerController* Owner);
+    void Watch(UObolonInteractionComponent* To) { Source = To; }
+    float GetFade() const { return Fade; }
+    /** Где панель нарисована, точки экрана при высоте 1080. */
+    const FBox2f& GetPlace() const { return Place; }
+    /** От середины экрана до левого края панели, при высоте 1080. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon") float Aside = 190;
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon") float FadeTime = .12f;
+
+protected:
+    virtual void NativeTick(const FGeometry& G, float Dt) override;
+    virtual int32 NativePaint(const FPaintArgs& Args, const FGeometry& G, const FSlateRect& Cull, FSlateWindowElementList& Out, int32 Layer, const FWidgetStyle& Style, bool bEnabled) const override;
+
+private:
+    TWeakObjectPtr<UObolonInteractionComponent> Source;
+    /** Гаснет с прежним текстом. */
+    FObolonCard Card;
+    int32 Row = 0;
+    float Fade = 0, Mark = 0; // Mark — где сейчас выделение, в строках: переезжает, а не прыгает
+    mutable FBox2f Place;
+};
+
 /** Окно хранилища, прилавка, отдыха, содержимого ящика и объявления. О самих объектах не знает ничего, кроме IObolonPanelSource. */
 UCLASS()
 class OBOLON_API UObolonPanelWidget : public UUserWidget

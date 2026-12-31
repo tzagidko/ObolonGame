@@ -6,9 +6,11 @@
 #include "ObolonExplore.h"
 #include "ObolonGuide.h"
 #include "ObolonHome.h"
+#include "ObolonInteract.h"
 #include "ObolonInterior.h"
 #include "ObolonLandmarks.h"
 #include "ObolonMenu.h"
+#include "ObolonPreload.h"
 #include "ObolonMount.h"
 #include "ObolonMountComponent.h"
 #include "ObolonProbe.h"
@@ -48,6 +50,7 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
+#include "Misc/PackageName.h"
 #include "DrawDebugHelpers.h"
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformMemory.h"
@@ -75,7 +78,12 @@ namespace
     UMaterialInterface* FindMaterial(const TCHAR* Name)
     {
         for(const TCHAR* Prefix:{TEXT("MI_"),TEXT("M_")})
-            if(UMaterialInterface* M=LoadObject<UMaterialInterface>(nullptr,*FString::Printf(TEXT("/Game/CityMaterials/%s%s.%s%s"),Prefix,Name,Prefix,Name),nullptr,LOAD_NoWarn|LOAD_Quiet))return M;
+        {
+            // Сначала спрашивает, есть ли файл: попытка прочитать то, чего нет, останавливает кадр.
+            const FString Path=FString::Printf(TEXT("/Game/CityMaterials/%s%s"),Prefix,Name);
+            if(!FindPackage(nullptr,*Path)&&!FPackageName::DoesPackageExist(Path))continue;
+            if(UMaterialInterface* M=LoadObject<UMaterialInterface>(nullptr,*(Path+TEXT(".")+Prefix+Name),nullptr,LOAD_NoWarn|LOAD_Quiet))return M;
+        }
         return nullptr;
     }
     UMaterialInterface* FindMaterial(const TCHAR* Name,AObolonCity* City){return City?City->Material(Name):FindMaterial(Name);}
@@ -388,19 +396,23 @@ void AObolonCell::BeginPlay()
             if(Tag.StartsWith(TEXT("RGB_")))Colour(H,FCString::Atoi(*Tag.Mid(4)));
         }
     }
-    Finish();
+    Finish(MAX_dbl);
 }
-void AObolonCell::Finish()
+bool AObolonCell::Finish(double Deadline)
 {
-    if(Surface->GetProcMeshSection(4))Road=Surface->CreateDynamicMaterialInstance(4,Surface->GetMaterial(4));
-    bReady=true;
-    if(auto* Registry=UObolonWorldRegistrySubsystem::Get(this))Registry->NotifyCellLoaded(FIntPoint(TileX,TileY));
+    auto* Registry=UObolonWorldRegistrySubsystem::Get(this);
+    // Люди, двери и вещи ячейки разом стоили до 14 мс. Теперь — сколько успеется за кадр, остальные в следующих.
+    if(bTold)return bReady=!Registry||Registry->NotifyCellLoaded(FIntPoint(TileX,TileY),Deadline);
+    const FProcMeshSection* Asphalt=Surface->GetProcMeshSection(4); // в ячейке без асфальта эта секция есть, но пустая и без материала
+    if(Asphalt&&Asphalt->ProcIndexBuffer.Num())Road=Surface->CreateDynamicMaterialInstance(4,Surface->GetMaterial(4));
+    bTold=true;
+    return bReady=!Registry||Registry->NotifyCellLoaded(FIntPoint(TileX,TileY),Deadline);
 }
 void AObolonCell::EndPlay(const EEndPlayReason::Type Reason)
 {
     // Выгрузка ячейки: Leave сообщает о ней сам; здесь — World Partition убирает её уровень (RemovedFromWorld) или актор удалён сразу (Destroyed).
     // При закрытии карты объекты уходят вместе с миром.
-    if(bReady&&(Reason==EEndPlayReason::Destroyed||Reason==EEndPlayReason::RemovedFromWorld))
+    if(bTold&&(Reason==EEndPlayReason::Destroyed||Reason==EEndPlayReason::RemovedFromWorld))
         if(auto* Registry=UObolonWorldRegistrySubsystem::Get(this))Registry->NotifyCellUnloaded(FIntPoint(TileX,TileY));
     Super::EndPlay(Reason);
 }
@@ -519,17 +531,18 @@ bool AObolonCell::Build(AObolonCity* City,double Deadline)
         }
         L->UpdateSpline();L->RegisterComponent();
     }
+    Data.Lines.Reset();
+    if(bStreamed&&!Finish(Deadline))return false;
     Source.Reset();
-    if(bStreamed)Finish();
     return true;
 }
 bool AObolonCell::Leave(double Deadline)
 {
     TRACE_CPUPROFILER_EVENT_SCOPE(ObCell_Leave);
-    if(bReady)
+    if(bTold)
     {
         // Объекты игрового слоя этой ячейки уходят первыми, пока под ними ещё есть земля.
-        bReady=false;
+        bTold=bReady=false;
         if(auto* Registry=UObolonWorldRegistrySubsystem::Get(this))Registry->NotifyCellUnloaded(FIntPoint(TileX,TileY));
     }
     Source.Reset();
@@ -685,6 +698,13 @@ void AObolonCity::SetInk(float Pen, bool bHatch)
     if (InkTone) Ink->Settings.AddBlendable(InkTone, bHatch ? 1 : 0);
 }
 
+void AObolonCity::SetWave(float Points, float Double)
+{
+    if (!InkLines) return;
+    InkLines->SetScalarParameterValue(TEXT("InkWave"), Points);
+    InkLines->SetScalarParameterValue(TEXT("InkDouble"), Double);
+}
+
 bool AObolonCity::Allows(FVector2D P) const
 {
     return !(ReadGrid(P) & 0xe000) && InsideArea(P) && !(EnvironmentAssets.Num() && ObolonEnv::InOpening(P, .35));
@@ -721,6 +741,9 @@ void AObolonCity::BeginPlay()
     Eye->bUnbound = true;
     Eye->RegisterComponent();
     UObolonVideo::Get().Apply(this);
+    // Сам движок убирает память раз в минуту, в любой миг. Здесь это делает QuietMoment и рост памяти, а движок — запас на случай, если тихого мига долго нет.
+    if (!UObolonPreload::IsOld(TEXT("garbage"))) Tune(TEXT("gc.TimeBetweenPurgingPendingKillObjects"), TEXT("600"));
+    SweptAt = FPlatformTime::Seconds();
     Hours = UObolonDaylight::Get().StartHour;
     bClock = !IsStaged() || FParse::Param(FCommandLine::Get(), TEXT("ObolonClock")); // ключ — замер цены идущего времени
     Sky = NewObject<UObolonSky>(this);
@@ -1222,6 +1245,13 @@ bool AObolonCity::StreamEnvironment(FVector Pos, double Deadline)
     return !Busy;
 }
 
+void AObolonCity::QuietMoment()
+{
+    // Чаще незачем: за полминуты убирать почти нечего.
+    if (UObolonPreload::IsOld(TEXT("garbage")) || FPlatformTime::Seconds() - SweptAt < 45) return;
+    CollectGarbageWhenNeeded(true);
+}
+
 void AObolonCity::CollectGarbageWhenNeeded(bool bNow)
 {
     // Части убранных ячеек и пустые объекты PCG. Сборка мусора — это 10–15 мс одного кадра, поэтому она идёт сразу после переноса
@@ -1235,6 +1265,7 @@ void AObolonCity::CollectGarbageWhenNeeded(bool bNow)
     if (!bNow && Used < MemoryAfterGarbage + (500ull << 20)) return;
     UE_LOG(LogTemp, Log, TEXT("City: garbage collection at %llu MB, %s"), Used >> 20, bNow ? TEXT("after a jump") : TEXT("memory has grown"));
     MemoryAfterGarbage = 0;
+    SweptAt = Now;
     GEngine->ForceGarbageCollection(false);
 }
 
@@ -1244,12 +1275,20 @@ bool AObolonCity::IsStaged()
 {
     static const bool bStaged = []
     {
-        for (const TCHAR* Key : {TEXT("ObolonProbe"), TEXT("ObolonShots"), TEXT("ObolonPerf"), TEXT("ObolonArmsShots"), TEXT("ObolonRiderShots"), TEXT("ObolonWalkFilm")})
+        for (const TCHAR* Key : {TEXT("ObolonProbe"), TEXT("ObolonShots"), TEXT("ObolonPerf"), TEXT("ObolonArmsShots"), TEXT("ObolonRiderShots"), TEXT("ObolonWalkFilm"), TEXT("ObolonRoute")})
             if (FParse::Param(FCommandLine::Get(), Key)) return true;
         float Hour = 0;
         return FParse::Value(FCommandLine::Get(), TEXT("ObolonHour="), Hour);
     }();
     return bStaged;
+}
+
+void AObolonCity::Cut(const FString& What)
+{
+    if (What.Contains(TEXT("sky"))) Sky->Hide();
+    if (What.Contains(TEXT("capture"))) Fill->SetRealTimeCapture(false);
+    if (What.Contains(TEXT("moon"))) { Moon->SetAtmosphereSunLight(false); Moon->SetAffectGlobalIllumination(false); Moon->SetCastShadows(false); Moon->SetWorldScale3D(FVector(1)); Moon->bAffectsWorld = 0; Moon->MarkRenderStateDirty(); }
+    if (What.Contains(TEXT("ink"))) Ink->bEnabled = false;
 }
 
 float AObolonCity::GetLampPower() const
@@ -1448,6 +1487,25 @@ void AObolonPawn::GetInteractionData(const AActor* User, FObolonInteractionData&
     D.Priority = S.PriorityVehicle;
     ObolonUse::Fill(D, TEXT("Car.Enter"), EObolonInteractionType::Drive, FText::FromString(TEXT("Сесть за руль")));
     if (!CanEnterVehicle(Cast<AObolonCharacter>(User), Why)) ObolonUse::Deny(D, Why);
+}
+
+void AObolonPawn::FillCard(const AActor* User, FObolonCard& Card) const
+{
+    const bool bLit = Headlamps->IsVisible();
+    FText Why;
+    CanEnterVehicle(Cast<AObolonCharacter>(User), Why);
+    Card.Name = FText::FromString(TEXT("Машина"));
+    Card.About = FText::FromString(TEXT("На ходу"));
+    Card.State = FText::FromString(bLit ? TEXT("Фары горят") : TEXT("Фары выключены"));
+    Card.Add(TEXT("Main"), EObolonInteractionType::Drive, FText::FromString(TEXT("Сесть за руль")), Why);
+    Card.Add(TEXT("Lamps"), bLit ? EObolonInteractionType::SwitchOff : EObolonInteractionType::SwitchOn, FText::FromString(bLit ? TEXT("Выключить фары") : TEXT("Включить фары")), Driver ? Why : FText());
+}
+
+void AObolonPawn::PickAction(AActor* User, FName Id)
+{
+    if (Id != TEXT("Lamps") || Driver) return;
+    Headlamps->SetVisibility(!Headlamps->IsVisible());
+    ObolonState::Play(this, TEXT("Handle"), .3f);
 }
 
 void AObolonPawn::GetExitData(FObolonInteractionData& D) const

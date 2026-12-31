@@ -98,6 +98,7 @@ private:
     bool CanStay() const;
     /** Готовит меню и картинки заранее, по одной за раз: иначе всё грузилось бы в кадре первого открытия. */
     void Warm();
+    void WarmBag(class UObolonWeaponIcons& Icons);
     TArray<FObolonWheelEntry> Entries[Sectors];
     /** Держит оружие из Entries: сами массивы сборщик мусора не видит. */
     UPROPERTY(Transient) TArray<TObjectPtr<UObolonWeapon>> Held;
@@ -105,6 +106,7 @@ private:
     TSharedPtr<FStreamableHandle> Looks, Picture;
     FSoftObjectPath Asked;
     FTimerHandle WarmTimer;
+    bool bFonts = false;
     int32 Chosen[Sectors] = {};
     int32 Sector = 0;
     FVector2D Pointer = FVector2D::ZeroVector;

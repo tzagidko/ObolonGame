@@ -83,6 +83,7 @@ namespace ObolonRider
         bool bLeft = false;                   // висит у левого бока: снимает и вешает левая рука
         bool bBack = false;                   // место за спиной, а не на поясе: разные движения, ObolonDraw.cpp
         bool bStows = false;                  // убирает, а не достаёт
+        bool bCase = false;                   // место — чехол у седла, герой стоит рядом с лошадью
         bool bClimbs = false;                 // убирает, чтобы залезть: левая рука ждёт края перед грудью, а не уходит к бедру
         float Away = 0;
         // Ближний бой и бросок
@@ -124,6 +125,12 @@ namespace ObolonRider
     OBOLON_API void FromBack(FObolonRiderPose& P, FHeld& H, const FCarry& C, const FVector& Fore, const FObolonRiderPose& Free);
     /** Пистолет, нож и всё, что висит на поясе. */
     OBOLON_API void FromBelt(FObolonRiderPose& P, FHeld& H, const FCarry& C, const FQuat& Way, const FObolonRiderPose& Free);
+    /** Чехол у седла, стоя рядом с лошадью. */
+    OBOLON_API void FromCase(FObolonRiderPose& P, FHeld& H, const FCarry& C, const FVector& Fore, const FObolonRiderPose& Free);
+    /** Из седла: со спины в чехол или из него. Worn — место на теле, Case — в чехле, всё в мире. */
+    struct FSaddleMove { FTransform Worn, Case; FVector Fore = FVector(28, 0, 1); float At = 0; bool bIn = true, bLeft = false; };
+    /** Ставит руки и корпус всадника, возвращает рукоять оружия. */
+    OBOLON_API FTransform AtSaddle(FObolonRiderPose& P, const FSaddleMove& M);
     /** Когда рука берётся за детали, доля перезарядки: открыл, вынул, вставил, закрыл. По ней же играют звуки. Spill — выпал пустой магазин или гильзы; First и Next — патроны по одному, 0 — не по одному. */
     struct FLoadCues { float Start, Out, In, End, Spill = 0, First = 0, Next = 0; };
     OBOLON_API FLoadCues CuesOf(EReload Style, EHold Hold);

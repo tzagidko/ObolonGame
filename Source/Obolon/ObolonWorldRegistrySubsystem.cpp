@@ -1,5 +1,6 @@
 ﻿#include "ObolonWorldRegistrySubsystem.h"
 #include "Obolon.h"
+#include "ObolonPreload.h"
 #include "ObolonRegionDataAsset.h"
 #include "Engine/AssetManager.h"
 #include "Engine/World.h"
@@ -237,18 +238,28 @@ bool UObolonWorldRegistrySubsystem::GetCellObjectState(FName ObjectId, FObolonCe
     return true;
 }
 
-void UObolonWorldRegistrySubsystem::NotifyCellLoaded(FIntPoint Cell)
+bool UObolonWorldRegistrySubsystem::NotifyCellLoaded(FIntPoint Cell, double Deadline)
 {
     LoadedCells.Add(Cell);
     const TArray<FName>* List = ByCell.Find(Cell);
-    if (!List) return;
+    if (!List) return true;
+    if (UObolonPreload::IsOld(TEXT("spawn"))) Deadline = MAX_dbl;
+    bool bAny = false;
     for (const FName Id : TArray<FName>(*List)) // Spawn может вызвать BeginPlay чужого кода
     {
         const FObolonCellObjectState* State = States.Find(Id);
         if (State && State->bRemoved) continue;
         if (GetCellObjectActor(Id)) continue; // уже стоит: второй не нужен
-        if (CanStand(Objects[Id])) Spawn(Objects[Id]);
+        const FObolonCellObject* Record = Objects.Find(Id);
+        if (!Record || !CanStand(*Record)) continue;
+        if (const TSet<FName>* Done = Tried.Find(Cell); Done && Done->Contains(Id)) continue; // не вышло поставить: второй раз за эту загрузку не пробует
+        if (bAny && FPlatformTime::Seconds() >= Deadline) return false; // хотя бы один за раз, иначе ячейка не достроится никогда
+        Tried.FindOrAdd(Cell).Add(Id);
+        Spawn(*Record);
+        bAny = true;
     }
+    Tried.Remove(Cell);
+    return true;
 }
 
 TArray<FName> UObolonWorldRegistrySubsystem::GetInteriorObjects(FName InteriorId) const
@@ -289,6 +300,7 @@ void UObolonWorldRegistrySubsystem::GetAllStates(TArray<FObolonCellObjectState>&
 void UObolonWorldRegistrySubsystem::NotifyCellUnloaded(FIntPoint Cell)
 {
     LoadedCells.Remove(Cell);
+    Tried.Remove(Cell);
     if (const TArray<FName>* List = ByCell.Find(Cell))
         for (const FName Id : TArray<FName>(*List))
         {

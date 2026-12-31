@@ -24,7 +24,8 @@ def main():
     def add(id, kind, name, x, y, see='always', **k): x, y = free(x, y); out.append(dict(Id=id, Kind=kind, Name=name, X=round(x, 1), Y=round(y, 1), See=see, **k))
     place = lambda o: (o['Transform']['Translation']['X'] / 100, o['Transform']['Translation']['Y'] / 100); outer = lambda o: tuple(float(v) / 100 for v in o['Params']['Out'].split()[:2])
     add('Home', 'Home', 'Дім, Прирічна, 19', *outer(O['PRY.Entry']))
-    v = next(o for o in O.values() if 'Vendor' in o['ActorClass']); add('Market', 'Trader', 'Ринок «Мінський»', *min((outer(o) for o in O.values() if o['ActorClass'].endswith('InteriorEntrance') and o['Params'].get('Interior') == 'MKT.Hall' and 'Out' in o['Params']), key=lambda p: np.hypot(p[0] - place(v)[0], p[1] - place(v)[1]), default=place(v)))
+    v = O['MKT.Vendor']; add('Market', 'Trader', 'Ринок «Мінський»', *min((outer(o) for o in O.values() if o['ActorClass'].endswith('InteriorEntrance') and o['Params'].get('Interior') == 'MKT.Hall' and 'Out' in o['Params']), key=lambda p: np.hypot(p[0] - place(v)[0], p[1] - place(v)[1]), default=place(v)))
+    v = O['KSK.Vendor']; a = 2 * np.arctan2(v['Transform']['Rotation']['Z'], v['Transform']['Rotation']['W']); add('Kiosk', 'Trader', 'Кіоск', place(v)[0] + 1.9 * np.cos(a), place(v)[1] + 1.9 * np.sin(a))   # in front of the window
     # An entrance of the underpass, not the middle of the platform: that one is under the road
     stairs = [p for t, p in T if t['group'] == 'subway_entrance']
     for t, p in T:

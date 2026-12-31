@@ -15,10 +15,13 @@
 #include "Obolon.h"
 #include "ObolonCharacter.h"
 #include "ObolonEquipment.h"
+#include "ObolonDrunk.h"
 #include "ObolonCombat.h"
 #include "ObolonExplore.h"
 #include "ObolonMedicine.h"
+#include "ObolonHorse.h"
 #include "ObolonMelee.h"
+#include "ObolonMountComponent.h"
 #include "ObolonSmoking.h"
 #include "ObolonStats.h"
 #include "ObolonStatusEffects.h"
@@ -27,6 +30,7 @@
 #include "ObolonWeapon.h"
 #include "ObolonWeaponDisplay.h"
 #include "ObolonWeaponWheel.h"
+#include "ObolonWorldRegistrySubsystem.h"
 #include "ShaderCompiler.h"
 #include "EngineUtils.h"
 #include "ObolonFx.h"
@@ -53,6 +57,7 @@ struct FObolonArmsShots : public FTickableGameObject
     TWeakObjectPtr<AObolonCity> City;
     TWeakObjectPtr<ACameraActor> Cam;
     TArray<TWeakObjectPtr<AActor>> Stand;
+    TWeakObjectPtr<AObolonHorseCharacter> Horse;
     TWeakObjectPtr<AActor> Frame; // вместо героя: чьи оси и чьё место у камеры
     int32 At = 0;
     float Clock = 0;
@@ -60,7 +65,7 @@ struct FObolonArmsShots : public FTickableGameObject
     FString Dir, Only;
 
     virtual TStatId GetStatId() const override { RETURN_QUICK_DECLARE_CYCLE_STAT(FObolonArmsShots, STATGROUP_Tickables); }
-    virtual bool IsTickable() const override { return !bDone && FParse::Param(FCommandLine::Get(), TEXT("ObolonArmsShots")); }
+    virtual bool IsTickable() const override { static const bool bOn = FParse::Param(FCommandLine::Get(), TEXT("ObolonArmsShots")); return bOn && !bDone; }
     virtual UWorld* GetTickableGameObjectWorld() const override
     {
         for (const FWorldContext& C : GEngine->GetWorldContexts()) if (C.WorldType == EWorldType::Game) return C.World();
@@ -200,6 +205,39 @@ struct FObolonArmsShots : public FTickableGameObject
                     });
                 }
                 ++N;
+            }
+            // Сбоку и в седле: рюкзак, ствол рядом с ним, петля, чехол. Второй ствол уходит в чехол сам.
+            struct FSide { const TCHAR* Name; TArray<FName> Gear; const TCHAR* Guns[2]; float Size; };
+            static const TArray<FSide> Sides = {{TEXT("small"), {TEXT("BackpackSmall")}, {TEXT("VulkanM"), TEXT("Kar98k")}, .92f}, {TEXT("mid"), {TEXT("Backpack"), TEXT("VestLight")}, {TEXT("AK47"), TEXT("Hopak")}, 1}, {TEXT("big"), {TEXT("BackpackLarge")}, {TEXT("Hopak"), TEXT("Saiga")}, 1.08f}};
+            for (const FSide& V : Sides)
+            {
+                Add(FString::Printf(TEXT("Rear_side_%s_left"), V.Name), FVector(-30, -190, 130), FVector(-10, 0, 110), 1.f, [this, V]
+                {
+                    Empty();
+                    Wear(V.Gear);
+                    for (const TCHAR* Id : V.Guns) Me()->Arsenal->AddInstance(Make(Id, 92), false);
+                    Me()->Arsenal->EquipSpecial(nullptr);
+                });
+                Add(FString::Printf(TEXT("Rear_side_%s_right"), V.Name), FVector(-30, 190, 130), FVector(-10, 0, 110), .2f);
+                Add(FString::Printf(TEXT("Rear_side_%s_hand"), V.Name), LeftBack, FVector(0, 0, 105), 1.6f, [this] { Me()->Arsenal->EquipInstance(FGuid(Me()->Arsenal->GetSlots()[0].Item.InstanceID)); });
+                Add(FString(), Back, Body, 1.4f, [this] { Me()->Arsenal->EquipSpecial(nullptr); });
+                Add(FString(), Back, Body, 1.3f, [this, V]
+                {
+                    FObolonCellObject O;
+                    O.Params.Add(TEXT("Size"), FString::SanitizeFloat(V.Size));
+                    const FTransform At(Me()->GetActorRotation(), Me()->GetActorLocation() + Me()->GetActorRightVector() * 130 + FVector(0, 0, 10));
+                    AObolonHorseCharacter* H = GetTickableGameObjectWorld()->SpawnActorDeferred<AObolonHorseCharacter>(AObolonHorseCharacter::StaticClass(), At, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+                    H->Setup(O);
+                    H->FinishSpawning(At);
+                    Horse = H;
+                    Me()->Mount->TryMount(H);
+                });
+                for (int32 K = 0; K < 4; ++K) Add(FString::Printf(TEXT("Rear_seat_%s_stow%d"), V.Name, K + 1), FVector(-170, 270, 120), FVector(0, 10, 20), .42f);
+                Add(FString::Printf(TEXT("Rear_seat_%s_back"), V.Name), FVector(-330, 60, 130), FVector(0, 0, 20), 1.2f);
+                Add(FString::Printf(TEXT("Rear_seat_%s_right"), V.Name), FVector(-20, 340, 60), FVector(0, 0, 5), .2f);
+                Add(FString::Printf(TEXT("Rear_seat_%s_left"), V.Name), FVector(-60, -340, 80), FVector(-10, 0, 10), .2f);
+                Add(FString(), Back, Body, 2.f, [this] { Me()->Mount->TryDismount(); });
+                Add(FString(), Back, Body, .5f, [this] { if (Horse.IsValid()) Horse->Destroy(); });
             }
             Add(FString(), Back, Body, .1f, [this] { Wear({}); });
         }
@@ -479,6 +517,80 @@ struct FObolonArmsShots : public FTickableGameObject
             Add(FString(), Front, Body, .4f, [this] { Me()->Smoking->Restore(TEXT("CigKashtan"), .1f); Key(EKeys::Tab, true); }, true);
             Add(TEXT("Ring_6out"), Front, Body, .4f, [this] { Me()->Wheel->SetSector(UObolonWeaponWheelComponent::SmokeSector); }, true);
             Add(FString(), Front, Body, .4f, [this] { Me()->Wheel->SetSector(1); Key(EKeys::Tab, false); }, true);
+        }
+        if (Part(TEXT("Card")))
+        {
+            // Панель на ПКМ у лошади, ласка и корм.
+            Add(FString(), Front, Body, 2.f, [this]
+            {
+                Empty();
+                AObolonPlayer::Get(Me())->Inventory->Add(TEXT("Apple"), 2);
+                const FTransform At(FRotator(0, Me()->GetActorRotation().Yaw + 90, 0), Me()->GetActorLocation() + Me()->GetActorForwardVector() * 150 + FVector(0, 0, 10));
+                AObolonHorseCharacter* H = GetTickableGameObjectWorld()->SpawnActorDeferred<AObolonHorseCharacter>(AObolonHorseCharacter::StaticClass(), At, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+                H->Setup(FObolonCellObject());
+                H->FinishSpawning(At);
+                Horse = H;
+            }, true);
+            Add(TEXT("Card_1panel"), Front, Body, 1.4f, [this] { Key(EKeys::RightMouseButton, true); }, true);
+            Add(FString(), Front, Body, .4f, [this] { Key(EKeys::RightMouseButton, false); }, true);
+            for (const TCHAR* Id : {TEXT("Pat"), TEXT("Feed")})
+            {
+                Add(FString(), Front, Body, .1f, [this, Id] { if (auto* H = Cast<AObolonHorseCharacter>(Horse.Get())) H->PickAction(Me(), Id); });
+                for (int32 K = 1; K <= 3; ++K) Add(FString::Printf(TEXT("Card_%s_%d"), Id, K), FVector(-60, 260, 160), FVector(70, 0, 120), 1.3f);
+                Add(FString(), Front, Body, 3.f);
+            }
+            // Рука на шее крупно: сбоку и из-за плеча.
+            Add(FString(), Front, Body, 1.9f, [this] { if (auto* H = Cast<AObolonHorseCharacter>(Horse.Get())) H->PickAction(Me(), TEXT("Pat")); });
+            Add(TEXT("Card_Arm_1side"), FVector(0, 150, 165), FVector(30, 10, 138), .3f);
+            Add(TEXT("Card_Arm_2back"), FVector(-80, 95, 200), FVector(35, 10, 140), .5f);
+            Add(FString(), Front, Body, 3.f);
+            Add(FString(), Front, Body, .3f, [this] { if (Horse.IsValid()) Horse->Destroy(); });
+        }
+        if (Part(TEXT("Drink")))
+        {
+            // Глотки, шаткая стойка, кадр на каждой стадии, утро на лавке.
+            const FVector Close(118, 62, 162), Face(8, 4, 145), Prof(35, -150, 155), Wide(230, 130, 165);
+            for (const TCHAR* Id : {TEXT("Beer"), TEXT("Ryvok"), TEXT("Water")})
+            {
+                Add(FString(), Close, Face, .1f, [this, Id] { Empty(); Wear({TEXT("Jacket")}); Me()->Drunk->Sleep(); if (FName(Id) == TEXT("Water")) Me()->Drunk->Drink(2); AObolonPlayer::Get(Me())->Inventory->Add(Id, 1); Me()->Medicine->Use(Id); });
+                for (int32 K = 1; K <= 4; ++K)
+                {
+                    Add(FString::Printf(TEXT("Drink_%s_%d"), Id, K), Close, Face, .4f);
+                    Add(FString::Printf(TEXT("Drink_%s_%ds"), Id, K), Prof, Face, .3f);
+                }
+                Add(FString(), Close, Face, 3.f);
+            }
+            for (const float Level : {0.f, 1.5f, 3.5f, 5.5f})
+            {
+                const int32 N = FMath::RoundToInt(Level);
+                Add(FString::Printf(TEXT("Drink_view_%d"), N), Wide, Body, 4.f, [this, Level] { Hold(TEXT("AK47")); Me()->Drunk->Sleep(); if (Level > 0) Me()->Drunk->Drink(Level); }, true);
+                Add(FString::Printf(TEXT("Drink_body_%d"), N), Wide, Body, .3f);
+            }
+            Add(FString(), Wide, Body, 1.5f, [this] { Me()->Drunk->Sleep(); Me()->Drunk->Drink(7); }, true);
+            Add(TEXT("Drink_out_1"), Wide, Body, .6f, [] {}, true);
+            for (int32 K = 2; K <= 9; ++K) Add(FString::Printf(TEXT("Drink_out_%d"), K), Wide, Body, 1.2f, [] {}, true);
+        }
+        if (Part(TEXT("Kiosk")))
+        {
+            // Ларёк и бабка: издали, у окошка, с оружием, без генератора.
+            auto Use = [this](const TCHAR* Id) { if (AActor* A = UObolonWorldRegistrySubsystem::Get(Me())->GetCellObjectActor(Id)) IObolonUsable::Execute_OnUsed(A, Me()); };
+            Add(FString(), Front, Body, 12.f, [this]
+            {
+                Empty();
+                if (const auto* O = UObolonWorldRegistrySubsystem::Get(Me())->FindObject(TEXT("KSK.Vendor")))
+                    City->PlaceAt(Me(), O->Transform.TransformPosition(FVector(190, 0, 30)), FRotator(0, O->Transform.Rotator().Yaw + 180, 0));
+            }, true);
+            Add(TEXT("Kiosk_1far"), FVector(-520, -330, 210), FVector(170, 0, 125), .5f);
+            Add(TEXT("Kiosk_2left"), FVector(-60, -520, 190), FVector(260, 0, 125), .2f);
+            Add(TEXT("Kiosk_3front"), FVector(-330, 40, 165), FVector(200, 0, 140), .2f);
+            Add(TEXT("Kiosk_4granny"), FVector(80, 30, 160), FVector(200, 0, 148), .2f);
+            Add(TEXT("Kiosk_5back"), FVector(760, 300, 230), FVector(300, 0, 110), .2f);
+            Add(TEXT("Kiosk_6own"), Front, Body, .5f, [] {}, true);
+            Add(TEXT("Kiosk_7gun"), FVector(-330, -160, 165), FVector(200, 0, 140), 2.5f, [this] { Hold(TEXT("AK47")); });
+            Add(TEXT("Kiosk_8trade"), Front, Body, 2.5f, [this, Use] { Me()->Arsenal->EquipSpecial(nullptr); }, true);
+            Add(TEXT("Kiosk_8window"), Front, Body, 2.f, [this, Use] { auto* Bag = AObolonPlayer::Get(Me())->Inventory.Get(); Bag->bUnlimited = false; Bag->Clear(); Bag->Add(TEXT("Coupon"), 60); Bag->Add(TEXT("BottleEmpty"), 2); Use(TEXT("KSK.Vendor")); }, true);
+            Add(TEXT("Kiosk_9dark"), FVector(-520, -330, 210), FVector(170, 0, 125), 4.f, [this, Use] { AObolonPlayer::Get(Me())->ClosePanel(); Use(TEXT("KSK.Generator")); });
+            Add(FString(), Front, Body, 3.f, [Use] { Use(TEXT("KSK.Generator")); });
         }
         if (Part(TEXT("Seat")))
         {

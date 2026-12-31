@@ -339,7 +339,7 @@ def stairs(F):
     S.put('SM_Sign_LiftOff', 8.09, LAND - .03, 2.28, 270, flags=2) if 'SM_Sign_LiftOff' in INFO else None
     S.put('SM_Deco_Toys', 9.4, 6.05, 2 * H + H / 2, 30, flags=2); S.put('SM_Furn_Stool', 11.05, 6.05, 5 * H + H / 2, 20); S.put(P_ + 'Ashtray', 11.05, 6.05, 5 * H + H / 2 + .46, 0, flags=2); S.put('SM_Deco_Bottles', 9.3, 6.1, 6 * H + H / 2, 0, flags=2); S.put('SM_Deco_Shoes', 10.95, 2.1, 7 * H, 190, flags=2)
     # the sixth floor
-    z = HOME * H; S.put(P_ + 'Doormat', A0 + .34, 1.64, z, 0, flags=2); S.put(P_ + 'Bell', A0, 1.02, z + 1.3, 0, flags=2); S.put(P_ + 'FlowerPots', 8.6, .7, z + .97, 90, flags=2); S.put('SM_Deco_Boxes_Open', 11.05, 2.14, z, 200, s=.6, flags=2); S.put('SM_Dmg_PlasterHang', 9.0, 1.3, z + 2.6, 0, flags=2) if 'SM_Dmg_PlasterHang' in INFO else None
+    z = HOME * H; S.put(P_ + 'Doormat', A0 + .34, 1.64, z, 0, flags=2); S.put(P_ + 'Bell', A0, 1.02, z + 1.3, 0, flags=2); S.put(P_ + 'FlowerPots', 8.6, .925, z + .956, 90, flags=2); S.put('SM_Deco_Boxes_Open', 11.05, 2.14, z, 200, s=.6, flags=2); S.put('SM_Dmg_PlasterHang', 9.0, 1.3, z + 2.6, 0, flags=2) if 'SM_Dmg_PlasterHang' in INFO else None
     S.put('SM_Dmg_Plaster_Crumbs', 9.1, 1.4, z + .004, 40, flags=2); S.put('SM_Deco_Shoes', A0 + .3, 1.08, z, 80, flags=2); S.decal(4, 10.6, B0 + .1, z + 1.9, 1.2, 1.5, 270, wall=True, alpha=.8); S.decal(1, A1 - .1, 2.2, z + 2., .9, .9, 0, wall=True)
     # the street door and the way in
     S.door('PRY.Stairs.Door.Entry', 8.6, .7, 90, 0, 'SM_Door_Entry', 1.04, 2.12, name='Перший під’їзд', thick=.3, Entrance='PRY.Entry'); S.objects[-1]['InteriorId'] = 'None'
@@ -374,10 +374,11 @@ def flat(F, J):
     u = -.468; S.obj(I + 'Rail', 'Rail', la + math.cos(t) * .2 + math.sin(t) * u, lb + math.sin(t) * .2 - math.cos(t) * u, 1.03, ly + 180, Name='Балкон', Stand=44, SizeX=14, SizeY=21, SizeZ=7)      # the field without a sash: here one leans on the sill
     use = lambda f, n, a, b, yaw, z=0., **k: f.add(n, a, b, z, yaw, **k) or S.notes.append('%s: no place for %s' % (f.R.name, n))
     def top_on(f, n, spot, fw=0., sd=0., yaw=0., **k): f.on(n, spot, fw, sd, yaw, flags=k.pop('flags', 2), **k)
-    def curtains(f, a, b, yaw, w): c, s = math.cos(math.radians(yaw)), math.sin(math.radians(yaw)); [S.put('SM_Furn_Curtain', a - s * d, b + c * d, f.R.z, yaw, s=(1, .62, .985), flags=2) for d in (-w / 2 - .06, w / 2 + .06)]
+    def curtains(f, a, b, yaw, w, low=.87):          # they end just over the sill (low), what stands under the window stays free
+        c, s = math.cos(math.radians(yaw)), math.sin(math.radians(yaw)); k = (2.413 - low) / 2.35; [S.put('SM_Furn_Curtain', a - s * d, b + c * d, f.R.z + low - .1 * k, yaw, s=(1, .62, k), flags=2) for d in (-w / 2 - .06, w / 2 + .06)]
     # ---- living room
     f = Fit(S, liv, 'kept'); use(f, 'SM_Furn_Sofa_Old', 3.25, 3.42, 270); use(f, 'SM_Furn_Table_Coffee', 3.25, 2.12, 90, hold=.42); T = len(f.tops) - 1; use(f, 'SM_Furn_Rug', 3.2, 2.0, 0, check=False); use(f, 'SM_Furn_Bookcase', 4.8, 3.42, 270); use(f, 'SM_Furn_Bookcase', .335, 2.95, 0)
-    use(f, 'SM_Furn_Nightstand', 3.35, .33, 90, s=(1, 1.4, 1.1), hold=.55); top_on(f, 'SM_App_TV_Old', len(f.tops) - 1); curtains(f, 1.87, .24, 90, 1.95); curtains(f, 4.55, .24, 90, 1.4); use(f, 'SM_Plumb_Radiator', 4.55, .28, 90, s=(1, 1, .92))
+    use(f, 'SM_Furn_Nightstand', 3.35, .33, 90, s=(1, 1.4, 1.1), hold=.55); top_on(f, 'SM_App_TV_Old', len(f.tops) - 1); curtains(f, 1.87, .24, 90, 1.95, .77); curtains(f, 4.55, .24, 90, 1.4, .82); use(f, 'SM_Plumb_Radiator', 4.55, .28, 90, s=(1, 1, .92))
     use(f, 'SM_Furn_Table_Kitchen', 1.35, .62, 90, s=(1, 1.35, 1), hold=.74); K = len(f.tops) - 1; use(f, 'SM_Furn_Stool', 1.35, 1.22, 0); top_on(f, 'SM_App_Radio', K, .1, .46, 10); top_on(f, 'SM_Item_Tools', K, .05, -.1, 20); top_on(f, 'SM_Arms_PartsTray', K, .02, -.36, 95, s=.8)
     top_on(f, 'SM_Deco_Books', T, 0, .25, 15); top_on(f, P_ + 'Ashtray', T, .02, -.2); f.picture('SM_Deco_Picture_A', 'b1', 1.72, .62); f.picture('SM_Deco_Clock', 'b1', 2.05, .42); f.picture('SM_Deco_Picture_B', 'a0', 1.7, .12) if 'SM_Deco_Picture_B' in INFO else None
     rack = racks_(f, I + 'Rack', 5.42, 2.42, 180, {1: 'AK47:86:30', 3: 'Kar98k:58:5'}); S.put(P_ + 'Map', 5.5 - .062, 2.42, 1.86, 180, flags=2)

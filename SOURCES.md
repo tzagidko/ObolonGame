@@ -59,6 +59,59 @@ produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defenc
 
 Точное место каждого отрезка в исходной записи — в `SourceArt/Weapons/Stage6/manifest.json`.
 
+## Звуки города, ларька и лошади
+
+Pixabay, [Content License](https://pixabay.com/en/service/license/): можно в платной игре, автора указывать не обязательно, отдельно от игры раздавать нельзя. Записи прислал владелец проекта 31 декабря 2026 года. Обрезаны, выровнены по громкости и закольцованы. Автор и номер взяты из имени файла Pixabay.
+
+| В игре | Автор на Pixabay | Запись | Номер |
+|---|---|---|---|
+| `S_Amb_CityDay` | freesound_community | ambience-rural-early-evening-birds-chirping-light-wind-leaves-on-trees-rustling-near-and-light-traffic-light-footsteps-dog-barking | 17424 |
+| `S_Amb_CityNight1`, `S_Amb_CityNight2` | freesound_community | quiet-city-square-night | 19743 |
+| `S_Amb_Park` | freesound_community | park-ambience | 70029 |
+| `S_Amb_RainStreet` | liecio | calming-rain | 257596 |
+| `S_Amb_RainWindow` | freesound_community | hail-on-window-2 | 55388 |
+| `S_Amb_River` | loswin23 | flowing-river-water | 459071 |
+| `S_Amb_Room1` | freesound_community | room-tone | 35594 |
+| `S_Amb_Room2` | freesound_community | room_tone_01 | 66691 |
+| `S_Amb_Underpass` | dragon-studio | cave-ambience-1-min | 584738 |
+| `S_Amb_WindStrong` | loswin23 | strong-gusting-wind | 537714 |
+| `S_Amb_Yard` | farshad_hamzavi | ambience-birds-wind | 422207 |
+| `S_BottleOpen`, `S_BeerPour`, `S_BeerFizz` | freesound_community | beer-bottle-open-sizzle | 76045 |
+| `S_BottleSmash` | universfield | glass-bottle-smash | 277554 |
+| `S_CanOpen` | freesound_community | open-cola-bottle | 38381 |
+| `S_Crow1`, `S_Crow2`, `S_Crow3`, `S_Crow4` | freesound_community | crow | 64028 |
+| `S_DogFar` | dragon-studio | distant-dog-barking | 472373 |
+| `S_DoorSlam` | dragon-studio | door-slam | 478362 |
+| `S_Fridge` | freesound_community | fridge-buzz-loop | 39612 |
+| `S_Gulp` | freesound_community | gulp | 90720 |
+| `S_Hiccup` | freesound_community | adult-male-hiccup | 104484 |
+| `S_HorseEat` | freesound_community | horse-eating-carrot | 80476 |
+| `S_HorsePat1`, `S_HorsePat2` | freesound_community | pat-on-the-shoulder | 102276 |
+| `S_KioskGenerator` | l3hrja | running-generator | 163754 |
+| `S_KioskWindowOpen`, `S_KioskWindowShut` | freesound_community | sliding-door-opening-and-closing | 6467 |
+| `S_LeatherDraw`, `S_LeatherStow` | freesound_community | gun-draw-holster | 104734 |
+| `S_MetalCreak1`, `S_MetalCreak2` | dragon-studio | groaning-metal | 511322 |
+| `S_Owl1`, `S_Owl2` | freesound_community | hoot | 46198 |
+| `S_Pigeons` | freesound_community | pigeons-flying | 6351 |
+| `S_ShotFar1`, `S_ShotFar2` | dragon-studio | cinematic-gunshot | 653004 |
+| `S_ThunderFar` | capaholiczsfx | distant-thunder | 405128 |
+| `S_Tit1`, `S_Tit2`, `S_Tit3`, `S_Tit4` | freesound_community | great-tit | 69606 |
+| `S_Whistle` | freesound_community | attention-whistle | 85355 |
+
+Две присланные записи завода (`metallic-ambience`, 593615, и `creepy-industrial-sounds-ambience`, 482892) в игру не вошли: тока в городе нет, цехам гудеть не от чего. Исходные WAV в репозиторий не кладутся (`.gitignore`), лежат в `SourceArt/City/Sounds` у владельца проекта.
+
+Семь первых записей города. Сделаны из семи mp3 владельца проекта, `Tools/Sound/loops.py`. **Откуда они и на каких условиях, пока не известно**, поэтому ни WAV, ни `.uasset` в репозиторий не кладутся, а без них игра берёт записи с Pixabay. До выхода игры автора и лицензию нужно записать сюда или удалить папку `Content/Obolon/Sound/City/First`.
+
+| В игре | Файл | Что слышно, по спектру и программе распознавания |
+|---|---|---|
+| `S_Amb_Night_Hum` | 01 ночь.mp3 | низкий гул и насекомые |
+| `S_Amb_Night_Crickets` | 02 ночь.mp3 | ровный стрёкот раз в 3 с |
+| `S_Amb_Night_Storm` | 03 ночь.mp3 | дождь с громом |
+| `S_Amb_Day_Still` | 04 день.mp3 | тишина и редкие птицы; усилена на 32 дБ, может шуметь |
+| `S_Amb_Day_Birds` | 05 день.mp3 | много птиц |
+| `S_Amb_Day_Wind` | 06 день.mp3 | ветер и птицы |
+| `S_Amb_Day_Chirr` | 07 день.mp3 | высокий стрёкот, один круг 27,4 с; пока нигде не играет |
+
 ## Дополнительные ссылки для версии 0.2
 
 - [SceneTextureId](https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/SceneTextureId?application_version=5.5), [BlendableLocation](https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/BlendableLocation?application_version=5.5) и [MaterialExpressionCustom](https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/MaterialExpressionCustom?application_version=5.5) для графа туши.

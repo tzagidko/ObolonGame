@@ -3,6 +3,7 @@
 #include "ObolonHorse.h"
 #include "ObolonInteract.h"
 #include "ObolonMount.h"
+#include "ObolonScabbard.h"
 #include "ObolonScooter.h"
 #include "ObolonStand.h"
 #include "JsonObjectConverter.h"
@@ -66,6 +67,8 @@ UObolonMountSubsystem::FLook UObolonMountSubsystem::LookOf(const FObolonMountSpo
     Out.Add(TEXT("Coat"), S.Coat.ToString());
     Out.Add(TEXT("Size"), FString::SanitizeFloat(S.Size));
     Out.Add(TEXT("Marks"), FString::Printf(TEXT("%.2f %.2f %.2f"), S.Marks.X, S.Marks.Y, S.Marks.Z));
+    if (!S.Name.IsEmpty()) Out.Add(TEXT("Name"), S.Name);
+    if (!S.Breed.IsEmpty()) Out.Add(TEXT("Breed"), S.Breed);
     return Out;
 }
 
@@ -124,6 +127,24 @@ FName UObolonMountSubsystem::FindAt(FName Stand, int32 Slot, FName Except) const
         else if (ObolonState::Unpack(*S, Own) && Own.Stand() == Stand && Own.Slot() == Slot) return Id;
     }
     return NAME_None;
+}
+
+bool UObolonMountSubsystem::IsArmed(FName Id) const
+{
+    // Записи разбираются словами, поэтому список живёт секунду, а не считается заново для каждого значка карты.
+    const double Now = GetWorld()->GetRealTimeSeconds();
+    if (const auto* Registry = Now - ArmedAt > 1 ? UObolonWorldRegistrySubsystem::Get(this) : nullptr)
+    {
+        ArmedAt = Now;
+        Armed.Reset();
+        for (const FName Each : Registry->GetObjects(Category))
+        {
+            FObolonMountSaveState Own;
+            if (const AObolonHorseCharacter* Horse = Cast<AObolonHorseCharacter>(Registry->GetCellObjectActor(Each))) { if (Horse->GetCase() && !Horse->GetCase()->IsEmpty()) Armed.Add(Each); }
+            else if (const FObolonCellObjectState* S = Registry->PeekState(Each); S && !S->bRemoved && S->bMoved && ObolonState::Unpack(*S, Own) && Own.Scabbard.IsValid()) Armed.Add(Each);
+        }
+    }
+    return Armed.Contains(Id);
 }
 
 bool UObolonMountSubsystem::Put(FName Id, UClass* Class, FVector2D Metres, float Yaw, FName Stand, int32 Slot, const FLook& Look)

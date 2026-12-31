@@ -94,7 +94,8 @@ private:
     FTransform RideGround() const;
     /** bLock — уходящий вид замирает: транспорт, с которого он снят, может сдвинуться или исчезнуть. */
     void Look(AActor* At, float Blend, bool bLock = false);
-    void Sit();
+    /** bFresh — только что сел: второе оружие уходит в чехол. */
+    void Sit(bool bFresh = false);
     /** Возвращает персонажу всё, кроме места, режима движения и пеших клавиш. */
     void Release(float Blend = 0);
     /** bKeepCamera — пешая камера уже показывает героя, заново её не ставить. */
@@ -130,6 +131,8 @@ private:
     void BoostOn() { Input.bBoost = true; }
     void BoostOff() { Input.bBoost = false; }
     void OnLeave() { TryDismount(); }
+    /** Чехол у седла: оружие со спины туда или обратно. */
+    void OnCase();
 
     /** Раскладки по видам транспорта. В переходных состояниях не подключена ни одна. */
     UPROPERTY(Transient) TMap<EObolonMountKind, TObjectPtr<UInputMappingContext>> Contexts;

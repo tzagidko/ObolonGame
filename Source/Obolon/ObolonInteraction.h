@@ -17,6 +17,7 @@ class UTexture2D;
  *   IObolonUsable               объект сам описывает своё действие (FObolonInteractionData) и выполняет его
  *   UObolonInteractionComponent персонаж: что под прицелом, удержание кнопки, отмена, события
  *   UObolonInteractionWidget    подсказка у прицела (ObolonInteractionUI.h), живёт на событиях компонента
+ *   UObolonCardWidget           панель на ПКМ: имя, состояние и до пяти действий (FObolonCard)
  */
 
 /** Что произойдёт. Новый вид действия добавляется сюда или через Custom: персонаж о видах ничего не знает. */
@@ -74,6 +75,32 @@ struct OBOLON_API FObolonInteractionData
     }
 };
 
+/** Строка панели на ПКМ. */
+struct FObolonCardAction
+{
+    /** Main — то же, что кнопка действия, Alternate — вторая клавиша, остальное объект понимает сам. */
+    FName Id;
+    FText Text;
+    /** Почему сейчас нельзя. Пусто — можно. */
+    FText Why;
+    EObolonInteractionType Type = EObolonInteractionType::Use;
+    /** Секунды удержания ПКМ после выбора. 0 — сразу. */
+    float Hold = 0;
+};
+
+/** Панель на ПКМ: что это, в каком состоянии и что с ним сделать. */
+struct FObolonCard
+{
+    static constexpr int32 MaxActions = 5;
+    FText Name, About, State;
+    /** Деления под состоянием: доверие лошади. Меньше нуля — их нет. */
+    int32 Pips = -1, PipsMax = 3;
+    /** Полоса под состоянием, 0–1: заряд или целость. Меньше нуля — нет. */
+    float Bar = -1;
+    TArray<FObolonCardAction> Actions;
+    void Add(FName Id, EObolonInteractionType Type, const FText& Text, const FText& Why = FText(), float Hold = 0) { if (Actions.Num() < MaxActions) Actions.Add({Id, Text, Why, Type, Hold}); }
+};
+
 /** Начальные значения дистанций, приоритетов и длительностей. Правятся в Config/DefaultGame.ini, [/Script/Obolon.ObolonInteractionSettings]; отдельный объект меняет их параметрами Hold, Reach, Priority. */
 UCLASS(Config=Game, DefaultConfig)
 class OBOLON_API UObolonInteractionSettings : public UObject
@@ -97,6 +124,12 @@ public:
     UPROPERTY(Config, EditAnywhere, Category="Distance") float ItemDistance = 180;
     UPROPERTY(Config, EditAnywhere, Category="Distance") float DoorDistance = 230;
     UPROPERTY(Config, EditAnywhere, Category="Distance") float VehicleDistance = 300;
+
+    /** Панель на ПКМ открывается не дальше этого, см. */
+    UPROPERTY(Config, EditAnywhere, Category="Card") float CardDistance = 300;
+    /** Ближе этого встревоженная охрана — уже бой, см; и столько секунд после раны панель не открывается. */
+    UPROPERTY(Config, EditAnywhere, Category="Card") float CardFightDistance = 4000;
+    UPROPERTY(Config, EditAnywhere, Category="Card") float CardAfterHurt = 4;
 
     UPROPERTY(Config, EditAnywhere, Category="Hold") float HoldBox = .7f;
     UPROPERTY(Config, EditAnywhere, Category="Hold") float HoldWardrobe = 1;
@@ -164,6 +197,12 @@ public:
     virtual void RefuseInteraction(AActor* User);
     /** Вторая клавиша, если в данных есть AlternateText. */
     virtual void InteractAlternate(AActor* User) {}
+    /** Панель на ПКМ. По умолчанию — из GetInteractionData: основное действие и второе. */
+    virtual void FillCard(const AActor* User, FObolonCard& Card) const;
+    /** Выбрана строка панели, кроме Main и Alternate: их выполняют Interact и InteractAlternate. */
+    virtual void PickAction(AActor* User, FName Id) {}
+    /** false — панели нет, ПКМ остаётся прицелом и блоком. */
+    virtual bool HasCard() const { return true; }
     /** Что подсветить под прицелом: подвижная часть, а не всё здание. По умолчанию все модели актора. */
     virtual void GetHighlightParts(TArray<UMeshComponent*>& Parts) const;
     /** Точка, видимость которой проверяется: сам предмет, а не шар вокруг него. */
@@ -185,6 +224,8 @@ namespace ObolonUse
     OBOLON_API bool Describe(const AActor* Actor, const AActor* User, FObolonInteractionData& Data);
     /** Заготовка: вид действия, слово, длительность. */
     OBOLON_API void Fill(FObolonInteractionData& D, const TCHAR* Id, EObolonInteractionType Type, const FText& Action, float Hold = 0);
+    /** Панель любого актора с IObolonUsable. false — её нет. */
+    OBOLON_API bool FillCard(const AActor* Actor, const AActor* User, FObolonCard& Card);
     OBOLON_API void Deny(FObolonInteractionData& D, const FText& Why, FName Item = NAME_None);
 }
 
@@ -230,6 +271,25 @@ public:
     UFUNCTION(BlueprintCallable, Category="Obolon") bool StartAlternate();
     void UpdateInteractionProgress(float Dt);
 
+    // ---------------------------------------------------------------- Панель на ПКМ
+    /** ПКМ нажата: открывает панель объекта под взглядом. false — в руках оружие, рядом бой, смотреть не на что, далеко или за стеной. */
+    bool OpenCard();
+    void CloseCard();
+    bool IsCardOpen() const { return bCard; }
+    const FObolonCard& GetCard() const { return Card; }
+    AActor* GetCardObject() const { return bCard ? Focus.Get() : nullptr; }
+    int32 GetCardRow() const { return CardRow; }
+    void MoveCard(int32 Step);
+    /** Выполняет строку: Row или выбранную. */
+    /** Почему панель сейчас не откроется, одной строкой для проверок. */
+    FString TellCard() const;
+    bool PickCard(int32 Row = INDEX_NONE);
+    /** Ход удержания выбранной строки, 0–1; строка, на которой отказано, вздрагивает. */
+    float GetCardProgress() const { return CardHold > 0 && Card.Actions.IsValidIndex(CardRow) ? FMath::Clamp(CardHeld / CardHold, 0.f, 1.f) : 0; }
+    float GetCardShake() const { return CardShake; }
+    /** Оружие убрано и рядом нет боя. */
+    bool IsCalm() const;
+
     UFUNCTION(BlueprintPure, Category="Obolon") const FObolonInteractionData& GetCurrentInteractionData() const { return Current; }
     UFUNCTION(BlueprintPure, Category="Obolon") AActor* GetFocusedObject() const { return Focus.Get(); }
     UFUNCTION(BlueprintPure, Category="Obolon") EObolonInteractionState GetState() const { return State; }
@@ -249,16 +309,29 @@ protected:
     virtual void BeginPlay() override;
 
 private:
-    struct FFound { AActor* Actor = nullptr; FObolonInteractionData Data; FVector Point = FVector::ZeroVector; float Score = 0; bool bDirect = false; };
+    struct FFound { AActor* Actor = nullptr; FObolonInteractionData Data; FVector Point = FVector::ZeroVector; float Score = 0; bool bDirect = false, bLooked = true; };
     void Search(FFound& Best) const;
     bool Look(FVector& From, FVector& Dir) const;
     bool Sees(const AActor* Object, const FVector& Point) const;
     double DistanceTo(const FVector& Point) const;
     bool PlayerIsFree() const;
     void CompleteInteraction();
+    bool Begin(AActor* A);
+    /** Панель открыта: объект на месте, виден, числа свежие. */
+    void UpdateCard(float Dt);
+    /** Точка взгляда, перенесённая вместе с объектом: лошадь переступает. */
+    FVector CardPoint() const;
+    void DoCard(FName Id);
     void SetState(EObolonInteractionState To);
     void Highlight(AActor* Object);
     UFUNCTION() void Hurt(float Value, float Max);
+
+    FObolonCard Card;
+    FVector CardAt = FVector::ZeroVector; // в осях объекта
+    int32 CardRow = 0;
+    float CardHeld = 0, CardHold = 0, CardShake = 0;
+    double HurtAt = -100;
+    bool bCard = false;
 
     TWeakObjectPtr<AActor> Focus;
     FObolonInteractionData Current;

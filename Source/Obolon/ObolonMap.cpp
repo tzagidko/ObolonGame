@@ -173,6 +173,15 @@ namespace ObolonMapDraw
     const FLinearColor ScooterGreen(0.2f, 0.9f, 0.45f);
     const FLinearColor HorseSand(0.95f, 0.62f, 0.3f);
 
+    /** Оружие в чехле: ствол в кружке у плеча лошади. */
+    void ArmedBadge(FTris& Out, const FVector2D& C, float S)
+    {
+        Fan(Out, Circle(C, 5.6f * S, 14), Dark);
+        Fan(Out, Circle(C, 4.6f * S, 14), FLinearColor(.93f, .9f, .8f));
+        const FVector2D A = C + FVector2D(-3, 2.6f) * S, B = C + FVector2D(3.1f, -2.8f) * S, N = FVector2D(.64f, .72f) * S;
+        Fan(Out, {A - N * 1.5f, B - N * .7f, B + N * .7f, A + N * 1.5f}, Dark);
+    }
+
     void MountIcon(FTris& Out, const FVector2D& C, float Size, bool bHorse, float S)
     {
         const FLinearColor Tone = bHorse ? HorseSand : ScooterGreen;
@@ -753,12 +762,15 @@ void FObolonMap::CityMarks(const AHUD* HUD, TArray<FCanvasUVTri>& Lines, TArray<
     const auto* Registry = UObolonWorldRegistrySubsystem::Get(HUD);
     const AObolonCharacter* Who = Cast<AObolonCharacter>(HUD->GetOwningPawn());
     const AActor* Mine = Who ? Who->Mount->GetMount() : nullptr;
+    const auto* Mounts = UObolonMountSubsystem::Get(HUD);
     if (Registry && Shows(UObolonGuide::Rides)) for (const FName Id : Registry->GetObjects(UObolonMountSubsystem::Category))
     {
         FTransform At;
         if (!Registry->GetObjectPlace(Id, At) || (Mine && Registry->GetCellObjectActor(Id) == Mine)) continue;
         const FVector2D Q = View(FVector2D(At.GetLocation()) / 100);
-        if (Clip.Inside(Q, 12 * S)) MountIcon(Top, Q, 10 * S, IsHorse(*Registry, Id), S);
+        if (!Clip.Inside(Q, 12 * S)) continue;
+        MountIcon(Top, Q, 10 * S, IsHorse(*Registry, Id), S);
+        if (Mounts && Mounts->IsArmed(Id)) ArmedBadge(Top, Q + FVector2D(8, -8) * S, S);
     }
     // Замеченные люди: враг красный, предупреждает — жёлтый, остальные светлые. Метка стоит на последнем известном месте и гаснет.
     if (Guide && Shows(UObolonGuide::People)) for (const auto& Pair : Guide->GetSeen())

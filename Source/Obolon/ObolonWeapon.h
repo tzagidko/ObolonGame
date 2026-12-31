@@ -167,6 +167,8 @@ struct FObolonThrowStats
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Throw") float Speed = 1300;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Throw") float Bounce = .35f;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Throw") float Stun = 0;
+    /** Разбивается о первое же твёрдое: стеклянная бутылка. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Throw") bool bBreaks = false;
 };
 
 /** Место оружия на теле. */
@@ -407,6 +409,10 @@ public:
     /** Убирает оружие на тело, пока руки нужны другому: лечение, седло, меню стойки. Unstow возвращает то же самое. bNow — без движения руки. */
     void Stow(FName Why, bool bNow = false, float Within = 0);
     void Unstow(FName Why);
+    /** Убирание и доставание, которое уже идёт, займёт не меньше Seconds: рука тянется к чехлу у седла. */
+    void Slow(float Seconds);
+    /** Рука донесла оружие до места и отпускает его: чехол забирает экземпляр в этом же кадре. */
+    TFunction<void(const FGuid&)> OnPutAway;
     /** Рука ещё занята (несёт сигарету к губам): доставание начнётся через Seconds. */
     void DelayDraw(float Seconds) { if (EquipLeft > 0) EquipWait = FMath::Max(EquipWait, Seconds); }
     bool IsStowed() const { return Stows.Num() > 0; }

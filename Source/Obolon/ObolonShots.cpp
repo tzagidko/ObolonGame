@@ -75,7 +75,7 @@ struct FObolonShots : public FTickableGameObject
     TWeakObjectPtr<ACameraActor> Cam;
 
     virtual TStatId GetStatId() const override { RETURN_QUICK_DECLARE_CYCLE_STAT(FObolonShots, STATGROUP_Tickables); }
-    virtual bool IsTickable() const override { return Step != EStep::Done && FParse::Param(FCommandLine::Get(), TEXT("ObolonShots")); }
+    virtual bool IsTickable() const override { static const bool bOn = FParse::Param(FCommandLine::Get(), TEXT("ObolonShots")); return bOn && Step != EStep::Done; }
     virtual UWorld* GetTickableGameObjectWorld() const override
     {
         for (const FWorldContext& C : GEngine->GetWorldContexts()) if (C.WorldType == EWorldType::Game) return C.World();

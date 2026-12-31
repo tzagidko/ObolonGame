@@ -1,9 +1,11 @@
 #include "ObolonCarryCheck.h"
 #include "ObolonCharacter.h"
 #include "ObolonEquipment.h"
+#include "ObolonHorse.h"
 #include "ObolonMount.h"
 #include "ObolonMountComponent.h"
 #include "ObolonMountable.h"
+#include "ObolonScabbard.h"
 #include "ObolonWeapon.h"
 #include "ObolonWeaponDisplay.h"
 #include "Components/PoseableMeshComponent.h"
@@ -159,6 +161,21 @@ namespace ObolonCarryCheck
     }
 #endif
 
+    static bool IsLoop(const UStaticMeshComponent* C) { return IsValid(C) && C->GetStaticMesh() && C->GetStaticMesh()->GetName() == TEXT("SM_Gear_Loop") && C->IsVisible(); }
+    int32 LooseLoops(const AObolonCharacter* Man, int32* All)
+    {
+        int32 Loose = 0, Any = 0;
+        for (const UStaticMeshComponent* C : Man->Equipment->GetRig())
+        {
+            if (!IsLoop(C)) continue;
+            ++Any;
+            const auto* Gun = Cast<UObolonWeaponDisplayComponent>(C->GetAttachParent());
+            Loose += !Gun || Gun->IsEmpty() || !Gun->IsVisible();
+        }
+        if (All) *All = Any;
+        return Loose;
+    }
+
     TArray<FFit> Measure(const AObolonCharacter* Man)
     {
         TArray<FFit> List;
@@ -246,12 +263,26 @@ namespace ObolonCarryCheck
         for (int32 I = 0; I < Skin.At.Num(); ++I) Cells.FindOrAdd(Cell(Skin.At[I])).Add(I);
         TMap<FIntVector, TArray<int32>> Hide;
         for (int32 I = 0; I < Beast.At.Num(); ++I) if (FVector::DistSquared(Beast.At[I], Chest.TransformPosition(FVector(-20, 0, 90))) < 130 * 130) Hide.FindOrAdd(Cell(Beast.At[I])).Add(I);
-        for (const EObolonWeaponPlace Place : {EObolonWeaponPlace::Primary, EObolonWeaponPlace::Secondary})
+        struct FGun { const UObolonWeaponDisplayComponent* Gun; EObolonWeaponPlace Place; bool bCase; };
+        TArray<FGun> Guns;
+        for (const EObolonWeaponPlace Place : {EObolonWeaponPlace::Primary, EObolonWeaponPlace::Secondary}) Guns.Add({E->GetShown(Place), Place, false});
+        if (const AObolonHorseCharacter* Horse = Cast<AObolonHorseCharacter>(Ride); Horse && Horse->GetCase() && !Horse->GetCase()->IsBusy()) Guns.Add({Horse->GetCase()->GetGun(), EObolonWeaponPlace::Pack, true});
+        const int32 Sack = Things.IndexOfByPredicate([](const FString& N) { return N.Contains(TEXT("Backpack")); });
+        TMap<FIntVector, TArray<int32>> Bag;
+        if (Sack != INDEX_NONE) for (int32 I = 0; I < Skin.At.Num(); ++I) if (Skin.Gear[I] == Sack) Bag.FindOrAdd(Cell(Skin.At[I])).Add(I);
+        for (const auto& [Gun, Place, bCase] : Guns)
         {
-            const UObolonWeaponDisplayComponent* Gun = E->GetShown(Place);
             if (!Gun || Gun->IsEmpty()) continue;
             FFit R;
-            R.Name = Gun->GetWeapon()->GetWeaponID().ToString();
+            R.bCase = bCase;
+            R.bHip = !bCase && Gun->GetWeapon()->Mounts.Contains(TEXT("Hip"));
+            R.Lean = bCase ? 0 : float(FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(-Chest.InverseTransformVectorNoScale(Gun->GetForwardVector()).Z, -1., 1.))));
+            double ToBag = Sack == INDEX_NONE || bCase ? 0 : 1e9;
+            const UStaticMeshComponent* Loop = nullptr;
+            for (const UStaticMeshComponent* C : E->GetRig()) if (IsLoop(C) && C->GetAttachParent() == Gun) Loop = C;
+            const TArray<FVector> Held = Loop ? PointsOf(Loop->GetStaticMesh()) : TArray<FVector>();
+            double ToLoop = Loop ? 1e9 : 0;
+            R.Name = (bCase ? TEXT("чехол ") : TEXT("")) + Gun->GetWeapon()->GetWeaponID().ToString();
             R.Top = -1e6f;
             R.Room = E->GetRoom(Place);
             TSet<FIntVector> Seen;
@@ -267,11 +298,16 @@ namespace ObolonCarryCheck
                     Seen.Add(FIntVector(FMath::RoundToInt(P.X), FMath::RoundToInt(P.Y), FMath::RoundToInt(P.Z)), &bWas); // по точке на сантиметр
                     if (bWas) continue;
                     const FVector Own = Chest.InverseTransformPositionNoScale(P);
-                    R.Top = FMath::Max(R.Top, float(Own.Z - 158));
+                    if (!bCase) R.Top = FMath::Max(R.Top, float(Own.Z - 158));
                     int32 Best = INDEX_NONE;
                     double Near = 1e9;
                     const FIntVector At = Cell(P);
-                    if (Own.Z < 95 && FMath::Abs(Own.Y) > FMath::Abs(R.Aside)) R.Aside = float(Own.Y);
+                    if (!bCase && Own.Z < 95 && FMath::Abs(Own.Y) > FMath::Abs(R.Aside)) R.Aside = float(Own.Y);
+                    if (Bag.Num() && !bCase)
+                        for (int32 X = -2; X <= 2; ++X) for (int32 Y = -2; Y <= 2; ++Y) for (int32 Z = -2; Z <= 2; ++Z)
+                            if (const TArray<int32>* L = Bag.Find(At + FIntVector(X, Y, Z)))
+                                for (const int32 I : *L) ToBag = FMath::Min(ToBag, FVector::DistSquared(Skin.At[I], P));
+                    if (Held.Num()) for (int32 I = 0; I < Held.Num(); I += 3) ToLoop = FMath::Min(ToLoop, FVector::DistSquared(Loop->GetComponentTransform().TransformPosition(Held[I]), P));
                     if (Hide.Num())
                     {
                         int32 Coat = INDEX_NONE;
@@ -330,6 +366,8 @@ namespace ObolonCarryCheck
                 }
                 UE_LOG(LogTemp, Display, TEXT("Рука %s %d %.1f %s в %s отведено %.1f |%s | свободны %.2f, отведены %.2f %.2f"), *R.Name, int32(Place), R.Arm, Names[ArmIs], *ArmAt.ToCompactString(), R.Room, *Text, F->Free, F->GetSpread(0), F->GetSpread(1));
             }
+            R.Pack = float(FMath::Min(99., FMath::Sqrt(ToBag)));
+            R.Loop = float(FMath::Min(99., FMath::Sqrt(ToLoop)));
             List.Add(R);
         }
 #endif

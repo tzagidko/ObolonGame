@@ -33,6 +33,7 @@ public:
     int32 GetShots() const { return Shots; }
     /** Модель поставлена, но движок её ещё не нарисовал: снимок будет через несколько кадров. */
     bool IsWaiting() const { return !Waiting.IsEmpty(); }
+    bool HasModel(const TSoftObjectPtr<UStaticMesh>& Mesh, bool bWide) const { return Icons.Contains((bWide ? TEXT("W:") : TEXT("M:")) + Mesh.ToString()); }
     int32 Num() const { return Icons.Num(); }
     enum { Width = 512, Height = 256 };
     /** Больше не хранится: старые снимаются заново. */

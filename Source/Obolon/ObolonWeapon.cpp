@@ -542,6 +542,12 @@ void UObolonArsenal::Swap(int32 Index, UObolonWeapon* NewSpecial)
 // Рука дошла до места: теперь в ней новое оружие, а прежнее висит на теле.
 void UObolonArsenal::ShowHand()
 {
+    if (OnPutAway && Hand.IsValid() && Hand.InstanceID != InHand)
+    {
+        const auto Tell = MoveTemp(OnPutAway);
+        OnPutAway = nullptr;
+        Tell(FGuid(Hand.InstanceID));
+    }
     HandWeapon = GetWeapon();
     if (const FObolonWeaponInstance* I = GetItem())
     {
@@ -586,6 +592,22 @@ void UObolonArsenal::Unstow(FName Why)
     else if (StowedSpecial) EquipSpecial(StowedSpecial);
     Stowed = FGuid();
     StowedSpecial = nullptr;
+}
+
+void UObolonArsenal::Slow(float Seconds)
+{
+    if (EquipLeft <= 0) return;
+    if (IsStowing())
+    {
+        const float Part = EquipFull - DrawFull, K = FMath::Max(1.f, Seconds / FMath::Max(.01f, Part));
+        EquipLeft += (EquipLeft - DrawFull) * (K - 1);
+        EquipFull += Part * (K - 1);
+        return;
+    }
+    const float K = FMath::Max(1.f, Seconds / FMath::Max(.01f, DrawFull));
+    EquipLeft *= K;
+    EquipFull *= K;
+    DrawFull *= K;
 }
 
 void UObolonArsenal::Equip(int32 Index) { if (Index == INDEX_NONE || GetSlots().IsValidIndex(Index)) Swap(Index, nullptr); }

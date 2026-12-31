@@ -89,6 +89,19 @@ void AObolonThrown::Tick(float Dt)
                 At = Hit.ImpactPoint;
                 SetActorRotation(FRotationMatrix::MakeFromZX(Hit.ImpactNormal, GetActorForwardVector()).ToQuat());
             }
+            if (Weapon->Throw.bBreaks && Fast > 260)
+            {
+                // Стекло: один громкий звон и осколки. Подбирать нечего.
+                bSpent = bRest = true;
+                AObolonFx* Fx = AObolonFx::Get(this);
+                Fx->Knock(EObolonSurface::Glass, At, .8f);
+                Fx->Play(ObolonState::Sound(TEXT("BottleSmash")), At, 1);
+                ObolonNoise::Make(By.Get(), At, Weapon->Noise, TEXT("Glass"));
+                SetActorLocation(At);
+                SetActorHiddenInGame(true);
+                SetLifeSpan(.5f);
+                return;
+            }
             if (Fast > 120 && Knocks++ < 6)
             {
                 AObolonFx::Get(this)->Knock(AObolonFx::SurfaceOf(Hit), At, FMath::Clamp(float(Fast) / 900, .15f, .8f));

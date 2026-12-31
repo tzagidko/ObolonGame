@@ -344,6 +344,7 @@ private:
     UPROPERTY() TObjectPtr<UPointLightComponent> Light;
     UPROPERTY() TObjectPtr<UAudioComponent> Hum;
     FName GeneratorID, Fuel, Repair;
+    FString SoundName;
     FText Title;
     EObolonGeneratorState State = EObolonGeneratorState::Off;
     float Hold = 0;

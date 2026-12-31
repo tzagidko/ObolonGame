@@ -25,8 +25,8 @@ def blender(jobs, n, OUT):
 
 
 def about(cat, m, d, opts):
-    lo, hi = d['pos'].min(0), d['pos'].max(0)
-    return dict(cat=cat, size=[round(float(v), 3) for v in hi - lo], min=[round(float(v), 3) for v in lo], max=[round(float(v), 3) for v in hi], tris=int((d['count'] - 2).sum()), hulls=len(m.hulls), mats=[MATS[k] for k in sorted(set(d['mat'].tolist()))], lods=opts.get('lods', 0))
+    lo, hi = getattr(m, 'plan', (d['pos'].min(0), d['pos'].max(0)))
+    return dict(cat=cat, size=[round(float(v), 3) for v in hi - lo], min=[round(float(v), 3) for v in lo], max=[round(float(v), 3) for v in hi], tris=int((d['count'] - 2).sum()), hulls=len(m.hulls), mats=[MATS[k] for k in sorted(set(d['mat'].tolist()))], lods=opts.get('lods', 0), **(dict(drawn=round(float(np.ptp(d['pos'][:, 2])), 3)) if 'tall' in opts else {}))   # drawn: the height of the model itself, when the rooms think it taller
 
 
 def made(job):

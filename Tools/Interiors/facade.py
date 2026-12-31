@@ -170,7 +170,7 @@ def cap(m, S, z, layer='rubble', col='8d857a', holes=(), thick=.24, solid=True, 
         if np.cross(a[1] - a[0], a[2] - a[0]) < 0: a = a[::-1]
         m.face([(*p, z) for p in a], [(p[0] / 2, p[1] / 2) for p in a], layer, col, wear=.9)
         if under: m.face([(*p, z - thick) for p in a[::-1]], [(p[0] / 2, p[1] / 2) for p in a[::-1]], 'concrete', 'a49c8c')
-        if solid: m.hull([(*p, q) for p in a for q in (z - thick, z)])
+        if solid and abs(np.cross(a[1] - a[0], a[2] - a[0])) > 2e-3: m.hull([(*p, q) for p in a for q in (z - thick, z)])          # three points of one wall in a row give a triangle without area: the engine makes no body of it
     for h in holes:
         h = list(h) if Polygon(h).exterior.is_ccw else list(h)[::-1]
         for p, q in zip(h, h[1:] + h[:1]): m.face([(*q, z - thick), (*p, z - thick), (*p, z), (*q, z)], [(0, 0), (1, 0), (1, .1), (0, .1)], 'concrete', 'a49c8c')

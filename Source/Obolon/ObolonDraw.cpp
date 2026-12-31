@@ -112,6 +112,102 @@ void ObolonRider::FromBack(FObolonRiderPose& P, FHeld& H, const FCarry& C, const
     P.GripRight = FMath::Lerp(.3f, .82f, bLeft ? Ease(.8f, 1, Off) : Ease(.8f, 1, On));
 }
 
+void ObolonRider::FromCase(FObolonRiderPose& P, FHeld& H, const FCarry& C, const FVector& Fore, const FObolonRiderPose& Free)
+{
+    using namespace ObolonDraw;
+    const float T = C.bStows ? C.Away : 1 - C.Away;
+    const FTransform Held = H.Gun;
+    const FQuat Turn = C.Place.GetRotation(), Way = FRotator(0, C.Yaw, 0).Quaternion();
+    // Вдоль ствола вверх, пока он не вышел из кожи, потом к груди. Обратно — тем же порядком: сначала дуло над горловиной.
+    const FVector Home = C.Place.GetLocation(), Over = Home - C.Place.GetUnitAxis(EAxis::X) * 34, Chest = P.Hips + Way.RotateVector(FVector(26, 17, 27));
+    const FQuat Half = FQuat::Slerp(Turn, Held.GetRotation(), .5f);
+    float On = 1, Off;
+    if (!C.bStows)
+    {
+        const FStep Steps[] = {{Over, Turn, .2f, .52f}, {Chest, Half, .46f, .76f}, {Held.GetLocation(), Held.GetRotation(), .64f, 1}};
+        H.Gun = Along(C.Place, Steps, T);
+        On = Ease(0, .24f, T);
+        Off = Ease(.56f, .84f, T);
+    }
+    else
+    {
+        const FStep Steps[] = {{Chest, Half, 0, .36f}, {Over, Turn, .2f, .56f}, {Home, Turn, .52f, .9f}};
+        H.Gun = Along(Held, Steps, T);
+        Off = 1 - Ease(.14f, .42f, T);
+    }
+    H.bPath = true;
+    const FQuat Now = H.Gun.GetRotation();
+    P.HandLeft = Free.HandLeft;
+    P.HandTurnLeft = Free.HandTurnLeft;
+    P.HandRight = Free.HandRight;
+    P.HandTurnRight = Free.HandTurnRight;
+    Hand(P, 1, H.Gun.GetLocation(), Now * GripTurn(), Way.RotateVector(FVector(-4, 9, 4)), On);
+    Hand(P, 0, H.Gun.TransformPositionNoScale(Fore), Now * Frame(FVector(.5, .78, .28), FVector(.84, -.5, -.1)), Way.RotateVector(FVector(6, -4, 0)), Off);
+    P.Wrist = 1;
+    P.Loose = FMath::Max(P.Loose, C.bStows ? Ease(.3f, .6f, T) : 1 - Ease(.4f, .7f, T));
+    P.ElbowRight = Way.RotateVector(FVector(-.5, .8, .2)) * (.7f * On);
+    P.GripRight = FMath::Lerp(.3f, .82f, Ease(.8f, 1, On));
+    P.GripLeft = FMath::Lerp(.3f, .82f, Ease(.8f, 1, Off));
+}
+
+FTransform ObolonRider::AtSaddle(FObolonRiderPose& P, const FSaddleMove& M)
+{
+    using namespace ObolonDraw;
+    const float T = M.At;
+    // К чехлу всадник наклоняется вправо и поворачивает плечи: иначе до рукояти за бедром рука не достаёт. Таз остаётся в седле.
+    const float Lean = M.bIn ? Bump(M.bLeft ? .4f : .24f, M.bLeft ? .62f : .52f, .88f, 1, T) : Bump(0, .18f, M.bLeft ? .3f : .42f, M.bLeft ? .52f : .66f, T);
+    const FQuat Was = P.Body.Quaternion(), Chest = Was * FRotator(3 * Lean, 20 * Lean, 15 * Lean).Quaternion();
+    P.Body = Chest.Rotator();
+    P.Twist -= 20 * Lean;
+    P.Head = (P.Head.Quaternion() * FRotator(-16 * Lean, 34 * Lean, 0).Quaternion()).Rotator();
+    const FTransform Body(Chest, P.Hips + Chest.RotateVector(FVector(-P.Curl * .35, 0, 45)));
+    const FTransform Worn = M.Worn.GetRelativeTransform(Body), Home = M.Case.GetRelativeTransform(Body);
+    const FVector Hangs = Worn.GetLocation(), Over = Home.GetLocation() - Home.GetUnitAxis(EAxis::X) * 34 + FVector(0, 2, 0);
+    const FQuat Plumb = FRotator(-84, 0, 0).Quaternion(), Swing = FRotator(-62, 6, 0).Quaternion(), Off = FQuat::Slerp(Worn.GetRotation(), Plumb, .4f);
+    FTransform Gun;
+    float Right, Left = 0;
+    if (M.bIn && !M.bLeft)
+    {
+        const FStep Steps[] = {{FVector(Hangs.X - 2, FMath::Max(Hangs.Y + 12, 28.), Hangs.Z + 2), Off, .16f, .36f}, {Over, Home.GetRotation(), .28f, .58f}, {Home.GetLocation(), Home.GetRotation(), .56f, .86f}};
+        Gun = Along(Worn, Steps, T);
+        Right = Bump(0, .16f, .88f, 1, T);
+    }
+    else if (M.bIn)
+    {
+        const FStep Steps[] = {{FVector(Hangs.X + 1, FMath::Min(Hangs.Y - 11, -34.), Hangs.Z + 5), Off, .12f, .28f}, {FVector(7, -38, -20), Plumb, .2f, .38f}, {FVector(28, 8, -22), Swing, .3f, .52f}, {Over, Home.GetRotation(), .44f, .68f}, {Home.GetLocation(), Home.GetRotation(), .66f, .9f}};
+        Gun = Along(Worn, Steps, T);
+        Left = Bump(0, .12f, .46f, .6f, T);
+        Right = Bump(.3f, .46f, .91f, 1, T);
+    }
+    else if (!M.bLeft)
+    {
+        const FStep Steps[] = {{Over, Home.GetRotation(), .16f, .44f}, {FVector(-4, 35, -18), Plumb, .38f, .62f}, {Hangs + FVector(-6, 9, 3), FQuat::Slerp(Plumb, Worn.GetRotation(), .6f), .52f, .78f}, {Hangs, Worn.GetRotation(), .7f, .93f}};
+        Gun = Along(Home, Steps, T);
+        Right = Bump(0, .16f, .93f, 1, T);
+    }
+    else
+    {
+        const FStep Steps[] = {{Over, Home.GetRotation(), .12f, .34f}, {FVector(28, 8, -22), Swing, .3f, .52f}, {FVector(7, -38, -22), Plumb, .48f, .7f}, {Hangs + FVector(-3, -9, 8), FQuat::Slerp(Plumb, Worn.GetRotation(), .6f), .64f, .84f}, {Hangs, Worn.GetRotation(), .78f, .95f}};
+        Gun = Along(Home, Steps, T);
+        Right = Bump(0, .12f, .5f, .64f, T);
+        Left = Bump(.38f, .52f, .95f, 1, T);
+    }
+    Gun = Gun * Body;
+    const FQuat Turn = Gun.GetRotation();
+    P.Wrist = FMath::Max(P.Wrist, FMath::Max(Right, Left));
+    Hand(P, 1, Gun.GetLocation(), Turn * GripTurn(), Chest.RotateVector(FVector(-4, 10, 0)), Right);
+    P.Loose = FMath::Max(P.Loose, Right);
+    P.ElbowRight = FMath::Lerp(P.ElbowRight, Chest.RotateVector(FVector(-.6, .75, .1)) * .9, double(Right));
+    P.GripRight = FMath::Lerp(P.GripRight < 0 ? P.Grip : P.GripRight, .82f, Right);
+    if (Left > 0)
+    {
+        Hand(P, 0, Gun.TransformPositionNoScale(M.Fore), FQuat::Slerp(Turn * Frame(FVector(.5, .78, .28), FVector(.84, -.5, -.1)), Chest * Frame(FVector(-.25, .8, -.55), FVector(.35, .45, .8)), .5f), Chest.RotateVector(FVector(-3, -13, 2)), Left);
+        P.ElbowLeft = FMath::Lerp(P.ElbowLeft, Chest.RotateVector(FVector(-.8, -.55, .1)) * .9, double(Left));
+        P.GripLeft = FMath::Lerp(P.GripLeft < 0 ? P.Grip : P.GripLeft, .82f, Left);
+    }
+    return Gun;
+}
+
 void ObolonRider::FromBelt(FObolonRiderPose& P, FHeld& H, const FCarry& C, const FQuat& Way, const FObolonRiderPose& Free)
 {
     using namespace ObolonDraw;
