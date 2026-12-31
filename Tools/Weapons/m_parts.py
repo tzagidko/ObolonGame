@@ -116,6 +116,13 @@ def can(m):
     m.cyl((3.72, 0, 8.25), (3.92, 0, 8.2), 3.1, 3.1, 18, 'metal', BRIGHT); m.cyl((3.66, 0, 8.26), (3.98, 0, 8.19), 2.2, 2.2, 16, 'metal', STEEL); m.box((3.55, 0, 5.2), (.3, 1.6, .9), 'metal', BRIGHT, b=.08); m.socket('Muzzle', 0)
 
 
+@model('Throw', 'SM_BottleEmpty')
+def bottle(m):
+    """The bottle of «Чапля» after the beer: the palm holds it by the body, 8.5 cm above the bottom."""
+    m.lathe([(0, -8.5), (3.1, -8.5), (3.35, -7.9), (3.35, 5.0), (2.9, 7.3), (1.45, 10.5), (1.3, 13.7), (1.45, 14.0), (1.45, 14.7), (.6, 14.7), (.6, 11.5)], 16, 'paint', '6b5136')
+    m.lathe([(3.37, -5.4), (3.42, -5.3), (3.42, 3.2), (3.37, 3.3)], 16, 'paint', 'eadfb8'); m.lathe([(3.43, -2.2), (3.46, -2.1), (3.46, -.4), (3.43, -.3)], 16, 'paint', '2f6f73')
+
+
 # ------------------------------------------------------------------ drawn effects: cards for the frames of Tools/Weapons/fx.py and the crumbs of a hit. ObolonFx.cpp shows them, 100 cm is their full size
 @model('Fx', 'SM_FxFlash')
 def flash(m):
@@ -625,11 +632,11 @@ def sheath(m):
     m.plate([(5.6, -2.5), (6.4, -2.8), (20, -2.4), (25.4, .2), (24, 1.8), (18, 2.4), (6.4, 2.6), (5.6, 2.3)], .85, .4, 'cloth', '5a4632', n=2); m.box((8.4, 1.1, 0), (4.6, .5, 6.4), 'cloth', '3c2e20', b=.2); m.cyl((8.4, 0, 0), (8.4, 1.5, 0), .5, .4, 8, 'metal', BRASS)
 
 
-# The scabbard of the saddle. Origin: the Saddle bone of SK_Horse, axes of the horse. The barrel looks down and forward, the top of the gun forward: the magazine stays outside at the back.
-SCABBARD = dict(mouth=(-13.7, 43., -30.), lean=65., length=50.)   # the middle of the mouth (Y to the right), degrees below the horizon, how deep; Tools/Weapons/mounts.py puts the guns into it
+# The scabbard of the saddle. Origin: the Saddle bone of SK_Horse, axes of the horse. The barrel looks down and a little forward, behind the calf of the rider, the top of the gun forward: the magazine stays outside at the back.
+SCABBARD = dict(mouth=(-32., 44., -30.), lean=82., length=50.)   # the middle of the mouth (Y to the right), degrees below the horizon, how deep; Tools/Weapons/mounts.py puts the guns into it
 
-SCABBARD_STRAPS = [[(-15, 19.7, 152), (-17, 25.5, 146), (-20, 29.6, 139), (-23, 31.2, 131), (-25, 34.5, 126), (-26, 38.6, 122)], [(-14, 13, 163), (-20, 15.4, 158), (-26, 17.5, 153), (-31, 25, 147), (-34, 29.8, 141), (-34.5, 34, 135), (-33, 38.6, 128)],
-    [(-15, 38.6, 104.5), (-10, 35, 104), (-4, 33.4, 104), (4, 33.8, 104), (12, 33.6, 104), (20, 32, 104), (27, 28.8, 104)]]   # forward, right, up from the ground on the horse of the common size
+SCABBARD_STRAPS = [[(-15, 19.7, 152), (-20, 23.7, 147), (-27, 26.6, 139), (-33, 31.6, 131), (-39, 35.2, 126), (-43, 39.6, 122)], [(-14, 13, 163), (-22, 14.8, 157), (-30, 19.6, 153), (-38, 25.6, 147), (-45, 31.2, 141), (-50, 35.6, 134), (-51, 39.6, 128)],
+    [(-33, 39.6, 104.5), (-26, 33.8, 104), (-19, 31.2, 104), (-12, 32.4, 104), (-4, 33.4, 104), (4, 33.8, 104), (12, 33.6, 104), (20, 32, 104), (27, 28.8, 104)]]   # forward, right, up from the ground on the horse of the common size
 SCABBARD_RINGS = [(-15, 20.8, 151), (27, 29.6, 104)]
 
 
@@ -722,6 +729,61 @@ def apron_top(m):   # origin: spine_03, 134 cm
     with m.at(*torso(0, 2.2, -19)): m.box((.3, 0, 0), (.6, 15, 9), 'cloth', '4d3d2b', b=.2); m.box((.5, 4, 5.4), (.7, 1.0, 9), 'paint', 'c49a3d', b=.2); m.box((.5, 1.6, 4.6), (.7, .9, 7), 'metal', STEEL, b=.2)
     m.both(lambda s: m.tube([torso(s * 40, 1.9, -2), torso(s * 34, 2.2, 5), (2, s * 9.4, 13.6), (-5, s * 7, 13.2)], .6, 6, 'cloth', '4d3d2b'))
     m.tube([torso(a, 2.0, -27) for a in np.linspace(-180, 180, 37)], .6, 6, 'cloth', '3a2f27', caps=False)
+
+
+# ---------------------------------------------------------------- the grandmother of the kiosk (DA_Vendor_Kiosk). The shape of her head: Tools/Interiors/granny.py
+GRANNY = json.loads((HERE / 'granny.json').read_text(encoding='utf8'))
+
+
+def crown(t, f, k):
+    """Point of the scarf: t degrees from the back of the head to the face, f round the line of sight from her left ear over the crown, k over the skin."""
+    R = GRANNY['r']; i = min(max(t / GRANNY['theta'] * (len(R) - 1), 0), len(R) - 1.001); j = min(max((f + 90) / 360 * (len(R[0]) - 1), 0), len(R[0]) - 1.001); a, b = int(i), int(j); u, v = i - a, j - b
+    r = k + (R[a][b] * (1 - v) + R[a][b + 1] * v) * (1 - u) + (R[a + 1][b] * (1 - v) + R[a + 1][b + 1] * v) * u; T, F = math.radians(t), math.radians(f)
+    return (-r * math.cos(T), r * math.sin(T) * math.cos(F), GRANNY['middle'] + r * math.sin(T) * math.sin(F))
+
+
+@model('Gear', 'SM_Gear_GrannyScarf')
+def granny_scarf(m):   # origin as the helmet. Red with cream flowers, tied under the chin, the corner falls on the back
+    RED, DARK, CREAM = '9c3230', '7a2425', 'e6d6b4'; r = m.r; LOW = -34
+    edge = lambda f: 112 + 24 * max(0, math.sin(math.radians(f))) ** 1.5 + 7 * max(0, -math.sin(math.radians(f))) * 1.6
+    def f_(u, v): low = LOW - 56 * (1 - min(1, max(0, (v - .30) / .30))); f = low + (180 - 2 * low) * u; return crown(2 + (edge(f) - 2) * v, f, 1.0 + .35 * math.sin(3 * v + 9 * u) * v * (1 - v) * 2)
+    m.grid(f_, 40, 14, 'cloth', RED, thick=.5)
+    m.cyl(crown(0, 0, .2), crown(0, 0, 1.55), 1.1, .9, 10, 'cloth', RED)                                                                        # closes the pole of the grid
+    m.tube([crown(edge(f) - .6, f, 1.15) for f in np.linspace(LOW, 180 - LOW, 41)], .55, 6, 'cloth', CREAM, caps=False)                       # the border round the face
+    knot = np.array((8.6, 0, -8.4))
+    for s in (1, -1):                                                                                                                          # from the cheeks to the knot
+        def side(u, v, s=s):
+            f = LOW if s > 0 else 180 - LOW; a = np.array(crown(40 + (edge(f) - 40) * u, f, 1.0)); b = knot + np.array((-1.4 + 1.4 * u, s * 1.2, -1.2 + 2.4 * u)); p = a + (b - a) * v; p[1] += s * 2.6 * math.sin(math.pi * v) * (.4 + .6 * u); p[2] -= 1.0 * math.sin(math.pi * v); return tuple(p)
+        m.grid(side if s > 0 else (lambda u, v: side(1 - u, v)), 8, 8, 'cloth', DARK, thick=.4)
+        m.grid((lambda u, v, s=s: (knot[0] + .5 + 1.6 * v + .8 * math.sin(3 * v), s * (1.0 + 3.4 * v) + (u - .5) * (1.4 + 3.2 * v), knot[2] - .6 - 6.6 * v + .5 * math.sin(6 * u))), 5, 6, 'cloth', RED, thick=.35)   # the loose ends
+    with m.at(*knot): m.box((.5, 0, 0), (2.8, 3.6, 3.0), 'cloth', DARK, b=1.0)
+    m.grid(lambda u, v: (lambda w, z: ((lambda k: -9.6 * (1 - k) + torso(180, 3.4, min(z + GRANNY['down'], 9))[0] * k)(min(1, max(0, (-z - 3) / 8))) + .030 * (w * (1 - v)) ** 2, -w * (1 - v) ** .8, z))(-9.5 + 19 * u, .5 - 21 * v), 10, 8, 'cloth', RED, thick=.4)   # the corner
+    for i, t in enumerate(range(26, 128, 20)):                                                                                                 # flowers
+        for k in range(3 + 2 * i):
+            f = -20 + 220 * (k + .5) / (3 + 2 * i) + 6 * (i % 2)
+            if t > edge(f) - 9: continue
+            p, q = np.array(crown(t, f, 1.05)), np.array(crown(t, f, 4)); n = (q - p) / np.linalg.norm(q - p); a = np.cross(n, (.3, .2, 1)); a /= np.linalg.norm(a); b = np.cross(n, a); w = r.random() * 6
+            for j in range(5): g = w + j * 2 * math.pi / 5; c = p + (a * math.cos(g) + b * math.sin(g)) * .95; m.cyl(tuple(c - n * .12), tuple(c + n * .14), .62, .5, 7, 'cloth', CREAM)
+            m.cyl(tuple(p), tuple(p + n * .3), .45, .3, 7, 'cloth', 'c98f35')
+
+
+@model('Gear', 'SM_Gear_GrannyVest')
+def granny_vest(m):   # origin: spine_03, 134 cm. A quilted sleeveless jacket, open in front, trimmed with sheepskin
+    COL, FUR = '5d4f63', 'b7aa94'; out = lambda a, z: 2.3 + 2.6 * max(0, math.cos(math.radians(a))) * bell_(z, -13, 9) + 3.0 * max(0, math.cos(math.radians(a))) * bell_(z, -30, 9) + .28 * math.sin(z * 1.5)
+    at = lambda a, z, k=0.: torso(a, out(a, z) + k, z)
+    m.grid(lambda u, v: at(15 + 330 * u, -37 + 34 * v), 44, 20, 'cloth', COL, thick=.7)
+    for s in (1, -1):                                                                                                                          # above the armholes: the chest, the shoulder, the back
+        m.grid(lambda u, v, s=s: at(s * (15 + (45 - 14 * v) * (u if s > 0 else 1 - u)), -3.2 + 11 * v), 6, 7, 'cloth', COL, thick=.7)
+        m.grid(lambda u, v, s=s: at(180 - s * (62 - 10 * v) * (1 - u if s > 0 else u), -3.2 + 11 * v), 6, 7, 'cloth', COL, thick=.7)
+        A, B = [np.array(at(s * a, 7.6)) for a in (16, 46)], [np.array(at(180 - s * a, 7.6)) for a in (12, 50)]
+        def over(u, v, s=s): u = u if s > 0 else 1 - u; a, b = A[0] + (A[1] - A[0]) * u, B[0] + (B[1] - B[0]) * u; p = a + (b - a) * v; p[2] += (7.2 - 5.2 * u) * math.sin(math.pi * v) ** .8; p[1] += s * (2.6 * (1 - u)) * math.sin(math.pi * v); return tuple(p)
+        m.grid(over, 6, 8, 'cloth', COL, thick=.7)
+        m.tube([at(s * 14.5, z, .5) for z in np.linspace(-37, 7.6, 18)] + [over(0 if s > 0 else 1, v) for v in (.15, .3, .45)], 1.25, 7, 'cloth', FUR)
+        with m.at(*at(s * 40, -28, .5), yaw=facing(s * 40, -28)): m.box((.3, 0, 0), (.7, 11, 11), 'cloth', '4d4153', b=.2); m.box((.6, 0, 5.4), (.6, 11.6, 1.8), 'cloth', FUR, b=.3)
+    m.tube([at(a, -37, .2) for a in np.linspace(15, 345, 45)], 1.1, 7, 'cloth', FUR)
+
+
+def bell_(x, c, w): return math.exp(-((x - c) / w) ** 2)
 
 
 @model('Gear', 'SM_Gear_ApronSkirt')

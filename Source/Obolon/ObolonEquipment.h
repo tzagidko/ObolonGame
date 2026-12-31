@@ -201,8 +201,10 @@ private:
     bool PlaceFor(EObolonSeat For, EObolonWeaponPlace Place, const UObolonWeaponDisplayComponent* Model, FPlaced& Out) const;
     /** То же с качанием и отступив от ног. */
     FTransform Swung(const FPlaced& P, EObolonWeaponPlace Place) const;
+    /** Садится или слезает: на сколько отвести ствол от бедра, которое проходит за спиной, см. */
+    float FindLeg(const FPlaced& P, const FTransform& Chest) const;
     /** Крепление этого оружия в этом месте; Key — какое именно. */
-    const struct FObolonMount* MountOf(EObolonSeat For, EObolonWeaponPlace Place, const UObolonWeapon* W, FName& Key) const;
+    const struct FObolonMount* MountOf(EObolonSeat For, EObolonWeaponPlace Place, const UObolonWeapon* W, FName& Key, bool* bSized = nullptr) const;
     void LaySlings(float Dt);
     void PutModel(EObolonWeaponPlace Place, UObolonWeaponDisplayComponent* Model) const;
     /** На сколько градусов отвести ствол, чтобы он не вошёл в таз и ноги. */
@@ -222,19 +224,21 @@ private:
     void ShowRig();
     UStaticMeshComponent* MakePart(UStaticMesh* Mesh) const;
     UPROPERTY(Transient) TObjectPtr<UObolonStats> Stats;
-    float MoveScale = 1, Mass = 0, VisibilityScale = 1, Thickness = 0;
+    float MoveScale = 1, Mass = 0, VisibilityScale = 1, Thickness = 0, PackThick = 0;
     UPROPERTY(Transient) TObjectPtr<UObolonInventory> Bag;
     /** Снимает содержимое вещи в неё саму и убирает её ячейки. */
     void Empty(EObolonGearSlot Slot, FObolonGearItem& Item);
     /** Второй автомат или пистолет, для которого больше нет крепления, остаётся на земле. */
     void DropLoose();
     FName Way = TEXT("Back"), HipWay = TEXT("Back_Hip");
+    /** Рюкзак не обычного размера: Small или Large. Место, высчитанное под него, кончается этим словом. */
+    FString PackSize;
     FVector Build = FVector::OneVector; // тело потоньше: глубина и ширина
     EObolonSeat Seat = EObolonSeat::Foot, SeatWas = EObolonSeat::Foot;
     /** Насколько оружие уже перешло на место для нынешней посадки, 0–1. */
     float Moved = 1;
     /** Качание: вбок вдоль спины и от спины, градусы; Room — отступ от ног у каждого своего места. */
-    float Side = 0, SideRate = 0, Lift = 0, LiftRate = 0, Room[2] = {0, 0};
+    float Side = 0, SideRate = 0, Lift = 0, LiftRate = 0, Room[2] = {0, 0}, Leg[2] = {0, 0};
     FVector SwingAt = FVector::ZeroVector, SwingRate = FVector::ZeroVector, SwingPush = FVector::ZeroVector;
     bool bSwinging = false;
     float Rested = 0;

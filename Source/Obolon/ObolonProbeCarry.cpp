@@ -71,15 +71,15 @@ namespace ObolonProbeCarry
             for (const ObolonCarryCheck::FFit& F : ObolonCarryCheck::Measure(Man))
             {
                 ObolonCarryCheck::FFit* W = Worst.Find(F.Name);
-                if (!W) { ObolonCarryCheck::FFit& New = Worst.Add(F.Name, F); DeepAt.Add(F.Name, T); if (T < Seated) { New.Aside = New.Pack = New.Loop = 0; if (New.Ride < 1e5f) New.Ride = 9.9e4f; } continue; }
+                if (!W) { ObolonCarryCheck::FFit& New = Worst.Add(F.Name, F); DeepAt.Add(F.Name, T); if (T < Seated) { New.Aside = New.Pack = New.Loop = New.Lean = 0; if (New.Ride < 1e5f) New.Ride = 9.9e4f; } continue; }
                 W->Air = FMath::Max(W->Air, F.Air);
                 W->Top = FMath::Max(W->Top, F.Top);
                 W->Arm = FMath::Max(W->Arm, F.Arm);
                 if (T >= Seated && F.Pack > W->Pack) { W->Pack = F.Pack; PackAt.Add(F.Name, T); }
-                if (T >= Seated) W->Loop = FMath::Max(W->Loop, F.Loop);
+                if (T >= Seated) { W->Loop = FMath::Max(W->Loop, F.Loop); W->Lean = FMath::Max(W->Lean, F.Lean); }
                 if (T >= Seated && F.Ride < W->Ride) { W->Ride = F.Ride; W->RideAt = F.RideAt; RideAt.Add(F.Name, T); }
                 if (T >= Seated && FMath::Abs(F.Aside) > FMath::Abs(W->Aside)) { W->Aside = F.Aside; AsideAt.Add(F.Name, T); }
-                if (F.Deep > W->Deep) { const ObolonCarryCheck::FFit Old = *W; *W = F; W->Air = Old.Air; W->Top = Old.Top; W->Arm = Old.Arm; W->Ride = Old.Ride; W->RideAt = Old.RideAt; W->Aside = Old.Aside; W->Pack = Old.Pack; W->Loop = Old.Loop; DeepAt.Add(F.Name, T); }
+                if (F.Deep > W->Deep) { const ObolonCarryCheck::FFit Old = *W; *W = F; W->Air = Old.Air; W->Top = Old.Top; W->Arm = Old.Arm; W->Ride = Old.Ride; W->RideAt = Old.RideAt; W->Aside = Old.Aside; W->Pack = Old.Pack; W->Loop = Old.Loop; W->Lean = Old.Lean; DeepAt.Add(F.Name, T); }
             }
         }
         /** MostPack — не дальше от рюкзака и от своей петли. */
@@ -90,9 +90,12 @@ namespace ObolonProbeCarry
             for (const auto& P : Worst)
             {
                 const ObolonCarryCheck::FFit& F = P.Value;
-                bOk &= F.Deep <= MostDeep && F.Air <= MostAir + FMath::Min(2.f, F.Room * .3f) && F.Top < MostTop && F.Ride > .5f && (F.Ride > 1e5f || FMath::Abs(F.Aside) <= 28) && F.Pack <= MostPack && F.Loop <= 2;
+                bOk &= F.Deep <= MostDeep && F.Air <= MostAir + FMath::Min(2.f, F.Room * .3f) && F.Top < MostTop && F.Ride > .5f && F.Loop <= 2;
+                // В седле у рюкзака ствол прижат к его боку и почти отвесен; без рюкзака висит наискось, и дуло не должно торчать в сторону.
+                const bool bBeside = MostPack < 1e8f && !F.bHip && !F.bCase && F.Pack > 0;
+                bOk &= bBeside ? F.Pack <= MostPack && F.Lean <= 10 : F.Ride > 1e5f || FMath::Abs(F.Aside) <= 28;
                 Out += FString::Printf(TEXT("%s%s внутрь %.1f (%s%s %.0f,%.0f,%.0f; %.2f с), в руку %.1f, до тела %.1f, до затылка %.0f, ближе всего %.0f,%.0f,%.0f, отведено на %.1f°"), Out.IsEmpty() ? TEXT("") : TEXT("; "), *F.Name, F.Deep, F.bGear ? *(F.Thing + TEXT(", ")) : TEXT(""), F.Limb, F.At.X, F.At.Y, F.At.Z, DeepAt.FindRef(P.Key), F.Arm, F.Air, F.Top, F.AirAt.X, F.AirAt.Y, F.AirAt.Z, F.Room);
-                if (F.Pack > 0) Out += FString::Printf(TEXT(", до рюкзака %.1f (%.2f с), до петли %.1f"), F.Pack, PackAt.FindRef(P.Key), F.Loop);
+                if (F.Pack > 0) Out += FString::Printf(TEXT(", до рюкзака %.1f (%.2f с), до петли %.1f, от отвесной %.0f°"), F.Pack, PackAt.FindRef(P.Key), F.Loop, F.Lean);
                 if (F.Ride < 1e5f) Out += FString::Printf(TEXT(", до лошади %.1f (%.0f,%.0f,%.0f; %.2f с), дуло вбок %.1f (%.2f с)"), F.Ride, F.RideAt.X, F.RideAt.Y, F.RideAt.Z, RideAt.FindRef(P.Key), F.Aside, AsideAt.FindRef(P.Key));
             }
             return Out + FString::Printf(TEXT(" — кадров %d"), Frames);
@@ -175,7 +178,7 @@ void AObolonProbe::AddCarryChecks()
         if (!ObolonCarryWanted(Name)) continue;
         const bool bHorse = Seat[0] == TEXT('л'), bFalls = Seat[0] == TEXT('п');
         const TSharedRef<FSeen> See = MakeShared<FSeen>();
-        if (bHorse) See->Seated = 1.2f;
+        if (bHorse) See->Seated = 1.6f; // к этому времени оружие уже перешло на место для седла
         const TSharedRef<TWeakObjectPtr<AActor>> Ride = MakeShared<TWeakObjectPtr<AActor>>();
         Wait(.8f, [this, S, P, bHorse] { ClearProps(); Layout(0, 0); Place(bHorse ? -7000 : -2500); Wear(Me(), S.Gear, P); });
         Then([this, Ride, bHorse, bFalls]

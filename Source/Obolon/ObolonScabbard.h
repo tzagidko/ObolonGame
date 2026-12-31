@@ -40,6 +40,8 @@ public:
     FText GetAction(const AObolonCharacter* Who) const;
     /** Почему нельзя, хотя есть что доставать: некуда повесить. */
     FText WhyNot(const AObolonCharacter* Who) const;
+    /** Стоит справа от лошади и дотягивается до чехла. */
+    bool IsBeside(const AObolonCharacter* Who) const;
     /** Стоит справа от лошади, дотягивается до чехла и смотрит на него. */
     bool IsReached(const AActor* User) const;
     void Describe(const AActor* User, FObolonInteractionData& Data) const;

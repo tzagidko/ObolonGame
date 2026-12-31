@@ -24,7 +24,7 @@ namespace
     const FName Case(TEXT("Scabbard"));
     constexpr float RideTime[2] = {1.7f, 2.2f}; // со спины справа; слева — оружие ещё переходит из руки в руку
     constexpr float BesideTime = .95f;
-    const FVector Mouth(-13.7, 43, -30);        // Tools/Weapons/m_parts.py, SCABBARD
+    const FVector Mouth(-32, 44, -30);          // Tools/Weapons/m_parts.py, SCABBARD
 }
 
 UObolonScabbard::UObolonScabbard()
@@ -117,15 +117,20 @@ FText UObolonScabbard::WhyNot(const AObolonCharacter* Who) const
     return LOCTEXT("NoRoom", "Некуда повесить: сначала выложите другое оружие");
 }
 
+bool UObolonScabbard::IsBeside(const AObolonCharacter* Who) const
+{
+    if (!Who || !Leather || !Who->Mount->IsOnFoot() || IsBusy()) return false;
+    const FTransform& At = GetComponentTransform();
+    return At.InverseTransformPositionNoScale(Who->GetActorLocation()).Y >= 30 && FVector::Dist2D(Who->GetActorLocation(), At.TransformPosition(Mouth)) <= 125;
+}
+
 bool UObolonScabbard::IsReached(const AActor* User) const
 {
     const AObolonCharacter* Who = Cast<AObolonCharacter>(User);
     const APlayerController* PC = Who ? Cast<APlayerController>(Who->GetController()) : nullptr;
-    if (!PC || !Leather || !Who->Mount->IsOnFoot() || IsBusy()) return false;
+    if (!PC || !IsBeside(Who) || GetAction(Who).IsEmpty()) return false;
     const FTransform& At = GetComponentTransform();
-    const FVector Top = At.TransformPosition(Mouth + FVector(-12, 0, 26)), Low = At.TransformPosition(Mouth + FVector(20, 0, -44));
-    const FVector Local = At.InverseTransformPositionNoScale(Who->GetActorLocation());
-    if (Local.Y < 30 || FVector::Dist2D(Who->GetActorLocation(), Top) > 125 || GetAction(Who).IsEmpty()) return false;
+    const FVector Top = At.TransformPosition(Mouth + FVector(-6, 0, 28)), Low = At.TransformPosition(Mouth + FVector(8, 0, -46));
     FVector Eye;
     FRotator Way;
     PC->GetPlayerViewPoint(Eye, Way);

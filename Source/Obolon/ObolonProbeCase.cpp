@@ -134,18 +134,16 @@ void AObolonProbe::AddCaseChecks()
             Me()->Arsenal->EquipSpecial(nullptr);
             // К чехлу: справа от лошади, лицом к нему.
             const FTransform Axes = R->Case()->GetComponentTransform();
-            const FVector Side = Axes.TransformPosition(FVector(-8, 104, 0));
+            const FVector Side = Axes.TransformPosition(FVector(-26, 104, 0));
             Me()->SetActorLocation(FVector(Side.X, Side.Y, Me()->GetActorLocation().Z), false, nullptr, ETeleportType::TeleportPhysics);
             PC->SetControlRotation(FRotator(0, (Axes.GetLocation() - Side).Rotation().Yaw, 0));
         });
         Wait(.6f, [this, R]
         {
-            const FTransform Axes = R->Case()->GetComponentTransform();
-            FVector Eye;
-            FRotator Way;
-            PC->GetPlayerViewPoint(Eye, Way);
-            PC->SetControlRotation((Axes.TransformPosition(FVector(-8, 43, -40)) - Eye).Rotation());
+            // Камера стоит за плечом и едет вместе со взглядом: угол уточняет сам герой.
+            Me()->LookAt(R->Case()->GetComponentTransform().TransformPosition(FVector(-32, 44, -30)));
         });
+        Wait(.4f, [] {}); // камера догоняет
         Then([this, N, R]
         {
             FObolonInteractionData D;

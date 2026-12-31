@@ -69,6 +69,8 @@ WEAPONS = {
  'GrenadeFlash': dict(name='Светошумовая граната', cat='THROWABLE', damage=4, weight=.35, noise=140, equip_time=.22, mesh='SM_GrenadeFlash', slots=[], hold=dict(hold='THROW', blade=20, holster_time=.18), throw=dict(effect='FLASH', delay=1.7, radius=950, duration=4, speed=1400, bounce=.38, stun=3.5)),
  # Not a weapon: it rattles where it falls, and people go to look. It can be picked up again
  'TinCan': dict(name='Жестяная банка', cat='THROWABLE', damage=0, weight=.1, noise=45, equip_time=.18, mesh='SM_TinCan', slots=[], hold=dict(hold='THROW', blade=20, holster_time=.18), throw=dict(effect='NONE', delay=0., radius=60, speed=1300, bounce=.42)),
+ # Breaks where it falls, louder than the can, but only once
+ 'BottleEmpty': dict(name='Пустая бутылка', cat='THROWABLE', damage=0, weight=.4, noise=80, equip_time=.18, mesh='SM_BottleEmpty', slots=[], hold=dict(hold='THROW', blade=20, holster_time=.18), throw=dict(effect='NONE', delay=0., radius=60, speed=1350, bounce=.3, breaks=True)),
  'ChargeRemote': dict(name='Дистанционный заряд', cat='DEVICE', damage=170, weight=.9, noise=150, equip_time=.3, mesh='SM_ChargeRemote', slots=[], hold=dict(hold='THROW', blade=16, holster_time=.24), throw=dict(effect='REMOTE', delay=0., radius=720, speed=760, bounce=.05)),
 }
 BUTT = -20   # on the back every long gun hangs with its butt this far above the point, cm along the barrel
