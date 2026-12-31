@@ -32,7 +32,17 @@
 namespace ObolonMind
 {
     // Исходная поза, оси лошади: вперёд, вправо, вверх от земли, см. Измерено по SK_Horse.
-    static const FVector PatTop(94, 16, 172), PatLow(76, 19.5, 149), Lips(155, 0, 149), NeckRoot(74, 0, 152);
+    static const FVector Lips(155, 0, 149), NeckRoot(74, 0, 152);
+    // Герой гладит на высоте своей груди и подбородка, какой бы рослой ни была лошадь: от PatTop до PatLow над землёй. Стоит у её плеча, вполоборота к голове.
+    constexpr float PatTop = 160, PatLow = 140, PatStand = 47, PatFace = 30;
+    /** Середина шеи сбоку на этой высоте исходной позы: вперёд, вправо, вверх. */
+    FVector NeckAt(double Z)
+    {
+        static const FVector2D Wide[] = {{128, 26.7}, {140, 21}, {148, 20}, {160, 17.6}, {172, 15.1}, {180, 14}};
+        int32 I = 1;
+        while (I < UE_ARRAY_COUNT(Wide) - 1 && Z > Wide[I].X) ++I;
+        return FVector(78 + (Z - 144) * .52, FMath::Lerp(Wide[I - 1].Y, Wide[I].Y, FMath::Clamp((Z - Wide[I - 1].X) / (Wide[I].X - Wide[I - 1].X), 0., 1.)), Z);
+    }
     constexpr float PatStroke = 1.15f, PatTime = 3.2f, EatTime = 2.7f, PalmUp = 116, PalmOut = 45;
     static const FName HeadBone(TEXT("Head"));
     float Smooth(float A, float B, float X) { return FMath::SmoothStep(A, B, X); }
@@ -233,8 +243,8 @@ bool UObolonHorseMind::StartCare(AObolonCharacter* Who, EObolonHorseCare To, FNa
     {
         // Спереди морда: сначала вбок от неё.
         if (Mine.X > 100 * S && FMath::Abs(Mine.Y) < Wide) Steps.Add(At(112, Side * Wide));
-        Steps.Add(At(85, Side * Off));
-        StandYaw = Course.Yaw - 90 * Side;
+        Steps.Add(At(ObolonMind::PatStand, Side * Off));
+        StandYaw = Course.Yaw - (90 - ObolonMind::PatFace) * Side;
     }
     else
     {
@@ -300,8 +310,8 @@ void UObolonHorseMind::TickHero(AObolonCharacter* Who, float Dt)
     if (Care == EObolonHorseCare::Pat)
     {
         using namespace ObolonMind;
-        Weight = Smooth(0, .4f, Time) * (1 - Smooth(PatTime - .55f, PatTime, Time));
-        if (Beat < 2 && Time > .35f + Beat * PatStroke) { PlayAt(Beat ? TEXT("S_HorsePat2") : TEXT("S_HorsePat1"), Palm, .7f); ++Beat; }
+        Weight = Smooth(0, .5f, Time) * (1 - Smooth(PatTime - .65f, PatTime, Time));
+        if (Beat < 2 && Time > .4f + Beat * PatStroke) { PlayAt(Beat ? TEXT("S_HorsePat2") : TEXT("S_HorsePat1"), Palm, .7f); ++Beat; }
         if (Beat == 2 && Time > 1.9f) { H->Answer(); ++Beat; }
         if (Time < PatTime) return;
         StopCare();
@@ -343,16 +353,25 @@ void UObolonHorseMind::TickHero(AObolonCharacter* Who, float Dt)
     Warm(FedDay);
 }
 
+// Как держится рука, которая гладит: локоть опущен и чуть в стороне от тела, запястье не гнётся дальше своего предела и по дороге к шее.
+// К шее и обратно ладонь идёт дугой перед грудью: по прямой она прошла бы у самого плеча, и рука сложилась бы вдвое.
+void UObolonHorseMind::Bear(FObolonRiderPose& P, int32 S, float Yaw, float Part)
+{
+    const FQuat Turned = FRotator(0, Yaw, 0).Quaternion();
+    (S ? P.ElbowRight : P.ElbowLeft) += Turned.RotateVector(FVector(0, S ? .5 : -.5, -1)).GetSafeNormal() * Part;
+    P.Wrist = FMath::Max(P.Wrist, Part);
+    P.Hand(S) += Turned.RotateVector(FVector(13, S ? 5 : -5, 0)) * (4 * Part * (1 - Part));
+}
+
 // Рука героя: на шее или с кормом перед мордой. Туловище подаётся вперёд, если до точки не хватает руки.
 void UObolonHorseMind::Pose(FObolonRiderPose& P, float Yaw)
 {
     if (!Hero.IsValid()) return;
-    if (Care == EObolonHorseCare::None && Let > 0) { const FTransform T = LastPalm * Hero->GetActorTransform(); ObolonRider::Take(P, LastHand, T.GetLocation(), T.GetRotation(), .06f, Let); return; }
+    if (Care == EObolonHorseCare::None && Let > 0) { const FTransform T = LastPalm * Hero->GetActorTransform(); ObolonRider::Take(P, LastHand, T.GetLocation(), T.GetRotation(), .06f, Let); if (bPatted) Bear(P, LastHand, Yaw, Let); return; }
     if (!IsTouching()) return;
     using namespace ObolonMind;
     const AObolonHorseCharacter* H = Horse();
     const FQuat Turned = FRotator(0, Yaw, 0).Quaternion();
-    const FVector Right = H->GetActorRightVector();
     int32 S = 1;
     float Grip = .06f;
     FQuat Turn;
@@ -363,12 +382,22 @@ void UObolonHorseMind::Pose(FObolonRiderPose& P, float Yaw)
         const float Stroke = FMath::Fmod(FMath::Max(0.f, Time - .3f), PatStroke) / PatStroke;
         // Вниз по шее ладонь лежит, назад возвращается над шерстью.
         const float Down = Smooth(0, .68f, Stroke) * (1 - Smooth(.68f, 1, Stroke)), Lift = FMath::Sin(UE_PI * FMath::Clamp((Stroke - .68f) / .32f, 0.f, 1.f));
-        auto On = [&](const FVector& R) { return OnBody(TEXT("Neck_02"), FVector(R.X, R.Y * Side, R.Z)); };
-        const FVector Into = -Right * Side;
-        At = FMath::Lerp(On(PatTop), On(PatLow), double(Down)) - Into * (2.4 + 3.5 * Lift);
-        const FVector Fingers = (FVector::UpVector * .8 + H->GetActorForwardVector() * .45).GetSafeNormal();
-        Turn = FRotationMatrix::MakeFromXY(Fingers, S ? -Into : Into).ToQuat();
-        P.Head = FQuat::Slerp(P.Head.Quaternion(), FRotator(-6, Yaw + (S ? 24 : -24), 0).Quaternion(), Weight * .8f).Rotator(); // смотрит на морду
+        // Кожа шеи идёт за тремя костями: внизу за грудью, выше за первой и второй костью шеи.
+        auto On = [&](const FVector& Rest)
+        {
+            const FVector R(Rest.X, Rest.Y * Side, Rest.Z);
+            const double High = FMath::Clamp((R.Z - 156) / 20, 0., 1.), Low = FMath::Clamp((154 - R.Z) / 20, 0., 1.);
+            const FVector Mid = OnBody(TEXT("Neck_01"), R);
+            return High > 0 ? FMath::Lerp(Mid, OnBody(TEXT("Neck_02"), R), High) : Low > 0 ? FMath::Lerp(Mid, OnBody(TEXT("Chest"), R), Low) : Mid;
+        };
+        const double Z = FMath::Lerp(PatTop, PatLow, Down) / H->GetSize();
+        const FVector Rest = NeckAt(Z), Spot = On(Rest);
+        const FVector Up = (On(NeckAt(Z + 4)) - On(NeckAt(Z - 4))).GetSafeNormal(), Ahead = (On(Rest + FVector(4, 0, 0)) - Spot).GetSafeNormal();
+        const FVector Off = ((Ahead ^ Up) * -Side).GetSafeNormal(); // от шеи к герою
+        At = Spot + Off * (2.4 + 3.5 * Lift);
+        // Пальцы продолжают предплечье: оно поднимается к шее почти отвесно, поэтому и они смотрят вверх, к гриве.
+        Turn = FRotationMatrix::MakeFromYX(S ? Off : -Off, Up - Ahead * .45).ToQuat();
+        P.Head = FQuat::Slerp(P.Head.Quaternion(), FRotator(-6, Yaw + (S ? 30 : -30), 0).Quaternion(), Weight * .8f).Rotator(); // смотрит на морду
     }
     else
     {
@@ -387,6 +416,8 @@ void UObolonHorseMind::Pose(FObolonRiderPose& P, float Yaw)
     const FVector Arm = P.Hips + P.Body.Quaternion().RotateVector(FVector(-P.Curl * .35, S ? 16 : -16, 45));
     Palm = Arm + (At - Arm).GetClampedToMaxSize(57);
     ObolonRider::Take(P, S, Palm, Turn, Grip, Weight);
+    bPatted = Care == EObolonHorseCare::Pat;
+    if (bPatted) Bear(P, S, Yaw, Weight);
     LastHand = S;
     LastPalm = FTransform(Turn, Palm).GetRelativeTransform(Hero->GetActorTransform());
 }

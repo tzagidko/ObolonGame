@@ -122,6 +122,7 @@ private:
     void Stroll();
     /** Место для героя у морды: перед ней или сбоку, если впереди коновязь. */
     bool FindFront(const AObolonCharacter* Who, FVector& Out, float& Yaw) const;
+    static void Bear(struct FObolonRiderPose& P, int32 S, float Yaw, float Part);
     void Aim(float Dt);
     void Watch(bool bOn);
     void Quiet();
@@ -142,6 +143,7 @@ private:
     /** Дело прервано: рука уходит с последнего места за долю секунды. */
     float Let = 0;
     int32 LastHand = 1;
+    bool bPatted = false;
     FTransform LastPalm; // в осях героя
     FObolonHorseHead Head;
     TWeakObjectPtr<const AActor> Glance;

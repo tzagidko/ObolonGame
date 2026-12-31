@@ -16,8 +16,46 @@ void ObolonCarryWear(AObolonCharacter* Man, const TArray<FName>& Gear, const TAr
 
 namespace ObolonProbeCard
 {
+    /**
+     * Суставы руки, градусы. Back — кисть отогнута назад, к ладони со знаком минус; Lean — вбок, к большому пальцу или мизинцу;
+     * Twist — разворот предплечья от положения «большой палец к плечу»; Elbow — сгиб локтя; Rise — локоть выше плеча.
+     */
+    struct FArm
+    {
+        double Back = 0, Lean = 0, Twist = 0, Elbow = 0, Rise = -90;
+        /** Запоминает самое большое отклонение каждого сустава. */
+        void Add(const FArm& A)
+        {
+            auto Far = [](double& To, double V) { if (FMath::Abs(V) > FMath::Abs(To)) To = V; };
+            Far(Back, A.Back); Far(Lean, A.Lean); Far(Twist, A.Twist);
+            Elbow = FMath::Max(Elbow, A.Elbow);
+            Rise = FMath::Max(Rise, A.Rise);
+        }
+        /** Так может согнуться живая рука. */
+        bool IsHuman(double MostBack, double MostLean, double MostTwist) const { return FMath::Abs(Back) < MostBack && FMath::Abs(Lean) < MostLean && FMath::Abs(Twist) < MostTwist && Elbow < 135 && Rise < 0; }
+        FString Tell() const { return FString::Printf(TEXT("кисть назад %.0f°, вбок %.0f°, предплечье %.0f°, локоть %.0f°, плечо %.0f°"), Back, Lean, Twist, Elbow, Rise); }
+    };
     /** Что видно за одно поглаживание или кормление. */
-    struct FSeen { FString Note; double Hand = 1e6, Deep = 0, Lips = 1e6, Nod = 0, Side = 0, Chew = 0, Jump = 0; FVector Was = FVector::ZeroVector; bool bTouched = false; };
+    struct FSeen { FString Note; double Hand = 1e6, Deep = 0, Lips = 1e6, Nod = 0, Side = 0, Chew = 0, Jump = 0; FVector Was = FVector::ZeroVector; bool bTouched = false; FArm On[2], Way; bool bHand[2] = {}; };
+    static FArm ArmOf(const AObolonCharacter* Who, int32 S)
+    {
+        using R = FObolonRiderRig;
+        const UObolonRiderFigure* F = Who->GetFigure();
+        const int32 K = S * R::Side;
+        const FVector Upper = (F->GetJoint(R::LowerArm + K) - F->GetJoint(R::UpperArm + K)).GetSafeNormal(), Fore = (F->GetJoint(R::Hand + K) - F->GetJoint(R::LowerArm + K)).GetSafeNormal();
+        const FQuat Q = F->GetPalm(S).GetRotation();
+        const FVector X = Q.GetForwardVector(), Thumb = Q.GetUpVector(), Inner = Q.GetRightVector() * (S ? -1 : 1);
+        const FVector Ref = -(Upper - Fore * (Upper | Fore)), Side = Thumb - Fore * (Thumb | Fore);
+        auto Deg = [](double A) { return FMath::RadiansToDegrees(A); };
+        const double Twist = Deg(FMath::Atan2((Ref ^ Side) | Fore, Ref | Side)) * (S ? 1 : -1);
+        FArm A;
+        A.Back = Deg(FMath::Atan2(Fore | Inner, Fore | X));
+        A.Lean = Deg(FMath::Asin(FMath::Clamp(Fore | Thumb, -1., 1.)));
+        A.Twist = Twist;
+        A.Elbow = Deg(FMath::Acos(FMath::Clamp(Upper | Fore, -1., 1.)));
+        A.Rise = Deg(FMath::Asin(FMath::Clamp(Upper.Z, -1., 1.)));
+        return A;
+    }
     static int32 RowOf(const FObolonCard& C, FName Id) { return C.Actions.IndexOfByPredicate([Id](const FObolonCardAction& A) { return A.Id == Id; }); }
     static FString Rows(const FObolonCard& C)
     {
@@ -81,6 +119,10 @@ void AObolonProbe::AddCardChecks()
             const FVector Hand = M->GetPalm();
             if (!R->Was.IsZero()) R->Jump = FMath::Max(R->Jump, FVector::Dist(Hand, R->Was));
             R->Was = Hand;
+            const auto* F = Me()->GetFigure();
+            const int32 S = FVector::Dist(F->GetPalm(0).GetLocation(), Hand) < FVector::Dist(F->GetPalm(1).GetLocation(), Hand) ? 0 : 1;
+            if (FVector::Dist(F->GetPalm(S).GetLocation(), Hand) < 1) { R->On[S].Add(ArmOf(Me(), S)); R->bHand[S] = true; }
+            else R->Way.Add(ArmOf(Me(), S));
             for (const int32 K : {int32(FObolonRiderRig::Hand), int32(FObolonRiderRig::HandR)}) R->Hand = FMath::Min(R->Hand, FVector::Dist(ObolonProbe::Bone(Me(), K), Hand));
         };
         auto Done = [this, Mare, Look](float T) { Look(T); const auto* H = Mare(); return !H || T > 16 || (T > .6f && H->GetMind()->GetCare() == EObolonHorseCare::None && !Me()->GetCaring()); };
@@ -105,20 +147,44 @@ void AObolonProbe::AddCardChecks()
         {
             const auto* H = Mare();
             Check(N + TEXT("погладил: ладонь на шее, лошадь отвечает головой"), R->bTouched && R->Hand < 14 && R->Nod > 5 && R->Side > 10 && R->Jump < 12, FString::Printf(TEXT("кисть от точки на шее %.1f см, кивок %.0f°, поворот %.0f°, рывок ладони %.1f см"), R->Hand, R->Nod, R->Side, R->Jump));
+            Check(N + TEXT("гладит левой: рука не вывернута"), R->bHand[0] && !R->bHand[1] && R->On[0].IsHuman(60, 25, 90) && R->Way.IsHuman(60, 60, 90), R->On[0].Tell() + TEXT("; по дороге ") + R->Way.Tell());
             Check(N + TEXT("доверие выросло до 1"), H && H->GetMind()->GetTrust() == 1, FString::FromInt(H ? H->GetMind()->GetTrust() : -1));
             Clear();
             *R = FSeen();
         }, Now);
+        Then([Put] { Put(0, 2.1, -90); }, [](float T) { return T > .4f; }); // теперь с другого бока, другой рукой
         Open();
         Then([Card] { Card().PickCard(RowOf(Card().GetCard(), TEXT("Pat"))); }, Done);
         Then([this, N, R, Mare, Bag, Clear]
         {
             const auto* H = Mare();
+            Check(N + TEXT("с другого бока гладит правой: рука не вывернута"), R->bHand[1] && !R->bHand[0] && R->On[1].IsHuman(60, 25, 90) && R->Way.IsHuman(60, 60, 90), R->On[1].Tell() + TEXT("; по дороге ") + R->Way.Tell());
             Check(N + TEXT("второй раз за сутки гладит, но доверие то же"), R->bTouched && H && H->GetMind()->GetTrust() == 1, FString::FromInt(H ? H->GetMind()->GetTrust() : -1));
             Clear();
             *R = FSeen();
-            Bag()->Add(TEXT("Apple"), 2);
         }, Now);
+        // Пошёл, когда рука ещё поднималась: ладонь возвращается к телу без рывка.
+        Open();
+        Then([Card] { Card().PickCard(RowOf(Card().GetCard(), TEXT("Pat"))); }, [this, R, Mare](float T)
+        {
+            const auto* H = Mare();
+            if (!H) return true;
+            const FVector Hand = Me()->GetActorTransform().InverseTransformPosition(Me()->GetFigure()->GetPalm(1).GetLocation());
+            if (R->bTouched) R->Jump = FMath::Max(R->Jump, FVector::Dist(Hand, R->Was));
+            R->Was = Hand;
+            if (H->GetMind()->IsTouching() && !R->bTouched) { R->bTouched = true; R->Nod = T; }
+            if (R->bTouched && T > R->Nod + .25) Key(EKeys::W, true);
+            return T > 16 || (R->bTouched && T > R->Nod + .4 && !Me()->GetCaring());
+        });
+        Then([this, N, R, Mare, Bag, Clear, Put]
+        {
+            const auto* H = Mare();
+            Check(N + TEXT("пошёл посреди ласки: рука вернулась без рывка"), R->bTouched && R->Jump < 12 && H && !H->GetMind()->IsBusy(), FString::Printf(TEXT("рывок ладони %.1f см"), R->Jump));
+            Clear();
+            *R = FSeen();
+            Put(0, 2.1, -90);
+            Bag()->Add(TEXT("Apple"), 2);
+        }, [](float T) { return T > .4f; });
         Open();
         Then([this, N, Card]
         {
@@ -131,6 +197,7 @@ void AObolonProbe::AddCardChecks()
         {
             const auto* H = Mare();
             Check(N + TEXT("ест с ладони: губы у руки, жуёт, яблоко ушло"), R->bTouched && R->Lips < 10 && R->Chew > 4 && Bag()->Has(TEXT("Apple")) == 1, FString::Printf(TEXT("губы от ладони %.1f см, рот до %.1f°, яблок осталось %d, рывок ладони %.1f см; %s"), R->Lips, R->Chew, Bag()->Has(TEXT("Apple")), R->Jump, *R->Note));
+            Check(N + TEXT("кормит: рука не вывернута"), R->bHand[1] && R->On[1].IsHuman(60, 35, 120), R->On[1].Tell());
             Check(N + TEXT("доверие 2"), H && H->GetMind()->GetTrust() == 2, FString::FromInt(H ? H->GetMind()->GetTrust() : -1));
             Clear();
             if (!H) return;

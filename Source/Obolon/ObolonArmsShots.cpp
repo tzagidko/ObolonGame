@@ -539,6 +539,11 @@ struct FObolonArmsShots : public FTickableGameObject
                 for (int32 K = 1; K <= 3; ++K) Add(FString::Printf(TEXT("Card_%s_%d"), Id, K), FVector(-60, 260, 160), FVector(70, 0, 120), 1.3f);
                 Add(FString(), Front, Body, 3.f);
             }
+            // Рука на шее крупно: сбоку и из-за плеча.
+            Add(FString(), Front, Body, 1.9f, [this] { if (auto* H = Cast<AObolonHorseCharacter>(Horse.Get())) H->PickAction(Me(), TEXT("Pat")); });
+            Add(TEXT("Card_Arm_1side"), FVector(0, 150, 165), FVector(30, 10, 138), .3f);
+            Add(TEXT("Card_Arm_2back"), FVector(-80, 95, 200), FVector(35, 10, 140), .5f);
+            Add(FString(), Front, Body, 3.f);
             Add(FString(), Front, Body, .3f, [this] { if (Horse.IsValid()) Horse->Destroy(); });
         }
         if (Part(TEXT("Drink")))
