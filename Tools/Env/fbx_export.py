@@ -9,7 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'NPC'))
 import fbx
 ROOT = Path(__file__).resolve().parents[2]
 PLAIN = ROOT / 'SourceArt' / 'Weapons' / 'Meshes' / 'Gear' / 'SM_Gear_Mask.fbx'
-MATS = ['Env', 'Signs', 'Foliage', 'Glow', 'Int', 'IntWindow', 'IntGlass', 'IntSigns', 'IntShaft', 'Weapon', 'Sticker', 'OutSigns', 'OutFlag', 'OutStencil']   # as in kit.py
+MATS = ['Env', 'Signs', 'Foliage', 'Glow', 'Int', 'IntWindow', 'IntGlass', 'IntSigns', 'IntShaft', 'Weapon', 'Sticker', 'OutSigns', 'OutFlag', 'OutStencil', 'KioskSigns']   # as in kit.py
 DIRS = np.random.default_rng(7).normal(size=(28, 3)); DIRS /= np.linalg.norm(DIRS, axis=1, keepdims=True)
 
 

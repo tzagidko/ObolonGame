@@ -70,7 +70,7 @@ def main():
             body.set_editor_property('collision_trace_flag', u.CollisionTraceFlag.CTF_USE_DEFAULT)
         hulls = S.get_convex_collision_count(m) + S.get_simple_collision_count(m)
         b = m.get_bounding_box(); size = [round((getattr(b.max, a) - getattr(b.min, a)) / 100, 3) for a in 'xyz']
-        off = max(abs(p - q) for p, q in zip(size, d['size']))
+        off = max(abs(p - q) for p, q in zip(size, d['size'][:2] + [d.get('drawn', d['size'][2])]))
         # The importer mirrors Y: the model's left is the engine's minus Y.
         side = abs(b.min.x / 100 - d['min'][0]) + abs(b.min.y / 100 + d['max'][1])
         if off > .02 or side > .03 or hulls < min(1, d['hulls']) or len(m.get_editor_property('static_materials')) != len(d['mats']):

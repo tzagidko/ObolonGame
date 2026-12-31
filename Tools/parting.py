@@ -2,7 +2,10 @@
 
     .venv/Scripts/python.exe Tools/parting.py [--jobs 5]        the streets: Content/Obolon/Environment/Cells, after every bake (Tools/Rebuild.ps1 calls it)
 
-Rooms are parted when they are written: Tools/Interiors/settle.py. The check is Tools/validate_models.py (Docs/Tests/TerrainTests.md).
+    .venv/Scripts/python.exe Tools/parting.py --rooms [--jobs 5] the rooms: Content/Obolon/Interiors/Data/Runtime, after the streets
+
+Rooms are parted from themselves when they are written (Tools/Interiors/settle.py); --rooms comes later and looks at them together with the
+facade, the windows and the ground round them, at small places and at faces of one colour. The check is Tools/validate_models.py (Docs/Tests/TerrainTests.md).
 A thing that touches its neighbour on one side is moved, one that does it on two opposite sides (a door frame as thick as its wall, a storey
 between two others) grows by the same on both. The ground and the schematic houses never move."""
 import argparse, concurrent.futures as cf, os, struct, sys, time
@@ -19,7 +22,7 @@ WIDE = .25                                             # squares for the streets
 def world(T, p, r, s, turned): q = (T * s) @ turned(r) + p; return q[:, ::-1] if np.prod(s) < 0 else q
 
 
-def part(geo, place, turned, fixed=None, grid=GRID, least=LEAST, passes=7, same=False):
+def part(geo, place, turned, fixed=None, grid=GRID, least=LEAST, passes=7, same=False, step=STEP):
     """geo: for each thing its triangles, kind and colour, or None; place: [place, turn, size] of each, changed here. fixed: the same three of what never moves. same: things of one kind and colour are parted from each other too. Returns the numbers of the moved things."""
     done = set(); look = [k for k, g in enumerate(geo) if g is not None and len(g[0])]; most = max([len(geo)] + [1]) + 1
     if not look: return done
@@ -52,7 +55,7 @@ def part(geo, place, turned, fixed=None, grid=GRID, least=LEAST, passes=7, same=
         level = {most: 0}
         for k in sorted(mates, key=lambda k: (-round(size[k], 2), k)): used = {level[b] for b in mates[k] if b in level}; level[k] = next(v for v in range(99) if v not in used)
         ask = {k for k, v in level.items() if v and k != most}
-        for k in ask: shift(geo[k][0], place[k], ways[k], level[k] * STEP, turned); lay(k)
+        for k in ask: shift(geo[k][0], place[k], ways[k], level[k] * step, turned); lay(k)
         done |= ask
         if not ask: break
     return done
@@ -81,6 +84,10 @@ def one(file):
     T, S, C = V.load(str(V.OUT / 'Cells'), i, j, True); m = S != 1; rest = (T[m], S[m], C[m]); o0 = np.array([V.X0 + i * V.TILE, V.Y0 + j * V.TILE, 0.])          # the grid of the check starts there: a strip thinner than a square is met by one grid and missed by another
     for q in place: q[0] = q[0] - o0
     rest = (rest[0] - o0, *rest[1:]); went = part(geo, place, V.turned, rest, WIDE, 2, 5) | part(geo, place, V.turned, rest, GRID, 12, 3) | part(geo, place, V.turned, rest, WIDE, 2, 3, True) | part(geo, place, V.turned, rest, WIDE, 2, 5) | part(geo, place, V.turned, rest, GRID, 12, 3, True)
+    for step in (.005, -.006, .008, -.01, .012):          # what one pass moved may have met a third thing, and that sends it back: again with another step and to the other side until nobody has anything to say
+        more = part(geo, place, V.turned, rest, WIDE, 2, 2, step=step) | part(geo, place, V.turned, rest, WIDE, 2, 2, True, step) | part(geo, place, V.turned, rest, GRID, 12, 2, True, step)
+        if not more: break
+        went |= more
     for k in went:
         at = o + 4 + k * its.dtype.itemsize; struct.pack_into('<3f', b, at + 4, *((place[k][0] + o0) * 100)); struct.pack_into('<3f', b, at + 28, *place[k][2])
     if went: put(file, b)
@@ -97,12 +104,53 @@ def put(file, b):
             time.sleep(.25)
 
 
+FLOORS = ('SM_Int_Floor_Unit', 'SM_Int_Stair_Landing', 'SM_Pryrichna19_Landing', 'SM_Pryrichna19_Staircase')          # things lie on them a few millimetres up: they go down, never over what lies there
+TINY = .0025
+
+
+def room(file, passes=20):
+    """Moves what shares a visible plane with its neighbour by 2.5 mm: in a room the eye is near and nothing larger is needed. Of two things of the room the smaller one goes, beside the street always the one of the room."""
+    import validate_models as V
+    b = bytearray(Path(file).read_bytes()); names, o = V.strings(b, 4); _, o = V.strings(b, o); its, _ = V.items(bytes(b), o, 6); n = len(its); name = [names[q['m']].split('/')[-1].split('.')[0] for q in its]; geo = [V.model(k) for k in name]
+    place = [[q['p'].astype(float) / 100, q['r'].astype(float), q['s'].astype(float)] for q in its]; Tn = {k: world(g[0], *place[k], V.turned) for k, g in enumerate(geo) if g is not None and len(g[0])}
+    if not Tn: return Path(file).stem, 0, 0
+    all_ = np.concatenate(list(Tn.values())); o0 = all_.mean((0, 1)).round(); t, w, _ = V.around(all_); t = t - o0; w = w + n; went = set(); ask = None; left = 0; size = {k: float(rays.normals(q)[1].sum()) for k, q in Tn.items()}; tried = {}
+    for _ in range(passes):
+        T = np.concatenate([q - o0 for q in Tn.values()] + [t]); who = np.concatenate([np.full(len(q), k) for k, q in Tn.items()] + [w])
+        if ask is not None:          # what was moved and its neighbours
+            box = [(Tn[k].min((0, 1)) - o0 - .15, Tn[k].max((0, 1)) - o0 + .15) for k in ask]; m = np.zeros(len(T), bool); lo, hi = T.min(1), T.max(1)
+            for u, v in box: m |= ((hi > u) & (lo < v)).all(1)
+            T, who = T[m], who[m]
+        move = {}; left = 0
+        for kind, a, c, p, way, m2 in rays.places(T, who, size=rays.SMALL * .6, ask=None if ask is None else np.array(sorted(ask))):
+            if a >= n: continue
+            left += 1; k = a if c >= n else min((a, c), key=lambda q: (size[q], q)); low = kind == 'flat' and way[2] > 0 and name[k].startswith(FLOORS); move.setdefault(k, set()).add((*(-way if low else way).round(2).tolist(), low))
+        if not move:
+            if ask is None: break
+            ask = None; continue          # clean round the moved things: once more the whole room
+        for k, ways in move.items():
+            tried[k] = tried.get(k, 0) + 1; far = TINY * (1 + tried[k] // 3); low = [np.array(q[:3]) for q in ways if q[3]]
+            if low: place[k][0] = place[k][0] - (0, 0, far)
+            up = [q[:3] for q in ways if not q[3]]
+            if up: shift(geo[k][0], place[k], up, far, V.turned)
+            Tn[k] = world(geo[k][0], *place[k], V.turned)
+        ask = set(move); went |= ask
+    for k in went: at = o + 4 + k * its.dtype.itemsize; struct.pack_into('<3f', b, at + 4, *(place[k][0] * 100)); struct.pack_into('<3f', b, at + 28, *place[k][2])
+    if went: put(file, b)
+    return Path(file).stem, len(went), left
+
+
 def several(files): return [one(f) for f in files]
 
 
 def main():
-    a = argparse.ArgumentParser(); a.add_argument('--jobs', type=int, default=5); a.add_argument('files', nargs='*'); q = a.parse_args(); t = time.time(); import validate_models as V
-    V.store(); files = q.files or [str(f) for f in sorted((V.OUT / 'Environment/Cells').glob('e*.bin'), key=lambda f: -f.stat().st_size)]; runs = [files[k::max(1, len(files) // 6)] for k in range(max(1, len(files) // 6))]; moved = {}
+    a = argparse.ArgumentParser(); a.add_argument('--jobs', type=int, default=5); a.add_argument('--rooms', action='store_true'); a.add_argument('files', nargs='*'); q = a.parse_args(); t = time.time(); import validate_models as V
+    V.store()
+    if q.rooms:
+        files = q.files or [str(f) for f in sorted((V.OUT / 'Interiors/Data/Runtime').glob('*.bin'), key=lambda f: -f.stat().st_size)]
+        with cf.ProcessPoolExecutor(min(q.jobs, len(files))) as ex: R = list(ex.map(room, files))
+        print('rooms: things parted %d in %d rooms, still together' % (sum(r[1] for r in R), sum(r[1] > 0 for r in R)), {r[0]: r[2] for r in R if r[2]}, '%.0f s' % (time.time() - t)); return
+    files = q.files or [str(f) for f in sorted((V.OUT / 'Environment/Cells').glob('e*.bin'), key=lambda f: -f.stat().st_size)]; runs = [files[k::max(1, len(files) // 6)] for k in range(max(1, len(files) // 6))]; moved = {}
     with cf.ProcessPoolExecutor(min(q.jobs, len(runs))) as ex:
         for R in ex.map(several, runs): moved.update(R)
     print('streets: things parted %d in %d cells, %.0f s' % (sum(moved.values()), sum(v > 0 for v in moved.values()), time.time() - t))

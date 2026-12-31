@@ -10,6 +10,7 @@
 /Game/Obolon/Interiors/Architecture/Windows/SM_Int_Win_Panorama_Broken
 /Game/Obolon/Interiors/Architecture/Windows/SM_Int_Win_Plastic
 /Game/Obolon/Interiors/Architecture/Windows/SM_Int_Win_Stairs
+/Game/Obolon/Interiors/Decorations/SM_Item_Canister
 /Game/Obolon/Interiors/Decorations/SM_Sign_Market
 /Game/Obolon/Interiors/Decorations/SM_Sign_Residences
 /Game/Obolon/Interiors/Decorations/SM_Sign_Shop_Bank
@@ -32,6 +33,12 @@
 /Game/Obolon/Interiors/Furniture/Commercial/SM_Shop_Planter
 /Game/Obolon/Interiors/Furniture/Commercial/SM_Shop_Planter_Dead
 /Game/Obolon/Interiors/Furniture/Residential/SM_Furn_Chair
+/Game/Obolon/Interiors/Kiosk/SM_Kiosk_ABoard
+/Game/Obolon/Interiors/Kiosk/SM_Kiosk_Body
+/Game/Obolon/Interiors/Kiosk/SM_Kiosk_Fridge_A
+/Game/Obolon/Interiors/Kiosk/SM_Kiosk_Fridge_B
+/Game/Obolon/Interiors/Kiosk/SM_Kiosk_Glass
+/Game/Obolon/Interiors/Kiosk/SM_Kiosk_Goods
 /Game/Obolon/Interiors/Lighting/SM_Light_Emergency
 /Game/Obolon/Interiors/Locations/Commercial/SM_Fac_COM_Head
 /Game/Obolon/Interiors/Locations/Commercial/SM_Fac_N_B323837227_A0

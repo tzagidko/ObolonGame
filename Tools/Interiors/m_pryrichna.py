@@ -49,7 +49,7 @@ def landing_(m):
 def lift(m, i):
     """Dead lift: a frame of brown metal, two leaves, a burnt call button. The second one is forced open a hand's width: black behind it."""
     w, h = .8, 2.02
-    for y in (-w / 2 - .07, w / 2 + .07): m.box((.03, y, (h + .1) / 2), (.07, .14, h + .1), 'metal', '6e5a48', b=.006)
+    for y in (-w / 2 - .07, w / 2 + .07): m.box((.03, y, h / 2), (.07, .14, h), 'metal', '6e5a48', b=.006)          # the posts end under the beam: in the corners the two would lie in one plane
     m.box((.03, 0, h + .07), (.07, w + .28, .14), 'metal', '6e5a48', b=.006); m.box((-.02, 0, h / 2), (.01, w, h), 'paint', '141317', b=0); gap = .13 if i else .006
     for s in (-1, 1): c = s * (w / 4 + gap / 2); m.box((.012, c, h / 2), (.03, w / 2 - .004 - gap / 2, h - .02), 'metal', '96908a' if s > 0 else '8f8983', b=.003, wear=.9); m.box((.03, c, .9), (.006, w / 2 - .1, .5), 'metal', '857f79', b=.002)
     m.box((.035, w / 2 + .26, 1.18), (.04, .09, .16), 'metal', 'b9b2a4', b=.005); m.cyl((.055, w / 2 + .26, 1.2), (.066, w / 2 + .26, 1.2), .017, n=10, layer='paint', col='201c1e')

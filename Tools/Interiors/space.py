@@ -19,7 +19,8 @@ OUT = ROOT / 'Content' / 'Obolon' / 'Interiors' / 'Data' / 'Runtime'
 INFO = {n: dict(v, path='/Game/Obolon/Interiors/' + v['cat'] + '/' + n) for n, v in json.loads((HERE / 'meshes.json').read_text(encoding='utf8')).items()}
 try: from layer import INFO as ENV, folder as env_folder, cell_of, CELLS, top
 except ImportError: from city import LAYER as ENV, folder as env_folder, cell_of, top; CELLS = None
-for _n, _v in ENV.items(): INFO.setdefault(_n, dict(_v, path=env_folder(_v['cat']) + '/' + _n))
+for _n, _v in ENV.items():          # the library of rooms also lists models of the street that its scripts only import: they have an asset in one place, and that is the street's
+    if _n not in INFO or not (ROOT / 'Content' / INFO[_n]['path'][6:]).with_suffix('.uasset').exists(): INFO[_n] = dict(_v, path=env_folder(_v['cat']) + '/' + _n)
 DETAIL, NOCOL, NOSHADOW = 1, 2, 4
 SURF = dict(concrete=1, wood=2, metal=3, tile=4, glass=5, lino=6, carpet=7, debris=8)
 OF_LAYER = dict(parquet='wood', wood='wood', veneer='wood', lino='lino', rug='carpet', fabric='carpet', ktile='tile', marble='tile', tile='tile', floor='tile', stone='tile', metal='metal', concrete='concrete', stair='concrete', rubble='debris', plaster='concrete')

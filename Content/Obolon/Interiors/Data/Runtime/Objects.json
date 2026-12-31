@@ -16487,6 +16487,205 @@
   }
  },
  {
+  "ObjectId": "KSK.Light",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonDevice",
+  "InteriorId": "None",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Kiosk/SM_Kiosk_Tubes",
+   "Name": "Світло ларька",
+   "Light": "9",
+   "Radius": "620",
+   "Color": "ffdca6",
+   "LightAt": "95 0 196",
+   "Power": "KSK.Generator",
+   "On": "1",
+   "Glow": "1"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.707107,
+    "W": 0.707107
+   },
+   "Translation": {
+    "X": -5044.0,
+    "Y": -12606.0,
+    "Z": 656.4
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "KSK.Sign",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonDevice",
+  "InteriorId": "None",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Kiosk/SM_Kiosk_Neon",
+   "Name": "Вивіска",
+   "Light": "6",
+   "Radius": "900",
+   "Color": "ffe9c4",
+   "LightAt": "190 0 262",
+   "Power": "KSK.Generator",
+   "On": "1",
+   "Glow": "1"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.707107,
+    "W": 0.707107
+   },
+   "Translation": {
+    "X": -5044.0,
+    "Y": -12606.0,
+    "Z": 656.4
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "KSK.Fridge.L",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonDevice",
+  "InteriorId": "None",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Kiosk/SM_Kiosk_FridgeLamp",
+   "Name": "Холодильник",
+   "Light": "1.6",
+   "Radius": "260",
+   "Color": "d8ecff",
+   "LightAt": "48 0 110",
+   "Sound": "Fridge",
+   "Power": "KSK.Generator",
+   "On": "1",
+   "Glow": "1"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.707107,
+    "W": 0.707107
+   },
+   "Translation": {
+    "X": -4859.0,
+    "Y": -12584.0,
+    "Z": 656.2
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "KSK.Fridge.R",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonDevice",
+  "InteriorId": "None",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Kiosk/SM_Kiosk_FridgeLamp",
+   "Name": "Холодильник",
+   "Light": "1.6",
+   "Radius": "260",
+   "Color": "d8ecff",
+   "LightAt": "48 0 110",
+   "Sound": "Fridge",
+   "Power": "KSK.Generator",
+   "On": "1",
+   "Glow": "1"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.707107,
+    "W": 0.707107
+   },
+   "Translation": {
+    "X": -5229.0,
+    "Y": -12584.0,
+    "Z": 657.5
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "KSK.Generator",
+  "Category": "Interactable",
+  "ActorClass": "/Script/Obolon.ObolonGenerator",
+  "InteriorId": "None",
+  "Params": {
+   "Mesh": "/Game/Obolon/Interiors/Electrical/SM_Elec_Generator",
+   "Name": "Генератор ларька",
+   "Fuel": "Canister",
+   "State": "Running",
+   "Sound": "KioskGenerator",
+   "Hold": "1.2"
+  },
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.707107,
+    "W": -0.707107
+   },
+   "Translation": {
+    "X": -5009.0,
+    "Y": -12841.0,
+    "Z": 669.6
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
+  "ObjectId": "KSK.Vendor",
+  "Category": "Trade",
+  "ActorClass": "/Game/Obolon/Interiors/Vendor/BP_Vendor_Kiosk.BP_Vendor_Kiosk_C",
+  "InteriorId": "None",
+  "Params": {},
+  "Transform": {
+   "Rotation": {
+    "X": 0,
+    "Y": 0,
+    "Z": 0.707107,
+    "W": 0.707107
+   },
+   "Translation": {
+    "X": -5044.0,
+    "Y": -12532.0,
+    "Z": 660.4
+   },
+   "Scale3D": {
+    "X": 1,
+    "Y": 1,
+    "Z": 1
+   }
+  }
+ },
+ {
   "ObjectId": "MIN.Under.Map.West",
   "Category": "Interactable",
   "ActorClass": "/Script/Obolon.ObolonNotice",
@@ -18441,7 +18640,7 @@
     "W": 0.0
    },
    "Translation": {
-    "X": -39537.5,
+    "X": -39538.1,
     "Y": 10012.0,
     "Z": 722.0
    },
@@ -20792,7 +20991,7 @@
     "W": 1.0
    },
    "Translation": {
-    "X": 17629.5,
+    "X": 17630.1,
     "Y": -66188.0,
     "Z": 704.0
    },
@@ -23225,7 +23424,7 @@
     "W": 1.0
    },
    "Translation": {
-    "X": 45803.5,
+    "X": 45804.1,
     "Y": -8914.0,
     "Z": 687.0
    },
@@ -24271,7 +24470,7 @@
     "W": 0.0
    },
    "Translation": {
-    "X": 47470.5,
+    "X": 47469.9,
     "Y": -8062.0,
     "Z": 671.0
    },
@@ -26564,7 +26763,7 @@
     "W": 1.0
    },
    "Translation": {
-    "X": 60729.5,
+    "X": 60730.1,
     "Y": 81912.0,
     "Z": 759.0
    },
@@ -28850,7 +29049,7 @@
     "W": 0.0
    },
    "Translation": {
-    "X": -27387.5,
+    "X": -27388.1,
     "Y": -59488.0,
     "Z": 736.0
    },

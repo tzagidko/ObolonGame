@@ -16,7 +16,7 @@ ISIGNS = json.loads((HERE.parent / 'Interiors' / 'signs.json').read_text(encodin
 FOLIAGE = ['birch', 'chestnut', 'lime', 'maple', 'poplar', 'shrub', 'grass', 'tallgrass', 'burdock', 'goldenrod', 'flowers', 'reed', 'ivy', 'twigs', 'nettle', 'litter']
 P = dict(concrete='918b7b', plaster='c8b995', amber='eb914b', gold='ffd194', slate='384755', ink='211e25', rust='a24f32', dry='777646', teal='48a99f', deep='1c6660', yellow='efc342',
          white='f1ead9', red='b8452f', steel='7f8790', dark='3b3d44', wood='a5835a', oldwood='8a7357', card='b8905e', green='5f7a4c', blue='4a6d8c', cream='ddd0ae', brown='6d5038', grey='a7a297')
-MATS = ['Env', 'Signs', 'Foliage', 'Glow', 'Int', 'IntWindow', 'IntGlass', 'IntSigns', 'IntShaft', 'Weapon', 'Sticker', 'OutSigns', 'OutFlag', 'OutStencil']
+MATS = ['Env', 'Signs', 'Foliage', 'Glow', 'Int', 'IntWindow', 'IntGlass', 'IntSigns', 'IntShaft', 'Weapon', 'Sticker', 'OutSigns', 'OutFlag', 'OutStencil', 'KioskSigns']
 # Rooms (Tools/Interiors): TA_Int holds the 16 surfaces above and 16 more; a model with base = 'Int' uses them instead of 'Env'.
 ROOMS = LAYERS + ['wallpaper', 'stripes', 'parquet', 'lino', 'rug', 'marble', 'ktile', 'stone', 'ceil', 'veneer', 'fabric', 'books', 'goods', 'curtain', 'print', 'whitewash']
 
@@ -344,8 +344,29 @@ def apart(m, least=8):
     return len(moved)
 
 
+def flush(m):
+    """The same for what stands in rooms: there also 10 x 10 cm and two faces of one colour are seen to flicker (the corner of a lift frame), and 2 mm apart is enough."""
+    if len(m.faces) < 2: return 0
+    if str(HERE.parent) not in sys.path: sys.path.append(str(HERE.parent))
+    from rays import places
+    moved = {}; least = .0008
+    for turn in range(16):
+        pos = np.array(m.pos); n = np.array([len(f) for f in m.faces]); first = np.cumsum(n) - n; q = np.repeat(np.arange(len(n)), n - 2); s = np.arange(len(q)) - np.repeat(np.cumsum(n - 2) - (n - 2), n - 2)
+        T = np.stack([pos[first[q]], pos[first[q] + s + 1], pos[first[q] + s + 2]], 1); keep = np.array(m.mat)[q] != MATS.index('Foliage'); size = np.bincount(q, np.linalg.norm(np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]), axis=1)); hit = {}
+        got = list(places(T[keep], q[keep], .02, least))
+        if not got and least > .0004: least = .0003; got = list(places(T[keep], q[keep], .02, least)); got = got if sum(r[-1] for r in got) > .008 else []          # goods on a shelf: each is small, all together they are not
+        for _, a, b, _, way, _ in got: k = a if (size[a], -a) < (size[b], -b) else b; hit[k] = way
+        if not hit: break
+        for k, way in hit.items():
+            moved[k] = moved.get(k, 0) + 1
+            for w in m.faces[k]: m.pos[w] = m.pos[w] + way * .002 * (1 + moved[k] // 3)
+    return len(moved)
+
+
 def build(cat, name, f, i, count, opts, lod=0):
     m = Model(cat, name)
     m.opts, m.lod, m.base = opts, lod, opts.get('base', 'Env')
     f(m, i) if count > 1 else f(m); m.moved = apart(m)
+    if m.base == 'Int' and not lod and not name.startswith('SM_Fac_') and m.pos:
+        p = np.array(m.pos, 'f8'); m.plan = p.min(0), np.maximum(p.max(0), (-9, -9, opts.get('tall', -9))); m.moved += flush(m)          # rooms are furnished by the size before: 2 mm more and the generator put half of a flat elsewhere
     return m

@@ -41,11 +41,15 @@ Wait-Step (Start-Step 'outposts' 'Tools\Outposts\outposts.py') -Needed
 }
 # Вещи, лежащие в одной плоскости, расходятся на 5 мм; затем места карты и сеть для маршрутов — по готовому городу.
 Wait-Step (Start-Step 'parting' 'Tools\parting.py') -Needed
+# Комнаты — вместе с готовым фасадом: подоконник лежал в одной плоскости с низом проёма и мерцал.
+Wait-Step (Start-Step 'rooms' 'Tools\parting.py --rooms') -Needed
 Wait-Step (Start-Step 'places' 'Tools\Env\map_places.py') -Needed
 Wait-Step (Start-Step 'ways' 'Tools\Env\ways.py') -Needed
 # Рельеф и кромки после слоёв: проверка смотрит, какие старые дома игра скрывает, а эти списки пишут слои.
 $checks += (Start-Step 'terrain' "Tools\validate_terrain.py --before `"$old`" --jobs 5"), (Start-Step 'stairs' 'Tools\validate_stairs.py'), (Start-Step 'parking' 'Tools\validate_parking.py'), (Start-Step 'buildings' 'Tools\validate_building_elevation.py'), (Start-Step 'saves' "Tools\Terrain\relief_shift.py `"$old`" --check")
 $checks += (Start-Step 'layers' 'Tools\validate_models.py --only streets --jobs 5')
 foreach ($c in $checks) { Wait-Step $c }
+# Комнаты и модели — после остальных: по отдельности им хватает памяти, вместе нет.
+Wait-Step (Start-Step 'inside' 'Tools\validate_models.py --only rooms --jobs 5 --out Saved\Terrain\rooms'); Wait-Step (Start-Step 'models' 'Tools\validate_models.py --only models --jobs 5 --out Saved\Terrain\models'); Wait-Step (Start-Step 'sills' 'Tools\Interiors\pierced.py')
 if ($script:bad) { Write-Host "ИТОГ  не прошло шагов: $script:bad, журналы в Saved\Rebuild"; exit 1 }
 Write-Host 'ИТОГ  город пересобран, все проверки пройдены'

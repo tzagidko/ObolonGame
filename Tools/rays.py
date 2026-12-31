@@ -78,3 +78,33 @@ def together(T, kind, close=.004, grid=.25, near=None):
         i = i.astype('i8') - i.min(); j = j.astype('i8') - j.min(); assert max(i.max(), j.max()) < 1 << 22; key = ((((ang + 720) * 4 + face.astype(int) + 1)[t] << 44) | (i << 22) | j); del i, j
         o = np.lexsort((dep, key)); kk = kind[m][t[o]]; z = np.flatnonzero((np.diff(key[o]) == 0) & (np.diff(dep[o]) < close) & (kk[1:] != kk[:-1])); f, g = o[z], o[z + 1]; k = t[f]
         if len(z): yield flat, m[k], m[t[g]], q[k, 0] + (q[k, 1] - q[k, 0]) * u[f][:, None] + (q[k, 2] - q[k, 0]) * v[f][:, None]
+
+
+# ------------------------------------------------------------------ rooms: small places that a person can see
+NEAR, SMALL, FLUSH, SEEN = .04, .01, .0012, .12          # squares of the grid, m; the smallest place, m2 (the corner of a lift frame is 14 x 14 cm); closer than this two faces flicker at arm's length; a place is seen when a ray from it runs this far
+_T = [(0., 0.)] + [(t, k * np.pi / 4) for t in (.6, 1.1) for k in range(8)]
+
+
+def visible(S, P, N):
+    """Can a person look at the points? Half of a globe of short rays from each: a face sunk into a wall or lying under a cupboard meets something at once."""
+    if not len(P): return np.zeros(0, bool)
+    a = np.cross(N, np.where(np.abs(N[:, 2:]) < .9, (0, 0, 1.), (1., 0, 0))); a /= np.linalg.norm(a, axis=1)[:, None]; b = np.cross(N, a)
+    D = np.stack([N * np.cos(t) + (a * np.cos(q) + b * np.sin(q)) * np.sin(t) for t, q in _T], 1).reshape(-1, 3); o = np.repeat(P + N * .006, len(_T), 0)
+    return np.isinf(S.cast(o, o + D * SEEN)[0]).reshape(len(P), -1).any(1)
+
+
+def places(T, who, grid=NEAR, size=SMALL, ask=None):
+    """Every two things that share a plane, of any colour: flat or wall, their numbers, the middle of the place, the way it looks, its visible area. who: a number for each triangle. ask: only pairs with one of these."""
+    if not len(T): return
+    n, _ = normals(T); K, A, B, C, X = [], [], [], [], []
+    for flat, i, j, p in together(T, who, FLUSH, grid):
+        a, b = np.minimum(who[i], who[j]), np.maximum(who[i], who[j]); m = (n[i] * n[j]).sum(1) > .99
+        if ask is not None: m &= np.isin(a, ask) | np.isin(b, ask)
+        for v, q in zip((K, A, B, C, X), (np.full(m.sum(), flat), a[m], b[m], p[m], n[i[m]])): v.append(q)
+    if not K or not sum(map(len, K)): return
+    K, A, B, C, X = map(np.concatenate, (K, A, B, C, X)); _, at, count = np.unique(np.column_stack([K, A, B, np.round(X * 8), np.round(C / 1.5)]), axis=0, return_inverse=True, return_counts=True); at = at.reshape(-1); o = np.argsort(at, kind='stable'); runs = [r for r in np.split(o, np.cumsum(count)[:-1]) if len(r) * grid ** 2 > size]
+    if not runs: return
+    look = [r[np.linspace(0, len(r) - 1, min(len(r), 12)).astype(int)] for r in runs]; q = np.concatenate(look); seen = np.split(visible(Scene(T), C[q], X[q]), np.cumsum([len(r) for r in look])[:-1])
+    for r, s in zip(runs, seen):
+        m2 = float(len(r) * grid ** 2 * s.mean())
+        if m2 > size: yield 'flat' if K[r[0]] else 'wall', int(A[r[0]]), int(B[r[0]]), C[r].mean(0), X[r[0]], m2

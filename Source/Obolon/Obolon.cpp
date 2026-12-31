@@ -393,7 +393,8 @@ void AObolonCell::BeginPlay()
 }
 void AObolonCell::Finish()
 {
-    if(Surface->GetProcMeshSection(4))Road=Surface->CreateDynamicMaterialInstance(4,Surface->GetMaterial(4));
+    const FProcMeshSection* Asphalt=Surface->GetProcMeshSection(4); // в ячейке без асфальта эта секция есть, но пустая и без материала
+    if(Asphalt&&Asphalt->ProcIndexBuffer.Num())Road=Surface->CreateDynamicMaterialInstance(4,Surface->GetMaterial(4));
     bReady=true;
     if(auto* Registry=UObolonWorldRegistrySubsystem::Get(this))Registry->NotifyCellLoaded(FIntPoint(TileX,TileY));
 }
