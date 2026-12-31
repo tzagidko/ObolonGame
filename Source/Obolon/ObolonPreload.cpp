@@ -23,7 +23,7 @@ void UObolonPreload::OnWorldBeginPlay(UWorld& World)
     if (IsOld(TEXT("preload")) || World.GetNetMode() == NM_DedicatedServer) return;
     IAssetRegistry& Registry = FModuleManager::LoadModuleChecked<FAssetRegistryModule>(TEXT("AssetRegistry")).Get();
     if (Registry.IsLoadingAssets()) Registry.ScanPathsSynchronous(Folders); // редактор: список ассетов ещё читается
-    TArray<FSoftObjectPath> Paths;
+    TArray<FSoftObjectPath> Paths = Assets;
     for (const FString& Folder : Folders)
     {
         TArray<FAssetData> Found;

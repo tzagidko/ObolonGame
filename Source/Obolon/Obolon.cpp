@@ -50,6 +50,7 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
+#include "Misc/PackageName.h"
 #include "DrawDebugHelpers.h"
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformMemory.h"
@@ -77,7 +78,12 @@ namespace
     UMaterialInterface* FindMaterial(const TCHAR* Name)
     {
         for(const TCHAR* Prefix:{TEXT("MI_"),TEXT("M_")})
-            if(UMaterialInterface* M=LoadObject<UMaterialInterface>(nullptr,*FString::Printf(TEXT("/Game/CityMaterials/%s%s.%s%s"),Prefix,Name,Prefix,Name),nullptr,LOAD_NoWarn|LOAD_Quiet))return M;
+        {
+            // Сначала спрашивает, есть ли файл: попытка прочитать то, чего нет, останавливает кадр.
+            const FString Path=FString::Printf(TEXT("/Game/CityMaterials/%s%s"),Prefix,Name);
+            if(!FindPackage(nullptr,*Path)&&!FPackageName::DoesPackageExist(Path))continue;
+            if(UMaterialInterface* M=LoadObject<UMaterialInterface>(nullptr,*(Path+TEXT(".")+Prefix+Name),nullptr,LOAD_NoWarn|LOAD_Quiet))return M;
+        }
         return nullptr;
     }
     UMaterialInterface* FindMaterial(const TCHAR* Name,AObolonCity* City){return City?City->Material(Name):FindMaterial(Name);}
@@ -390,20 +396,23 @@ void AObolonCell::BeginPlay()
             if(Tag.StartsWith(TEXT("RGB_")))Colour(H,FCString::Atoi(*Tag.Mid(4)));
         }
     }
-    Finish();
+    Finish(MAX_dbl);
 }
-void AObolonCell::Finish()
+bool AObolonCell::Finish(double Deadline)
 {
+    auto* Registry=UObolonWorldRegistrySubsystem::Get(this);
+    // Люди, двери и вещи ячейки разом стоили до 14 мс. Теперь — сколько успеется за кадр, остальные в следующих.
+    if(bTold)return bReady=!Registry||Registry->NotifyCellLoaded(FIntPoint(TileX,TileY),Deadline);
     const FProcMeshSection* Asphalt=Surface->GetProcMeshSection(4); // в ячейке без асфальта эта секция есть, но пустая и без материала
     if(Asphalt&&Asphalt->ProcIndexBuffer.Num())Road=Surface->CreateDynamicMaterialInstance(4,Surface->GetMaterial(4));
-    bReady=true;
-    if(auto* Registry=UObolonWorldRegistrySubsystem::Get(this))Registry->NotifyCellLoaded(FIntPoint(TileX,TileY));
+    bTold=true;
+    return bReady=!Registry||Registry->NotifyCellLoaded(FIntPoint(TileX,TileY),Deadline);
 }
 void AObolonCell::EndPlay(const EEndPlayReason::Type Reason)
 {
     // Выгрузка ячейки: Leave сообщает о ней сам; здесь — World Partition убирает её уровень (RemovedFromWorld) или актор удалён сразу (Destroyed).
     // При закрытии карты объекты уходят вместе с миром.
-    if(bReady&&(Reason==EEndPlayReason::Destroyed||Reason==EEndPlayReason::RemovedFromWorld))
+    if(bTold&&(Reason==EEndPlayReason::Destroyed||Reason==EEndPlayReason::RemovedFromWorld))
         if(auto* Registry=UObolonWorldRegistrySubsystem::Get(this))Registry->NotifyCellUnloaded(FIntPoint(TileX,TileY));
     Super::EndPlay(Reason);
 }
@@ -522,17 +531,18 @@ bool AObolonCell::Build(AObolonCity* City,double Deadline)
         }
         L->UpdateSpline();L->RegisterComponent();
     }
+    Data.Lines.Reset();
+    if(bStreamed&&!Finish(Deadline))return false;
     Source.Reset();
-    if(bStreamed)Finish();
     return true;
 }
 bool AObolonCell::Leave(double Deadline)
 {
     TRACE_CPUPROFILER_EVENT_SCOPE(ObCell_Leave);
-    if(bReady)
+    if(bTold)
     {
         // Объекты игрового слоя этой ячейки уходят первыми, пока под ними ещё есть земля.
-        bReady=false;
+        bTold=bReady=false;
         if(auto* Registry=UObolonWorldRegistrySubsystem::Get(this))Registry->NotifyCellUnloaded(FIntPoint(TileX,TileY));
     }
     Source.Reset();

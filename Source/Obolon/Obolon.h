@@ -69,11 +69,12 @@ public:
     bool Leave(double Deadline);
     bool IsBuilt() const{return bReady;}
 private:
-    void Finish();
+    /** Объекты игрового слоя ставятся до срока Deadline; false — не все, позвать в следующем кадре. */
+    bool Finish(double Deadline);
     UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> Road;
     TSharedPtr<FObolonCellData> Source;
     int32 NextWall=0,NextWear=0,NextBatch=0;
-    bool bStreamed=false,bSurface=false,bReady=false;
+    bool bStreamed=false,bSurface=false,bTold=false,bReady=false; // bTold — реестр уже знает о ячейке
 };
 
 /** Город: подгрузка ячеек вокруг игрока, свет и погода, маршрут, границы. Один на уровень, создаёт его AObolonMode. */

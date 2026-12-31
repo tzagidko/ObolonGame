@@ -1,10 +1,12 @@
 #include "ObolonWeaponWheel.h"
 #include "ObolonCharacter.h"
+#include "ObolonEquipment.h"
 #include "ObolonExplore.h"
 #include "ObolonInteraction.h"
 #include "ObolonMelee.h"
 #include "ObolonMountComponent.h"
 #include "ObolonPen.h"
+#include "ObolonPreload.h"
 #include "ObolonSmoking.h"
 #include "ObolonStats.h"
 #include "ObolonStatusEffects.h"
@@ -21,6 +23,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/App.h"
+#include "Styling/CoreStyle.h"
 #include "TimerManager.h"
 
 using namespace ObolonPen;
@@ -168,6 +171,29 @@ void UObolonWeaponWheelComponent::Warm()
             Icons->Find(E.Item);
             return;
         }
+    WarmBag(*Icons);
+}
+
+// Первое открытие сумки снимало картинки вещей и читало шрифты: кадры в 30 и 126 мс. Одна вещь за раз, заранее.
+void UObolonWeaponWheelComponent::WarmBag(UObolonWeaponIcons& Icons)
+{
+    const AObolonPlayer* P = Cast<AObolonPlayer>(Who()->GetController());
+    if (!P || !P->Inventory || P->IsPanelOpen() || UObolonPreload::IsOld(TEXT("bag"))) return;
+    if (!bFonts)
+    {
+        bFonts = true;
+        // Заголовки окон и запасной шрифт для знаков, которых нет в Roboto.
+        FPen::Measure(TEXT("Сумка \x4E00"), FCoreStyle::GetDefaultFontStyle(TEXT("Black"), 20));
+        return;
+    }
+    if (Icons.Num() > UObolonWeaponIcons::Limit * 3 / 4) return;
+    TArray<FObolonPanelRow> Rows;
+    TMap<FName, int32> Seen;
+    for (const FObolonStack& S : P->Inventory->GetStacks()) if (UObolonInventory::Define(S.ItemID)) Rows.Add(ObolonGoods::Row(S, Seen));
+    auto Add = [&Rows](const TArray<FObolonGearItem>& Gear) { for (const FObolonGearItem& G : Gear) if (const UObolonArmor* A = UObolonGearLibrary::Get()->FindArmor(G.GearID)) Rows.Add(ObolonGoods::Row(G, *A)); };
+    Add(P->Inventory->GetGear());
+    Add(Who()->Equipment->GetItems());
+    for (const FObolonPanelRow& R : Rows) if (!R.Mesh.IsNull() && !Icons.HasModel(R.Mesh, R.Cells > 1)) { Icons.FindModel(R.Mesh, R.Cells > 1, true); return; }
 }
 
 void UObolonWeaponWheelComponent::Press()

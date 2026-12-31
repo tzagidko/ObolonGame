@@ -22,10 +22,12 @@ public:
     /** Всё прочитано. */
     bool IsReady() const;
     int32 Num() const { return Count; }
-    /** Прежнее поведение ради замера «до»: -ObolonOld=preload,garbage,vendor — та же сборка, без этих правок. */
+    /** Прежнее поведение ради замера «до»: -ObolonOld=preload,garbage,vendor,bag,spawn — та же сборка, без этих правок. */
     static bool IsOld(const TCHAR* What);
 
     UPROPERTY(Config) TArray<FString> Folders;
+    /** Отдельные ассеты из папок, которые целиком в память не нужны. */
+    UPROPERTY(Config) TArray<FSoftObjectPath> Assets;
 private:
     TSharedPtr<FStreamableHandle> Handle;
     int32 Count = 0;

@@ -13,6 +13,7 @@
 #include "Misc/Paths.h"
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundWave.h"
+#include "Misc/PackageName.h"
 
 namespace
 {
@@ -65,7 +66,12 @@ USoundBase* UObolonAmbience::Find(const FString& Name)
 {
     if (const auto* Was = Known.Find(Name)) return *Was;
     USoundBase* S = nullptr;
-    for (const FString& F : Folders) if ((S = LoadObject<USoundBase>(nullptr, *FString::Printf(TEXT("%s/%s.%s"), *F, *Name, *Name), nullptr, LOAD_NoWarn | LOAD_Quiet))) break;
+    for (const FString& F : Folders)
+    {
+        if (!FPackageName::DoesPackageExist(F / Name)) continue; // попытка прочитать то, чего нет, останавливает кадр
+        S = LoadObject<USoundBase>(nullptr, *FString::Printf(TEXT("%s/%s.%s"), *F, *Name, *Name), nullptr, LOAD_NoWarn | LOAD_Quiet);
+        if (S) break;
+    }
     Known.Add(Name, S);
     return S;
 }

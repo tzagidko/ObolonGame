@@ -5,11 +5,14 @@
 //   -RouteCut=<имена>       что выключить ради сравнения: sky, capture, moon, ink (AObolonCity::Cut); остальное — консольными переменными
 // Запуск: Tools\Hitches.ps1. Описание: Docs/Tests/CombatTests.md. Езда по городу — ObolonPerf.cpp, бой — ObolonPerfArms.cpp.
 #include "CoreMinimal.h"
+#include "AudioDevice.h"
 #include "Engine/Engine.h"
+#include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerInput.h"
+#include "HAL/IConsoleManager.h"
 #include "HAL/PlatformMemory.h"
 #include "Misc/App.h"
 #include "Misc/CommandLine.h"
@@ -25,10 +28,12 @@
 #include "ObolonStats.h"
 #include "ObolonVendor.h"
 #include "ObolonWeapon.h"
+#include "ObolonWorldRegistrySubsystem.h"
 #include "RenderTimer.h"
 #include "RHI.h"
 #include "ShaderCompiler.h"
 #include "Tickable.h"
+#include "UnrealClient.h"
 #include "UObject/UObjectGlobals.h"
 
 namespace
@@ -45,7 +50,12 @@ struct FObolonHitch : public FTickableGameObject
     TAtomic<int32> Waits{0};
     double GcFrom = 0, GcMs = 0, Last = 0, Started = 0;
     float Over = 16.7f;
-    int32 Slow16 = 0, Slow33 = 0;
+    int32 Slow16 = 0, Slow33 = 0, StepFrom = 0;
+    /** Время потоков и видеокарты в кадре: игра, отрисовка, RHI, видеокарта. Движок обновляет эти числа посреди кадра, поэтому долгий кадр ждёт следующего. */
+    struct FTimes { float T[4]; };
+    TArray<FTimes> Times;
+    FString Head, Tail;
+    FTimes Late;
     bool bHooked = false;
 
     // ---- Маршрут
@@ -88,7 +98,7 @@ struct FObolonHitch : public FTickableGameObject
         FCoreDelegates::OnAsyncLoadingFlush.AddLambda([this] { ++Waits; });
         FCoreUObjectDelegates::GetPreGarbageCollectDelegate().AddLambda([this] { GcFrom = FPlatformTime::Seconds(); });
         FCoreUObjectDelegates::GetPostGarbageCollect().AddLambda([this] { GcMs += (FPlatformTime::Seconds() - GcFrom) * 1000; });
-        Out.Add(TEXT("second,step,x_m,y_m,frame_ms,game_ms,render_ms,gpu_ms,gc_ms,waits,sync_loads,async_loads,what"));
+        Out.Add(TEXT("second,step,x_m,y_m,frame_ms,game_ms,render_ms,rhi_ms,gpu_ms,gc_ms,waits,sync_loads,async_loads,what"));
     }
 
     void Write(const FString& Step)
@@ -101,10 +111,22 @@ struct FObolonHitch : public FTickableGameObject
         const int32 Waited = Waits.Exchange(0);
         const double Gc = GcMs;
         GcMs = 0;
+        const uint32 Cycles[] = {GGameThreadTime, GRenderThreadTime, GRHIThreadTime, RHIGetGPUFrameCycles(0)};
+        FTimes Now4;
+        for (int32 I = 0; I < 4; ++I) Now4.T[I] = FPlatformTime::ToMilliseconds(Cycles[I]);
+        Flush(Now4);
+        Times.Add(Now4);
         Frames.Add(Ms);
         Slow16 += Ms > 16.7f;
         Slow33 += Ms > 33.3f;
-        if (Ms <= Over) return;
+        if (Ms <= Over)
+        {
+            // Загрузка в кадре, которая в этот раз обошлась: завтра на другом диске она станет рывком.
+            FString Names;
+            for (const FString& G : Got) if (G.StartsWith(TEXT("!"))) Names += TEXT(" ") + G.Mid(1).Replace(TEXT("/Game/"), TEXT(""));
+            if (!Names.IsEmpty()) Out.Add(FString::Printf(TEXT("# load %.2f s, %s, %.1f ms:%s"), Now - Started, *Step, Ms, *Names));
+            return;
+        }
         int32 Sync = 0;
         FString What;
         for (int32 I = 0; I < Got.Num(); ++I)
@@ -114,10 +136,19 @@ struct FObolonHitch : public FTickableGameObject
         }
         if (Got.Num() > 12) What += FString::Printf(TEXT(" +%d"), Got.Num() - 12);
         const FVector P = Me() ? Me()->GetActorLocation() / 100 : FVector::ZeroVector;
-        Out.Add(FString::Printf(TEXT("%.2f,%s,%.0f,%.0f,%.1f,%.1f,%.1f,%.1f,%.1f,%d,%d,%d,%s"), Now - Started, *Step, P.X, P.Y, Ms, FPlatformTime::ToMilliseconds(GGameThreadTime), FPlatformTime::ToMilliseconds(GRenderThreadTime),
-            FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles(0)), Gc, Waited, Sync, Got.Num() - Sync, *What));
+        Head = FString::Printf(TEXT("%.2f,%s,%.0f,%.0f,%.1f"), Now - Started, *Step, P.X, P.Y, Ms);
+        Tail = FString::Printf(TEXT("%.1f,%d,%d,%d,%s"), Gc, Waited, Sync, Got.Num() - Sync, *What);
+        Late = Now4;
         // Обычную игру закрывает человек: файл пишется по ходу дела.
         if (!bRoute) Save(false);
+    }
+    void Flush(const FTimes& Next)
+    {
+        if (Head.IsEmpty()) return;
+        FString Mid;
+        for (int32 I = 0; I < 4; ++I) Mid += FString::Printf(TEXT(",%.1f"), FMath::Max(Late.T[I], Next.T[I]));
+        Out.Add(Head + Mid + TEXT(",") + Tail);
+        Head.Reset();
     }
     static float Of(TArray<float> A, double Q) { if (A.IsEmpty()) return 0; A.Sort(); return A[FMath::Clamp(FMath::CeilToInt32(Q * A.Num()) - 1, 0, A.Num() - 1)]; }
     void Save(bool bEnd)
@@ -217,6 +248,14 @@ struct FObolonHitch : public FTickableGameObject
             Stand(TEXT("vendor_open"), 3, [this, Seller] { Release(); if (AObolonVendor* V = Seller()) IObolonUsable::Execute_OnUsed(V, Me()); });
             Stand(TEXT("vendor_tabs"), 4, [this] { Fired = 0; }, [this, Seller](float T) { if (T > .4f * (Fired + 1)) { ++Fired; if (AObolonVendor* V = Seller()) V->Shift(0, NAME_None, Me()); } });
             Stand(TEXT("vendor_close"), 1, [this] { Player()->ClosePanel(); });
+            // Ларёк тем же порядком, что прилавок: кадр у него не должен быть дольше.
+            auto Kiosk = [this]() -> AObolonVendor* { for (TActorIterator<AObolonVendor> It(GetTickableGameObjectWorld()); It; ++It) if (It->Profile && !It->Profile->Power.IsNone()) return *It; return nullptr; };
+            Stand(TEXT("counter_look"), 6, [] {}, Look);
+            Jump(TEXT("to_kiosk"), [this, Kiosk] { const FObolonCellObject* O = UObolonWorldRegistrySubsystem::Get(City.Get())->FindObject(TEXT("KSK.Vendor")); if (O) City->PlaceAt(Me(), O->Transform.TransformPosition(FVector(700, 0, 0)), FRotator(0, O->Transform.Rotator().Yaw + 180, 0)); });
+            Stand(TEXT("kiosk_walk"), 1.6f, [this] { Release(); Key(EKeys::W, true); });
+            Stand(TEXT("kiosk_open"), 3, [this, Kiosk] { Release(); if (AObolonVendor* V = Kiosk()) IObolonUsable::Execute_OnUsed(V, Me()); });
+            Stand(TEXT("kiosk_close"), 1, [this] { Player()->ClosePanel(); });
+            Stand(TEXT("kiosk_look"), 6, [] {}, Look);
             Jump(TEXT("to_street"), From(TEXT("Metro.n10726000863")));
         }
         if (Has(TEXT("OP1")))
@@ -276,10 +315,15 @@ struct FObolonHitch : public FTickableGameObject
                     Player()->Inventory->AddRounds(Gun->AmmoType, 300, 300);
                 }
             Cut();
+            // Без этой строки два замера не сравнить: у окна без фокуса и у окна другого размера кадр другой.
+            const FIntPoint Size = GEngine->GameViewport && GEngine->GameViewport->Viewport ? GEngine->GameViewport->Viewport->GetSizeXY() : FIntPoint::ZeroValue;
+            static const auto Scale = IConsoleManager::Get().FindConsoleVariable(TEXT("r.ScreenPercentage"));
+            Out.Add(FString::Printf(TEXT("# window %dx%d, scale %.0f %%, focus %s"), Size.X, Size.Y, Scale ? Scale->GetFloat() : 0.f, FApp::HasFocus() ? TEXT("yes") : TEXT("no")));
             Lay();
             Next();
             return;
         }
+        if (FAudioDevice* D = W->GetAudioDeviceRaw()) D->SetTransientPrimaryVolume(.001f); // звуки играют и стоят своего, но колонки молчат
         FStep& S = Plan[At];
         if (!Me()) { End(); return; }
         if (S.bCount) Write(S.Name); else Skip();
@@ -289,6 +333,20 @@ struct FObolonHitch : public FTickableGameObject
     void Next()
     {
         Release();
+        if (Plan.IsValidIndex(At) && Plan[At].bCount && Frames.Num() > StepFrom)
+        {
+            const TArray<float> Own(Frames.GetData() + StepFrom, Frames.Num() - StepFrom);
+            if (Times.Num()) Flush(Times.Last());
+            float Mid[4];
+            for (int32 I = 0; I < 4; ++I)
+            {
+                TArray<float> Part;
+                for (int32 F = StepFrom; F < Times.Num(); ++F) Part.Add(Times[F].T[I]);
+                Mid[I] = Of(MoveTemp(Part), .5);
+            }
+            Out.Add(FString::Printf(TEXT("# step %s: frames %d, median %.2f ms, 95%% %.2f, longest %.1f; game %.1f, render %.1f, rhi %.1f, gpu %.1f"), *Plan[At].Name, Own.Num(), Of(Own, .5), Of(Own, .95), Of(Own, 1), Mid[0], Mid[1], Mid[2], Mid[3]));
+        }
+        StepFrom = Frames.Num();
         if (!Plan.IsValidIndex(++At)) { End(); return; }
         Since = FPlatformTime::Seconds();
         Out.Add(FString::Printf(TEXT("# %.1f s: %s"), Since - Started, *Plan[At].Name));

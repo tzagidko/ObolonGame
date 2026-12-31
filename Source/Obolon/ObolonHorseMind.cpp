@@ -450,7 +450,14 @@ void UObolonHorseMind::Quiet()
 
 // ---------------------------------------------------------------- Свой ход
 
-void UObolonHorseMind::Plan(float Seconds) { GetWorld()->GetTimerManager().SetTimer(RoamTimer, FTimerDelegate::CreateWeakLambda(this, [this] { Plan(FMath::FRandRange(float(RoamPause.X), float(RoamPause.Y))); if (bFree) Roam(); }), FMath::Max(1.f, Seconds), false); }
+void UObolonHorseMind::Plan(float Seconds) { GetWorld()->GetTimerManager().SetTimer(RoamTimer, this, &UObolonHorseMind::Stroll, FMath::Max(1.f, Seconds), false); }
+
+// Своя функция, а не лямбда: Plan переставляет таймер, из которого она вызвана, и захваченное лямбдой в этот миг уже освобождено.
+void UObolonHorseMind::Stroll()
+{
+    Plan(FMath::FRandRange(float(RoamPause.X), float(RoamPause.Y)));
+    if (bFree) Roam();
+}
 
 void UObolonHorseMind::RiderChanged(bool bRider)
 {

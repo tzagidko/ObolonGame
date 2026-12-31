@@ -21,13 +21,20 @@
 #include "Misc/Paths.h"
 #include "Sound/SoundBase.h"
 #include "TimerManager.h"
+#include "Misc/PackageName.h"
 
 using namespace ObolonObj;
 
 USoundBase* ObolonState::Sound(const FString& Name)
 {
     // Записи города лежат отдельно от сделанных скриптом.
-    for (const TCHAR* Folder : {TEXT("Interiors/Audio"), TEXT("Sound/City")}) if (USoundBase* S = LoadObject<USoundBase>(nullptr, *FString::Printf(TEXT("/Game/Obolon/%s/S_%s.S_%s"), Folder, *Name, *Name), nullptr, LOAD_NoWarn | LOAD_Quiet)) return S;
+    for (const TCHAR* Folder : {TEXT("Interiors/Audio"), TEXT("Sound/City")})
+    {
+        // Сначала спрашивает, есть ли файл: попытка прочитать то, чего нет, останавливает кадр, пока не кончатся все загрузки.
+        const FString Path = FString::Printf(TEXT("/Game/Obolon/%s/S_%s"), Folder, *Name);
+        if (!FindPackage(nullptr, *Path) && !FPackageName::DoesPackageExist(Path)) continue;
+        if (USoundBase* S = LoadObject<USoundBase>(nullptr, *(Path + TEXT(".S_") + Name), nullptr, LOAD_NoWarn | LOAD_Quiet)) return S;
+    }
     return nullptr;
 }
 

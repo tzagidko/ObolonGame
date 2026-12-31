@@ -119,6 +119,7 @@ private:
     void Route(const FVector2D& To);
     bool IsClear(const FVector2D& From, const FVector2D& To) const;
     void Plan(float Seconds);
+    void Stroll();
     /** Место для героя у морды: перед ней или сбоку, если впереди коновязь. */
     bool FindFront(const AObolonCharacter* Who, FVector& Out, float& Yaw) const;
     void Aim(float Dt);

@@ -1,6 +1,7 @@
 #include "ObolonGuard.h"
 #include "ObolonDrunk.h"
 #include "ObolonNpc.h"
+#include "ObolonPreload.h"
 #include "Materials/MaterialInterface.h"
 #include "Engine/SkeletalMesh.h"
 #include "Components/PoseableMeshComponent.h"
@@ -1692,7 +1693,13 @@ void AObolonGuardBrain::Tick(float Dt)
         // Далеко — стоит на виду, но не думает и не ходит; ещё дальше его нет совсем. Резерв прячется, пока нет тревоги.
         const bool bOn = Zone && AObolonGuardZone::IsEnabled() && !(Me->IsReserve() && !Me->IsAwake() && !Zone->IsRoused());
         const float Range = Zone ? Zone->GetWakeRange() : 0;
-        Me->Wake(bOn && Zone->IsReady() && OffSq < FMath::Square(Me->IsAwake() ? Range + 1500. : double(Range)));
+        const bool bWake = bOn && Zone->IsReady() && OffSq < FMath::Square(Me->IsAwake() ? Range + 1500. : double(Range));
+        // Проснуться стоит 2–3 мс: вся застава в одном кадре — рывок. По одному за кадр, остальные — в следующих.
+        static uint64 LastRise = 0;
+        const bool bRise = bWake && !Me->IsAwake();
+        if (bRise && LastRise == GFrameCounter && !UObolonPreload::IsOld(TEXT("spawn"))) { Since = .12f; return; }
+        if (bRise) LastRise = GFrameCounter;
+        Me->Wake(bWake);
         if (!Me->IsAwake()) Me->Appear(bOn && !Me->IsReserve() && OffSq < FMath::Square(Me->IsShown() ? 26000. : 24000.));
         auto* All = GetWorld()->GetSubsystem<UObolonStealthSubsystem>();
         // Ночью часть обходит посты с фонарём. В бою и на отдыхе он погашен.
