@@ -1,4 +1,5 @@
 #include "ObolonGuard.h"
+#include "ObolonDrunk.h"
 #include "ObolonNpc.h"
 #include "Materials/MaterialInterface.h"
 #include "Engine/SkeletalMesh.h"
@@ -868,6 +869,8 @@ void AObolonGuard::Rummage()
     if (const UObolonWeapon* W = UObolonGearLibrary::Get()->FindWeapon(WeaponID); W && W->IsGun()) Loot.FindOrAdd(W->GetAmmoType()) += FMath::Clamp(W->MagazineSize / 2, 2, 18) + (Luck & 3);
 }
 
+bool AObolonGuard::HasCard() const { return Stats->IsDead(); }
+
 void AObolonGuard::OnUsed_Implementation(AActor*)
 {
     UObolonInventory* Mine = BagOf(this);
@@ -1192,6 +1195,14 @@ void AObolonGuardBrain::Say(const TCHAR* Set)
     // Крики важнее ворчания: их не глушит только что сказанная фраза.
     const bool bLoud = ObolonVoice::IsLoud(S->Call);
     if (Now - SaidAt < (bLoud ? 1.2 : 3)) return;
+    // Перед ним едва стоят: первое слово — об этом. Записи к этим словам нет, только строка на экране.
+    if (AObolonPlayer* Player = AObolonPlayer::Get(this); Player && !bLoud && Now - DrunkSaidAt > 45)
+        if (const UObolonDrunkComponent* Drunk = UObolonDrunkComponent::Of(Player->GetPawn()); Drunk && Drunk->GetShown() >= 3 && Drunk->GuardLines.Num() && bSees && FVector::Dist(Player->GetPawn()->GetActorLocation(), Me->GetActorLocation()) < 2500)
+        {
+            SaidAt = DrunkSaidAt = Now;
+            Player->Say(FText::Format(FText::FromString(TEXT("{0}: «{1}»")), Me->GetTitle(), FText::FromString(Drunk->GuardLines[FMath::RandHelper(Drunk->GuardLines.Num())])));
+            return;
+        }
     const AObolonGuardZone* Zone = Me->GetZone();
     const int32 Line = V->Speak(Me, Me->GetVoice(), Set, Zone ? Zone->GetFName() : Me->GetFName());
     if (Line == INDEX_NONE) return;

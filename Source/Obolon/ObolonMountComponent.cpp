@@ -1,6 +1,7 @@
 ﻿#include "ObolonMountComponent.h"
 #include "Obolon.h"
 #include "ObolonCharacter.h"
+#include "ObolonDrunk.h"
 #include "ObolonExplore.h"
 #include "ObolonHorse.h"
 #include "ObolonInteraction.h"
@@ -690,7 +691,12 @@ void UObolonMountComponent::TickComponent(float Dt, ELevelTick Type, FActorCompo
     }
     case EObolonMountState::Mounted:
         RideAt = RideGround();
-        if (IObolonMountable* M = Face()) M->DriveMount(Input);
+        if (IObolonMountable* M = Face())
+        {
+            FObolonMountInput Real = Input;
+            P->Drunk->Drive(Real, Ride, Dt); // пьяного лошадь везёт сама, самокат под ним виляет
+            M->DriveMount(Real);
+        }
         Input.bJump = false;
         Follow(Dt);
         break;

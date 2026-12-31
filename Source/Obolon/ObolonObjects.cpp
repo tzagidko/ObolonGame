@@ -3,6 +3,7 @@
 #include "ObolonStealth.h"
 #include "Obolon.h"
 #include "ObolonCharacter.h"
+#include "ObolonDrunk.h"
 #include "ObolonFx.h"
 #include "ObolonGuard.h"
 #include "ObolonInterior.h"
@@ -213,6 +214,7 @@ void AObolonGenerator::Setup(const FObolonCellObject& O)
     GeneratorID = O.ObjectId;
     SetBody(this, Body, O.Param(TEXT("Mesh")));
     Title = FText::FromString(O.Param(TEXT("Name"), TEXT("Генератор")));
+    SoundName = O.Param(TEXT("Sound"), TEXT("GeneratorRun"));
     Fuel = FName(*O.Param(TEXT("Fuel")));
     Repair = FName(*O.Param(TEXT("Repair")));
     Hold = O.Number(TEXT("Hold"), UObolonInteractionSettings::Get().HoldGenerator);
@@ -238,7 +240,7 @@ void AObolonGenerator::Show()
     Lamp->SetMaterial(0, MaterialOf(bRun ? TEXT("MI_LampGreen") : State == EObolonGeneratorState::Starting ? TEXT("MI_LampAmber") : State == EObolonGeneratorState::Off ? TEXT("MI_LampOff") : TEXT("MI_LampRed")));
     Light->SetVisibility(bRun || State == EObolonGeneratorState::Starting);
     Light->SetLightColor(bRun ? FLinearColor(.25f, 1, .35f) : FLinearColor(1, .6f, .15f));
-    Loop(Hum, TEXT("GeneratorRun"), bRun, .75f);
+    Loop(Hum, SoundName, bRun, .75f);
 }
 
 void AObolonGenerator::GetInteractionData(const AActor*, FObolonInteractionData& D) const
@@ -714,6 +716,7 @@ void AObolonRestPoint::Wake()
     const float Before = Who->Stats->GetHealth();
     Who->Stats->Heal(Heal * Asleep);
     Who->Stats->Recover(Who->Stats->MaxStamina);
+    Who->Drunk->Sleep();
     if (AObolonCity* City = AObolonCity::Get(this)) City->AddHours(Asleep);
     Say(this, FText::FromString(FString::Printf(TEXT("Отдых: %.0f ч. Здоровье +%.0f, силы восстановлены"), Asleep, Who->Stats->GetHealth() - Before)));
     OnRested.Broadcast(Who, Asleep);

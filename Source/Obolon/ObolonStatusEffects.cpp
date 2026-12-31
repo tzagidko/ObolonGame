@@ -1,12 +1,13 @@
 #include "ObolonStatusEffects.h"
 #include "ObolonCombat.h"
+#include "ObolonDrunk.h"
 #include "ObolonStats.h"
 #include "Engine/World.h"
 
 namespace ObolonEffect
 {
     const FName Bleeding(TEXT("Bleeding")), HeavyBleeding(TEXT("HeavyBleeding")), Stun(TEXT("Stun")), Slow(TEXT("Slow")), Exhaustion(TEXT("Exhaustion")),
-        Unsteady(TEXT("Unsteady")), Regeneration(TEXT("Regeneration")), Weakness(TEXT("Weakness")), Painkiller(TEXT("Painkiller"));
+        Unsteady(TEXT("Unsteady")), Regeneration(TEXT("Regeneration")), Weakness(TEXT("Weakness")), Painkiller(TEXT("Painkiller")), Drunk(TEXT("Drunk")), Rush(TEXT("Rush"));
 }
 
 UObolonStatusEffectComponent::UObolonStatusEffectComponent()
@@ -32,6 +33,8 @@ UObolonStatusEffectComponent::UObolonStatusEffectComponent()
     Put(Regeneration, 5, .5f, 4, 1, false);
     Put(Weakness, 60, 0, .25f, 1);
     Put(Painkiller, 120, 0, .6f, 1, false); // две минуты, как сказано в описании предмета
+    Put(Drunk, 0, 0, 1, 4, false);
+    Put(Rush, 60, 0, 1, 1, false);
 }
 
 void UObolonStatusEffectComponent::BeginPlay()
@@ -99,6 +102,23 @@ bool UObolonStatusEffectComponent::Remove(FName Id, bool bCure)
     return true;
 }
 
+void UObolonStatusEffectComponent::SetStrength(FName Id, float Strength, int32 Stacks)
+{
+    if (Strength <= 0) { Remove(Id); return; }
+    FRun* R = Active.Find(Id);
+    if (!R) { if (!Add(Id)) return; R = Active.Find(Id); }
+    const bool bStep = R->Effect.StackCount != Stacks;
+    R->Effect.Magnitude = Strength;
+    R->Effect.StackCount = Stacks;
+    if (bStep) Recount(); // между ступенями меняется только число
+}
+
+float UObolonStatusEffectComponent::GetSpreadScale() const
+{
+    const UObolonDrunkComponent* Drunk = UObolonDrunkComponent::Of(GetOwner());
+    return SpreadScale * (Drunk ? Drunk->GetWander() : 1);
+}
+
 void UObolonStatusEffectComponent::Clear()
 {
     TArray<FName> Ids;
@@ -152,13 +172,17 @@ void UObolonStatusEffectComponent::Pulse(FName Id)
 void UObolonStatusEffectComponent::Recount()
 {
     const FRun* Pill = Active.Find(ObolonEffect::Painkiller);
-    const float Keep = Pill ? 1 - Pill->Effect.Magnitude : 1; // какая доля штрафов остаётся
+    const UObolonDrunkComponent* Drunk = UObolonDrunkComponent::Of(GetOwner());
+    const FObolonDrunkStage* Tipsy = Drunk ? Drunk->GetRow() : nullptr;
+    const float Keep = FMath::Min(Pill ? 1 - Pill->Effect.Magnitude : 1, Tipsy ? 1 - Tipsy->Pain : 1); // какая доля штрафов остаётся
     auto Of = [&](FName Id) { const FRun* R = Active.Find(Id); return R ? R->Effect.Magnitude * R->Effect.StackCount : 0.f; };
     bStunned = Active.Contains(ObolonEffect::Stun);
     MoveScale = FMath::Clamp(1 - Of(ObolonEffect::Slow) * Keep, .3f, 1.f) * (bStunned ? .35f : 1) * (GetBleedRate() >= 2 ? 1 - .1f * Keep : 1);
     SpreadScale = 1 + Of(ObolonEffect::Unsteady) * Keep + (bStunned ? 1.5f : 0);
+    if (Tipsy) SpreadScale *= Tipsy->Spread;
     if (Stats)
     {
+        Stats->SetRegenScale(Drunk && Has(ObolonEffect::Rush) ? Drunk->RushRegen : 1);
         Stats->SetCostScale(TEXT("Effects"), 1 + Of(ObolonEffect::Exhaustion) * Keep);
         Stats->SetStaminaLimit(1 - Of(ObolonEffect::Weakness) * Keep);
     }
@@ -169,7 +193,8 @@ FText UObolonStatusEffectComponent::NameOf(FName Id)
 {
     static const TMap<FName, const TCHAR*> Names = {{ObolonEffect::Bleeding, TEXT("Кровотечение")}, {ObolonEffect::HeavyBleeding, TEXT("Сильное кровотечение")}, {ObolonEffect::Stun, TEXT("Оглушение")},
         {ObolonEffect::Slow, TEXT("Замедление")}, {ObolonEffect::Exhaustion, TEXT("Истощение")}, {ObolonEffect::Unsteady, TEXT("Дрожат руки")}, {ObolonEffect::Regeneration, TEXT("Лечение")},
-        {ObolonEffect::Weakness, TEXT("Слабость")}, {ObolonEffect::Painkiller, TEXT("Обезболивающее")}};
+        {ObolonEffect::Weakness, TEXT("Слабость")}, {ObolonEffect::Painkiller, TEXT("Обезболивающее")},
+        {ObolonEffect::Drunk, TEXT("Навеселе")}, {ObolonEffect::Rush, TEXT("«Ривок»")}};
     const TCHAR* const* N = Names.Find(Id);
     return FText::FromString(N ? FString(*N) : Id.ToString());
 }

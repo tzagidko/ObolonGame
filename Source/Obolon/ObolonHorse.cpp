@@ -1,6 +1,7 @@
 ﻿#include "ObolonHorse.h"
 #include "Obolon.h"
 #include "ObolonCharacter.h"
+#include "ObolonHorseMind.h"
 #include "ObolonMount.h"
 #include "ObolonMountAnim.h"
 #include "ObolonMountComponent.h"
@@ -119,6 +120,7 @@ AObolonHorseCharacter::AObolonHorseCharacter()
     Seat->Saddle.MountTime = 1.1f;
     Seat->Saddle.DismountTime = .8f;
     Seat->Saddle.ViewPitch = -10;
+    Mind = CreateDefaultSubobject<UObolonHorseMind>(TEXT("Mind"));
     Arm = CreateDefaultSubobject<UObolonMountArm>(TEXT("Arm"));
     Arm->SetupAttachment(Capsule);
     Arm->SetRelativeLocation(FVector(0, 0, 240 - ObolonHorse::Tall));
@@ -271,6 +273,7 @@ void AObolonHorseCharacter::OnRiderChanged(AObolonCharacter* Rider)
     Wanted = EObolonHorseGait::Idle;
     if (Rider && GetWorld()->GetTimeSeconds() > NeighAt && FMath::FRand() < .4f) Say(Neigh);
     Arm->Follow(Rider);
+    Mind->RiderChanged(Rider != nullptr);
     GetMesh()->VisibilityBasedAnimTickOption = Rider ? EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones : EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered;
     Wake(true);
 }
@@ -305,6 +308,17 @@ void AObolonHorseCharacter::Tick(float Dt)
         if (Wanted > EObolonHorseGait::Walk) Wanted = EObolonHorseGait::Walk;
         if (Seat->GetRider() && ThrowThreshold > 0 && Impact >= ThrowThreshold) { Crash(Impact); return; }
     }
+
+    // Без всадника ведёт себя сама.
+    const bool bCarries = Mind->IsCarrying(), bGoes = (!Seat->GetRider() || bCarries) && Mind->IsGoing(); // пьяного седока везёт сама
+    if (bGoes)
+    {
+        Input = FObolonMountInput();
+        Wanted = Mind->Lead(Dt, Input.Steer);
+        Input.Throttle = Wanted != EObolonHorseGait::Idle ? 1 : 0;
+    }
+    else if (bAlone) { Input = FObolonMountInput(); Wanted = EObolonHorseGait::Idle; }
+    bAlone = bGoes || bCarries;
 
     const int32 Steps = FMath::Max(1, FMath::CeilToInt(Dt / ObolonHorse::MaxStep - .01f));
     for (int32 I = 0; I < Steps; ++I) Drive(Dt / Steps);
@@ -378,7 +392,7 @@ void AObolonHorseCharacter::Tick(float Dt)
     if (Pace != 0) Seat->Track(false);
 
     // Оставленная лошадь остановилась: до следующей посадки кадр не тратит. Дыхание и ожидание — дело Animation Blueprint.
-    Rest = !Anim.bIsMounted && Pace == 0 && M->IsMovingOnGround() ? Rest + Dt : 0;
+    Rest = !Anim.bIsMounted && !Mind->IsBusy() && Pace == 0 && M->IsMovingOnGround() ? Rest + Dt : 0;
     if (Rest > 1) Wake(false);
 }
 
@@ -410,7 +424,7 @@ void AObolonHorseCharacter::Walked(float Dt)
 void AObolonHorseCharacter::Shuffle()
 {
     GetWorldTimerManager().SetTimer(ShuffleTimer, this, &AObolonHorseCharacter::Shuffle, FMath::FRandRange(11.f, 27.f), false);
-    if (!Seat->IsTied() || Seat->IsLed() || !GetMesh()->WasRecentlyRendered(1)) return; // никто не видит
+    if (!Seat->IsTied() || Seat->IsLed() || Mind->IsBusy() || !GetMesh()->WasRecentlyRendered(1)) return; // никто не видит
     const float Turn = FMath::FRandRange(-9.f, 9.f);
     if (Seat->Fidget(FVector2D(FMath::FRandRange(-22.f, 6.f), FMath::FRandRange(-14.f, 14.f)), Turn, FMath::FRandRange(1.1f, 1.7f))) Wake(true);
 }
@@ -450,7 +464,7 @@ FVector AObolonHorseCharacter::GetHalterRing() const
 
 void AObolonHorseCharacter::Drive(float H)
 {
-    const bool bRider = Seat->GetRider() != nullptr, bGround = !GetCharacterMovement()->IsFalling();
+    const bool bRider = Seat->GetRider() || bAlone, bGround = !GetCharacterMovement()->IsFalling();
     if (!bGround) return; // в воздухе не разгоняется и не поворачивает
     Steer = FMath::Lerp(Steer, bRider ? Input.Steer : 0.f, ObolonHorse::Ease(TurnResponse, H));
 
@@ -941,7 +955,40 @@ void AObolonHorseCharacter::Speak()
     else if (bFree || FMath::FRand() < .5f) Say(Snort);
 }
 
+void AObolonHorseCharacter::Answer() { Say(Snort); }
+
+void AObolonHorseCharacter::Startle()
+{
+    if (Voice.IsValid()) Voice->Stop();
+    Say(Neigh);
+    if (Seat->IsTied() && Seat->Fidget(FVector2D(FMath::FRandRange(-24.f, -10.f), FMath::FRandRange(-14.f, 14.f)), FMath::FRandRange(-9.f, 9.f), .7f)) Wake(true);
+}
+
 // ---------------------------------------------------------------- Действие и сохранение
+
+void AObolonHorseCharacter::FillCard(const AActor* User, FObolonCard& Card) const
+{
+    const AObolonCharacter* Who = Cast<AObolonCharacter>(User);
+    Mind->FillCard(Who, Card);
+    FObolonInteractionData Sit;
+    Seat->Describe(User, Sit);
+    Card.Add(TEXT("Mount"), EObolonInteractionType::Mount, Sit.ActionText, Mind->IsBusy() ? FText::FromString(TEXT("Подождите")) : Sit.bEnabled ? FText() : Sit.FailureText);
+    if (Case)
+    {
+        const FText What = Case->GetAction(Who);
+        FText Why = What.IsEmpty() ? FText::FromString(TEXT("Класть нечего")) : !Case->IsBeside(Who) ? FText::FromString(TEXT("Подойдите к седлу справа")) : Case->WhyNot(Who);
+        Card.Add(TEXT("Case"), EObolonInteractionType::Storage, What.IsEmpty() ? FText::FromString(TEXT("Чехол у седла")) : What, Why);
+    }
+    if (Seat->IsTied()) Card.Add(TEXT("Alternate"), EObolonInteractionType::Use, Seat->UntieText, Seat->IsLed(true) ? FText::FromString(TEXT("Подождите")) : FText());
+}
+
+void AObolonHorseCharacter::PickAction(AActor* User, FName Id)
+{
+    AObolonCharacter* Who = Cast<AObolonCharacter>(User);
+    if (Id == TEXT("Mount")) EnterVehicle(Who);
+    else if (Id == TEXT("Case")) { if (Case) Case->UseBeside(Who); }
+    else Mind->Pick(Who, Id);
+}
 
 void AObolonHorseCharacter::OnUsed_Implementation(AActor* User)
 {
@@ -952,6 +999,7 @@ void AObolonHorseCharacter::OnUsed_Implementation(AActor* User)
 void AObolonHorseCharacter::InteractAlternate(AActor* User)
 {
     if (!Seat->IsTied() || Seat->GetRider()) return;
+    Mind->StopCare();
     Seat->Untie(true);
     Wake(true);
 }
@@ -973,6 +1021,8 @@ void AObolonHorseCharacter::Setup(const FObolonCellObject& Object)
     TArray<FString> Three;
     Object.Param(TEXT("Marks")).ParseIntoArray(Three, TEXT(" "));
     for (int32 I = 0; I < FMath::Min(3, Three.Num()); ++I) Marks[I] = FMath::Clamp(FCString::Atod(*Three[I]), 0., 1.);
+    Mind->Setup(Object);
+    Seat->MountName = Mind->GetName();
 }
 
 void AObolonHorseCharacter::SaveCellState(FObolonCellObjectState& State) const
@@ -980,6 +1030,7 @@ void AObolonHorseCharacter::SaveCellState(FObolonCellObjectState& State) const
     FObolonMountSaveState Own;
     Own.Kind = GetKind();
     Own.Scabbard = Case ? Case->GetItem() : Stored;
+    Mind->Save(Own);
     Seat->Save(State, Own);
 }
 
@@ -989,5 +1040,6 @@ void AObolonHorseCharacter::LoadCellState(const FObolonCellObjectState& State)
     HaltMount();
     Seat->Load(State, Own);
     Stored = Own.Scabbard;
+    Mind->Load(Own);
     if (Case) { Case->Finish(); Case->SetItem(Stored); }
 }

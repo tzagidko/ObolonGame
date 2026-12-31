@@ -67,6 +67,8 @@ UObolonMountSubsystem::FLook UObolonMountSubsystem::LookOf(const FObolonMountSpo
     Out.Add(TEXT("Coat"), S.Coat.ToString());
     Out.Add(TEXT("Size"), FString::SanitizeFloat(S.Size));
     Out.Add(TEXT("Marks"), FString::Printf(TEXT("%.2f %.2f %.2f"), S.Marks.X, S.Marks.Y, S.Marks.Z));
+    if (!S.Name.IsEmpty()) Out.Add(TEXT("Name"), S.Name);
+    if (!S.Breed.IsEmpty()) Out.Add(TEXT("Breed"), S.Breed);
     return Out;
 }
 

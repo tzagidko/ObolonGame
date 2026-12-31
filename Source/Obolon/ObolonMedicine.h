@@ -19,6 +19,13 @@ struct FObolonMedicine
     /** Сильное кровотечение: без этого бинт только ослабляет его до обычного. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon") bool bStopsHeavyBleeding = false;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon") bool bEasesPain = false;
+    /** Напиток: сколько бутылок добавляет в кровь. Вода — минус. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon") float Bottles = 0;
+    /** «Ривок»: силы и трезвый вид на минуту. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon") bool bRush = false;
+    /** Что остаётся в руке: пустая бутылка. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon") FName Leaves;
+    bool IsDrink() const { return Bottles != 0 || bRush; }
 };
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FObolonTreated, FName, ItemID, bool, bDone);
@@ -50,6 +57,10 @@ public:
     /** Насколько руки уже заняты, 0–1: для позы. */
     float GetWeight() const { return Weight; }
     float GetTime() const { return Time; }
+    float GetFull() const { return Full; }
+    /** Что в руках, в том числе пока они опускаются. */
+    FName GetLast() const { return Last; }
+    bool IsDrinking() const { const FObolonMedicine* M = Find(Last); return Weight > 0 && M && M->IsDrink(); }
     /** Есть ли от него сейчас польза; Why — почему нет. */
     bool Helps(FName ItemID, FText* Why = nullptr) const;
     const FObolonMedicine* Find(FName ItemID) const { return Table.FindByPredicate([=](const FObolonMedicine& M) { return M.ItemID == ItemID; }); }
@@ -64,6 +75,6 @@ private:
     void Finish();
     void Stop(bool bDone);
     AObolonCharacter* Who() const;
-    FName Current;
+    FName Current, Last;
     float Time = 0, Full = 0, Weight = 0;
 };

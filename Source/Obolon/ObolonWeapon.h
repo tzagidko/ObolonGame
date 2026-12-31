@@ -167,6 +167,8 @@ struct FObolonThrowStats
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Throw") float Speed = 1300;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Throw") float Bounce = .35f;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Throw") float Stun = 0;
+    /** Разбивается о первое же твёрдое: стеклянная бутылка. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Throw") bool bBreaks = false;
 };
 
 /** Место оружия на теле. */

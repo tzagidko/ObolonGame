@@ -41,7 +41,7 @@
 | `AObolonSwitch` | Выключатель, кнопка, рычаг, щит | `Type`, `Targets`, `Power`, `Needs` |
 | `AObolonGenerator` | Нет топлива → заправить → запустить → гудит и даёт питание | `Fuel`, `Repair` |
 | `AObolonDevice` | Лампа, вентилятор, телевизор, радио, вывеска | `Power`, `Use`, `Spin`, `Light` |
-| `AObolonVendor` | Единственный торговец: [Vendor.md](../Market/Vendor.md) | `Profile` |
+| `AObolonVendor` | Торговец на рынке ([Vendor.md](../Market/Vendor.md)) и бабка в ларьке ([Kiosk.md](../Market/Kiosk.md)) | `Profile` |
 | `AObolonStorage` | Постоянное хранилище: положить и забрать | `Slots`, `Items` |
 | `AObolonRestPoint` | Отдых 1, 3 или 6 часов: здоровье и время суток | `Heal`, `Safe` |
 | `AObolonNotice` | Прочитать, осмотреть, попробовать | `Type`, `Text` |

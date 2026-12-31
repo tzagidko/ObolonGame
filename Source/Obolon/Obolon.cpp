@@ -6,6 +6,7 @@
 #include "ObolonExplore.h"
 #include "ObolonGuide.h"
 #include "ObolonHome.h"
+#include "ObolonInteract.h"
 #include "ObolonInterior.h"
 #include "ObolonLandmarks.h"
 #include "ObolonMenu.h"
@@ -687,6 +688,13 @@ void AObolonCity::SetInk(float Pen, bool bHatch)
     if (InkTone) Ink->Settings.AddBlendable(InkTone, bHatch ? 1 : 0);
 }
 
+void AObolonCity::SetWave(float Points, float Double)
+{
+    if (!InkLines) return;
+    InkLines->SetScalarParameterValue(TEXT("InkWave"), Points);
+    InkLines->SetScalarParameterValue(TEXT("InkDouble"), Double);
+}
+
 bool AObolonCity::Allows(FVector2D P) const
 {
     return !(ReadGrid(P) & 0xe000) && InsideArea(P) && !(EnvironmentAssets.Num() && ObolonEnv::InOpening(P, .35));
@@ -723,10 +731,10 @@ void AObolonCity::BeginPlay()
     Eye->bUnbound = true;
     Eye->RegisterComponent();
     UObolonVideo::Get().Apply(this);
-    Hours = UObolonDaylight::Get().StartHour;
     // Сам движок убирает память раз в минуту, в любой миг. Здесь это делает QuietMoment и рост памяти, а движок — запас на случай, если тихого мига долго нет.
     if (!UObolonPreload::IsOld(TEXT("garbage"))) Tune(TEXT("gc.TimeBetweenPurgingPendingKillObjects"), TEXT("600"));
     SweptAt = FPlatformTime::Seconds();
+    Hours = UObolonDaylight::Get().StartHour;
     bClock = !IsStaged() || FParse::Param(FCommandLine::Get(), TEXT("ObolonClock")); // ключ — замер цены идущего времени
     Sky = NewObject<UObolonSky>(this);
     Sky->Start(this, Base, IsStaged());
@@ -1227,7 +1235,6 @@ bool AObolonCity::StreamEnvironment(FVector Pos, double Deadline)
     return !Busy;
 }
 
-void AObolonCity::CollectGarbageWhenNeeded(bool bNow)
 void AObolonCity::QuietMoment()
 {
     // Чаще незачем: за полминуты убирать почти нечего.
@@ -1235,6 +1242,7 @@ void AObolonCity::QuietMoment()
     CollectGarbageWhenNeeded(true);
 }
 
+void AObolonCity::CollectGarbageWhenNeeded(bool bNow)
 {
     // Части убранных ячеек и пустые объекты PCG. Сборка мусора — это 10–15 мс одного кадра, поэтому она идёт сразу после переноса
     // или когда память выросла на 500 МБ, а не после каждой ячейки. Точки PCG освобождаются раньше и без неё (ObolonEnv::Release).
@@ -1247,8 +1255,8 @@ void AObolonCity::QuietMoment()
     if (!bNow && Used < MemoryAfterGarbage + (500ull << 20)) return;
     UE_LOG(LogTemp, Log, TEXT("City: garbage collection at %llu MB, %s"), Used >> 20, bNow ? TEXT("after a jump") : TEXT("memory has grown"));
     MemoryAfterGarbage = 0;
-    GEngine->ForceGarbageCollection(false);
     SweptAt = Now;
+    GEngine->ForceGarbageCollection(false);
 }
 
 float AObolonCity::SunAngle() const { return FObolonHour::Angle(Hours); }
@@ -1265,7 +1273,6 @@ bool AObolonCity::IsStaged()
     return bStaged;
 }
 
-float AObolonCity::GetLampPower() const
 void AObolonCity::Cut(const FString& What)
 {
     if (What.Contains(TEXT("sky"))) Sky->Hide();
@@ -1274,6 +1281,7 @@ void AObolonCity::Cut(const FString& What)
     if (What.Contains(TEXT("ink"))) Ink->bEnabled = false;
 }
 
+float AObolonCity::GetLampPower() const
 {
     // Фары разгораются к вечеру: с пяти часов слабо, к темноте во всю силу.
     return FMath::Max(.3f * (1 - FMath::SmoothStep(.45f, .75f, SunAngle())), FObolonHour::Night(Hours)) * 1.5f;
@@ -1469,6 +1477,25 @@ void AObolonPawn::GetInteractionData(const AActor* User, FObolonInteractionData&
     D.Priority = S.PriorityVehicle;
     ObolonUse::Fill(D, TEXT("Car.Enter"), EObolonInteractionType::Drive, FText::FromString(TEXT("Сесть за руль")));
     if (!CanEnterVehicle(Cast<AObolonCharacter>(User), Why)) ObolonUse::Deny(D, Why);
+}
+
+void AObolonPawn::FillCard(const AActor* User, FObolonCard& Card) const
+{
+    const bool bLit = Headlamps->IsVisible();
+    FText Why;
+    CanEnterVehicle(Cast<AObolonCharacter>(User), Why);
+    Card.Name = FText::FromString(TEXT("Машина"));
+    Card.About = FText::FromString(TEXT("На ходу"));
+    Card.State = FText::FromString(bLit ? TEXT("Фары горят") : TEXT("Фары выключены"));
+    Card.Add(TEXT("Main"), EObolonInteractionType::Drive, FText::FromString(TEXT("Сесть за руль")), Why);
+    Card.Add(TEXT("Lamps"), bLit ? EObolonInteractionType::SwitchOff : EObolonInteractionType::SwitchOn, FText::FromString(bLit ? TEXT("Выключить фары") : TEXT("Включить фары")), Driver ? Why : FText());
+}
+
+void AObolonPawn::PickAction(AActor* User, FName Id)
+{
+    if (Id != TEXT("Lamps") || Driver) return;
+    Headlamps->SetVisibility(!Headlamps->IsVisible());
+    ObolonState::Play(this, TEXT("Handle"), .3f);
 }
 
 void AObolonPawn::GetExitData(FObolonInteractionData& D) const

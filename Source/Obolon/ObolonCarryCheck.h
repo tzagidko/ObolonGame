@@ -25,6 +25,8 @@ namespace ObolonCarryCheck
         float Pack = 0;        // от оружия до рюкзака, см; рюкзака нет — 0
         float Loop = 0;        // от петли до оружия, которое она держит, см; петли нет — 0
         bool bCase = false;    // лежит в чехле у седла, а не на теле
+        bool bHip = false;     // обрез поперёк поясницы
+        float Lean = 0;        // ствол от отвесной линии спины, градусов
     };
     /** По одной записи на каждое оружие за спиной. */
     TArray<FFit> Measure(const AObolonCharacter* Man);

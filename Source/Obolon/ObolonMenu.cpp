@@ -20,7 +20,7 @@ namespace
         for (int32 I = 0; I < N; ++I) if (List[I] == Now) return List[(I + 1) % N];
         return List[0];
     }
-    const int32 GSmoothing[] = {4, 2, 1}, GScale[] = {100, 85, 75, 67, 120}, GPen[] = {100, 125, 150, 0, 75}, GAmbience[] = {100, 125, 150, 0, 25, 50, 75};
+    const int32 GSmoothing[] = {4, 2, 1}, GScale[] = {100, 85, 75, 67, 120}, GPen[] = {100, 125, 150, 0, 75}, GAmbience[] = {100, 125, 150, 0, 25, 50, 75}, GSway[] = {100, 75, 50, 25, 0};
 }
 
 void UObolonVideo::Apply(const UObject* World) const
@@ -41,6 +41,7 @@ void UObolonVideo::Next(FName Row)
     else if (Row == TEXT("Pen")) Pen = After(GPen, Pen);
     else if (Row == TEXT("Hatch")) bHatch = !bHatch;
     else if (Row == TEXT("Ambience")) Ambience = After(GAmbience, Ambience);
+    else if (Row == TEXT("Sway")) Sway = After(GSway, Sway);
     SaveConfig();
 }
 
@@ -49,6 +50,7 @@ FText UObolonVideo::Say(FName Row) const
     if (Row == TEXT("Smoothing")) return FText::FromString(Smoothing == 4 ? TEXT("TSR") : Smoothing == 2 ? TEXT("TAA") : Smoothing == 1 ? TEXT("FXAA") : TEXT("другое"));
     if (Row == TEXT("Scale")) return FText::FromString(FString::Printf(TEXT("%d %%"), Scale));
     if (Row == TEXT("Pen")) return FText::FromString(Pen ? FString::Printf(TEXT("%d %%"), Pen) : FString(TEXT("нет")));
+    if (Row == TEXT("Sway")) return FText::FromString(Sway ? FString::Printf(TEXT("%d %%"), Sway) : FString(TEXT("нет")));
     if (Row == TEXT("Ambience")) return FText::FromString(Ambience ? FString::Printf(TEXT("%d %%"), Ambience) : FString(TEXT("нет")));
     return FText::FromString(bHatch ? TEXT("есть") : TEXT("нет"));
 }
@@ -97,6 +99,7 @@ void AObolonMenu::FillPage(FObolonPanelPage& Page) const
         Row(0, TEXT("Scale"), TEXT("Масштаб рендера"), V.Say(TEXT("Scale")));
         Row(0, TEXT("Pen"), TEXT("Толщина туши"), V.Say(TEXT("Pen")));
         Row(0, TEXT("Hatch"), TEXT("Штриховка и тон"), V.Say(TEXT("Hatch")));
+        Row(0, TEXT("Sway"), TEXT("Покачивание камеры"), V.Say(TEXT("Sway")));
         Row(0, TEXT("Main"), TEXT("Назад"));
         return;
     }

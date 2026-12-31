@@ -24,6 +24,8 @@ public:
     UPROPERTY(Config) bool bHatch = true;
     /** Громкость звука города, проценты: UObolonAmbience. */
     UPROPERTY(Config) int32 Ambience = 100;
+    /** Покачивание камеры у пьяного героя, проценты. Ноль — видно только по туши и походке. */
+    UPROPERTY(Config) int32 Sway = 100;
     void Apply(const UObject* World) const;
     /** Следующее значение строки меню, по кругу. */
     void Next(FName Row);

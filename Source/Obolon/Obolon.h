@@ -142,6 +142,8 @@ public:
     void Cut(const FString& What);
     /** Тушь: толщина линий (1 — как задумано, 0 — без них) и тон со штриховкой. */
     void SetInk(float Pen, bool bHatch);
+    /** Пьяный взгляд: линии туши плывут на столько точек (при высоте 1080) и двоятся, 0–1. */
+    void SetWave(float Points, float Double);
     /** Сила фар по времени суток, 0 днём. Для любого транспорта. */
     float GetLampPower() const;
     /** Дневной свет 0–1 и сторона, где солнце. */
@@ -249,6 +251,8 @@ public:
     virtual void Tick(float Dt) override;
     virtual void OnUsed_Implementation(AActor* User) override;
     virtual void GetInteractionData(const AActor* User, FObolonInteractionData& Data) const override;
+    virtual void FillCard(const AActor* User, FObolonCard& Card) const override;
+    virtual void PickAction(AActor* User, FName Id) override;
     virtual bool CanEnterVehicle(const AObolonCharacter* Who, FText& Why) const override;
     virtual bool EnterVehicle(AObolonCharacter* Who) override;
     virtual bool CanExitVehicle(FText& Why) const override;

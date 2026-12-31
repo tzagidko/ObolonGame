@@ -82,6 +82,8 @@ public:
     /** Множитель расхода выносливости от одного источника (броня, эффекты). 1 убирает его. Источники перемножаются. */
     UFUNCTION(BlueprintCallable, Category="Obolon") void SetCostScale(FName Source, float Scale);
     UFUNCTION(BlueprintPure, Category="Obolon") float GetCostScale() const { return CostScale; }
+    /** Во сколько раз быстрее возвращается выносливость: «Ривок». */
+    void SetRegenScale(float Scale) { RegenScale = FMath::Max(0.f, Scale); }
     // ---- Вес: сколько герой несёт. Считает UObolonInventory вместе с надетым, здесь — что из этого следует.
     /** До этого веса, кг, движение обычное. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Carry") float ComfortableCarryWeight = 10;
@@ -119,7 +121,7 @@ private:
 
     UPROPERTY(VisibleInstanceOnly, Category="Obolon") float Health = 100;
     UPROPERTY(VisibleInstanceOnly, Category="Obolon") float Stamina = 100;
-    float SinceSpent = 0, RegenBlock = 0, StaminaShare = 1, CostScale = 1;
+    float SinceSpent = 0, RegenBlock = 0, StaminaShare = 1, CostScale = 1, RegenScale = 1;
     float CurrentCarryWeight = 0, EncumbranceMultiplier = 1, CarrySpeed = 1;
     int32 CarryStep = INDEX_NONE;
     TMap<FName, float> Costs;

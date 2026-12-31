@@ -53,7 +53,7 @@ void AObolonProbe::AddTradeChecks()
         AObolonVendor* V = Trader(this);
         if (!V || !V->Profile || !V->Profile->Stock || !V->Profile->Prices) { Check(TEXT("Торговец на месте"), false, V ? TEXT("нет данных") : TEXT("нет актора")); return; }
         int32 Many = 0;
-        for (TActorIterator<AObolonVendor> It(GetWorld()); It; ++It) ++Many;
+        for (TActorIterator<AObolonVendor> It(GetWorld()); It; ++It) Many += FVector::Dist(It->GetActorLocation(), V->GetActorLocation()) < 3000; // бабка в ларьке — своя, во дворе
         // Не только «показан»: голова там, где у стоящего за прилавком человека.
         FTransform Head;
         const bool bBody = V->GetFigure() && V->GetFigure()->IsShown() && V->GetFigure()->FindBone(TEXT("head"), Head);

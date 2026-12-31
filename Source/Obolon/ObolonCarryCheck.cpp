@@ -275,6 +275,8 @@ namespace ObolonCarryCheck
             if (!Gun || Gun->IsEmpty()) continue;
             FFit R;
             R.bCase = bCase;
+            R.bHip = !bCase && Gun->GetWeapon()->Mounts.Contains(TEXT("Hip"));
+            R.Lean = bCase ? 0 : float(FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(-Chest.InverseTransformVectorNoScale(Gun->GetForwardVector()).Z, -1., 1.))));
             double ToBag = Sack == INDEX_NONE || bCase ? 0 : 1e9;
             const UStaticMeshComponent* Loop = nullptr;
             for (const UStaticMeshComponent* C : E->GetRig()) if (IsLoop(C) && C->GetAttachParent() == Gun) Loop = C;

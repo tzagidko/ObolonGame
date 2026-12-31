@@ -41,6 +41,8 @@ struct OBOLON_API FObolonHorseMotionProxy : public FAnimInstanceProxy
 
     TArray<FObolonClipShare> Parts;
     float Neck = 0; // поворот шеи, градусы, вправо плюс
+    float Bow = 0, Jaw = 0; // наклон головы вниз и открытый рот, градусы
+    FVector Side = FVector::RightVector; // правый бок лошади в осях модели
     /** Падение: повороты костей FObolonHorseBody::Bones() и место таза в осях модели, поверх клипов. */
     TArray<FQuat> LimpTurns;
     FVector LimpPelvis = FVector::ZeroVector;

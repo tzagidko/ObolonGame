@@ -211,7 +211,7 @@ struct FObolonHitch : public FTickableGameObject
         {
             if (!Has(TEXT("Yard"))) Jump(TEXT("to_yard"), From(TEXT("Home")));
             Walk(TEXT("walk_market"), TEXT("Market"));
-            auto Seller = [this]() -> AObolonVendor* { for (TActorIterator<AObolonVendor> It(GetTickableGameObjectWorld()); It; ++It) return *It; return nullptr; };
+            auto Seller = [this]() -> AObolonVendor* { for (TActorIterator<AObolonVendor> It(GetTickableGameObjectWorld()); It; ++It) if (It->Profile && It->Profile->Power.IsNone()) return *It; return nullptr; }; // прилавок на рынке, а не ларёк
             Jump(TEXT("to_counter"), [this, Seller] { if (AObolonVendor* V = Seller()) City->PlaceAt(Me(), V->GetActorTransform().TransformPosition(FVector(700, 0, 0)), FRotator(0, V->GetActorRotation().Yaw + 180, 0)); });
             Stand(TEXT("counter_walk"), 1.6f, [this] { Release(); Key(EKeys::W, true); });
             Stand(TEXT("vendor_open"), 3, [this, Seller] { Release(); if (AObolonVendor* V = Seller()) IObolonUsable::Execute_OnUsed(V, Me()); });

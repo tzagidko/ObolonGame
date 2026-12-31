@@ -14,7 +14,7 @@ class USkeletalMesh;
 
 /** Раздел прилавка. */
 UENUM(BlueprintType)
-enum class EObolonGoodsKind : uint8 { Weapon, Ammo, Medicine, Cigarettes, Backpack, Gear, Mods, Food, Tools };
+enum class EObolonGoodsKind : uint8 { Weapon, Ammo, Medicine, Cigarettes, Backpack, Gear, Mods, Food, Tools, Drinks, Feed };
 
 /** Одна строка ассортимента. */
 USTRUCT(BlueprintType)
@@ -68,7 +68,15 @@ public:
     int32 Pay(const FObolonGearItem& Gear) const;
 };
 
-/** Торговец: DA_Vendor_MinskyMarket. */
+/** Что торговец говорит по одному поводу: каждый раз другая строка. */
+USTRUCT(BlueprintType)
+struct OBOLON_API FObolonVendorLines
+{
+    GENERATED_BODY()
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon", meta=(MultiLine=true)) TArray<FText> Lines;
+};
+
+/** Торговец: DA_Vendor_MinskyMarket, DA_Vendor_Kiosk. */
 UCLASS(BlueprintType)
 class OBOLON_API UObolonVendorProfile : public UDataAsset
 {
@@ -86,6 +94,16 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Look") TArray<FObolonGearPart> Look;
     /** Край прилавка от ног торговца, см: X — вперёд, Z — вверх. На него он опирается, пока никого нет. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Look") FVector Counter = FVector(46, 0, 100);
+    /**
+     * Реплики по поводам: Hello, Night, Mounted, Drunk — подошёл; Armed — достал оружие, Calm — убрал; Dark — нет тока, Light — ток появился;
+     * Buy, Bulk, Sell, Poor, Full — торговля. Чего нет, о том он молчит: в окне остаются обычные слова.
+     */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon") TMap<FName, FObolonVendorLines> Lines;
+    /** Генератор, без которого он не торгует (ObjectId). Пусто — ток не нужен. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon") FName Power;
+    /** Ставня окошка: опускается, когда у покупателя оружие в руках. Место — верхний край от ног торговца, вниз модель вытягивается сама. Пусто — окошка нет. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Look") TSoftObjectPtr<UStaticMesh> Hatch;
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Look") FTransform HatchAt;
 };
 
 USTRUCT()
@@ -100,9 +118,9 @@ struct FObolonVendorSaveState
 };
 
 /**
- * Единственный торговец игры: Минский рынок. Настоящий человек за прилавком, а не окно в стене: своя модель (SK_Vendor) на скелете героя, смотрит на подошедшего.
+ * Торговец: Минский рынок и ларёк во дворе. Настоящий человек за прилавком, а не окно в стене: своя модель (SK_Vendor) на скелете героя, смотрит на подошедшего.
  * Товар лежит на прилавке и висит на стене моделями из ассортимента. Чем и почём торгует — в данных (BP_Vendor_MinskyMarket → DA_Vendor → DA_Stock, DA_Prices).
- * Убить его нельзя: другого торговца в игре нет. Описание: Docs/Market/Vendor.md.
+ * Убить его нельзя: торговцев в игре два. Описание: Docs/Market/Vendor.md.
  */
 UCLASS(Blueprintable)
 class OBOLON_API AObolonVendor : public AActor, public IObolonUsable, public IObolonCellActor, public IObolonPanelSource
@@ -138,6 +156,14 @@ public:
     int32 CountShown() const { return Goods.Num(); }
     UObolonRiderFigure* GetFigure() const { return Figure; }
     static FText NameOf(EObolonGoodsKind Kind);
+    /** Нет тока: темно, холодильники стоят, торговли нет. */
+    bool IsDark() const { return bDark; }
+    /** Окошко: 0 — открыто, 1 — закрыто. */
+    float GetShut() const { return Shut; }
+    /** Почему сейчас не торгует; пусто — торгует. */
+    FText WhyClosed() const;
+    /** Последняя реплика вслух и её повод. Для проверок. */
+    FName GetSpoken() const { return Spoken; }
 
 protected:
     virtual void BeginPlay() override;
@@ -154,9 +180,22 @@ private:
     void Warm();
     int32 WarmRow = 0, WarmWait = 0;
     bool PoseBody(struct FObolonRiderPose& P) const;
+    /** Строка на этот повод, не та же, что в прошлый раз. */
+    FText Line(FName What);
+    /** Сказать вслух: субтитром с именем, как охрана. */
+    void Talk(FName What);
+    /** С чем подошли: от этого и слова. */
+    FName MoodOf(const AObolonCharacter* Who) const;
+    void Watch(const AObolonCharacter* Who, float Off, float Dt);
     UPROPERTY() TObjectPtr<UCapsuleComponent> Body;
     UPROPERTY(Transient) TObjectPtr<UObolonRiderFigure> Figure;
     UPROPERTY(Transient) TArray<TObjectPtr<USceneComponent>> Goods;
+    UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Hatch;
+    TMap<FName, int32> LastLine;
+    FName Spoken;
+    float Shut = 0, PowerIn = 0, Away = 1e3f, Calm = 0, Silent = 0;
+    int32 Bulk = 0;
+    bool bDark = false, bArmed = false, bGreeted = false;
     FName VendorID;
     TMap<FName, int32> Left;
     FObolonStashState Bought;

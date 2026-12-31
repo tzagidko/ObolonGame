@@ -18,6 +18,7 @@ class UObolonMotionComponent;
 class UObolonRollComponent;
 class UObolonSlideComponent;
 class UObolonSmokingComponent;
+class UObolonDrunkComponent;
 class UObolonCombatHudWidget;
 class UObolonInteractionWidget;
 class UObolonArsenal;
@@ -79,6 +80,8 @@ public:
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Obolon") TObjectPtr<UObolonMedicineComponent> Medicine;
     /** Сигарета: в руке, в зубах, затяжка и бросок. Не мешает ни оружию, ни движению. */
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Obolon") TObjectPtr<UObolonSmokingComponent> Smoking;
+    /** Опьянение: походка, кадр, глоток, отключка. */
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Obolon") TObjectPtr<UObolonDrunkComponent> Drunk;
     /** Насколько героя видно и слышно. */
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Obolon") TObjectPtr<UObolonStealthComponent> Stealth;
     /** Круговое меню оружия: Tab. */
@@ -182,6 +185,11 @@ public:
     void LeanOn(const AObolonRail* Rail);
     void StopLean();
     bool IsLeaning() const { return bLeaning; }
+    /** Занят лошадью: гладит или кормит. Ходом и рукой управляет UObolonHorseMind; любое другое дело это прерывает. */
+    void SetCaring(class UObolonHorseMind* To);
+    class UObolonHorseMind* GetCaring() const { return Caring.Get(); }
+    /** Подходит шагом к месту и поворачивается, камера остаётся. true — стоит там не дальше Near, см. */
+    bool StepTo(const FVector& Spot, float Yaw, float Dt, float Near);
     /** Сидит на лавке, а не стоит у перил. */
     bool IsSitting() const { return bSitting; }
     /** Рука тянется к предмету. */
@@ -194,6 +202,8 @@ public:
     float GetLookOffset() const { return Look.Offset; }
 
     // ---- Движение
+    /** Точка на земле под героем. */
+    FVector GetFeet() const;
     /** Направление, которое игрок держит, от взгляда камеры; ноль — не держит. */
     FVector GetWish() const;
     bool WantsMove() const { return !MoveInput.IsZero(); }
@@ -336,6 +346,8 @@ private:
     void ToggleDevice();
     void DropWeapon();
     void Cycle(int32 Step);
+    void CardStep(int32 Step) { Interaction->MoveCard(Step); }
+    void Whistle();
     void ToggleTorch();
     void UseOn();
     void UseOff();
@@ -350,11 +362,11 @@ private:
     void LaySling();
     double SlungAt = 0;
     bool GunUp() const;
-    FVector GetFeet() const;
     UFUNCTION() void Used(AActor* Target, FName ObjectID);
     void ShowSlots();
     UFUNCTION() void ShowThrowables();
     friend class AObolonProbe;
+    friend class UObolonDrunkComponent;
     UFUNCTION() void WeighLoad();
     void WheelOn();
     void WheelOff();
@@ -417,8 +429,10 @@ private:
     /** Чехол у седла, к которому сейчас тянется рука, и чьё это оружие. */
     TWeakObjectPtr<class UObolonScabbard> AtCase;
     FGuid CaseItem;
-    double ReachAt = -10;
+    double ReachAt = -10, WhistledAt = -10;
     void UpdateLean(float Dt);
+    TWeakObjectPtr<class UObolonHorseMind> Caring;
+    bool bCaring = false;
     FTransform LeanEdge;
     FVector LeanSpot = FVector::ZeroVector;
     float LeanIn = 0;
@@ -472,6 +486,7 @@ private:
     TSharedPtr<FObolonMap> Map;
     /** Одна подсказка на игрока: персонажи меняются, она остаётся. */
     UPROPERTY(Transient) TObjectPtr<UObolonInteractionWidget> Prompt;
+    UPROPERTY(Transient) TObjectPtr<class UObolonCardWidget> Card;
     UPROPERTY(Transient) TObjectPtr<UObolonCombatHudWidget> Combat;
     /** Кто стоял, когда карту открыли: ему и вернуть управление. */
     TWeakObjectPtr<AObolonCharacter> MapPawn;

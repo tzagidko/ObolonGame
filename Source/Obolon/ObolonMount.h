@@ -50,6 +50,10 @@ struct OBOLON_API FObolonMountSaveState
     UPROPERTY(SaveGame) bool bCharging = false;
     /** Процентов; меньше нуля — не записано. */
     UPROPERTY(SaveGame) float BatteryCharge = -1;
+    /** Доверие лошади, 0–3, и игровые дни, когда её в последний раз гладили и кормили. В старых сохранениях — чужая лошадь. */
+    UPROPERTY(SaveGame) int32 Trust = 0;
+    UPROPERTY(SaveGame) int32 PatDay = -1;
+    UPROPERTY(SaveGame) int32 FedDay = -1;
     /** Оружие в чехле у седла. Пусто — чехол пустой; в сохранениях до чехла поля нет. */
     UPROPERTY(SaveGame) FObolonWeaponInstance Scabbard;
 

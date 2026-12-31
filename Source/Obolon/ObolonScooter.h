@@ -194,6 +194,15 @@ public:
     virtual void GetInteractionData(const AActor* User, FObolonInteractionData& Data) const override;
     /** «Выкатить самокат» на второй клавише. */
     virtual void InteractAlternate(AActor* User) override;
+    virtual void FillCard(const AActor* User, FObolonCard& Card) const override;
+    virtual void PickAction(AActor* User, FName Id) override;
+    /** Что уходит на ремонт: вещь и сколько штук. Заглохшему нужно вдвое больше. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon|Wear") FName RepairItem = TEXT("Metal");
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon|Wear", meta=(ClampMin=1)) int32 RepairCount = 2;
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon|Wear", meta=(ClampMin=0)) float RepairTime = 3.5f;
+    int32 GetRepairCost() const { return GetWearStage() == EObolonScooterWear::Dead ? RepairCount * 2 : RepairCount; }
+    /** Парковка рядом, на которой есть место. bPower — на ней сейчас есть ток. */
+    class AObolonMountStand* FindDock(int32& Slot, bool& bPower) const;
 
     // Батарея. Пока только показание: на скорость и дальность не влияет, это основа для будущего ограничения.
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Scooter|Battery", meta=(ClampMin=1)) float MaxBatteryCharge = 100;

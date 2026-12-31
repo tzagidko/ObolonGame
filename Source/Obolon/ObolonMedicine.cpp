@@ -1,6 +1,7 @@
 #include "ObolonMedicine.h"
 #include "ObolonCharacter.h"
 #include "ObolonCombat.h"
+#include "ObolonDrunk.h"
 #include "ObolonExplore.h"
 #include "ObolonInteract.h"
 #include "ObolonMountComponent.h"
@@ -26,6 +27,16 @@ UObolonMedicineComponent::UObolonMedicineComponent()
     Row(TEXT("Medkit"), 3, 40, true, true, false);      // медицинский набор
     Row(TEXT("FirstAid"), 5, 70, true, true, false);    // аптечка
     Row(TEXT("Painkiller"), 1.5f, 0, false, false, true);
+    auto Drink = [&](const TCHAR* Id, float Seconds, float Bottles, bool bRush, const TCHAR* Leaves)
+    {
+        Row(Id, Seconds, 0, false, false, false);
+        Table.Last().Bottles = Bottles;
+        Table.Last().bRush = bRush;
+        Table.Last().Leaves = Leaves;
+    };
+    Drink(TEXT("Beer"), 5, 1, false, TEXT("BottleEmpty"));
+    Drink(TEXT("Ryvok"), 3.4f, 0, true, TEXT(""));
+    Drink(TEXT("Water"), 3.6f, -1, false, TEXT(""));
 }
 
 AObolonCharacter* UObolonMedicineComponent::Who() const { return Cast<AObolonCharacter>(GetOwner()); }
@@ -42,6 +53,13 @@ bool UObolonMedicineComponent::Helps(FName ItemID, FText* Why) const
     const FObolonMedicine* M = Find(ItemID);
     if (!P || !M || P->Stats->IsDead()) return false;
     const auto* E = P->Effects.Get();
+    if (M->IsDrink())
+    {
+        // Пьёт только герой. В бою не до того; вода помогает, пока есть от чего.
+        const TCHAR* No = !P->IsPlayerControlled() || P->Drunk->IsOut() ? TEXT("Сейчас нельзя") : P->Drunk->IsFight() ? TEXT("Не в бою") : M->bRush && E->Has(ObolonEffect::Rush) ? TEXT("Ещё действует") : M->Bottles < 0 && P->Drunk->GetLevel() <= 0 ? TEXT("Пить не хочется") : nullptr;
+        if (No && Why) *Why = FText::FromString(No);
+        return !No;
+    }
     if (M->Heal > 0 && P->Stats->GetHealth() < P->Stats->MaxHealth) return true;
     if (M->bStopsBleeding && (E->Has(ObolonEffect::Bleeding) || E->Has(ObolonEffect::HeavyBleeding))) return true;
     if (M->bEasesPain && !E->Has(ObolonEffect::Painkiller) && (E->Has(ObolonEffect::Slow) || E->Has(ObolonEffect::Unsteady) || E->Has(ObolonEffect::Weakness) || E->Has(ObolonEffect::Exhaustion))) return true;
@@ -60,7 +78,7 @@ bool UObolonMedicineComponent::Use(FName ItemID)
     if (Bag->Has(ItemID) <= 0) { if (Player) Player->Say(FText::FromString(TEXT("Нет: ") + ObolonText::Item(ItemID).ToString())); return false; }
     FText Why;
     if (!Helps(ItemID, &Why)) { if (Player) Player->Say(Why); return false; }
-    Current = ItemID;
+    Current = Last = ItemID;
     Time = 0;
     Full = M->Seconds;
     P->Arsenal->Stow(TEXT("Medicine"));
@@ -118,7 +136,12 @@ void UObolonMedicineComponent::Finish()
     }
     if (M->bEasesPain) P->Effects->Add(ObolonEffect::Painkiller, Current);
     P->Stats->Heal(M->Heal);
+    const FObolonMedicine Row = *M;
     Stop(true);
+    if (Row.bRush) P->Drunk->Rush();
+    if (Row.Bottles != 0) P->Drunk->Drink(Row.Bottles);
+    // Пустая бутылка остаётся в сумке: её можно бросить или сдать. Нет места — падает рядом.
+    if (!Row.Leaves.IsNone() && Bag->Add(Row.Leaves) <= 0) AObolonPickup::DropItem(P, Row.Leaves, 1);
 }
 
 void UObolonMedicineComponent::TickComponent(float Dt, ELevelTick Type, FActorComponentTickFunction* Fn)

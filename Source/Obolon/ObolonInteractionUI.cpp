@@ -193,6 +193,117 @@ int32 UObolonInteractionWidget::NativePaint(const FPaintArgs& Args, const FGeome
     return Layer + 4;
 }
 
+// ---------------------------------------------------------------- Панель на ПКМ
+
+UObolonCardWidget* UObolonCardWidget::Make(APlayerController* Owner) { return Create<UObolonCardWidget>(Owner, TEXT("/Game/Obolon/Interaction/UI/WBP_InteractionCard.WBP_InteractionCard_C"), 6); }
+
+void UObolonCardWidget::NativeTick(const FGeometry& G, float Dt)
+{
+    Super::NativeTick(G, Dt);
+    const UObolonInteractionComponent* C = Source.Get();
+    const bool bOpen = C && C->IsCardOpen();
+    if (bOpen) { Card = C->GetCard(); Row = C->GetCardRow(); if (Fade <= 0) Mark = float(Row); }
+    Fade = FMath::FInterpConstantTo(Fade, bOpen ? 1.f : 0.f, Dt, 1 / FMath::Max(.02f, FadeTime));
+    Mark = FMath::FInterpTo(Mark, float(Row), Dt, 22);
+}
+
+int32 UObolonCardWidget::NativePaint(const FPaintArgs& Args, const FGeometry& G, const FSlateRect& Cull, FSlateWindowElementList& Out, int32 Layer, const FWidgetStyle& Style, bool bEnabled) const
+{
+    Layer = Super::NativePaint(Args, G, Cull, Out, Layer, Style, bEnabled);
+    if (Fade <= .01f || !Card.Actions.Num()) return Layer;
+    const UObolonInteractionWidget* C = GetDefault<UObolonInteractionWidget>();
+    const FPoint Size = FPoint(G.GetLocalSize());
+    const bool bPad = IsPad(this);
+    const FPen Ruler{Out, G, Layer + 1, Fade};
+    const FSlateFontInfo Head = Ruler.Font(TEXT("Black"), 20, C->Ink, 2), Small = Ruler.Font(TEXT("Bold"), 12.5f, C->Ink, 0), Line = Ruler.Font(TEXT("Bold"), 15, C->Ink, 0), KeyFont = Ruler.Font(TEXT("Black"), 15, C->Ink, 0), Tiny = Ruler.Font(TEXT("Bold"), 11.5f, C->Ink, 0);
+    const FString Name = Card.Name.ToString().ToUpper(), About = Card.About.ToString(), State = Card.State.ToString();
+    const FString Foot = FString::Printf(TEXT("%s    [%s] Выбрать"), bPad ? TEXT("[↕]") : TEXT("[Колесо]"), *(bPad ? UObolonInteractionSettings::KeyText(UObolonInteractionSettings::Get().InteractKeys, true).ToString() : FString(TEXT("ЛКМ"))));
+
+    // Ширина — по самой длинной строке, высота — по числу действий.
+    constexpr float Pad = 18, RowHigh = 40, RowWhy = 56, Lead = 84;
+    float Wide = FMath::Max3(FPen::Measure(Name, Head).X, FPen::Measure(About, Small).X, FPen::Measure(State, Line).X + (Card.Pips >= 0 ? 26 + 20 * Card.PipsMax : 0));
+    Wide = FMath::Max(Wide, FPen::Measure(Foot, Tiny).X);
+    TArray<float> Tops;
+    float Y = 18 + 32 + (About.IsEmpty() ? 0 : 22) + (State.IsEmpty() ? 0 : 28) + (Card.Bar >= 0 ? 14 : 0) + 8;
+    const float Top = Y;
+    for (const FObolonCardAction& A : Card.Actions)
+    {
+        Tops.Add(Y);
+        Y += A.Why.IsEmpty() ? RowHigh : RowWhy;
+        Wide = FMath::Max3(Wide, Lead + FPen::Measure((A.Hold > 0 ? FString(TEXT("Удерживать: ")) : FString()) + A.Text.ToString(), Line).X, Lead + FPen::Measure(A.Why.ToString(), Tiny).X);
+    }
+    const FPoint Full(FMath::Max(300.f, Wide + Pad * 2 + 6), Y + 34);
+    const FPoint Corner(FMath::RoundToFloat(FMath::Min(Size.X / 2 + Aside + (1 - Fade) * 14, Size.X - Full.X - 24)), FMath::RoundToFloat(FMath::Clamp((Size.Y - Full.Y) / 2 - 30, 24.f, FMath::Max(24.f, Size.Y - Full.Y - 24))));
+    Place = FBox2f(Corner, Corner + Full);
+    const FGeometry Local = G.MakeChild(FVector2f(Full), FSlateLayoutTransform(Corner));
+    FPen P{Out, Local, Layer + 1, Fade};
+    const TArray<FPoint> Frame = Shard(FPoint(0), Full, 16);
+    P.Fill(Shard(FPoint(5, 7), Full, 16), C->Ink, .45f);
+    P.Fill(Frame, C->Ink, .92f);
+    P.Layer = Layer + 2;
+    P.Line(Frame, C->Ink, 6, true);
+    P.Line(Shard(FPoint(3, 3), Full - FPoint(6, 6), 14), C->Ready, 2.2f, true);
+
+    // Кто это и в каком состоянии.
+    float At = 16;
+    P.Text(Name, FPoint(Pad, At), Head, C->Text);
+    At += 32;
+    if (!About.IsEmpty()) { P.Text(About, FPoint(Pad, At), Small, FColor(0xC9, 0xBF, 0xA9)); At += 22; }
+    if (!State.IsEmpty())
+    {
+        P.Text(State, FPoint(Pad, At), Line, C->Active);
+        for (int32 I = 0; I < Card.PipsMax && Card.Pips >= 0; ++I)
+        {
+            const FPoint Q(Full.X - Pad - 8 - 20 * (Card.PipsMax - 1 - I), At + 11);
+            const TArray<FPoint> Pip = {Q + FPoint(0, -7), Q + FPoint(6, 0), Q + FPoint(0, 7), Q + FPoint(-6, 0)};
+            if (I < Card.Pips) P.Fill(Pip, C->Ready);
+            P.Line(Pip, I < Card.Pips ? C->Ready : C->Quiet, 2, true);
+        }
+        At += 28;
+    }
+    if (Card.Bar >= 0)
+    {
+        const float W = Full.X - Pad * 2, V = FMath::Clamp(Card.Bar, 0.f, 1.f);
+        P.Box(FPoint(Pad, At), FPoint(W, 6), C->Quiet, .45f);
+        if (V > 0) P.Box(FPoint(Pad, At), FPoint(W * V, 6), V > .6f ? C->Done : V > .3f ? C->Ready : C->Shut);
+    }
+    P.Line({FPoint(Pad, Top - 5), FPoint(Full.X - Pad, Top - 6)}, C->Quiet, 1.6f, false, .6f);
+
+    // Действия. Выбранное — на светлой плашке, она переезжает между строками.
+    const int32 Low = FMath::Clamp(FMath::FloorToInt32(Mark), 0, Card.Actions.Num() - 1), Next = FMath::Min(Low + 1, Card.Actions.Num() - 1);
+    const float Part = FMath::Clamp(Mark - Low, 0.f, 1.f);
+    auto High = [&](int32 I) { return Card.Actions[I].Why.IsEmpty() ? RowHigh : RowWhy; };
+    const int32 Now = FMath::Clamp(Row, 0, Card.Actions.Num() - 1);
+    const FObolonCardAction& Chosen = Card.Actions[Now];
+    const UObolonInteractionComponent* From = Source.Get();
+    const float Shake = From ? From->GetCardShake() : 0, Shift = Shake > 0 ? FMath::Sin(Shake * 26) * 6 * Shake : 0;
+    const FPoint Plate(Pad - 8 + Shift, FMath::Lerp(Tops[Low], Tops[Next], Part) + 2), PlateSize(Full.X - Pad * 2 + 16, FMath::Lerp(High(Low), High(Next), Part) - 5);
+    P.Fill(Shard(Plate, PlateSize, 7), Chosen.Why.IsEmpty() ? C->Ready : C->Quiet, Chosen.Why.IsEmpty() ? 1.f : .55f);
+    if (const float Done = From && From->IsCardOpen() ? From->GetCardProgress() : 0; Done > 0) P.Box(FPoint(Plate.X + 6, Plate.Y + PlateSize.Y - 7), FPoint((PlateSize.X - 14) * Done, 5), C->Active);
+    P.Layer = Layer + 3;
+    for (int32 I = 0; I < Card.Actions.Num(); ++I)
+    {
+        const FObolonCardAction& A = Card.Actions[I];
+        const bool bCan = A.Why.IsEmpty(), bOn = I == Now;
+        const FColor Paint = bOn && bCan ? C->Ink : bCan ? C->Text : bOn ? C->Text : FColor(0x9A, 0x98, 0x8C);
+        const float X = Pad + (bOn ? Shift : 0), Row0 = Tops[I] + 2;
+        // Номер на клавиатуре; у геймпада выбирают крестовиной.
+        if (!bPad)
+        {
+            const FString Key = FString::FromInt(I + 1);
+            const TArray<FPoint> Cap = Shard(FPoint(X, Row0 + 5), FPoint(26, 25), 5);
+            P.Line(Cap, Paint, 2, true, bCan ? 1 : .6f);
+            P.Text(Key, FPoint(X + 13, Row0 + 17) - FPen::Measure(Key, KeyFont) / 2, KeyFont, Paint);
+        }
+        Pictogram(P, A.Type, FPoint(X + (bPad ? 16 : 50), Row0 + 17), Paint);
+        const FString Word = (bCan && A.Hold > 0 ? FString(TEXT("Удерживать: ")) : FString()) + A.Text.ToString();
+        P.Text(Word, FPoint(X + (bPad ? 38 : 72), Row0 + 6), Line, Paint);
+        if (!bCan) P.Text(A.Why.ToString(), FPoint(X + (bPad ? 38 : 72), Row0 + 29), Tiny, bOn ? FColor(0xF0, 0xC8, 0xB0) : FColor(0xD0, 0x86, 0x6A));
+    }
+    P.Text(Foot, FPoint(Pad, Full.Y - 29), Tiny, FColor(0xB0, 0xA8, 0x95));
+    return Layer + 4;
+}
+
 // ---------------------------------------------------------------- Окно
 
 UObolonPanelWidget* UObolonPanelWidget::Make(APlayerController* Owner) { return Create<UObolonPanelWidget>(Owner, TEXT("/Game/Obolon/Interaction/UI/WBP_InteractionPanel.WBP_InteractionPanel_C"), 8); }

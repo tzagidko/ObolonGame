@@ -27,16 +27,20 @@ namespace ObolonNoise
     OBOLON_API float SurfaceScale(FName Surface);
 }
 
+struct FObolonNoiseEvent { FVector At = FVector::ZeroVector; float Loudness = 0; FName Tag; double Time = -100; TWeakObjectPtr<AActor> By; };
+
 /** Последние шумы и встревоженные наблюдатели уровня: для интерфейса и проверок. */
 UCLASS()
 class OBOLON_API UObolonStealthSubsystem : public UWorldSubsystem
 {
     GENERATED_BODY()
 public:
-    struct FNoise { FVector At = FVector::ZeroVector; float Loudness = 0; FName Tag; double Time = -100; TWeakObjectPtr<AActor> By; };
+    using FNoise = FObolonNoiseEvent;
+    /** Каждый шум: лошади пугаются выстрелов. */
+    TMulticastDelegate<void(const FObolonNoiseEvent&)> OnNoise;
     const FNoise& GetLast() const { return Last; }
     int32 GetCount() const { return Count; }
-    void Add(const FNoise& N) { Last = N; ++Count; }
+    void Add(const FNoise& N) { Last = N; ++Count; OnNoise.Broadcast(N); }
 
     /** Наблюдатель сообщает, насколько уверен, что видит игрока: 0–100. */
     void Report(const AActor* Watcher, float Awareness, EObolonAlert Alert);
@@ -44,6 +48,8 @@ public:
     /** Самый уверенный из них. */
     float GetDetection() const;
     EObolonAlert GetAlert() const;
+    /** Рядом кто-то поднял тревогу и дерётся с игроком: ближе Radius, см. */
+    bool IsFight(const FVector& At, float Radius) const;
     const AActor* GetNoticer() const;
     /** Лампы рядом с точкой. Список обновляется раз в секунду. */
     const TArray<TWeakObjectPtr<ULightComponent>>& GetLamps(const FVector& At);

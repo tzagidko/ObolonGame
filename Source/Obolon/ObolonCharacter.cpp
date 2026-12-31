@@ -10,6 +10,7 @@
 #include "ObolonFx.h"
 #include "ObolonHome.h"
 #include "ObolonHorse.h"
+#include "ObolonHorseMind.h"
 #include "ObolonInteract.h"
 #include "ObolonInteraction.h"
 #include "ObolonInteractionUI.h"
@@ -27,6 +28,7 @@
 #include "ObolonScabbard.h"
 #include "ObolonSlide.h"
 #include "ObolonSmoking.h"
+#include "ObolonDrunk.h"
 #include "ObolonStats.h"
 #include "ObolonStatusEffects.h"
 #include "ObolonStealth.h"
@@ -87,6 +89,7 @@ AObolonCharacter::AObolonCharacter()
     Throwing = CreateDefaultSubobject<UObolonThrowComponent>(TEXT("Throwing"));
     Medicine = CreateDefaultSubobject<UObolonMedicineComponent>(TEXT("Medicine"));
     Smoking = CreateDefaultSubobject<UObolonSmokingComponent>(TEXT("Smoking"));
+    Drunk = CreateDefaultSubobject<UObolonDrunkComponent>(TEXT("Drunk"));
     Stealth = CreateDefaultSubobject<UObolonStealthComponent>(TEXT("Stealth"));
     Wheel = CreateDefaultSubobject<UObolonWeaponWheelComponent>(TEXT("Wheel"));
     Interaction = CreateDefaultSubobject<UObolonInteractionComponent>(TEXT("Interaction"));
@@ -239,7 +242,7 @@ void AObolonCharacter::SetupPlayerInputComponent(UInputComponent* Input)
     Hold(Button(TEXT("IA_Stroll"), {EKeys::LeftAlt}), &AObolonCharacter::StrollOn, &AObolonCharacter::StrollOff);
     Hold(Button(TEXT("IA_Crouch"), {EKeys::C, EKeys::LeftControl}), &AObolonCharacter::CrouchOn, &AObolonCharacter::CrouchOff);
     Hold(Button(TEXT("IA_Fire"), {EKeys::LeftMouseButton}), &AObolonCharacter::FireOn, &AObolonCharacter::FireOff);
-    Hold(Button(TEXT("IA_Aim"), {EKeys::RightMouseButton}), &AObolonCharacter::AimOn, &AObolonCharacter::AimOff);
+    Hold(Button(TEXT("IA_Aim"), {EKeys::RightMouseButton, EKeys::Gamepad_LeftTrigger}), &AObolonCharacter::AimOn, &AObolonCharacter::AimOff);
     E->BindAction(Button(TEXT("IA_Reload"), {EKeys::R}), ETriggerEvent::Started, this, &AObolonCharacter::Reload);
     E->BindAction(Button(TEXT("IA_NextWeapon"), {EKeys::MouseScrollDown}), ETriggerEvent::Started, this, &AObolonCharacter::Cycle, 1);
     E->BindAction(Button(TEXT("IA_LastWeapon"), {EKeys::Q}), ETriggerEvent::Started, this, &AObolonCharacter::SwapLast);
@@ -266,6 +269,9 @@ void AObolonCharacter::SetupPlayerInputComponent(UInputComponent* Input)
     UInputAction* OtherA = Keyed(TEXT("IA_AlternateInteraction"), Hands.AlternateKeys);
     Hold(OtherA, &AObolonCharacter::UseOther, &AObolonCharacter::PuffOff);
     E->BindAction(OtherA, ETriggerEvent::Canceled, this, &AObolonCharacter::PuffOff);
+    E->BindAction(Button(TEXT("IA_CardDown"), {EKeys::Gamepad_DPad_Down}), ETriggerEvent::Started, this, &AObolonCharacter::CardStep, 1);
+    E->BindAction(Button(TEXT("IA_CardUp"), {EKeys::Gamepad_DPad_Up}), ETriggerEvent::Started, this, &AObolonCharacter::CardStep, -1);
+    E->BindAction(Button(TEXT("IA_Whistle"), {EKeys::U}), ETriggerEvent::Started, this, &AObolonCharacter::Whistle);
     E->BindAction(Button(TEXT("IA_Torch"), {EKeys::F}), ETriggerEvent::Started, this, &AObolonCharacter::ToggleTorch);
     Mount->SetupInput(E);
 
@@ -288,7 +294,7 @@ void AObolonCharacter::Move(const FInputActionValue& Value)
     // Куда смотрит камера, туда и вперёд, с первого же кадра. Смещение осмотра уже внутри GetViewRotation(), наклон не нужен.
     const FQuat View = FRotator(0, GetViewRotation().Yaw, 0).Quaternion();
     AddMovementInput(View.GetForwardVector(), MoveInput.Y);
-    AddMovementInput(View.GetRightVector(), MoveInput.X);
+    AddMovementInput(View.GetRightVector(), MoveInput.X + (MoveInput.IsZero() ? 0 : Drunk->GetDrift())); // пьяного ведёт вбок
     // Обратно на ходу: скорость уходит за полторы десятых секунды, а не за пять кадров, и нога успевает упереться. Капсула двигается раньше Tick, поэтому — здесь.
     UCharacterMovementComponent* M = GetCharacterMovement();
     M->GroundFriction = FMath::Lerp(8.f, BackFriction, FMath::SmoothStep(.1f, .8f, -float(GetWish() | M->Velocity.GetSafeNormal2D())));
@@ -479,7 +485,7 @@ AActor* AObolonCharacter::FindUsable() const
 }
 
 void AObolonCharacter::Use() { UseOn(); UseOff(); }
-void AObolonCharacter::UseOn() { if (!Wheel->IsOpen()) { Medicine->Cancel(); Smoking->Interrupt(); Smoking->CancelCigaretteThrow(); Interaction->StartInteraction(); } }
+void AObolonCharacter::UseOn() { if (Interaction->IsCardOpen()) Interaction->PickCard(); else if (!Wheel->IsOpen()) { if (Caring.IsValid()) Caring->StopCare(); Medicine->Cancel(); Smoking->Interrupt(); Smoking->CancelCigaretteThrow(); Interaction->StartInteraction(); } }
 void AObolonCharacter::UseOff() { Interaction->StopInteraction(); }
 void AObolonCharacter::UseCancel() { if (Wheel->IsOpen()) { Wheel->Close(false); return; } Medicine->Cancel(); Throwing->Cancel(); Smoking->Interrupt(); Smoking->CancelCigaretteThrow(); Interaction->CancelInteraction(EObolonInteractionCancel::OtherAction); }
 void AObolonCharacter::UseOther() { if (!Interaction->StartAlternate() && !Wheel->IsOpen()) Smoking->StartPuff(); }
@@ -536,6 +542,8 @@ void AObolonCharacter::Tick(float Dt)
     UpdateCamera(Dt);
     UpdateGun(Dt);
     UpdateLean(Dt);
+    if (Caring.IsValid()) Caring->TickHero(this, Dt);
+    else if (bCaring) SetCaring(nullptr); // лошадь выгружена вместе с ячейкой
     if (const int32 Debug = CVarObolonMoveDebug.GetValueOnGameThread(); Debug && IsPlayerControlled())
     {
         ShowState();
@@ -577,7 +585,8 @@ void AObolonCharacter::UpdateSprint(float Dt)
 {
     UCharacterMovementComponent* M = GetCharacterMovement();
     const bool bGround = M->IsMovingOnGround();
-    const bool bCan = bWantsSprint && Stats->CanSprint() && WantsMove() && !bIsCrouched && !Arsenal->WantsAim() && !WantsFire() && !Melee->IsStriking() && !Throwing->IsAiming() && !Medicine->IsBusy() && !Effects->IsStunned() && !Smoking->IsLighting() && !Smoking->WantsFacing();
+    const bool bCard = Interaction->IsCardOpen(); // с открытой панелью — только шагом
+    const bool bCan = bWantsSprint && !bCard && Stats->CanSprint() && WantsMove() && !bIsCrouched && !Arsenal->WantsAim() && !WantsFire() && !Melee->IsStriking() && !Throwing->IsAiming() && !Medicine->IsBusy() && !Effects->IsStunned() && !Smoking->IsLighting() && !Smoking->WantsFacing();
     // В воздухе бег можно сохранить или отпустить, но не начать.
     if (!bCan) bSprinting = false;
     else if (!bSprinting && bGround) bSprinting = Stats->GetStamina() >= SprintMinStamina;
@@ -591,10 +600,11 @@ void AObolonCharacter::UpdateSprint(float Dt)
     float Scale = Effects->GetMoveScale() * Equipment->GetMoveScale() * Stats->GetCarrySpeed();
     if (Medicine->IsBusy()) Scale *= Medicine->MoveScale;
     if (Smoking->IsLighting()) Scale *= Smoking->MoveScale;
+    Scale *= Drunk->GetMoveScale();
     if (Effects->IsStunned()) Scale *= .35f;
     const float Heavy = Arsenal->GetHandWeapon() ? 1 - .02f * FMath::Max(0.f, Arsenal->GetRuntime().Weight - 4) : 1;
     if (Roll->IsActive() || Slide->IsActive() || ((Roll->IsRising() || Slide->IsRising()) && bIsCrouched && !bWantsLow)) return; // скоростью управляют кувырок и подкат
-    M->MaxWalkSpeed = Scale * (bSprinting ? SprintSpeed * Heavy : Arsenal->IsAiming() ? Arsenal->GetRuntime().AimSpeed : Melee->IsBlocking() || Throwing->IsAiming() ? WalkSpeed * .7f : bWantsStroll ? StrollSpeed : WalkSpeed);
+    M->MaxWalkSpeed = Scale * (bSprinting ? SprintSpeed * Heavy : Arsenal->IsAiming() ? Arsenal->GetRuntime().AimSpeed : Melee->IsBlocking() || Throwing->IsAiming() ? WalkSpeed * .7f : bWantsStroll || bCard ? StrollSpeed : WalkSpeed);
     M->MaxWalkSpeedCrouched = Scale * CrouchSpeed;
 }
 
@@ -800,6 +810,7 @@ bool AObolonCharacter::PoseBody(FObolonRiderPose& P)
 {
     TRACE_CPUPROFILER_EVENT_SCOPE(ObPoseSource);
     if (IsHidden()) { ShowGun(false); return false; }
+    if (Drunk->PoseDown(P)) return true;
     const FVector Feet = GetFeet();
     if (!bSamePose)
     {
@@ -893,8 +904,11 @@ bool AObolonCharacter::PoseBody(FObolonRiderPose& P)
         if (bSitting) ObolonRider::SitDown(P, Edge, GetWorld()->GetTimeSeconds(), LeanIn);
         else ObolonRider::LeanOver(P, Edge, GetWorld()->GetTimeSeconds(), LeanIn);
     }
-    if (Medicine->GetWeight() > 0) ObolonRider::Treat(P, Yaw, Medicine->GetTime(), Medicine->GetWeight());
+    if (Medicine->IsDrinking()) Drunk->PoseDrink(P, Yaw, Medicine->GetLast(), Medicine->GetTime(), Medicine->GetFull(), Medicine->GetWeight(), bSamePose ? 0 : PoseDt);
+    else if (Medicine->GetWeight() > 0) ObolonRider::Treat(P, Yaw, Medicine->GetTime(), Medicine->GetWeight());
     Smoking->Pose(P, Yaw, bSamePose ? 0 : PoseDt);
+    if (Caring.IsValid()) Caring->Pose(P, Yaw);
+    Drunk->Pose(P, Yaw);
     if (const double Part = (GetWorld()->GetTimeSeconds() - ReachAt) / ReachTime; Part > 0 && Part < 1) ObolonRider::Reach(P, ReachPoint, Yaw, FMath::Sin(float(Part) * PI), bLeftReach);
     if (const FVector Push = Combat->GetFlinch(); !Push.IsNearlyZero(.01))
     {
@@ -909,7 +923,7 @@ bool AObolonCharacter::PoseBody(FObolonRiderPose& P)
     if (!bSamePose && Figure)
     {
         const bool bReaches = GetWorld()->GetTimeSeconds() - ReachAt < ReachTime;
-        const bool bFree = !HoldsThing() && LeanIn <= 0 && !Interaction->IsInteracting() && !bReaches && Medicine->GetWeight() <= 0 && !Melee->IsStriking() && !Melee->IsBlocking() && Mount->GetRecover() <= 0 && Settle.GetLeft() <= 0 && Smoking->GetHands() <= 0 && Smoking->GetWall() <= 0;
+        const bool bFree = !HoldsThing() && !Caring.IsValid() && LeanIn <= 0 && !Interaction->IsInteracting() && !bReaches && Medicine->GetWeight() <= 0 && !Drunk->IsSeated() && !Drunk->IsTripping() && !Melee->IsStriking() && !Melee->IsBlocking() && Mount->GetRecover() <= 0 && Settle.GetLeft() <= 0 && Smoking->GetHands() <= 0 && Smoking->GetWall() <= 0;
         const bool bFetches = bAfterEmpty && Arsenal->GetEquipLeft() > 0; // пустая рука идёт за оружием к спине или к бедру
         FreeArms = FMath::FInterpConstantTo(FreeArms, bFree ? 1 - FMath::SmoothStep(0.f, .3f, GunReady) : 0, PoseDt, bFree ? 4 : bFetches ? 5 : 9);
         Motion->Mix(Walk, FMath::SmoothStep(0.f, 1.f, FreeArms), Figure->Mix);
@@ -954,6 +968,7 @@ void AObolonCharacter::LeanOn(const AObolonRail* Rail)
 
 void AObolonCharacter::StopLean()
 {
+    if (Caring.IsValid()) Caring->StopCare();
     if (!bLeaning) return;
     bLeaning = false;
     Arsenal->Unstow(TEXT("Lean"));
@@ -982,11 +997,38 @@ void AObolonCharacter::UpdateLean(float Dt)
     if (FMath::Abs(Turn) > .05f) TurnBody(FMath::Clamp(Turn, -260 * Dt, 260 * Dt));
 }
 
+bool AObolonCharacter::StepTo(const FVector& Spot, float Yaw, float Dt, float Near)
+{
+    const FVector Left = FVector(FVector2D(Spot - GetFeet()), 0);
+    if (Left.SizeSquared() > LeanNear * LeanNear) AddMovementInput(Left.GetSafeNormal(), .35f);
+    else if (Left.SizeSquared() > .01) AddActorWorldOffset(Left.GetClampedToMaxSize(120 * Dt), true);
+    const float Turn = FMath::FindDeltaAngleDegrees(float(GetActorRotation().Yaw), Yaw);
+    if (FMath::Abs(Turn) > .05f) TurnBody(FMath::Clamp(Turn, -260 * Dt, 260 * Dt));
+    return Left.SizeSquared() < Near * Near && FMath::Abs(Turn) < 25;
+}
+
+void AObolonCharacter::SetCaring(UObolonHorseMind* To)
+{
+    if (To == Caring.Get() && bCaring == (To != nullptr)) return;
+    if (To && !bCaring) { if (bIsCrouched) CrouchOff(); Arsenal->Stow(TEXT("Care")); }
+    if (!To && bCaring) Arsenal->Unstow(TEXT("Care"));
+    Caring = To;
+    bCaring = To != nullptr;
+}
+
+void AObolonCharacter::Whistle()
+{
+    if (Wheel->IsOpen() || IsActing() || GetWorld()->GetTimeSeconds() - WhistledAt < 1.2) return;
+    WhistledAt = GetWorld()->GetTimeSeconds();
+    UObolonHorseMind::Whistle(this);
+}
+
 // ---------------------------------------------------------------- Оружие
 
 // Стреляет, заряжает и считает разброс UObolonArsenal. Здесь только кнопки и то, как оружие выглядит в руках.
 void AObolonCharacter::FireOn()
 {
+    if (Interaction->IsCardOpen()) { Interaction->PickCard(); return; }
     StopLean();
     if (Wheel->IsOpen() || IsActing()) return;
     Mantle->GiveBack();
@@ -1027,6 +1069,8 @@ void AObolonCharacter::AimOn()
     Mantle->GiveBack();
     if (Wheel->IsOpen()) { Wheel->Close(false); return; }
     if (Medicine->IsBusy()) { Medicine->Cancel(); return; }
+    // Оружие убрано, рядом тихо, смотрит на предмет: вместо прицела — панель этого предмета.
+    if (Interaction->OpenCard()) return;
     Smoking->Interrupt();
     Smoking->CancelCigaretteThrow();
     if (Arsenal->IsThrown()) { Throwing->Cancel(); return; }
@@ -1034,7 +1078,7 @@ void AObolonCharacter::AimOn()
     Melee->SetBlock(true);
 }
 
-void AObolonCharacter::AimOff() { Arsenal->SetAim(false); Melee->SetBlock(false); }
+void AObolonCharacter::AimOff() { Interaction->CloseCard(); Arsenal->SetAim(false); Melee->SetBlock(false); }
 
 void AObolonCharacter::Reload()
 {
@@ -1050,6 +1094,7 @@ void AObolonCharacter::Reload()
 // 1–4 — места на теле, 5 — граната или устройство, выбранное последним.
 void AObolonCharacter::Pick(int32 Index)
 {
+    if (Interaction->IsCardOpen()) { Interaction->PickCard(Index); return; }
     StopLean();
     if (Wheel->IsOpen()) { Wheel->SetSector(Index); return; }
     Smoking->Interrupt();
@@ -1060,6 +1105,7 @@ void AObolonCharacter::Pick(int32 Index)
 
 void AObolonCharacter::Cycle(int32 Step)
 {
+    if (Interaction->IsCardOpen()) { Interaction->MoveCard(Step); return; }
     StopLean();
     if (Wheel->IsOpen()) { Wheel->Scroll(Step); return; }
     Smoking->Interrupt();
@@ -1228,6 +1274,7 @@ void AObolonCharacter::HoldGun()
     PosedFeet = GetFeet();
     if (bDying) return;
     Smoking->Place();
+    Drunk->Place();
     ShowGun(Figure->IsShown() && !Gun->IsEmpty() && !(Medicine->GetWeight() > .3f));
     FTransform At = GunAt * FTransform(Figure->GetHeldTurn(1) * ObolonRider::GripTurn().Inverse(), Figure->GetPalm(1).GetLocation());
     // Правая рука у затвора — оружие держит левая. Достают и убирают — оружие идёт своим путём, кисти поставлены на него; пока рука не дошла, оно висит на месте.
@@ -1568,6 +1615,7 @@ void AObolonHUD::BeginPlay()
     Map = FObolonMap::Load(GetWorld());
     Use = MakeShared<FObolonMapUse>(); // большая карта района рисуется без мыши, но масштаб ей тоже нужен
     Prompt = UObolonInteractionWidget::Make(PlayerOwner);
+    Card = UObolonCardWidget::Make(PlayerOwner);
     Combat = UObolonCombatHudWidget::Make(PlayerOwner);
 }
 
@@ -1579,7 +1627,9 @@ void AObolonHUD::Tick(float Dt)
         const AObolonCharacter* Who = Cast<AObolonCharacter>(GetOwningPawn());
         const bool bRides = Who && !Who->Mount->IsOnFoot();
         Prompt->Watch(Who && !bRides ? Who->Interaction : nullptr);
-        Prompt->SetRenderOpacity(bShowHUD && !bBigMap ? 1 : 0);
+        const bool bCard = Card && Who && Who->Interaction->IsCardOpen();
+        if (Card) { Card->Watch(Who && !bRides ? Who->Interaction : nullptr); Card->SetRenderOpacity(bShowHUD && !bBigMap ? 1 : 0); }
+        Prompt->SetRenderOpacity(bShowHUD && !bBigMap && !bCard ? 1 : 0);
         FObolonInteractionData Note;
         // В машине и верхом, когда можно сойти: как это сделать.
         if (const AObolonPawn* Wheels = Cast<AObolonPawn>(GetOwningPawn()); Wheels && FMath::Abs(Wheels->GetSpeed()) < 2) Wheels->GetExitData(Note);

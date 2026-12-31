@@ -173,7 +173,7 @@ void AObolonPlayer::FillPage(FObolonPanelPage& Page) const
         FText Why;
         if (!S || !Who->Medicine->Find(S->ItemID)) continue;
         const bool bHelps = Who->Medicine->Helps(S->ItemID, &Why);
-        R.Info = Txt(R.Info.ToString() + TEXT(" · ") + (bHelps ? FString(TEXT("применить")) : Why.ToString()));
+        R.Info = Txt(R.Info.ToString() + TEXT(" · ") + (bHelps ? FString(Who->Medicine->Find(S->ItemID)->IsDrink() ? TEXT("выпить") : TEXT("применить")) : Why.ToString()));
     }
 }
 

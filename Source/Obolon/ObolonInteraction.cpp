@@ -4,7 +4,9 @@
 #include "ObolonExplore.h"
 #include "ObolonInteract.h"
 #include "ObolonMountComponent.h"
+#include "ObolonMedicine.h"
 #include "ObolonStats.h"
+#include "ObolonStealth.h"
 #include "ObolonWeapon.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -94,6 +96,30 @@ void IObolonUsable::GetInteractionData(const AActor* User, FObolonInteractionDat
     }
 }
 
+void IObolonUsable::FillCard(const AActor* User, FObolonCard& Card) const
+{
+    FObolonInteractionData D;
+    GetInteractionData(User, D);
+    Card.Name = D.DisplayName;
+    Card.State = D.Details;
+    if (D.InteractionType == EObolonInteractionType::None) return;
+    // Запертое: слово действия пустое, показывается причина.
+    Card.Add(TEXT("Main"), D.InteractionType, D.ActionText.IsEmpty() ? LOCTEXT("Use", "Использовать") : D.ActionText, D.bEnabled ? FText() : D.FailureText);
+    if (!D.AlternateText.IsEmpty()) Card.Add(TEXT("Alternate"), EObolonInteractionType::Use, D.AlternateText);
+}
+
+bool ObolonUse::FillCard(const AActor* Actor, const AActor* User, FObolonCard& Card)
+{
+    FObolonInteractionData D;
+    if (!Describe(Actor, User, D)) return false;
+    const IObolonUsable* U = Cast<IObolonUsable>(Actor);
+    if (U && !U->HasCard()) return false;
+    Card = FObolonCard();
+    if (U) U->FillCard(User, Card); else Card.Add(TEXT("Main"), D.InteractionType, D.ActionText);
+    if (Card.Name.IsEmpty()) Card.Name = D.DisplayName;
+    return Card.Actions.Num() > 0;
+}
+
 void IObolonUsable::Interact(AActor* User) { Execute_OnUsed(_getUObject(), User); }
 
 void IObolonUsable::RefuseInteraction(AActor*) { if (const AActor* Me = Cast<AActor>(_getUObject())) ObolonState::Play(Me, TEXT("Deny"), .5f); }
@@ -139,6 +165,7 @@ void UObolonInteractionComponent::EndPlay(const EEndPlayReason::Type Reason)
 
 void UObolonInteractionComponent::Hurt(float Value, float)
 {
+    if (Value < LastHealth) HurtAt = GetWorld()->GetTimeSeconds();
     if (Value < LastHealth && UObolonInteractionSettings::Get().bCancelOnDamage && IsInteracting()) CancelInteraction(EObolonInteractionCancel::Damage);
     LastHealth = Value;
 }
@@ -233,7 +260,13 @@ void UObolonInteractionComponent::Search(FFound& Best) const
     GetWorld()->SweepMultiByChannel(Near, From, From + Dir * Reach, FQuat::Identity, ObolonUse::Target, FCollisionShape::MakeSphere(S.SphereRadius), Q);
     for (const FHitResult& H : Near) Consider(H.GetActor(), H.GetComponent(), H.ImpactPoint, false);
     // Под прицелом ничего нет: на самокат или лошадь рядом можно сесть, не целясь.
-    if (AActor* Ride = Best.Actor ? nullptr : CastChecked<AObolonCharacter>(Me)->Mount->GetCandidate()) Consider(Ride, nullptr, Ride->GetActorLocation(), false);
+    if (AActor* Ride = Best.Actor ? nullptr : CastChecked<AObolonCharacter>(Me)->Mount->GetCandidate()) 
+    {
+        Consider(Ride, nullptr, Ride->GetActorLocation(), false);
+        // Взгляд проходит через него — значит, смотрит: у самоката под лучом почти ничего нет, одна стойка.
+        const FBox Body = Ride->GetComponentsBoundingBox().ExpandBy(12);
+        Best.bLooked = FMath::LineBoxIntersection(Body, From, From + Dir * (S.SearchDistance + 150.), Dir * (S.SearchDistance + 150.));
+    }
 }
 
 AActor* UObolonInteractionComponent::FindInteractionTarget(FObolonInteractionData* Data, FVector* Point) const
@@ -304,8 +337,13 @@ bool UObolonInteractionComponent::StartInteraction()
 {
     bHeld = true;
     if (IsInteracting() || bCompleting || bBlocked || !PlayerIsFree()) return false;
+    CloseCard();
     UpdateInteractionTarget(true);
-    AActor* A = Focus.Get();
+    return Begin(Focus.Get());
+}
+
+bool UObolonInteractionComponent::Begin(AActor* A)
+{
     if (!A) return false;
     AActor* Me = GetOwner();
     FText Why;
@@ -400,6 +438,7 @@ void UObolonInteractionComponent::SetBlocked(bool bIn, EObolonInteractionCancel 
 {
     bBlocked = bIn;
     if (!bIn) return;
+    CloseCard();
     CancelInteraction(Why);
     ClearFocusedObject();
 }
@@ -408,12 +447,132 @@ void UObolonInteractionComponent::TickComponent(float Dt, ELevelTick Type, FActo
 {
     Super::TickComponent(Dt, Type, Fn);
     if (IsInteracting()) { UpdateInteractionProgress(Dt); return; }
-    if (!PlayerIsFree()) { if (!Focus.IsExplicitlyNull()) ClearFocusedObject(); return; }
+    if (!PlayerIsFree()) { CloseCard(); if (!Focus.IsExplicitlyNull()) ClearFocusedObject(); return; }
     Settle -= Dt;
+    CardShake = FMath::Max(0.f, CardShake - Dt / .3f);
+    if (bCard) { UpdateCard(Dt); return; }
     if (!Focus.IsExplicitlyNull() && !Focus.IsValid()) ClearFocusedObject(); // ячейка ушла вместе с объектом
     if ((SearchLeft -= Dt) > 0) return;
     SearchLeft = 1 / FMath::Max(1.f, UObolonInteractionSettings::Get().SearchRate);
     UpdateInteractionTarget();
+}
+
+// ---------------------------------------------------------------- Панель на ПКМ
+
+// ПКМ — это ещё прицел и блок. Панель берёт её, только когда целиться нечем и не в кого.
+bool UObolonInteractionComponent::IsCalm() const
+{
+    const auto* Who = Cast<AObolonCharacter>(GetOwner());
+    if (!Who || bBlocked || !PlayerIsFree() || Who->IsActing() || Who->Medicine->IsBusy()) return false;
+    const UObolonWeapon* W = Who->Arsenal->GetWeapon();
+    if (W && W->WeaponCategory != EObolonWeaponCategory::Fists) return false;
+    const auto& S = UObolonInteractionSettings::Get();
+    if (GetWorld()->GetTimeSeconds() - HurtAt < S.CardAfterHurt) return false;
+    const auto* Stealth = GetWorld()->GetSubsystem<UObolonStealthSubsystem>();
+    return !Stealth || !Stealth->IsFight(Who->GetActorLocation(), S.CardFightDistance);
+}
+
+FString UObolonInteractionComponent::TellCard() const
+{
+    const auto* Who = Cast<AObolonCharacter>(GetOwner());
+    const auto* Stealth = GetWorld()->GetSubsystem<UObolonStealthSubsystem>();
+    const auto& S = UObolonInteractionSettings::Get();
+    FFound Best;
+    Search(Best);
+    return FString::Printf(TEXT("%s; предмет %s, смотрит %d, до него %.0f см, виден %d; занят %d/%d, свободен %d, действует %d, лечится %d, оружие %d, ранен %.1f с назад, бой %d"), bCard ? TEXT("открыта") : TEXT("закрыта"), *GetNameSafe(Best.Actor), Best.bLooked,
+        Best.Actor ? DistanceTo(Best.Point) : -1., Best.Actor && Sees(Best.Actor, Best.Point), IsInteracting(), bCompleting, !bBlocked && PlayerIsFree(), Who->IsActing(), Who->Medicine->IsBusy(), Who->Arsenal->GetWeapon() ? int32(Who->Arsenal->GetWeapon()->WeaponCategory) : -1,
+        GetWorld()->GetTimeSeconds() - HurtAt, Stealth && Stealth->IsFight(Who->GetActorLocation(), S.CardFightDistance));
+}
+
+FVector UObolonInteractionComponent::CardPoint() const { return Focus.IsValid() ? Focus->GetActorTransform().TransformPosition(CardAt) : FocusPoint; }
+
+bool UObolonInteractionComponent::OpenCard()
+{
+    if (bCard) return true;
+    if (IsInteracting() || bCompleting || !IsCalm()) return false;
+    FFound Best;
+    Search(Best);
+    if (!Best.Actor || !Best.bLooked || DistanceTo(Best.Point) > UObolonInteractionSettings::Get().CardDistance || !Sees(Best.Actor, Best.Point)) return false;
+    FObolonCard New;
+    if (!ObolonUse::FillCard(Best.Actor, GetOwner(), New)) return false;
+    Card = MoveTemp(New);
+    FocusPoint = Best.Point;
+    SetFocusedObject(Best.Actor, Best.Data);
+    CardAt = Best.Actor->GetActorTransform().InverseTransformPosition(FocusPoint);
+    CardRow = 0;
+    CardHeld = CardHold = CardShake = SearchLeft = 0;
+    bCard = true;
+    ObolonState::Play(GetOwner(), TEXT("Handle"), .2f);
+    return true;
+}
+
+void UObolonInteractionComponent::CloseCard()
+{
+    if (!bCard) return;
+    bCard = false;
+    CardHeld = CardHold = SearchLeft = 0;
+}
+
+void UObolonInteractionComponent::MoveCard(int32 Step)
+{
+    if (!bCard || !Card.Actions.Num()) return;
+    CardRow = (CardRow + Step % Card.Actions.Num() + Card.Actions.Num()) % Card.Actions.Num();
+    CardHeld = CardHold = 0;
+}
+
+bool UObolonInteractionComponent::PickCard(int32 Row)
+{
+    if (Row == INDEX_NONE) Row = CardRow;
+    if (!bCard || bCompleting || !Card.Actions.IsValidIndex(Row)) return false;
+    AActor* A = Focus.Get();
+    ObolonUse::FillCard(A, GetOwner(), Card); // за долю секунды всё могло измениться
+    if (!A || !Card.Actions.IsValidIndex(Row)) return false;
+    CardRow = Row;
+    CardHeld = CardHold = 0;
+    const FObolonCardAction& Action = Card.Actions[Row];
+    if (!Action.Why.IsEmpty())
+    {
+        CardShake = 1;
+        if (IObolonUsable* U = Cast<IObolonUsable>(A)) U->RefuseInteraction(GetOwner());
+        OnInteractionFailed.Broadcast(A, Action.Why);
+        return false;
+    }
+    if (Action.Hold > 0) { CardHold = Action.Hold; ObolonState::Play(A, TEXT("Handle"), .35f); return true; }
+    DoCard(Action.Id);
+    return true;
+}
+
+void UObolonInteractionComponent::DoCard(FName Id)
+{
+    AActor* A = Focus.Get();
+    IObolonUsable* U = Cast<IObolonUsable>(A);
+    if (!A) return;
+    CardHeld = CardHold = 0;
+    if (Id == TEXT("Main")) { FocusPoint = CardPoint(); CloseCard(); Begin(A); return; }
+    if (!U) return;
+    {
+        TGuardValue<bool> Guard(bCompleting, true);
+        if (Id == TEXT("Alternate")) U->InteractAlternate(GetOwner()); else U->PickAction(GetOwner(), Id);
+        ++Done;
+    }
+    SearchLeft = 0;
+}
+
+void UObolonInteractionComponent::UpdateCard(float Dt)
+{
+    AActor* A = Focus.Get();
+    if (!A || A->IsActorBeingDestroyed() || !IsCalm()) { CloseCard(); return; }
+    if (CardHold > 0 && (CardHeld += Dt) >= CardHold && Card.Actions.IsValidIndex(CardRow)) DoCard(FName(Card.Actions[CardRow].Id));
+    if (!bCard || (SearchLeft -= Dt) > 0) return;
+    const auto& S = UObolonInteractionSettings::Get();
+    SearchLeft = 1 / FMath::Max(1.f, S.SearchRate);
+    const FVector At = CardPoint();
+    const FName Was = Card.Actions.IsValidIndex(CardRow) ? Card.Actions[CardRow].Id : NAME_None;
+    if (DistanceTo(At) > S.CardDistance + S.HoldSlack || !Sees(A, At) || !ObolonUse::FillCard(A, GetOwner(), Card)) { CloseCard(); return; }
+    // Строк стало меньше или больше: выбранной остаётся та же.
+    const int32 Now = Card.Actions.IndexOfByPredicate([Was](const FObolonCardAction& X) { return X.Id == Was; });
+    if (Now == INDEX_NONE || !Card.Actions[Now].Why.IsEmpty()) CardHeld = CardHold = 0;
+    CardRow = Now == INDEX_NONE ? FMath::Clamp(CardRow, 0, Card.Actions.Num() - 1) : Now;
 }
 
 // ---------------------------------------------------------------- Подсветка

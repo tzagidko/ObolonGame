@@ -26,7 +26,9 @@ using namespace ObolonObj;
 
 USoundBase* ObolonState::Sound(const FString& Name)
 {
-    return LoadObject<USoundBase>(nullptr, *FString::Printf(TEXT("/Game/Obolon/Interiors/Audio/S_%s.S_%s"), *Name, *Name), nullptr, LOAD_NoWarn | LOAD_Quiet);
+    // Записи города лежат отдельно от сделанных скриптом.
+    for (const TCHAR* Folder : {TEXT("Interiors/Audio"), TEXT("Sound/City")}) if (USoundBase* S = LoadObject<USoundBase>(nullptr, *FString::Printf(TEXT("/Game/Obolon/%s/S_%s.S_%s"), Folder, *Name, *Name), nullptr, LOAD_NoWarn | LOAD_Quiet)) return S;
+    return nullptr;
 }
 
 void ObolonState::Play(const AActor* At, const FString& Name, float Volume)

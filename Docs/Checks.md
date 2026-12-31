@@ -58,6 +58,13 @@
 | `python Tools\validate_edges.py`, `python Tools\validate_models.py` | открытые кромки и поверхности в одной плоскости: город, модели, улицы, помещения ([TerrainTests.md](Tests/TerrainTests.md)) | Saved\Terrain |
 | `Tools\MeasureJump.ps1 -City -Only Map`, `-Only Walk` | карта и маршруты: 200 пар точек, время поиска; герой сам доходит по линии ([Map.md](World/Map.md)) | Saved\CityProbe_*.txt |
 | `Tools\MeasureJump.ps1 -City -Only Face` | мимика героя и людей: каждое состояние, порядок, расстояние ([Faces.md](Art/Faces.md)) | Saved\CityProbe_*.txt |
+| `Tools\MeasureJump.ps1 -City -Only Card` | панель на ПКМ, ласка, корм, доверие, свист и испуг для лошадей трёх ростов, ремонт самоката ([ActionCard.md](Interaction/ActionCard.md), [HorseTrust.md](Architecture/HorseTrust.md)) | Saved\CityProbe_*.txt |
+| `Tools\MeasureJump.ps1 -City -Only Sound` | звук города: своя петля в каждом месте, смена без обрыва, редкие звуки без повторов ([Ambience.md](World/Ambience.md)) | Saved\CityProbe_*.txt |
+| `Tools\MeasureJump.ps1 -City -Only Kiosk` | ларёк: генератор и свет, ставня, торговля, подъезд верхом, сохранение ([Kiosk.md](Market/Kiosk.md)) | Saved\CityProbe_*.txt |
+| `Tools\MeasureJump.ps1 -City -Only Drunk` | опьянение: стадии вверх и вниз, «Ривок», прицел, сохранение, верхом, в бою, отключка ([Drunk.md](Combat/Drunk.md)) | Saved\CityProbe_*.txt |
+| `Tools\Hitches.ps1` | долгие кадры на маршруте: место, длина, что грузилось ([CombatTests.md](Tests/CombatTests.md)) | Saved\Hitches |
+| `python Tools\Sound\listen.py` | сводит пять мест города в записи по 30 секунд, чтобы послушать | Saved\Listen |
+| `python Tools\Interiors\pierced.py` | шторы, шкафы и прилавки, проткнутые подоконником | в окне |
 | `Tools\Shots.ps1 -Extra "-ShotTurn"` | камера обходит круг: на сколько ступеней гуляет экспозиция ([Daylight.md](World/Daylight.md)) | exposure.csv в папке снимков |
 | `Tools\Flicker.ps1 -Out Saved\Flicker\now` | рябь линий на пяти видах | Saved\Flicker |
 | `Tools\PerfArms.ps1` | время кадра в стрельбе, меню, оружейной и бою | Saved\PerfArms.csv |

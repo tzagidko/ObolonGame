@@ -125,6 +125,10 @@ private:
     void AddFaceChecks();
     /** Звук города (ObolonProbeSound.cpp). */
     void AddSoundChecks();
+    /** Панель на ПКМ, доверие лошади, ремонт самоката (ObolonProbeCard.cpp). */
+    void AddCardChecks();
+    void AddKioskChecks();
+    void AddDrunkChecks();
     void AddRaidChecks();
     /** Герой идёт на охрану с голыми кулаками: она должна драться, а не убегать. */
     void AddFistChecks();

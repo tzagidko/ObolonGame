@@ -18,6 +18,8 @@ namespace ObolonEffect
     OBOLON_API extern const FName Regeneration;   // здоровье возвращается
     OBOLON_API extern const FName Weakness;       // предел выносливости ниже
     OBOLON_API extern const FName Painkiller;     // ослабляет штрафы остальных
+    OBOLON_API extern const FName Drunk;          // сила — бутылок в крови, ступень — стадия: UObolonDrunkComponent
+    OBOLON_API extern const FName Rush;           // «Ривок»: силы возвращаются быстрее, опьянения не видно
 }
 
 /** Действующий эффект. Magnitude: HP/с у крови и лечения, доля у остальных (0,3 — на 30 %). */
@@ -69,8 +71,12 @@ public:
     // Итог для остальных систем: пересчитывается только при изменении эффектов.
     bool IsStunned() const { return bStunned; }
     float GetMoveScale() const { return MoveScale; }
-    /** Множитель разброса. */
-    float GetSpreadScale() const { return SpreadScale; }
+    /** Множитель разброса. У сильно пьяного он ещё и плывёт. */
+    float GetSpreadScale() const;
+    /** Сила действующего эффекта, 0 — его нет. */
+    float GetStrength(FName EffectID) const { const FRun* R = Active.Find(EffectID); return R ? R->Effect.Magnitude : 0; }
+    /** Ставит силу и ступень, срок не трогает. Ноль снимает эффект. */
+    void SetStrength(FName EffectID, float Strength, int32 Stacks);
     /** Потеря крови, HP/с. */
     float GetBleedRate() const;
 
