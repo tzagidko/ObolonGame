@@ -92,8 +92,29 @@ class Free:
         return out
 
 
+def benches(F):
+    """Benches a person can sit on and walk away from: the hero who has drunk too much wakes up on the nearest one. Runtime/Benches.txt: x y z of the bench, metres, and the course it faces.
+    Not the ones of the guards: waking up inside an outpost would be the end."""
+    import validate_models as V
+    away = [sh.Polygon(o['fence']['polygon']).buffer(35) for o in json.loads((ROOT / 'Tools/Outposts/outposts.json').read_text(encoding='utf8'))['outposts']]
+    for o in json.loads((OUT / 'Interiors/Data/Runtime/Objects.json').read_text(encoding='utf-8-sig')):
+        if o['ActorClass'].endswith('GuardZone') and o['Params'].get('Area'): away.append(sh.box(*map(float, o['Params']['Area'].split()[:4])).buffer(25))
+    rows = []; all_ = 0
+    for f in sorted((OUT / 'Environment/Cells').glob('e*.bin')):
+        b = f.read_bytes(); n, = struct.unpack_from('<I', b, 20); names, o = V.strings(b, 24 + 4 * n); which = [k for k, q in enumerate(names) if q.split('/')[-1].split('.')[0] in ('SM_Street_Bench_A', 'SM_Street_Bench_B')]
+        if not which: continue
+        its, _ = V.items(b, o, 0); its = its[np.isin(its['m'], which)]
+        for q in its:
+            all_ += 1; x, y, z = (float(v) / 100 for v in q['p']); pitch, yaw, roll = np.radians(np.float64(q['r'])); up = np.cos(pitch) * np.cos(roll); s = q['s']
+            if up < .995 or not .93 < s[2] < 1.07: continue
+            front = (x + .62 * np.cos(yaw), y + .62 * np.sin(yaw)); on = (x + 1.3 * np.cos(yaw), y + 1.3 * np.sin(yaw))
+            if abs(top(*front) - z) > .12 or F.line(front, on) < .12 or F.free[F.at(on)][0] < .6 or any(p.contains(Point(x, y)) for p in away): continue
+            rows.append('%.2f %.2f %.2f %.1f' % (x, y, z, np.degrees(yaw)))
+    (OUT / 'Runtime/Benches.txt').write_text('\n'.join(rows) + '\n', encoding='ascii', newline='\n'); print('benches: %d of %d' % (len(rows), all_)); assert len(rows) > 30, 'too few benches'
+
+
 def build():
-    t0 = time.time(); A = Free(); print('solid things: %.0f s' % (time.time() - t0)); ids = {}; pts = []; E = []; lost = defaultdict(float); had = defaultdict(float)
+    t0 = time.time(); A = Free(); print('solid things: %.0f s' % (time.time() - t0)); benches(A); ids = {}; pts = []; E = []; lost = defaultdict(float); had = defaultdict(float)
     def node(p):
         k = (round(p[0], 2), round(p[1], 2))
         if k not in ids: ids[k] = len(pts); pts.append(k)
@@ -197,6 +218,7 @@ def check(file):
 
 
 if __name__ == '__main__':
-    q = argparse.ArgumentParser(); q.add_argument('--check'); q = q.parse_args()
+    q = argparse.ArgumentParser(); q.add_argument('--check'); q.add_argument('--benches', action='store_true'); q = q.parse_args()
     if q.check: sys.exit(check(q.check))
+    if q.benches: sys.exit(benches(Free()))
     build()

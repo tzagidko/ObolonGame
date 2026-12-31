@@ -16494,10 +16494,10 @@
   "Params": {
    "Mesh": "/Game/Obolon/Interiors/Kiosk/SM_Kiosk_Tubes",
    "Name": "Світло ларька",
-   "Light": "9",
+   "Light": "2.2",
    "Radius": "620",
    "Color": "ffdca6",
-   "LightAt": "95 0 196",
+   "LightAt": "20 0 205",
    "Power": "KSK.Generator",
    "On": "1",
    "Glow": "1"
@@ -16529,7 +16529,7 @@
   "Params": {
    "Mesh": "/Game/Obolon/Interiors/Kiosk/SM_Kiosk_Neon",
    "Name": "Вивіска",
-   "Light": "6",
+   "Light": "1.3",
    "Radius": "900",
    "Color": "ffe9c4",
    "LightAt": "190 0 262",
@@ -16564,7 +16564,7 @@
   "Params": {
    "Mesh": "/Game/Obolon/Interiors/Kiosk/SM_Kiosk_FridgeLamp",
    "Name": "Холодильник",
-   "Light": "1.6",
+   "Light": ".35",
    "Radius": "260",
    "Color": "d8ecff",
    "LightAt": "48 0 110",
@@ -16600,7 +16600,7 @@
   "Params": {
    "Mesh": "/Game/Obolon/Interiors/Kiosk/SM_Kiosk_FridgeLamp",
    "Name": "Холодильник",
-   "Light": "1.6",
+   "Light": ".35",
    "Radius": "260",
    "Color": "d8ecff",
    "LightAt": "48 0 110",

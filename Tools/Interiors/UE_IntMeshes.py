@@ -12,7 +12,7 @@ M = '/Game/Obolon/Interiors/Materials/'
 def material(cat, name, slot):
     if slot == 'Int': return M + ('MI_IntRuin' if cat == 'Damage' or any(w in name for w in ('Ruined', 'Damaged', 'Breach', 'Partial', 'Broken', 'Fallen', 'Torn')) else 'MI_IntWet' if 'Leaking' in name or 'Dirty' in name else 'MI_IntClean' if cat.startswith(('Appliances', 'Plumbing')) or 'SM_Item' in name else 'MI_Int')
     if slot in ('IntWindow', 'IntGlass'): return M + 'MI_' + slot
-    if slot in ('IntSigns', 'IntShaft'): return M + 'M_' + slot
+    if slot in ('IntSigns', 'IntShaft', 'KioskSigns'): return M + 'M_' + slot
     return 'M_Env' + slot if slot != 'Env' else 'MI_Env'
 
 
