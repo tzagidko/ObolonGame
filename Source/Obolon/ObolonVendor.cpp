@@ -3,10 +3,12 @@
 #include "ObolonInteractPrivate.h"
 #include "ObolonInventory.h"
 #include "ObolonMount.h"
+#include "ObolonPreload.h"
 #include "ObolonRider.h"
 #include "ObolonStats.h"
 #include "ObolonWeapon.h"
 #include "ObolonWeaponDisplay.h"
+#include "ObolonWeaponIcon.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
 
@@ -158,6 +160,30 @@ void AObolonVendor::ShowGoods()
     }
 }
 
+void AObolonVendor::Warm()
+{
+    // Первое открытие окна снимало картинки товара и грузило модели: кадр в 35 мс. Одна картинка за четыре кадра незаметна.
+    const AObolonPlayer* P = AObolonPlayer::Get(this);
+    auto* Icons = UObolonWeaponIcons::Get(this);
+    if (!Icons || !P || P->IsPanelOpen() || !Profile || !Profile->Stock || UObolonPreload::IsOld(TEXT("vendor"))) return;
+    if (!Profile->Stock->Rows.IsValidIndex(WarmRow) || Icons->Num() > UObolonWeaponIcons::Limit * 3 / 4 || ++WarmWait % 4) return;
+    const FObolonStockRow& S = Profile->Stock->Rows[WarmRow];
+    bool bDone = true;
+    if (S.Kind == EObolonGoodsKind::Weapon)
+    {
+        if (const UObolonWeapon* W = UObolonGearLibrary::Get()->FindWeapon(S.ID)) Icons->Find(FObolonWeaponInstance::Make(W, S.Durability));
+    }
+    else
+    {
+        TMap<FName, int32> Seen;
+        FObolonPanelRow R;
+        if (const UObolonArmor* A = UObolonGearLibrary::Get()->FindArmor(S.ID)) R = ObolonGoods::Row(FObolonGearItem::Make(A), *A);
+        else if (UObolonInventory::Define(S.ID)) R = ObolonGoods::Row({S.ID, S.Pack, EObolonPocket::None}, Seen);
+        bDone = R.Mesh.IsNull() || Icons->FindModel(R.Mesh, R.Cells > 1, true) || !Icons->IsWaiting();
+    }
+    if (bDone) ++WarmRow;
+}
+
 // ---------------------------------------------------------------- Поведение
 
 void AObolonVendor::Tick(float Dt)
@@ -175,6 +201,7 @@ void AObolonVendor::Tick(float Dt)
         else if (!bNear && Figure->IsShown()) Figure->Hide();
     }
     if (!bNear) return;
+    if (Off < 1500) Warm();
     Time += Dt;
     const FRotator Way = GetActorRotation();
     const FRotator Want = To.Rotation();

@@ -150,6 +150,9 @@ private:
     bool Deny(const FText& Why) const;
     void Done(const FText& Text);
     void ShowGoods();
+    /** Герой подходит: картинки окна снимаются заранее, по одной за кадр. */
+    void Warm();
+    int32 WarmRow = 0, WarmWait = 0;
     bool PoseBody(struct FObolonRiderPose& P) const;
     UPROPERTY() TObjectPtr<UCapsuleComponent> Body;
     UPROPERTY(Transient) TObjectPtr<UObolonRiderFigure> Figure;

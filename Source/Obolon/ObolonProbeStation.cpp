@@ -56,7 +56,7 @@ struct FObolonPass : public FTickableGameObject
     TWeakObjectPtr<AObolonCity> City;
 
     virtual TStatId GetStatId() const override { RETURN_QUICK_DECLARE_CYCLE_STAT(FObolonPass, STATGROUP_Tickables); }
-    virtual bool IsTickable() const override { return Step != EStep::Done && FParse::Param(FCommandLine::Get(), TEXT("ObolonPass")); }
+    virtual bool IsTickable() const override { static const bool bOn = FParse::Param(FCommandLine::Get(), TEXT("ObolonPass")); return bOn && Step != EStep::Done; }
     virtual UWorld* GetTickableGameObjectWorld() const override
     {
         for (const FWorldContext& C : GEngine->GetWorldContexts()) if (C.WorldType == EWorldType::Game) return C.World();

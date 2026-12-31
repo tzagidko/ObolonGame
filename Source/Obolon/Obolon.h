@@ -120,6 +120,8 @@ public:
     void PlaceAt(AObolonCharacter* Who, FVector Feet, FRotator View);
     void ResetRun();
     bool IsHolding() const { return bHolding; }
+    /** Тихий миг: открылась карта или окно, экран тёмный, герой толкнул дверь. Уборка памяти (один кадр около 20 мс) идёт сейчас, а не посреди боя. */
+    void QuietMoment();
 
     AObolonPawn* GetCar() const { return Car; }
     /** Время суток, 0..24. */
@@ -136,6 +138,8 @@ public:
     bool IsClockOn() const { return bClock; }
     void SetClock(bool bOn) { bClock = bOn; }
     static bool IsStaged();
+    /** Замер «без этого»: sky — купол, capture — съёмка света неба каждый кадр, moon, ink — тушь. Только для ObolonHitch.cpp. */
+    void Cut(const FString& What);
     /** Тушь: толщина линий (1 — как задумано, 0 — без них) и тон со штриховкой. */
     void SetInk(float Pen, bool bHatch);
     /** Сила фар по времени суток, 0 днём. Для любого транспорта. */
@@ -183,6 +187,7 @@ private:
     bool StreamCells(FVector Pos, double Deadline);
     bool StreamEnvironment(FVector Pos, double Deadline);
     void CollectGarbageWhenNeeded(bool bNow);
+    double SweptAt = 0;
     void Tune(const TCHAR* Name, const FString& Value);
     void UpdateSun();
     /** Мокрые материалы и дороги — по погоде. */

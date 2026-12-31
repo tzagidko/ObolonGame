@@ -1631,6 +1631,7 @@ void AObolonHUD::SetBigMap(bool bOpen)
         PlayerOwner->SetInputMode(Mode);
         if (Who && Who->Mount->IsOnFoot() && !Who->Stats->IsDead())
         {
+    if (!bWas && bBigMap) if (AObolonCity* City = AObolonCity::Get(this)) City->QuietMoment();
             MapPawn = Who;
             Who->ReleaseKeys();
             Who->DisableInput(PlayerOwner);

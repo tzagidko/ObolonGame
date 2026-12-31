@@ -19,6 +19,7 @@
 #include "ObolonMountSubsystem.h"
 #include "ObolonSmoking.h"
 #include "ObolonStash.h"
+#include "ObolonPreload.h"
 #include "ObolonStats.h"
 #include "ObolonWeapon.h"
 #include "ObolonWorldRegistrySubsystem.h"
@@ -184,6 +185,8 @@ void AObolonPlayer::ShowDiscovery(FName, EObolonDiscoveryType Type, FText Title)
 
 void AObolonPlayer::PlayerTick(float Dt)
 {
+    // Окно строится заранее, когда всё для него прочитано, а не по первому нажатию.
+    if (!Panel && IsLocalController() && !UObolonPreload::IsOld(TEXT("preload"))) if (const auto* Ready = GetWorld()->GetSubsystem<UObolonPreload>(); Ready && Ready->IsReady() && GetWorld()->GetTimeSeconds() > 1) Panel = UObolonPanelWidget::Make(this);
     Super::PlayerTick(Dt);
     ReturnToSaddle();
     if (auto* Points = UObolonCheckpointSubsystem::Get(this); Points && Points->IsWaiting()) { Points->Run(this); return; }
@@ -256,6 +259,7 @@ void AObolonPlayer::OpenPanel(AActor* Source)
     FObolonPanelPage Page;
     S->FillPage(Page);
     if (Panel) Panel->Open(Page);
+    if (AObolonCity* City = AObolonCity::Get(this)) City->QuietMoment();
 }
 
 void AObolonPlayer::ClosePanel()

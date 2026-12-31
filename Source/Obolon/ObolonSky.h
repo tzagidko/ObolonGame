@@ -87,6 +87,8 @@ public:
     /** Нынешняя смесь двух состояний. */
     const FObolonWeatherState& Look() const { return Mix; }
     void NextDay() { ++State.Days; }
+    /** Замер без купола. */
+    void Hide();
 
 private:
     const FObolonWeatherState& Of(FName Name) const;

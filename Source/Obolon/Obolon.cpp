@@ -9,6 +9,7 @@
 #include "ObolonInterior.h"
 #include "ObolonLandmarks.h"
 #include "ObolonMenu.h"
+#include "ObolonPreload.h"
 #include "ObolonMount.h"
 #include "ObolonMountComponent.h"
 #include "ObolonProbe.h"
@@ -722,6 +723,9 @@ void AObolonCity::BeginPlay()
     Eye->RegisterComponent();
     UObolonVideo::Get().Apply(this);
     Hours = UObolonDaylight::Get().StartHour;
+    // Сам движок убирает память раз в минуту, в любой миг. Здесь это делает QuietMoment и рост памяти, а движок — запас на случай, если тихого мига долго нет.
+    if (!UObolonPreload::IsOld(TEXT("garbage"))) Tune(TEXT("gc.TimeBetweenPurgingPendingKillObjects"), TEXT("600"));
+    SweptAt = FPlatformTime::Seconds();
     bClock = !IsStaged() || FParse::Param(FCommandLine::Get(), TEXT("ObolonClock")); // ключ — замер цены идущего времени
     Sky = NewObject<UObolonSky>(this);
     Sky->Start(this, Base, IsStaged());
@@ -1223,6 +1227,13 @@ bool AObolonCity::StreamEnvironment(FVector Pos, double Deadline)
 }
 
 void AObolonCity::CollectGarbageWhenNeeded(bool bNow)
+void AObolonCity::QuietMoment()
+{
+    // Чаще незачем: за полминуты убирать почти нечего.
+    if (UObolonPreload::IsOld(TEXT("garbage")) || FPlatformTime::Seconds() - SweptAt < 45) return;
+    CollectGarbageWhenNeeded(true);
+}
+
 {
     // Части убранных ячеек и пустые объекты PCG. Сборка мусора — это 10–15 мс одного кадра, поэтому она идёт сразу после переноса
     // или когда память выросла на 500 МБ, а не после каждой ячейки. Точки PCG освобождаются раньше и без неё (ObolonEnv::Release).
@@ -1236,6 +1247,7 @@ void AObolonCity::CollectGarbageWhenNeeded(bool bNow)
     UE_LOG(LogTemp, Log, TEXT("City: garbage collection at %llu MB, %s"), Used >> 20, bNow ? TEXT("after a jump") : TEXT("memory has grown"));
     MemoryAfterGarbage = 0;
     GEngine->ForceGarbageCollection(false);
+    SweptAt = Now;
 }
 
 float AObolonCity::SunAngle() const { return FObolonHour::Angle(Hours); }
@@ -1244,7 +1256,7 @@ bool AObolonCity::IsStaged()
 {
     static const bool bStaged = []
     {
-        for (const TCHAR* Key : {TEXT("ObolonProbe"), TEXT("ObolonShots"), TEXT("ObolonPerf"), TEXT("ObolonArmsShots"), TEXT("ObolonRiderShots"), TEXT("ObolonWalkFilm")})
+        for (const TCHAR* Key : {TEXT("ObolonProbe"), TEXT("ObolonShots"), TEXT("ObolonPerf"), TEXT("ObolonArmsShots"), TEXT("ObolonRiderShots"), TEXT("ObolonWalkFilm"), TEXT("ObolonRoute")})
             if (FParse::Param(FCommandLine::Get(), Key)) return true;
         float Hour = 0;
         return FParse::Value(FCommandLine::Get(), TEXT("ObolonHour="), Hour);
@@ -1253,6 +1265,14 @@ bool AObolonCity::IsStaged()
 }
 
 float AObolonCity::GetLampPower() const
+void AObolonCity::Cut(const FString& What)
+{
+    if (What.Contains(TEXT("sky"))) Sky->Hide();
+    if (What.Contains(TEXT("capture"))) Fill->SetRealTimeCapture(false);
+    if (What.Contains(TEXT("moon"))) { Moon->SetAtmosphereSunLight(false); Moon->SetAffectGlobalIllumination(false); Moon->SetCastShadows(false); Moon->SetWorldScale3D(FVector(1)); Moon->bAffectsWorld = 0; Moon->MarkRenderStateDirty(); }
+    if (What.Contains(TEXT("ink"))) Ink->bEnabled = false;
+}
+
 {
     // Фары разгораются к вечеру: с пяти часов слабо, к темноте во всю силу.
     return FMath::Max(.3f * (1 - FMath::SmoothStep(.45f, .75f, SunAngle())), FObolonHour::Night(Hours)) * 1.5f;

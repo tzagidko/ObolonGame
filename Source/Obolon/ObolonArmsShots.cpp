@@ -60,7 +60,7 @@ struct FObolonArmsShots : public FTickableGameObject
     FString Dir, Only;
 
     virtual TStatId GetStatId() const override { RETURN_QUICK_DECLARE_CYCLE_STAT(FObolonArmsShots, STATGROUP_Tickables); }
-    virtual bool IsTickable() const override { return !bDone && FParse::Param(FCommandLine::Get(), TEXT("ObolonArmsShots")); }
+    virtual bool IsTickable() const override { static const bool bOn = FParse::Param(FCommandLine::Get(), TEXT("ObolonArmsShots")); return bOn && !bDone; }
     virtual UWorld* GetTickableGameObjectWorld() const override
     {
         for (const FWorldContext& C : GEngine->GetWorldContexts()) if (C.WorldType == EWorldType::Game) return C.World();

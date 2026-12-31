@@ -300,6 +300,7 @@ void AObolonDoor::OpenFor(const AActor* User)
             if (Blocks(FMath::Min(At, 1.f))) { Side = Away; break; }
     SetState(EObolonDoorState::Opening);
     ObolonState::Play(this, SoundName, .8f);
+    if (const APawn* Who = Cast<APawn>(User); Who && Who->IsPlayerControlled()) if (AObolonCity* City = AObolonCity::Get(this)) City->QuietMoment(); // у двери герой стоит
     // Скрип слышно и охране; ворота громче двери. Свою дверь охранник не пугается.
     if (Cast<AObolonCharacter>(User) && Cast<APawn>(User)->IsPlayerControlled()) ObolonNoise::Make(this, GetActorLocation(), Kind == TEXT("Garage") || Kind == TEXT("Shutter") || IsA<AObolonGate>() ? 60 : 25, TEXT("Door"));
 }
