@@ -1,5 +1,5 @@
 ﻿# Снимает героя с оружием, экипировкой и меню в окне игры. Результат: Saved\ArmsShots, сводные листы — sheet_<часть>.jpg
-#   Tools\ArmsShots.ps1 -Only Hold,Aim,Reload,Body,Rear,Blow,Wear,Screen,Room,Guard,People,Face,Fx,Map,Bag,Smoke,Pinch,Ring,Seat,Card,Back,Drink,Kiosk
+#   Tools\ArmsShots.ps1 -Only Hold,Aim,Reload,Body,Rear,Blow,Wear,Screen,Room,Guard,People,Face,Fx,Map,Bag,Smoke,Pinch,Ring,Seat,Card,Back,Drink,Kiosk,Wind
 #   Tools\ArmsShots.ps1 -Only Fx -Hour 23     то же ночью
 param([string[]]$Only = @(), [double]$Hour = -1)
 $ErrorActionPreference = 'Stop'

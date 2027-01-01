@@ -2,6 +2,7 @@
 #include "CoreMinimal.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimInstanceProxy.h"
+#include "ObolonCloth.h"
 #include "ObolonHorse.h"
 #include "ObolonMountable.h"
 #include "ObolonMountAnim.generated.h"
@@ -47,7 +48,15 @@ struct OBOLON_API FObolonHorseMotionProxy : public FAnimInstanceProxy
     TArray<FQuat> LimpTurns;
     FVector LimpPelvis = FVector::ZeroVector;
     float LimpShare = 0;
+    /** Ветер и рывки в гриве, чёлке и хвосте, поверх клипов. Ahead — куда смотрит лошадь, в осях модели. */
+    FObolonManeNow Hair;
+    FVector Ahead = FVector::ForwardVector;
 private:
+    void BlowHair(FPoseContext& Output);
+    /** Какая кость — какая прядь. Считается один раз на набор костей. */
+    struct FLock { int32 Bone; FVector Along; float Share, Late, Phase; int8 Side; bool bTail; };
+    TArray<FLock> Locks;
+    uint16 LocksOf = MAX_uint16;
     void TurnNeck(FPoseContext& Output) const;
     void GoLimp(FPoseContext& Output) const;
 };
@@ -64,6 +73,7 @@ public:
     enum EClip { Walk, Trot, Canter, Gallop, Trample, Idle, Rest, Jump, CrashR, CrashL, Count };
     virtual void NativeInitializeAnimation() override;
     virtual void NativeUpdateAnimation(float Dt) override;
+    const FObolonManeNow& GetHair() const { return Hair.Get(); }
     /** Сколько клипов найдено из Count. */
     int32 GetClipCount() const;
 
@@ -76,6 +86,9 @@ private:
     float Air = 0, Leap = 0, Gaits[4] = {1, 0, 0, 0};          // переход в прыжок и обратно, кадр прыжка, доли аллюров
     float Crash = 0, CrashTime = 0;                            // доля падения и его секунда
     bool bCrashLeft = false;
+    FObolonMane Hair;
+    FVector HairAt = FVector::ZeroVector;
+    float HairShare = 0;
     float TurnTime = 0, IdleTime = 0, RestTime = -1, Wait = 8; // секунды; RestTime меньше нуля — не отдыхает
 };
 

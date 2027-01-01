@@ -543,6 +543,7 @@ void AObolonCharacter::Tick(float Dt)
     UpdateCamera(Dt);
     UpdateGun(Dt);
     UpdateLean(Dt);
+    if (IsPlayerControlled()) UpdateCloth(Dt);
     if (Caring.IsValid()) Caring->TickHero(this, Dt);
     else if (bCaring) SetCaring(nullptr); // лошадь выгружена вместе с ячейкой
     if (const int32 Debug = CVarObolonMoveDebug.GetValueOnGameThread(); Debug && IsPlayerControlled())
@@ -582,6 +583,47 @@ void AObolonCharacter::UpdateLook(float Dt)
     bFirePending = false;
     Arsenal->SetTrigger(true);
     if (!bFireHeld) Arsenal->SetTrigger(false);
+}
+
+void AObolonCharacter::UpdateCloth(float Dt)
+{
+    UObolonRiderFigure* On = Equipment->GetFigure();
+    if (!On || !On->Cloth.IsOn()) return;
+    const UObolonWind& W = UObolonWind::Get();
+    FObolonCloth& Cloth = On->Cloth;
+    const EObolonSeat Seat = Equipment->GetSeat();
+    if ((OpenWait -= Dt) <= 0)
+    {
+        OpenWait = .2f;
+        Cloth.Open = Seat == EObolonSeat::Car ? 0 : W.Open(GetWorld(), GetActorLocation(), true);
+    }
+    Cloth.bSeated = Seat == EObolonSeat::Horse;
+    Cloth.KeepHair = Equipment->CoversHair() ? W.HairUnderHat : 1;
+    float Keep = Equipment->HasCape() ? W.CoatUnderCape : 1;
+    if (Equipment->GetShown(EObolonWeaponPlace::Primary) || Equipment->GetShown(EObolonWeaponPlace::Secondary)) Keep *= W.CoatByGun;
+    if (Roll->IsActive() || Slide->IsActive() || Mantle->IsActive() || Seat == EObolonSeat::Car) Keep *= W.CoatInStunt;
+    Cloth.KeepCoat = Keep;
+    // В окне снаряжения и на снимках герой стоит спокойно.
+    static const bool bShots = FParse::Param(FCommandLine::Get(), TEXT("ObolonArmsShots")) || FParse::Param(FCommandLine::Get(), TEXT("ObolonRiderShots"));
+    const AObolonPlayer* P = Cast<AObolonPlayer>(GetController());
+    Cloth.bCalm = (bShots && !bWindyShot) || (P && P->IsPanelOpen());
+    // Взрыв толкает волной сам, FeelBlast; остальное — от места удара.
+    if (const FObolonDamageReport& R = Combat->GetLast(); R.Time > PushedAt)
+    {
+        PushedAt = R.Time;
+        if (R.Kind != EObolonDamageKind::Blast && R.Direction != FVector::ZeroVector) Cloth.Push(R.Direction.GetSafeNormal() * W.HitPush * .4, R.Direction.GetSafeNormal() * W.HitPush * W.Coat.Jerk * 2);
+    }
+}
+
+void AObolonCharacter::FeelBlast(const FVector& At, float Radius)
+{
+    UObolonRiderFigure* On = Equipment->GetFigure();
+    const FVector Way = GetActorLocation() - At;
+    const float Part = 1 - FMath::SmoothStep(.3f, 2.2f, float(Way.Size()) / FMath::Max(1.f, Radius));
+    if (!On || !On->Cloth.IsOn() || Part <= 0) return;
+    const UObolonWind& W = UObolonWind::Get();
+    const FVector Push = Way.GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector) * (W.BlastPush * Part);
+    On->Cloth.Push(Push * .4, Push * W.Coat.Jerk);
 }
 
 void AObolonCharacter::UpdateSprint(float Dt)

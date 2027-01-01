@@ -1,5 +1,6 @@
 ﻿#include "ObolonFx.h"
 #include "Obolon.h"
+#include "ObolonCharacter.h"
 #include "ObolonInterior.h"
 #include "ObolonWeapon.h"
 #include "Components/AudioComponent.h"
@@ -421,6 +422,7 @@ void AObolonFx::Draw(EObolonCard Card, FVector At, FVector Up, float Size, float
 void AObolonFx::Blast(FVector At, float Radius)
 {
     const float K = Radius / 600;
+    if (const APlayerController* PC = GetWorld()->GetFirstPlayerController()) if (AObolonCharacter* Man = Cast<AObolonCharacter>(PC->GetPawn())) Man->FeelBlast(At, Radius);
     Light(At + FVector(0, 0, 60), FLinearColor(1, .58f, .24f), 60000, Radius * 3, .35f);
     Sparks(At + FVector(0, 0, 10), FVector(0, 0, 1300 * K), 46);
     // Нарисованная вспышка гаснет сразу, огненные клубы держатся чуть дольше, дым уходит вверх.

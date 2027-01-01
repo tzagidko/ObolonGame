@@ -132,6 +132,10 @@ public:
     const FObolonGearItem* GetWorn(EObolonGearSlot Slot) const { return Worn.Find(Slot); }
     /** Маска закрывает рот: курить в ней нельзя. */
     bool CoversMouth() const { return Worn.Contains(EObolonGearSlot::Face); }
+    /** Шапка, шлем, сварочная маска или капюшон: волосы прижаты. */
+    bool CoversHair() const;
+    /** Накидка поверх плаща. */
+    bool HasCape() const;
     TArray<FObolonGearItem> GetItems() const { TArray<FObolonGearItem> Out; Worn.GenerateValueArray(Out); return Out; }
     void SetItems(const TArray<FObolonGearItem>& In);
     /** Чинит надетое на Amount единиц прочности. false — такого нет или чинить нечего. */

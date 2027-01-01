@@ -34,6 +34,7 @@
 #include "ObolonWorldRegistrySubsystem.h"
 #include "ShaderCompiler.h"
 #include "EngineUtils.h"
+#include "HAL/IConsoleManager.h"
 #include "ObolonFx.h"
 #include "ObolonFace.h"
 #include "ObolonGuard.h"
@@ -615,6 +616,64 @@ struct FObolonArmsShots : public FTickableGameObject
             Add(TEXT("Kiosk_8window"), Front, Body, 2.f, [this, Use] { auto* Bag = AObolonPlayer::Get(Me())->Inventory.Get(); Bag->bUnlimited = false; Bag->Clear(); Bag->Add(TEXT("Coupon"), 60); Bag->Add(TEXT("BottleEmpty"), 2); Use(TEXT("KSK.Vendor")); }, true);
             Add(TEXT("Kiosk_9dark"), FVector(-520, -330, 210), FVector(170, 0, 125), 4.f, [this, Use] { AObolonPlayer::Get(Me())->ClosePanel(); Use(TEXT("KSK.Generator")); });
             Add(FString(), Front, Body, 3.f, [Use] { Use(TEXT("KSK.Generator")); });
+        }
+        if (Part(TEXT("Wind")))
+        {
+            // Плащ, волосы, грива: штиль, ветер с разных сторон, бег и остановка, прыжок, седло. Ветер дует почти вдоль X, его сторону задаёт поворот героя.
+            auto Blow = [](float Power) { if (IConsoleVariable* V = IConsoleManager::Get().FindConsoleVariable(TEXT("obolon.Wind"))) V->Set(Power, ECVF_SetByConsole); };
+            const FVector WSide(30, 330, 125), WFront(290, 130, 130), WBack(-290, 110, 130), Mid(0, 0, 92), Head(55, 75, 172), HeadTo(0, 0, 162);
+            auto Face = [this](float Yaw) { Me()->bWindyShot = true; City->PlaceOnFoot(Me(), City->GetPlaces()[0], Yaw); };
+            Add(TEXT("Wind_00calm_side"), WSide, Mid, 2.f, [this, Blow, Face] { Hold(TEXT("Fists")); Wear({}); Blow(0); Face(0); });
+            Add(TEXT("Wind_00calm_back"), WBack, Mid, .1f);
+            Add(TEXT("Wind_00calm_head"), Head, HeadTo, .1f);
+            static const TCHAR* Ways[] = {TEXT("tail"), TEXT("right"), TEXT("head"), TEXT("left")};
+            for (int32 I = 0; I < 4; ++I)
+            {
+                Add(FString::Printf(TEXT("Wind_1%d%s_side"), I, Ways[I]), WSide, Mid, 4.f, [Blow, Face, I] { Blow(1.8f); Face(20 + 90 * I); });
+                Add(FString::Printf(TEXT("Wind_1%d%s_front"), I, Ways[I]), WFront, Mid, .1f);
+                Add(FString::Printf(TEXT("Wind_1%d%s_back"), I, Ways[I]), WBack, Mid, .1f);
+                Add(FString::Printf(TEXT("Wind_1%d%s_zhead"), I, Ways[I]), Head, HeadTo, .1f);
+            }
+            Add(TEXT("Wind_20gun_back"), WBack, Mid, 3.f, [this, Face] { Me()->Arsenal->AddInstance(Make(TEXT("Kar98k"), 92), false); Me()->Arsenal->EquipSpecial(nullptr); Face(20); });
+            Add(TEXT("Wind_21cape_side"), WSide, Mid, 3.f, [this] { Empty(); Wear({TEXT("CapeHood")}); });
+            Add(TEXT("Wind_22helmet_zhead"), Head, HeadTo, 3.f, [this] { Wear({TEXT("Helmet")}); });
+            Add(FString(), WSide, Mid, 1.5f, [this, Blow, Face] { Wear({}); Blow(0); Face(0); });
+            Add(TEXT("Wind_30start_side"), WSide, Mid, .35f, [this] { Key(EKeys::W, true); Key(EKeys::LeftShift, true); });
+            Add(TEXT("Wind_31sprint_side"), WSide, Mid, 1.1f);
+            Add(TEXT("Wind_31sprint_back"), WBack, Mid, .1f);
+            Add(TEXT("Wind_31sprint_zhead"), Head, HeadTo, .1f);
+            Add(TEXT("Wind_32stop1_side"), WSide, Mid, .3f, [this] { Key(EKeys::W, false); Key(EKeys::LeftShift, false); });
+            for (int32 K = 2; K < 5; ++K) Add(FString::Printf(TEXT("Wind_32stop%d_side"), K), WSide, Mid, .2f);
+            Add(FString(), WFront, Mid, 1.5f);
+            Add(FString(), WFront, Mid, .4f, [this] { Key(EKeys::S, true); });
+            for (int32 K = 0; K < 3; ++K) Add(FString::Printf(TEXT("Wind_33turn%d_front"), K), WFront, Mid, .1f, [this] { Key(EKeys::S, false); });
+            Add(FString(), WSide, Mid, 1.5f);
+            Add(FString(), WSide, Mid, .2f, [this] { Key(EKeys::SpaceBar, true); });
+            for (int32 K = 0; K < 5; ++K) Add(FString::Printf(TEXT("Wind_34jump%d_side"), K), WSide, Mid, .17f, [this] { Key(EKeys::SpaceBar, false); });
+            // Лошадь: стоит на ветру, потом галоп и остановка.
+            const FVector HSide(20, 620, 110), HTo(20, 0, 60), HBack(-470, 260, 130), HNeck(190, 230, 170), HNeckTo(95, 0, 115);
+            Add(TEXT("Wind_40horse_side"), HSide, HTo, 5.f, [this, Blow, Face]
+            {
+                Blow(1.8f);
+                Face(110);
+                const FTransform At(FRotator(0, 110, 0), Me()->GetActorLocation() + FVector(0, 0, 10));
+                AObolonHorseCharacter* H = GetTickableGameObjectWorld()->SpawnActorDeferred<AObolonHorseCharacter>(AObolonHorseCharacter::StaticClass(), At, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+                H->Setup(FObolonCellObject());
+                H->FinishSpawning(At);
+                Horse = H;
+                Frame = H;
+                Me()->Mount->Restore(H);
+            });
+            Add(TEXT("Wind_40horse_back"), HBack, HTo, .1f);
+            Add(TEXT("Wind_40horse_neck"), HNeck, HNeckTo, .1f);
+            Add(FString(), HSide, HTo, .5f, [this, Blow] { Blow(0); Key(EKeys::W, true); });
+            Add(FString(), HSide, HTo, .2f, [this] { Key(EKeys::LeftShift, true); });
+            Add(FString(), HSide, HTo, .2f, [this] { Key(EKeys::LeftShift, false); });
+            Add(TEXT("Wind_41gallop_side"), HSide, HTo, 2.2f, [this] { Key(EKeys::LeftShift, true); });
+            Add(TEXT("Wind_41gallop_back"), HBack, HTo, .1f);
+            Add(FString(), HSide, HTo, .6f, [this] { Key(EKeys::LeftShift, false); Key(EKeys::W, false); Key(EKeys::S, true); });
+            for (int32 K = 0; K < 5; ++K) Add(FString::Printf(TEXT("Wind_42stop%d_side"), K), HSide, HTo, .22f);
+            Add(FString(), Front, Body, .5f, [this, Blow] { Key(EKeys::S, false); Blow(-1); Me()->Mount->Abort(); Frame.Reset(); if (Horse.IsValid()) Horse->Destroy(); Me()->bWindyShot = false; City->PlaceOnFoot(Me(), City->GetPlaces()[0], 0); });
         }
         if (Part(TEXT("Seat")))
         {

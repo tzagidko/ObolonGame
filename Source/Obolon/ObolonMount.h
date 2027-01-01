@@ -2,6 +2,7 @@
 #include "CoreMinimal.h"
 #include "Components/SceneComponent.h"
 #include "GameFramework/SpringArmComponent.h"
+#include "ObolonCloth.h"
 #include "ObolonFace.h"
 #include "ObolonInteriorTypes.h"
 #include "ObolonMountable.h"
@@ -183,6 +184,8 @@ public:
     void SetFace(const FObolonFaceNow* In, bool bBlinks = true) { bFace = In != nullptr; bBlinksNow = bBlinks; if (In) Face = *In; }
     /** Сколько каналов мимики есть в модели. */
     int32 CountChannels() const { int32 N = 0; for (const int32 M : Morphs) N += M != INDEX_NONE; return N; }
+    /** Волосы и плащ на ветру. Есть только у героя: у чужих моделей другой материал. */
+    FObolonCloth Cloth;
     /** В этом кадре поза осталась прежней. */
     bool IsResting() const { return bRests; }
     /** На экране его нет, и он не рядом. Без окна видно всех; с ключом -ObolonThrift не видно никого дальше шести метров — для проверок. */

@@ -156,6 +156,10 @@ void UObolonRiderFigure::Show(const UObject* Who, FSource InSource, const UObolo
     Driver = Who;
     Source = MoveTemp(InSource);
     Rig.Forget();
+    // Ветер шевелит только игрока; пересел — подол и волосы начинают с покоя.
+    const UActorComponent* Part = Cast<UActorComponent>(Who);
+    if (const AObolonCharacter* Hero = Cast<AObolonCharacter>(Part ? Part->GetOwner() : Cast<AActor>(Who)); Body && Hero && !Cast<AObolonGuard>(Hero) && !Cloth.IsOn()) Cloth.Begin(Body);
+    Cloth.Reset();
     SetComponentTickEnabled(true);
     if (!Rag.IsActive()) Update(0); // уже в этом кадре: прежняя фигура исчезает одновременно
 }
@@ -310,6 +314,13 @@ void UObolonRiderFigure::Update(float Dt)
         Off = bHideByBody ? FMath::PointDistToSegment(Eye, Skull + FVector(0, 0, 10), Last.Hips) : FVector::Dist(Eye, Skull);
     }
     Reveal(Off > (bShown || !bHideByBody ? HideNear : HideNear + 8)); // запас, чтобы у стены не мигала
+    if (Cloth.IsOn())
+    {
+        TRACE_CPUPROFILER_EVENT_SCOPE(ObPoseCloth);
+        using R = FObolonRiderRig;
+        const FVector Origin = Body->GetComponentLocation();
+        Cloth.Step(GetWorld(), {Origin + Rig.At[R::Head], Origin + Rig.PelvisAt, Rig.Turn[R::Head], Rig.Turn[R::Pelvis], Dt});
+    }
     TRACE_CPUPROFILER_EVENT_SCOPE(ObPoseGun);
     if (OnPosed) OnPosed(*this);
 }

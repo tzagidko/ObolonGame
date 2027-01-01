@@ -846,6 +846,7 @@ void AObolonProbe::AddMountChecks()
     if (Part(TEXT("Sound"))) AddSoundChecks();
     if (Part(TEXT("Card"))) AddCardChecks();
     if (Part(TEXT("Facing"))) AddFacingChecks();
+    if (Part(TEXT("Wind"))) AddWindCityChecks();
     if (Part(TEXT("Kiosk"))) AddKioskChecks();
     if (Part(TEXT("Drunk"))) AddDrunkChecks();
     if (Part(TEXT("Face"))) AddFaceChecks();

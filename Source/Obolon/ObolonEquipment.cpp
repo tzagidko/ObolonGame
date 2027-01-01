@@ -188,6 +188,25 @@ bool UObolonEquipmentComponent::Repair(const FGuid& Id, float Amount)
     return false;
 }
 
+// Капюшон — часть накидки на туловище, поэтому смотрим не на место вещи, а на точки тела, которые она закрывает.
+static bool Covers(const FObolonGearItem& G, FName Point)
+{
+    const UObolonArmor* A = G.GetArmor();
+    return A && A->Parts.ContainsByPredicate([Point](const FObolonGearPart& P) { return P.Point == Point; });
+}
+
+bool UObolonEquipmentComponent::CoversHair() const
+{
+    for (const auto& W : Worn) if (Covers(W.Value, TEXT("Helmet"))) return true;
+    return false;
+}
+
+bool UObolonEquipmentComponent::HasCape() const
+{
+    const FObolonGearItem* G = Worn.Find(EObolonGearSlot::Torso);
+    return G && Covers(*G, TEXT("Helmet"));
+}
+
 void UObolonEquipmentComponent::SetItems(const TArray<FObolonGearItem>& In)
 {
     // Содержимое карманов здесь не трогается: при загрузке его тут же кладёт сумка.

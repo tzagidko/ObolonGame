@@ -129,6 +129,9 @@ private:
     void AddCardChecks();
     /** Стоит спиной и нажимает E: сначала лицом, потом дело (ObolonProbeFacing.cpp). */
     void AddFacingChecks();
+    /** Ветер в волосах, плаще и гриве (ObolonProbeWind.cpp): герой на площадке и лошадь в городе. */
+    void AddWindChecks();
+    void AddWindCityChecks();
     void AddKioskChecks();
     void AddDrunkChecks();
     void AddRaidChecks();

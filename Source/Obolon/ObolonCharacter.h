@@ -173,6 +173,10 @@ public:
     /** Поворачивает тело и камеру так, чтобы центр экрана пришёлся на точку. */
     void LookAt(const FVector& Point);
     /** Камера за спину, ноги под тело, без переходов: возрождение, телепорт, сход с транспорта, выход из машины. bKeepCamera — только ноги: камера уже на месте. */
+    /** Волна от взрыва рядом толкает волосы и полы плаща. */
+    void FeelBlast(const FVector& At, float Radius);
+    /** Снимок с ветром: остальные снимки без него. */
+    bool bWindyShot = false;
     void ResetView(bool bKeepCamera = false);
     /** Камера смотрит на героя с этой стороны, его курс не меняется. ViewBack потом обводит её за спину: встаёт после падения. */
     void ViewFrom(float Yaw);
@@ -386,6 +390,10 @@ private:
     /** Стоит без дела с опущенным пистолетом. */
     bool IsIdle() const;
     void UpdateTrick(float Dt);
+    /** Что сейчас мешает ветру: дом, шапка, накидка, ствол за спиной, кувырок. */
+    void UpdateCloth(float Dt);
+    float OpenWait = 0;
+    double PushedAt = -100;
     void UpdateCamera(float Dt);
 
     UPROPERTY(Transient) TObjectPtr<UInputMappingContext> Keys;

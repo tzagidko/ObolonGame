@@ -304,8 +304,8 @@ def write(name, template, P, T, N, UV, slot, weights, names, moves):
     for k in O.kids:   # имена объектов: сетка и модель
         if k.name in ('Geometry', 'Model') and k.props[1][1].startswith(b'SK_Rider'): k.props[1] = ('S', k.props[1][1].replace(b'SK_Rider', title))
     G = next(k for k in O.kids if k.name == 'Geometry'); G.get('Vertices').props = [('d', P.ravel())]
-    I = T.astype('<i4').copy(); I[:, 2] = -I[:, 2] - 1; G.get('PolygonVertexIndex').props = [('i', I.ravel())]; G.kids = [k for k in G.kids if k.name not in ('Edges', 'LayerElementSmoothing')]
-    layer = G.get('Layer'); layer.kids = [k for k in layer.kids if k.name != 'LayerElement' or k.get('Type').value != b'LayerElementSmoothing']
+    I = T.astype('<i4').copy(); I[:, 2] = -I[:, 2] - 1; G.get('PolygonVertexIndex').props = [('i', I.ravel())]; G.kids = [k for k in G.kids if k.name not in ('Edges', 'LayerElementSmoothing', 'LayerElementColor')]
+    layer = G.get('Layer'); layer.kids = [k for k in layer.kids if k.name != 'LayerElement' or k.get('Type').value not in (b'LayerElementSmoothing', b'LayerElementColor')]
     E = G.get('LayerElementNormal'); E.get('Normals').props = [('d', N.ravel())]; E.get('NormalsIndex').props = [('i', np.arange(len(N)))]
     E.kids = [k for k in E.kids if k.name != 'NormalsW']
     U, at = np.unique(np.round(UV, 6), axis=0, return_inverse=True); E = G.get('LayerElementUV'); E.get('UV').props = [('d', np.c_[U[:, 0], 1 - U[:, 1]].ravel())]; E.get('UVIndex').props = [('i', at.ravel())]

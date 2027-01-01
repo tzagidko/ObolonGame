@@ -3,6 +3,8 @@
 #include "ObolonHorseMind.h"
 #include "ObolonMountComponent.h"
 #include "Animation/AnimNodeBase.h"
+#include "Camera/PlayerCameraManager.h"
+#include "GameFramework/PlayerController.h"
 #include "Animation/AnimSequence.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
@@ -108,6 +110,21 @@ void UObolonHorseMotion::NativeUpdateAnimation(float Dt)
     Proxy.Jaw = Head.Jaw * Keep;
     Proxy.Side = Horse->GetMesh()->GetComponentQuat().UnrotateVector(Horse->GetActorRightVector());
     if (!Horse->GetLimp(Proxy.LimpShare, Proxy.LimpTurns, Proxy.LimpPelvis)) Proxy.LimpShare = 0;
+
+    // Ветер и рывки. Далеко, за кадром и пока лежит — только клипы; потом пружины начинают с нуля.
+    const USkeletalMeshComponent* Mesh = Horse->GetMesh();
+    const FVector At = Horse->GetActorLocation();
+    const APlayerController* PC = Horse->GetWorld()->GetFirstPlayerController();
+    const double Far = UObolonWind::Get().HorseFar * 100, Off = PC && PC->PlayerCameraManager ? FVector::Dist(PC->PlayerCameraManager->GetCameraLocation(), At) : 0;
+    const bool bSeen = Off < Far && (!FApp::CanEverRender() || Mesh->WasRecentlyRendered(.4f)), bDown = Crash > 0 || Proxy.LimpShare > 0;
+    HairShare = bSeen ? FMath::FInterpConstantTo(HairShare, bDown ? 0.f : 1.f, Dt, 2.5f) : 0;
+    FVector Way = Dt > 0 ? (At - HairAt) / Dt : FVector::ZeroVector;
+    if (Way.SizeSquared() > FMath::Square(4000.)) { Hair.Reset(); Way = FVector::ZeroVector; } // перенос
+    Way.Z = bIsFalling ? Horse->GetVelocity().Z : 0; // ступени и бордюры — не рывок
+    HairAt = At;
+    Hair.Step(Horse->GetWorld(), At, Way, Mesh->GetComponentQuat(), HairShare * (1 - FMath::SmoothStep(.85f, 1.f, float(Off / Far))), Dt);
+    Proxy.Hair = Hair.Get();
+    Proxy.Ahead = Mesh->GetComponentQuat().UnrotateVector(Horse->GetActorForwardVector());
 }
 
 bool FObolonHorseMotionProxy::Evaluate(FPoseContext& Output)
@@ -131,6 +148,7 @@ bool FObolonHorseMotionProxy::Evaluate(FPoseContext& Output)
     if (Sum <= 0) return false; // клипов нет: поза покоя
 
     if (FMath::Abs(Neck) >= .1f || FMath::Abs(Bow) >= .1f || Jaw >= .1f) TurnNeck(Output);
+    if (!Hair.IsStill()) BlowHair(Output);
     if (LimpShare > 0) GoLimp(Output);
     return true;
 }
@@ -152,6 +170,78 @@ void FObolonHorseMotionProxy::TurnNeck(FPoseContext& Output) const
         for (FCompactPoseBoneIndex Up = Bones.GetParentBoneIndex(Bone); Up.GetInt() != INDEX_NONE; Up = Bones.GetParentBoneIndex(Up)) Turn = Output.Pose[Up].GetRotation() * Turn;
         const FQuat Bend = FQuat(FVector::UpVector, FMath::DegreesToRadians(Neck * Shares[I])) * FQuat(Side, FMath::DegreesToRadians(Down));
         Output.Pose[Bone].SetRotation((Output.Pose[Bone].GetRotation() * (Turn.Inverse() * Bend * Turn)).GetNormalized());
+    }
+}
+
+// Каждая кость пряди поворачивается на свою долю туда, куда её отнесло; кончик берёт отставшую пружину.
+void FObolonHorseMotionProxy::BlowHair(FPoseContext& Output)
+{
+    const FBoneContainer& Bones = Output.Pose.GetBoneContainer();
+    if (LocksOf != Bones.GetSerialNumber())
+    {
+        LocksOf = Bones.GetSerialNumber();
+        Locks.Reset();
+        const FReferenceSkeleton& Ref = Bones.GetReferenceSkeleton();
+        auto Add = [&](const FString& Name, const FString& Next, const FString& Before, float Share, float Late, float Phase, int8 Side, bool bTail)
+        {
+            const int32 Mesh = Bones.GetPoseBoneIndexForBoneName(FName(*Name));
+            if (Mesh == INDEX_NONE) return;
+            const FCompactPoseBoneIndex Bone = Bones.MakeCompactPoseIndex(FMeshPoseBoneIndex(Mesh));
+            if (Bone.GetInt() == INDEX_NONE) return; // выпала из уровня детализации
+            // Вдоль пряди — к следующей кости; у последней так же, как у предыдущей: оси у них общие.
+            const int32 After = Ref.FindBoneIndex(FName(*(Next.IsEmpty() ? Name : Next)));
+            FVector Along = Next.IsEmpty() && Before.IsEmpty() ? FVector(0, -1, 0) : After != INDEX_NONE ? Ref.GetRefBonePose()[After].GetTranslation().GetSafeNormal() : FVector(0, -1, 0);
+            Locks.Add({Bone.GetInt(), Along, Share, Late, Phase, Side, bTail});
+        };
+        for (int32 I = 0; I < 5; ++I) for (int32 S = 0; S < 2; ++S)
+        {
+            const FString First = FString::Printf(TEXT("Mane_%d_01_%s"), I, S ? TEXT("R") : TEXT("L")), Second = FString::Printf(TEXT("Mane_%d_02_%s"), I, S ? TEXT("R") : TEXT("L"));
+            Add(First, Second, FString(), .45f, 0, I * .17f + S * .4f, S ? 1 : -1, false);
+            Add(Second, FString(), First, .55f, 1, I * .17f + S * .4f + .16f, S ? 1 : -1, false);
+        }
+        Add(TEXT("Forelock"), FString(), FString(), .8f, .4f, .3f, 0, false);
+        static const float Shares[] = {.05f, .09f, .13f, .15f, .16f, .16f, .14f, .12f};
+        for (int32 I = 0; I < 8; ++I) Add(FString::Printf(TEXT("Tail_%02d"), I + 1), I < 7 ? FString::Printf(TEXT("Tail_%02d"), I + 2) : FString(), TEXT("Tail"), Shares[I], I / 7.f, -I * .11f, 0, true);
+        Locks.Sort([](const FLock& A, const FLock& B) { return A.Bone < B.Bone; }); // родители раньше детей
+    }
+    if (!Locks.Num()) return;
+    TArray<FQuat, TInlineAllocator<128>> Whole;
+    Whole.SetNumUninitialized(Output.Pose.GetNumBones());
+    int32 Next = 0;
+    const FVector Up = (Ahead ^ Side).GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
+    for (const FCompactPoseBoneIndex Bone : Output.Pose.ForEachBoneIndex())
+    {
+        const FCompactPoseBoneIndex Above = Bones.GetParentBoneIndex(Bone);
+        const FQuat Parent = Above.GetInt() != INDEX_NONE ? Whole[Above.GetInt()] : FQuat::Identity;
+        FQuat Turn = Parent * Output.Pose[Bone].GetRotation();
+        if (Next < Locks.Num() && Locks[Next].Bone == Bone.GetInt())
+        {
+            const FLock& L = Locks[Next++];
+            const FVector (&Shift)[2] = L.bTail ? Hair.Tail : Hair.Mane;
+            FVector To = FMath::Lerp(Shift[0], Shift[1], double(L.Late));
+            const float Wave = FMath::Sin((L.bTail ? Hair.TailPhase : Hair.ManePhase) * UE_TWO_PI + L.Phase * UE_TWO_PI);
+            auto Press = [&To](const FVector& Out, double Least) { const double In = To | Out; if (In < 0) To -= Out * (In + Least * (1 - FMath::Exp(In / Least))); };
+            if (L.bTail)
+            {
+                To += Side * (Wave * Hair.TailShake) + Up * (.4 * Hair.TailShake * Wave);
+                Press(-Ahead, 7); // к крупу прижимается, но не входит в него
+            }
+            else if (L.Side)
+            {
+                const FVector Out = Side * L.Side;
+                To += Out * (Hair.ManeShake * (.5f + .5f * Wave));
+                Press(Out, 1.5); // к шее то же
+            }
+            else To += Ahead * (Wave * Hair.ManeShake * .5f);
+            const FVector Along = Turn.RotateVector(L.Along), Axis = Along ^ To;
+            // Сдвиг вдоль пряди её не гнёт: остаётся то, что поперёк.
+            if (const double Across = Axis.Size(); Across > .01)
+            {
+                Turn = FQuat(Axis / Across, FMath::DegreesToRadians(Across * L.Share)) * Turn;
+                Output.Pose[Bone].SetRotation((Parent.Inverse() * Turn).GetNormalized());
+            }
+        }
+        Whole[Bone.GetInt()] = Turn;
     }
 }
 
