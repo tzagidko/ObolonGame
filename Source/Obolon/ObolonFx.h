@@ -1,5 +1,6 @@
 ﻿#pragma once
 #include "CoreMinimal.h"
+#include "Algo/Count.h"
 #include "GameFramework/Actor.h"
 #include "ObolonFx.generated.h"
 
@@ -14,6 +15,24 @@ enum class EObolonSurface : uint8 { Concrete, Asphalt, Metal, Wood, Glass, Groun
 
 /** Вид гильзы: пистолетная, автоматная, винтовочная, дробовая. */
 enum class EObolonCase : uint8 { Pistol, Auto, Rifle, Shot };
+
+enum class EObolonDamageKind : uint8;
+enum class EObolonMark : uint8;
+
+/** Удар по поверхности: чем, насколько сильно и в какую сторону. По нему выбираются след, крошка и звук (ObolonMarks.h). */
+struct FObolonBlow
+{
+    EObolonDamageKind Kind;
+    EObolonCase Case = EObolonCase::Auto;
+    /** Тяжёлый удар кулаком или прикладом. */
+    bool bHeavy = false;
+    /** Оставить ли след. */
+    bool bMark = true;
+    /** Куда летела пуля или шла рука. */
+    FVector Way = FVector::ZeroVector;
+    /** От ствола до преграды, см. */
+    float Range = 1e6;
+};
 
 /** Что летит от удара: осколок стены, щепка, осколок стекла, ком земли, капля, искра. Модели SM_Fx* из Tools/Weapons/m_parts.py. */
 enum class EObolonBit : uint8 { Chip, Splinter, Shard, Clod, Drop, Spark, Num };
@@ -33,12 +52,14 @@ public:
     float GetDark() const;
 
     void Tracer(FVector From, FVector To, FLinearColor Color);
-    /** Искры, след и (по желанию) звук удара. bTarget — попали в цель, а не в стену; bArmor — удар приняла её броня. */
-    void Impact(const FHitResult& Hit, bool bTarget, bool bSound, bool bArmor = false);
+    /** Крошка, искры, след и (по желанию) звук удара. bTarget — попали в цель, а не в стену; bArmor — удар приняла её броня. Возвращает, какой это удар. */
+    EObolonMark Impact(const FHitResult& Hit, const FObolonBlow& Blow, bool bTarget, bool bSound, bool bArmor = false);
     /** Покрытие в точке попадания: физический материал, а если его нет — имя материала. */
     static EObolonSurface SurfaceOf(const FHitResult& Hit);
     /** Звук удара о покрытие: пули, ножа, упавшей гранаты. */
     void Knock(EObolonSurface Surface, FVector At, float Volume);
+    /** Кулак или приклад по стене, двери, стеклу: глухо, без пулевого щелчка. */
+    void Thump(EObolonSurface Surface, FVector At, float Volume);
     /** Гильза: вылетает, стукается о землю At + Floor и лежит несколько секунд. */
     void Shell(FVector At, FVector Velocity, const FQuat& Gun, EObolonCase Kind);
     /** Какая гильза у патронов этого оружия. */
@@ -75,7 +96,11 @@ public:
     USoundAttenuation* GetNear() const { return Near; }
 
     int32 NumBits() const { return Bits.Num(); }
-    int32 NumMarks() const { return Marks.Num(); }
+    int32 NumMarks() const { return Alive(Marks); }
+    int32 NumPocks() const { return Alive(Pocks); }
+    static int32 Alive(const TArray<TWeakObjectPtr<UDecalComponent>>& Ring) { return int32(Algo::CountIf(Ring, [](const TWeakObjectPtr<UDecalComponent>& M) { return M.IsValid(); })); }
+    /** Последний след; пусто, если удар его не оставил. */
+    const UDecalComponent* GetLastMark() const { return LastMark.Get(); }
     int32 NumShells() const { return Casings.Num(); }
     int32 NumFar() const { return Fars; }
     int32 NumPuffs() const { return Puffs.Num(); }
@@ -153,12 +178,17 @@ private:
     EObolonSurface LastSurface = EObolonSurface::Concrete;
     /** По одному на каждый вид крошки: EObolonBit. */
     UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> Forms;
-    UPROPERTY() TObjectPtr<UMaterialInterface> Hole;
+    /** Один материал на все следы: M_HitMark. */
+    UPROPERTY() TObjectPtr<UMaterialInterface> Sheet;
+    /** Кулак: бетон, металл, дерево, стекло. */
+    UPROPERTY() TArray<TObjectPtr<USoundBase>> Thumps;
     UPROPERTY() TObjectPtr<USoundBase> ImpactSound;
     UPROPERTY() TObjectPtr<USoundAttenuation> Falloff;
     UPROPERTY() TObjectPtr<USoundAttenuation> Near;
     UPROPERTY() TObjectPtr<USoundAttenuation> Away;
     int32 Fars = 0;
     TArray<FBit> Bits;
-    TArray<TWeakObjectPtr<UDecalComponent>> Marks;
+    void Stamp(const FHitResult& Hit, const FObolonBlow& Blow, EObolonMark By);
+    TArray<TWeakObjectPtr<UDecalComponent>> Marks, Pocks; // Pocks — следы дроби
+    TWeakObjectPtr<UDecalComponent> LastMark;
 };

@@ -161,6 +161,9 @@ struct FObolonPerfArms : public FTickableGameObject
         Scenes.Add({TEXT("far_away"), 2, 4, [this] { City->PlaceOnFoot(Me(), City->GetPlaces()[4], 0); }});
         Scenes.Add({TEXT("yard_again"), 4, 6, Yard});
         Scenes.Add({TEXT("street_again"), 2, 6, [this, Street] { Street(); }});
+        // Осмотр оружия у лица и два магазина «Сайги» подряд в стену комнаты.
+        Scenes.Add({TEXT("inspect"), 1.5f, 8, [this] { Hold(TEXT("AK47")); }, [this](float) { if (!Me()->GetInspect().IsOn()) Me()->ObolonInspect(); }});
+        Scenes.Add({TEXT("wall_fire"), 2, 12, [this, Room] { Room(); Hold(TEXT("Saiga")); }, [this](float Dt) { Fire(false, Dt); }});
     }
     void Boom() const { AObolonFx::Get(Me())->Blast(Me()->GetActorLocation() + Me()->GetActorForwardVector() * 900 - FVector(0, 0, 85), 500); }
 

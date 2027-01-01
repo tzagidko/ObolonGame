@@ -270,7 +270,7 @@ FVector UObolonCombatComponent::GetFlinch() const
 bool ObolonCombat::Trace(const UWorld* World, FHitResult& Hit, const FVector& A, const FVector& B, const AActor* Ignore, float Radius)
 {
     FCollisionQueryParams Q(TEXT("ObolonShot"), true, Ignore);
-    Q.bReturnPhysicalMaterial = true;
+    Q.bReturnPhysicalMaterial = Q.bReturnFaceIndex = true; // стекло и дверь одной модели различаются по треугольнику
     FHitResult Wall;
     const bool bWall = Radius > 0 ? World->SweepSingleByChannel(Wall, A, B, FQuat::Identity, ECC_Visibility, FCollisionShape::MakeSphere(Radius), Q) : World->LineTraceSingleByChannel(Wall, A, B, ECC_Visibility, Q);
     if (bWall) Hit = Wall;

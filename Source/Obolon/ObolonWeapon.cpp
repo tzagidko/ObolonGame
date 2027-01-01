@@ -5,6 +5,7 @@
 #include "ObolonWeaponDisplay.h"
 #include "ObolonCharacter.h"
 #include "ObolonFx.h"
+#include "ObolonMarks.h"
 #include "ObolonInteract.h"
 #include "ObolonMountable.h"
 #include "ObolonStats.h"
@@ -328,6 +329,8 @@ void UObolonArsenal::Shoot()
     Strike.HeadMultiplier = Runtime.HeadMultiplier;
     Strike.SourceID = W->GetWeaponID();
     Strike.Push = W->Pellets > 1 ? .35f : 1;
+    FObolonBlow Blow{Strike.Kind, AObolonFx::CaseOf(W)};
+    FVector Torn = FVector::ZeroVector; // дыра от дроби в упор: одна на выстрел
     for (int32 I = 0; I < W->Pellets; ++I)
     {
         // Разброс — один раз, вокруг взгляда. Дальше пуля летит точно.
@@ -341,13 +344,15 @@ void UObolonArsenal::Shoot()
 
         const UObolonStats* Target = Hit.GetActor()->FindComponentByClass<UObolonStats>();
         const bool bAlive = Target && !Target->IsDead();
-        if (!Target) Fx->Impact(Hit, false, !bImpact);
+        Blow.Way = Strike.Direction = (Hit.TraceEnd - Hit.TraceStart).GetSafeNormal();
+        Blow.Range = float(FVector::Dist(Muzzle, Hit.ImpactPoint));
+        Blow.bMark = Torn.IsZero() || FVector::DistSquared(Torn, Hit.ImpactPoint) > FMath::Square(UObolonMarkSettings::Get().TornSpan);
+        if (!Target && Fx->Impact(Hit, Blow, false, !bImpact) == EObolonMark::Torn && Torn.IsZero()) Torn = Hit.ImpactPoint;
         if (!bImpact && !Target && AObolonFx::SurfaceOf(Hit) == EObolonSurface::Glass) ObolonNoise::Make(Pawn, Hit.ImpactPoint, 80, TEXT("Glass")); // даже тихий выстрел: стекло слышно
         Strike.Hit = Hit;
-        Strike.Direction = (Hit.TraceEnd - Hit.TraceStart).GetSafeNormal();
         ObolonCombat::Deliver(Hit.GetActor(), Strike, Pawn);
         const UObolonCombatComponent* Body = UObolonCombatComponent::Of(Hit.GetActor());
-        if (Target) Fx->Impact(Hit, true, !bImpact, bAlive && Body && Body->GetLast().Absorbed > 0); // сначала урон: только он знает, приняла ли удар броня
+        if (Target) Fx->Impact(Hit, Blow, true, !bImpact, bAlive && Body && Body->GetLast().Absorbed > 0); // сначала урон: только он знает, приняла ли удар броня
         bImpact = true;
         if (!bAlive) continue;
         bHit = true;

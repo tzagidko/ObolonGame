@@ -3,7 +3,7 @@
 #   Tools\Weapons\Import.ps1 -Step Data -Reset   записать числа из Tools\Weapons\arsenal.py поверх изменённых в редакторе
 #   Tools\Weapons\Import.ps1 -Step Data -Reset -Only C96,Makarov   то же только для этого оружия
 #   Tools\Weapons\Import.ps1 -Step Mesh -Only TinCan   только модели и звуки, в имени которых есть эти слова (через запятую)
-#   Tools\Weapons\Import.ps1 -Step Fx         только вспышки, дым и крошка: листы Tools\Weapons\fx.py и их материалы
+#   Tools\Weapons\Import.ps1 -Step Fx         только вспышки, дым и крошка: листы Tools\Weapons\fx.py, следы Tools\Weapons\hits.py и их материалы
 #   Tools\Weapons\Import.ps1 -Step Mounts     только места длинного оружия на теле: Tools\Weapons\mounts.json
 # Логи: Saved\Logs\Arms*.log
 param([ValidateSet('All', 'Base', 'Fx', 'Mesh', 'Sounds', 'Data', 'Mounts')][string]$Step = 'All', [switch]$Reset, [int]$Jobs = 3, [string]$Only = '')

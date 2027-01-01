@@ -2,6 +2,7 @@
 #include "Obolon.h"
 #include "ObolonCharacter.h"
 #include "ObolonInterior.h"
+#include "ObolonMarks.h"
 #include "ObolonWeapon.h"
 #include "Components/AudioComponent.h"
 #include "Components/DecalComponent.h"
@@ -22,7 +23,7 @@
 namespace ObolonFx
 {
     constexpr float TracerSpeed = 30000, TracerLength = 260, TracerWidth = 2.4f;
-    constexpr int32 MaxMarks = 120, MaxBits = 600, MaxShells = 48, MaxPuffs = 160, MaxDrops = 4;
+    constexpr int32 MaxBits = 600, MaxShells = 48, MaxPuffs = 160, MaxDrops = 4;
     constexpr float DropLife = 7;
     static const TCHAR* SurfaceNames[] = {TEXT("Concrete"), TEXT("Asphalt"), TEXT("Metal"), TEXT("Wood"), TEXT("Glass"), TEXT("Ground"), TEXT("Sand"), TEXT("Water"), TEXT("Armor"), TEXT("Flesh"), TEXT("Cloth")};
     // Крошка каждого покрытия: цвет, доля искр, размер, разлёт, жизнь, сколько, форма; затем рисунок в точке удара: какой, цвет, размер, жизнь.
@@ -90,12 +91,13 @@ void AObolonFx::BeginPlay()
         if (!Case) UE_LOG(LogTemp, Error, TEXT("ObolonFx: no model of the spent case %s"), Cases[I]);
         Shells[I]->SetStaticMesh(Case);
     }
-    Hole = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Weapons/M_BulletHole.M_BulletHole"));
+    Sheet = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Weapons/Materials/M_HitMark.M_HitMark"));
     Scorch = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Weapons/Materials/M_Scorch.M_Scorch"), nullptr, LOAD_NoWarn | LOAD_Quiet);
     for (const TCHAR* Kind : {TEXT("Shell"), TEXT("Hull")})
         for (const TCHAR* On : {TEXT("Concrete"), TEXT("Metal"), TEXT("Wood"), TEXT("Ground")})
             ShellSounds.Add(LoadObject<USoundBase>(nullptr, *FString::Printf(TEXT("/Game/Weapons/Sounds/S_%s%s.S_%s%s"), Kind, On, Kind, On), nullptr, LOAD_NoWarn | LOAD_Quiet));
     for (const TCHAR* Name : ObolonFx::SurfaceNames) Knocks.Add(LoadObject<USoundBase>(nullptr, *FString::Printf(TEXT("/Game/Weapons/Sounds/S_Hit%s.S_Hit%s"), Name, Name), nullptr, LOAD_NoWarn | LOAD_Quiet));
+    for (const TCHAR* Name : {TEXT("Concrete"), TEXT("Metal"), TEXT("Wood"), TEXT("Glass")}) Thumps.Add(LoadObject<USoundBase>(nullptr, *FString::Printf(TEXT("/Game/Weapons/Sounds/S_Fist%s.S_Fist%s"), Name, Name), nullptr, LOAD_NoWarn | LOAD_Quiet));
     ImpactSound = LoadObject<USoundBase>(nullptr, TEXT("/Game/Weapons/Sounds/S_Impact.S_Impact"));
     Falloff = NewObject<USoundAttenuation>(this);
     Falloff->Attenuation.AttenuationShapeExtents = FVector(400, 0, 0);
@@ -190,21 +192,36 @@ void AObolonFx::Knock(EObolonSurface Surface, FVector At, float Volume)
     Play(S ? S : ImpactSound.Get(), At, Volume);
 }
 
-void AObolonFx::Impact(const FHitResult& Hit, bool bTarget, bool bSound, bool bArmor)
+void AObolonFx::Thump(EObolonSurface Surface, FVector At, float Volume)
+{
+    using S = EObolonSurface;
+    const int32 I = Surface == S::Concrete || Surface == S::Asphalt ? 0 : Surface == S::Metal || Surface == S::Armor ? 1 : Surface == S::Wood ? 2 : Surface == S::Glass ? 3 : INDEX_NONE;
+    if (Thumps.IsValidIndex(I) && Thumps[I]) Play(Thumps[I], At, Volume);
+    else Knock(Surface, At, Volume * .6f); // земля, песок и ткань и так глухие
+}
+
+EObolonMark AObolonFx::Impact(const FHitResult& Hit, const FObolonBlow& Blow, bool bTarget, bool bSound, bool bArmor)
 {
     const FVector N = Hit.ImpactNormal;
-    const bool bFlesh = bTarget && !Hit.BoneName.IsNone(); // живое тело; деревянная мишень искрит, как раньше
+    const bool bFlesh = bTarget && !Hit.BoneName.IsNone(), bDummy = bTarget && !bFlesh; // живое тело; деревянная мишень искрит, как раньше
     LastSurface = bFlesh ? (bArmor ? EObolonSurface::Armor : EObolonSurface::Flesh) : SurfaceOf(Hit);
     const auto& Chip = ObolonFx::Chips[int32(LastSurface)];
-    const int32 Count = bTarget && !bFlesh ? 9 : Chip.Count;
+    const UObolonMarkSettings& Rules = UObolonMarkSettings::Get();
+    const EObolonMark By = Rules.KindOf(Blow, N);
+    const bool bBare = By == EObolonMark::Fist || By == EObolonMark::Heavy;
+    const FObolonMarkBits& Share = Rules.BitsOf(bFlesh ? EObolonMark::None : By); // по телу всё как было
+    const int32 Count = FMath::RoundToInt32((bDummy ? 9 : Chip.Count) * Share.Crumbs);
+    const float Sparks = (bDummy ? 1 : Chip.Sparks) * Share.Sparks;
+    // От стены, а на рикошете — дальше по ходу пули.
+    const FVector Out = By == EObolonMark::Graze ? (N + FVector::VectorPlaneProject(Blow.Way.GetSafeNormal(), N) * 1.6).GetSafeNormal() : N;
     for (int32 I = 0; I < Count && Bits.Num() < ObolonFx::MaxBits; ++I)
     {
-        const bool bSpark = bTarget && !bFlesh ? true : I < Count * Chip.Sparks; // остальное — пыль и крошка
+        const bool bSpark = I < Count * Sparks; // остальное — пыль и крошка
         FBit B;
         B.Pos = Hit.ImpactPoint + N * 2;
-        B.Velocity = FMath::VRandCone(N, 1.f) * FMath::FRandRange(120.f, bSpark ? 620.f : Chip.Speed);
+        B.Velocity = FMath::VRandCone(Out, By == EObolonMark::Graze ? .5f : 1.f) * FMath::FRandRange(120.f, bSpark ? 620.f : Chip.Speed * (bBare ? .6f : 1));
         B.Rotation = FRotator(FMath::FRandRange(0.f, 360.f), FMath::FRandRange(0.f, 360.f), 0);
-        B.Color = bTarget && !bFlesh ? FLinearColor(9, 1.6f, 0.4f) : bSpark ? FLinearColor(14, 8, 2) : Chip.Color * FMath::FRandRange(.7f, 1.25f);
+        B.Color = bDummy && bSpark ? FLinearColor(9, 1.6f, 0.4f) : bSpark ? FLinearColor(14, 8, 2) : Chip.Color * FMath::FRandRange(.7f, 1.25f);
         B.Size = FMath::FRandRange(1.f, bSpark ? 2.2f : Chip.Size);
         B.Kind = bSpark ? EObolonBit::Spark : Chip.Kind;
         if (bSpark) B.Stretch = FMath::FRandRange(3.f, 6.f);
@@ -212,25 +229,17 @@ void AObolonFx::Impact(const FHitResult& Hit, bool bTarget, bool bSound, bool bA
         B.Life = FMath::FRandRange(0.12f, bSpark ? .4f : Chip.Life);
         Bits.Add(B);
     }
-    if (Chip.Wide > 0) Draw(Chip.Card, Hit.ImpactPoint, N, Chip.Wide * FMath::FRandRange(.85f, 1.2f), Chip.Hold * FMath::FRandRange(.85f, 1.15f), Chip.Tint);
-    if (bSound) Knock(LastSurface, Hit.ImpactPoint, 0.7f);
-    // На теле и воде следов нет. Остальные следы сами пропадают через полминуты: дорога после боя остаётся чистой.
-    if (!Hole || !Hit.GetComponent() || bFlesh || LastSurface == EObolonSurface::Water) return;
-
-    FRotator R = (-N).Rotation();
-    R.Roll = FMath::FRandRange(0.f, 360.f);
-    const float Size = FMath::FRandRange(3.5f, 5.f) * (LastSurface == EObolonSurface::Glass || LastSurface == EObolonSurface::Ground ? 1.6f : LastSurface == EObolonSurface::Metal ? .75f : 1);
-    UDecalComponent* D = UGameplayStatics::SpawnDecalAttached(Hole, FVector(8, Size, Size), Hit.GetComponent(), NAME_None, Hit.ImpactPoint, R, EAttachLocation::KeepWorldPosition, 30);
-    if (!D) return;
-    D->SetFadeScreenSize(0.001f);
-    D->SetFadeOut(26, 4, false);
-    Marks.RemoveAll([](const TWeakObjectPtr<UDecalComponent>& M) { return !M.IsValid(); });
-    if (Marks.Num() >= ObolonFx::MaxMarks)
+    // Звезда искр — только от железа: кулак и по металлу поднимает пыль.
+    if (const float Wide = Chip.Wide * Share.Dust; Wide > 0)
     {
-        Marks[0]->DestroyComponent();
-        Marks.RemoveAt(0);
+        const bool bDull = bBare && Chip.Card == EObolonCard::Star;
+        Draw(bDull ? EObolonCard::Dust : Chip.Card, Hit.ImpactPoint, N, Wide * FMath::FRandRange(.85f, 1.2f), (bDull ? .4f : Chip.Hold) * FMath::FRandRange(.85f, 1.15f), bDull ? FLinearColor(.5f, .47f, .43f) : Chip.Tint);
     }
-    Marks.Add(D);
+    if (bSound) { if (bBare && !bFlesh) Thump(LastSurface, Hit.ImpactPoint, .7f * Share.Loud); else Knock(LastSurface, Hit.ImpactPoint, .7f * Share.Loud); }
+    LastMark = nullptr;
+    // На теле и воде следов нет. Остальные сами пропадают через полминуты: дорога после боя остаётся чистой.
+    if (Blow.bMark && !bFlesh) Stamp(Hit, Blow, By);
+    return By;
 }
 
 bool AObolonFx::IsInside(FVector At) const

@@ -74,6 +74,7 @@ void AObolonProbe::BeginPlay()
     if (FParse::Param(FCommandLine::Get(), TEXT("ProbeWind"))) { AddWindChecks(); return; }
     if (FParse::Param(FCommandLine::Get(), TEXT("ProbeIdle"))) { AddIdleChecks(); return; }
     if (FParse::Param(FCommandLine::Get(), TEXT("ProbeInspect"))) { AddInspectChecks(); return; }
+    if (FParse::Param(FCommandLine::Get(), TEXT("ProbeMarks"))) { AddMarkChecks(); return; }
     AddWeaponChecks();
     AddChecks();
     AddViewChecks();
@@ -237,7 +238,7 @@ void AObolonProbe::AddWeaponChecks()
     // По мишени целимся центром экрана, как игрок: камера теперь не в глазах, одного угла мало.
     auto Look = [this](float Z) { Me()->LookAt(Dummy->GetActorLocation() + FVector(0, 0, Z)); };
     auto Fire = [this](bool bDown) { Key(EKeys::LeftMouseButton, bDown); };
-    static const TCHAR* Files[] = {TEXT("M_Fx"), TEXT("M_BulletHole"), TEXT("DA_Rifle"), TEXT("DA_Shotgun"), TEXT("Sounds/S_RifleFire"), TEXT("Sounds/S_ShotgunFire"), TEXT("Sounds/S_RifleReload"),
+    static const TCHAR* Files[] = {TEXT("M_Fx"), TEXT("Materials/M_HitMark"), TEXT("DA_Rifle"), TEXT("DA_Shotgun"), TEXT("Sounds/S_RifleFire"), TEXT("Sounds/S_ShotgunFire"), TEXT("Sounds/S_RifleReload"),
         TEXT("Sounds/S_ShotgunReload"), TEXT("Sounds/S_Empty"), TEXT("Sounds/S_Equip"), TEXT("Sounds/S_Impact"), TEXT("Sounds/S_Hit"), TEXT("Sounds/S_Head"), TEXT("Sounds/S_Pickup")};
 
     Then([this, Gun]
@@ -484,7 +485,7 @@ void AObolonProbe::Finish()
 {
     SetActorTickEnabled(false);
     Check(TEXT("Все шаги пройдены"), Index == Steps.Num(), FString::Printf(TEXT("%d из %d"), Index, Steps.Num()));
-    if (!City && !District && !FParse::Param(FCommandLine::Get(), TEXT("ProbeMantle")) && !FParse::Param(FCommandLine::Get(), TEXT("ProbeSlide")) && !FParse::Param(FCommandLine::Get(), TEXT("ProbeView")) && !FParse::Param(FCommandLine::Get(), TEXT("ProbeHands")) && !FParse::Param(FCommandLine::Get(), TEXT("ProbeCarry")) && !FParse::Param(FCommandLine::Get(), TEXT("ProbeWind")) && !FParse::Param(FCommandLine::Get(), TEXT("ProbeIdle")) && !FParse::Param(FCommandLine::Get(), TEXT("ProbeInspect")))
+    if (!City && !District && !FParse::Param(FCommandLine::Get(), TEXT("ProbeMantle")) && !FParse::Param(FCommandLine::Get(), TEXT("ProbeSlide")) && !FParse::Param(FCommandLine::Get(), TEXT("ProbeView")) && !FParse::Param(FCommandLine::Get(), TEXT("ProbeHands")) && !FParse::Param(FCommandLine::Get(), TEXT("ProbeCarry")) && !FParse::Param(FCommandLine::Get(), TEXT("ProbeWind")) && !FParse::Param(FCommandLine::Get(), TEXT("ProbeIdle")) && !FParse::Param(FCommandLine::Get(), TEXT("ProbeInspect")) && !FParse::Param(FCommandLine::Get(), TEXT("ProbeMarks")))
     {
     Check(TEXT("Предел пропасти с шага"), WalkGap > 0, FString::Printf(TEXT("%.0f см"), WalkGap));
     Check(TEXT("Предел пропасти с бега"), SprintGap > WalkGap, FString::Printf(TEXT("%.0f см"), SprintGap));

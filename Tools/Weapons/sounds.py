@@ -1,9 +1,11 @@
 """Synthesises the sounds of the arsenal into SourceArt/Weapons/Sounds/*.wav (mono, 44.1 kHz). Every weapon has its own shot and its own reload.
     .venv/Scripts/python.exe Tools/Weapons/sounds.py
+    .venv/Scripts/python.exe Tools/Weapons/sounds.py fists        only the blows of a fist: they need no recordings
 To use a recording instead, put a .wav with the same name there and run Tools/Weapons/Import.ps1 -Step Sounds.
 """
 import functools
 import io
+import sys
 import wave
 from pathlib import Path
 import numpy as np
@@ -142,9 +144,23 @@ def cases():
         s.out('S_Hull' + n, 0, .34 if n != 'Ground' else .18)
 
 
+# A fist or a butt on a wall, a tin door, a board, a pane: a dull body without the snap of a bullet, then what the thing itself answers
+def fists():
+    s = S(.34, 901); s.noise(0, .02, 1, 55, 620); s.tone(0, .032, 1.1, 118, 52); s.noise(.006, .03, .22, 900, 3400); [s.noise(.07 + .03 * j + s.g.uniform(0, .02), .006, .1 * .8 ** j, 1200, 5200) for j in range(5)]; s.out('S_FistConcrete', 1.5, .7)
+    s = S(.9, 902); s.noise(0, .016, .9, 70, 900); s.tone(0, .03, .8, 130, 70); [s.tone(.001, d, g, f, f * .985) for f, d, g in ((147, .13, .55), (233, .11, .4), (391, .085, .3), (618, .06, .18), (1012, .035, .1))]; [s.noise(.03 + .024 * j, .008, .16 * .7 ** j, 500, 2600) for j in range(5)]; s.out('S_FistMetal', 1.3, .75)
+    s = S(.4, 903); s.noise(0, .014, 1, 90, 1100); s.tone(0, .045, 1., 168, 128); s.tone(0, .03, .5, 287, 250); s.tone(.001, .018, .25, 540); s.noise(.035, .01, .16, 300, 1500); s.out('S_FistWood', 1.5, .72)
+    s = S(.6, 904); s.noise(0, .012, .8, 120, 1500); s.tone(0, .03, .7, 210, 150); [s.tone(.001, d, g, f) for f, d, g in ((486, .07, .35), (911, .05, .22), (1660, .03, .12))]; [s.noise(.03 + .021 * j + s.g.uniform(0, .006), .004, .2 * .72 ** j, 1400, 6000) for j in range(7)]; s.out('S_FistGlass', 1.2, .68)
+
+
 # shot: (length, crack, crack top Hz, body decay, body top Hz, thump gain, thump Hz, drive, mechanics pitch)
 SHOTS = dict(Beretta=(.4, 1.5, 13000, .026, 3000, .6, 200, 2.5, 1300), AK47=(.55, 1.6, 12000, .04, 2300, .95, 160, 2.8, 760), VulkanM=(.42, 1.7, 14500, .027, 3300, .6, 210, 2.5, 1080),
              SawedOff=(.95, 1.2, 7600, .1, 1500, 1.5, 105, 3.6, 0), Saiga=(.75, 1.3, 9000, .07, 1900, 1.2, 130, 3.2, 560), Hopak=(.36, .3, 3400, .035, 1100, .5, 120, 1.4, 690), Kar98k=(.8, 1.9, 13000, .065, 1900, 1.2, 120, 3.3, 0))
+
+
+def write():
+    for name, new in MADE.items():
+        file = OUT / (name + '.wav')
+        if not file.exists() or file.read_bytes() != new: file.write_bytes(new)
 
 
 def main():
@@ -182,18 +198,18 @@ def main():
     s = S(2.6, 503); s.click(.0, .6, 900); s.noise(.03, .8, 1, 900, 6500, attack=.12, length=2.5); s.out('S_SmokeHiss', 0, .55); s = S(1.6, 504); s.noise(0, .005, 1.6, 2000, 15000); s.noise(0, .07, 1, 120, 3200); s.tone(0, .06, .8, 170, 60); s.tone(.02, .45, .28, 3150); s.out('S_FlashBang', 2.6, .95)
     s = S(.3, 505); s.click(.01, .5, 2400, 2); s.slide(.05, .1, .2, 1500, 6000); s.click(.16, .4, 1700, 2); s.out('S_Pin', 0, .45); s = S(.4, 506); [s.tone(t, .03, .6, f) for t, f in ((.01, 1450), (.13, 1950))]; s.out('S_Beep', 0, .4)
     s = S(1.0, 508); [(s.click(t, g * .6, 2300, 1.6), [s.tone(t, .09 / q ** .5, g / q, f * q) for q in (1, 2.4, 4.1)]) for t, g, f in ((0, .8, 1150), (.13, .5, 1290), (.24, .4, 1080), (.33, .28, 1330), (.4, .2, 1190))]; s.out('S_Can', 0, .6)
-    recorded(); mechanics(); cases()
+    recorded(); mechanics(); cases(); fists()
     # A hit by the material: (dust decay, low, high, tone Hz, tone gain, bits)
     H = dict(Concrete=(.03, 300, 5200, 0, 0, 5), Asphalt=(.026, 200, 3200, 0, 0, 3), Metal=(.012, 900, 9000, 1350, .9, 0), Wood=(.02, 160, 1900, 330, .6, 2), Glass=(.02, 2600, 14000, 4200, .4, 9), Ground=(.04, 80, 900, 0, 0, 2), Sand=(.06, 500, 3600, 0, 0, 1), Water=(.05, 260, 2600, 620, .35, 4), Armor=(.012, 500, 6000, 820, .7, 0), Flesh=(.026, 70, 900, 120, .8, 0), Cloth=(.03, 150, 1300, 0, 0, 0))
     for k, (n, (d, lo, hi, f, g, bits)) in enumerate(H.items()):
         s = S(.5, 600 + k); s.noise(0, d, 1, lo, hi)
         if f: [s.tone(0, (.09 if n == 'Metal' else .03) / q ** .5, g / q, f * q, f * q * (.9 if n in ('Water', 'Flesh') else 1)) for q in (1, 2.41, 3.9)]
         [s.noise(.04 + .035 * j + s.g.uniform(0, .02), .008, .3 * .85 ** j, lo, hi) for j in range(bits)]; s.out('S_Hit' + n, 1.3, .62)
-    for name, new in MADE.items():
-        file = OUT / (name + '.wav')
-        if not file.exists() or file.read_bytes() != new: file.write_bytes(new)
-    want = {v for i, d in arsenal.WEAPONS.items() for q in arsenal.sound_set(i, d).values() if q for v in (q if isinstance(q, list) else [q]) if isinstance(v, str) and v[0] != '/'} | {'S_Hit' + n for n in arsenal.SURFACES} | {'S_' + k + n for k in ('Shell', 'Hull') for n in ('Concrete', 'Metal', 'Wood', 'Ground')}; have = {f.stem for f in OUT.glob('*.wav')}
+    write()
+    want = {v for i, d in arsenal.WEAPONS.items() for q in arsenal.sound_set(i, d).values() if q for v in (q if isinstance(q, list) else [q]) if isinstance(v, str) and v[0] != '/'} | {'S_Hit' + n for n in arsenal.SURFACES} | {'S_Fist' + n for n in ('Concrete', 'Metal', 'Wood', 'Glass')} | {'S_' + k + n for k in ('Shell', 'Hull') for n in ('Concrete', 'Metal', 'Wood', 'Ground')}; have = {f.stem for f in OUT.glob('*.wav')}
     print(len(have), 'sounds; missing', sorted(want - have), 'unused', sorted(have - want))
 
 
-if __name__ == '__main__': main()
+if __name__ == '__main__':
+    if sys.argv[1:] == ['fists']: fists(); write()
+    else: main()

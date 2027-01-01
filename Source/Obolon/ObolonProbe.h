@@ -136,6 +136,8 @@ private:
     void AddIdleChecks();
     /** Осмотр оружия (ObolonProbeInspect.cpp): путь камеры, руки, патроны, прерывание, стены. */
     void AddInspectChecks();
+    /** Следы попаданий (ObolonProbeMarks.cpp): таблица, настоящие выстрелы и удары, рикошет, пределы, охрана. */
+    void AddMarkChecks();
     void AddKioskChecks();
     void AddDrunkChecks();
     void AddRaidChecks();

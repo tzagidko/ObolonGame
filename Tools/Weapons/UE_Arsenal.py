@@ -113,7 +113,7 @@ def base():
 def fx():
     """Drawn shots, smoke and hits: sheets of Tools/Weapons/fx.py, every channel is the distance to an outline (0.5 on it), so the edge stays hard at any size."""
     E.make_directory(FX); ISM = u.MaterialUsage.MATUSAGE_INSTANCED_STATIC_MESHES; T = {}
-    for name in ('T_FxFlash', 'T_FxPuff'):
+    for name in ('T_FxFlash', 'T_FxPuff', 'T_HitMarks'):
         t = run(os.path.join(ART, 'Fx', name + '.png'), FX); t.set_editor_property('srgb', False); t.set_editor_property('compression_settings', u.TextureCompressionSettings.TC_BC7); t.set_editor_property('address_x', u.TextureAddress.TA_CLAMP); t.set_editor_property('address_y', u.TextureAddress.TA_CLAMP); E.save_loaded_asset(t, False); T[name] = t
     LINEAR = u.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR; sheet = lambda g, name: ('Sheet', g.expr('TextureObject', texture=T[name], sampler_type=LINEAR))
     # One draw of a shot. Custom data of the component: 0 kind of weapon, 1 frame, 2 light. Under the ink it has colour, not brightness: the light of the shot belongs to the lamp of the game
@@ -132,6 +132,13 @@ if (m <= 1) return float4(C * tone, t.r);
 float3 f = C / m; f = tone < .3 ? f * .02 : lerp(f * float3(.8, .3, .2), lerp(f, 1, .55) * 1.5, saturate((tone - .5) / .62)); return float4(f * saturate(m / 10), t.r);""", 4, 'Obolon | drawn puff', sheet(g, 'T_FxPuff'), ('UV', g.expr('TextureCoordinate')), ('C', rgb), ('Cell', cell))
     hot = lambda code, text: g.custom(code, 3, text, ('N', n), ('C', rgb)); g.out(hot('return max(C.r, max(C.g, C.b)) > 1 ? 0 : N.rgb;', 'Obolon | smoke'), '', 'BASE_COLOR'); g.out(hot('return max(C.r, max(C.g, C.b)) > 1 ? N.rgb : 0;', 'Obolon | fire'), '', 'EMISSIVE_COLOR')
     g.out(g.mask(n, 'a'), '', 'OPACITY_MASK'); g.out(g.custom('return normalize(float3(0, 0, 1) + V * .4);', 3, 'Obolon | lit from above', ('V', g.expr('CameraVectorWS'))), '', 'NORMAL'); g.out(g.expr('Constant', r=1.), '', 'ROUGHNESS'); g.out(g.expr('Constant', r=0.), '', 'SPECULAR'); g.done(ISM)
+    # Every mark of every hit: the sheet of Tools/Weapons/hits.py. The colour of the decal tells which: R the cell and, after the point, how dense the mark is; G, B, A the colour of the broken edge
+    g = Graph('M_HitMark'); g.set(blend_mode=u.BlendMode.BLEND_TRANSLUCENT, material_domain=u.MaterialDomain.MD_DEFERRED_DECAL); tint = g.expr('DecalColor'); fade = g.expr('DecalLifetimeOpacity')
+    n = g.custom("""float k = floor(C.r); float2 q = (float2(fmod(k, 8), floor(k / 8)) + clamp(UV, .004, .996)) / 8;
+float3 t = Texture2DSample(Sheet, SheetSampler, q).rgb; float w = max(fwidth(t.r), .006); float ink = saturate((t.g - .5) / w + .5);
+float3 c = lerp(float3(C.g, C.b, C.a), float3(C.g, C.b, C.a) * .3, saturate((t.b - .5) / w + .5)); c = lerp(c, float3(.012, .01, .011), ink);
+return float4(c, saturate((t.r - .5) / w + .5) * saturate(frac(C.r) / .95) * Fade);""", 4, 'Obolon | mark of a hit', sheet(g, 'T_HitMarks'), ('UV', g.expr('TextureCoordinate')), ('C', g.rgba(tint)), ('Fade', fade))
+    g.out(g.mask(n, 'rgb'), '', 'BASE_COLOR'); g.out(g.mask(n, 'a'), '', 'OPACITY'); g.out(g.expr('Constant', r=.85), '', 'ROUGHNESS'); g.done()
     # Crumbs take the light of the street, sparks (brighter than one) glow by themselves, a tracer (brighter than twenty) more than they do
     g = Graph('M_Bits'); rgb = g.expr('PerInstanceCustomData3Vector', data_index=0, const_default_value=u.LinearColor(.4, .4, .4, 1))
     g.out(g.custom('return max(C.r, max(C.g, C.b)) > 1 ? 0 : C;', 3, 'Obolon | chip', ('C', rgb)), '', 'BASE_COLOR'); g.out(g.custom('float m = max(C.r, max(C.g, C.b)); return m > 1 ? C / m * 1.3 * max(1, m / 20) : 0;', 3, 'Obolon | spark', ('C', rgb)), '', 'EMISSIVE_COLOR')

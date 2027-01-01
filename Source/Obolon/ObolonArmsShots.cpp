@@ -4,6 +4,9 @@
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Engine/Engine.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshActor.h"
+#include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/HUD.h"
 #include "GameFramework/PlayerController.h"
@@ -658,6 +661,73 @@ struct FObolonArmsShots : public FTickableGameObject
             }
             Add(FString(), Front, Body, .2f, [this] { Clear(); Me()->SetActorHiddenInGame(false); });
         }
+        if (Part(TEXT("Marks")))
+        {
+            // Следы: по щиту на покрытие, на каждом — все удары рядами: пистолет, автомат, винтовка; дробь, дробь в упор, рикошет автомата; нож, кулак, тяжёлый удар.
+            Add(FString(), Front, Body, 2.f, [this] { Empty(); City->PlaceOnFoot(Me(), City->GetPlaces()[0], 200); Me()->SetActorHiddenInGame(true); });
+            for (const TCHAR* Mat : {TEXT("concrete"), TEXT("wall_panel"), TEXT("asphalt"), TEXT("metal"), TEXT("car_2"), TEXT("wood"), TEXT("glass"), TEXT("ground")})
+            {
+                const FString Name = Mat;
+                Add(TEXT("Marks_") + Name, FVector(0, 0, 130), FVector(140, 0, 130), .5f, [this, Name]
+                {
+                    Clear();
+                    const FTransform Base(FRotator(0, Me()->GetActorRotation().Yaw, 0), Me()->GetActorLocation() - FVector(0, 0, 88));
+                    const FVector Ahead = Base.GetUnitAxis(EAxis::X), Right = Base.GetUnitAxis(EAxis::Y);
+                    auto* A = GetTickableGameObjectWorld()->SpawnActor<AStaticMeshActor>(Base.TransformPosition(FVector(150, 0, 130)), Base.Rotator());
+                    A->SetMobility(EComponentMobility::Movable);
+                    A->GetStaticMeshComponent()->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
+                    A->GetStaticMeshComponent()->SetMaterial(0, LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/District/Materials/MI_%s.MI_%s"), *Name, *Name)));
+                    A->SetActorScale3D(FVector(.2, 2.6, 1.5));
+                    Stand.Add(A);
+                    using K = EObolonDamageKind;
+                    using C = EObolonCase;
+                    auto Hit = [&](double Y, double Z, FObolonBlow Blow)
+                    {
+                        FHitResult H;
+                        FCollisionQueryParams Q(TEXT("ShotsMarks"), true);
+                        Q.bReturnPhysicalMaterial = Q.bReturnFaceIndex = true;
+                        const FVector To = Base.TransformPosition(FVector(150, Y, 130 + Z));
+                        if (!GetTickableGameObjectWorld()->LineTraceSingleByChannel(H, To - Ahead * 60, To, ECC_Visibility, Q)) return;
+                        if (Blow.Way.IsNearlyZero()) Blow.Way = Ahead;
+                        AObolonFx::Get(Me())->Impact(H, Blow, false, false);
+                    };
+                    for (int32 I = 0; I < 2; ++I)
+                    {
+                        Hit(-86 + I * 13, 34, {K::Bullet, C::Pistol});
+                        Hit(-36 + I * 22, 34, {K::Bullet, C::Auto});
+                        Hit(30 + I * 34, 34, {K::Bullet, C::Rifle});
+                        Hit(-86, -38 - I * 9, {K::Blade, C::Auto, false, true, (Right + FVector(0, 0, .5 - I) + Ahead).GetSafeNormal()});
+                        Hit(20 + I * 40, 2 - I * 6, {K::Bullet, I ? C::Rifle : C::Auto, false, true, (Right * 4 + FVector(0, 0, -.6) + Ahead).GetSafeNormal()});
+                    }
+                    FRandomStream R(7);
+                    for (int32 I = 0; I < 9; ++I) Hit(-80 + R.FRandRange(-13, 13), -2 + R.FRandRange(-13, 13), {K::Pellet, C::Shot});
+                    Hit(-26, -2, {K::Pellet, C::Shot, false, true, Ahead, 120});
+                    Hit(-26, -42, {K::Blunt});
+                    Hit(28, -42, {K::Blunt, C::Auto, true});
+                });
+                Add(TEXT("Marks_") + Name + TEXT("_side"), FVector(95, 95, 150), FVector(140, 10, 128), .15f);
+            }
+            Add(FString(), Front, Body, .2f, [this] { Clear(); Me()->SetActorHiddenInGame(false); });
+            // Как это видит игрок: очередь, дробь и нож по стене в паре метров.
+            for (const TCHAR* Id : {TEXT("AK47"), TEXT("Saiga"), TEXT("Kar98k")})
+            {
+                Add(FString(), Front, Body, 1.6f, [this, Id]
+                {
+                    Clear();
+                    Hold(Id);
+                    const FTransform Base(FRotator(0, Me()->GetActorRotation().Yaw, 0), Me()->GetActorLocation() - FVector(0, 0, 88));
+                    auto* A = GetTickableGameObjectWorld()->SpawnActor<AStaticMeshActor>(Base.TransformPosition(FVector(330, 0, 150)), Base.Rotator());
+                    A->SetMobility(EComponentMobility::Movable);
+                    A->GetStaticMeshComponent()->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
+                    A->GetStaticMeshComponent()->SetMaterial(0, LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/District/Materials/MI_wall_panel.MI_wall_panel")));
+                    A->SetActorScale3D(FVector(.3, 7, 3.4));
+                    Stand.Add(A);
+                });
+                Add(FString(), Front, Body, .7f, [this] { Key(EKeys::LeftMouseButton, true); }, true);
+                Add(FString(TEXT("Marks_zplayer_")) + Id, Front, Body, .5f, [this] { Key(EKeys::LeftMouseButton, false); }, true);
+            }
+            Add(FString(), Front, Body, .2f, [this] { Clear(); Empty(); });
+        }
         if (Part(TEXT("Inspect")))
         {
             // Осмотр глазами героя, как его видит игрок, и один кадр со стороны. Патроны разные: видно, что показано заряженное на самом деле.
@@ -833,7 +903,7 @@ struct FObolonArmsShots : public FTickableGameObject
                     Hit.ImpactPoint = Hit.Location = Base.TransformPosition(FVector(330, -110 + I * 55, 130));
                     Hit.ImpactNormal = Hit.Normal = -Base.GetUnitAxis(EAxis::X);
                     Hit.PhysMaterial = LoadObject<UPhysicalMaterial>(nullptr, *FString::Printf(TEXT("/Game/Obolon/Interiors/Audio/PM_%s.PM_%s"), Kinds[I], Kinds[I]));
-                    for (int32 K = 0; K < 3; ++K) AObolonFx::Get(Me())->Impact(Hit, false, false);
+                    for (int32 K = 0; K < 3; ++K) AObolonFx::Get(Me())->Impact(Hit, FObolonBlow{EObolonDamageKind::Bullet}, false, false);
                 }
             });
             Add(FString(), Front, Body, 1.f, [this] { Me()->SetActorHiddenInGame(false); });

@@ -197,13 +197,16 @@ void UObolonMeleeComponent::Sweep(const FVector& From, const FVector& To)
         if (!Target || Done.Contains(Target)) continue;
         const UObolonStats* Life = Target->FindComponentByClass<UObolonStats>();
         if (const IObolonMountable* Ride = Cast<IObolonMountable>(Target); Ride && Ride->GetKind() == EObolonMountKind::Horse) { Done.Add(Target); continue; }
+        FObolonBlow What{bButt || Weapon->WeaponCategory == EObolonWeaponCategory::Fists ? EObolonDamageKind::Blunt : EObolonDamageKind::Blade};
+        What.bHeavy = bButt || bHeavy;
+        What.Way = (B - A).GetSafeNormal();
         // За стеной не достать: кулак мог пройти сквозь тонкий угол.
         if (Life && !ObolonCombat::IsClear(GetWorld(), Owner->GetActorLocation() + FVector(0, 0, 45), Hit.ImpactPoint, Owner, Target)) continue;
         if (!Life)
         {
             if (bWall) continue;
             bWall = true;
-            Fx->Impact(Hit, false, true);
+            Fx->Impact(Hit, What, false, true);
             ObolonNoise::Make(Owner, Hit.ImpactPoint, 35);
             continue;
         }
@@ -230,7 +233,7 @@ void UObolonMeleeComponent::Sweep(const FVector& From, const FVector& To)
         ++Hits;
         const UObolonCombatComponent* Body = UObolonCombatComponent::Of(Target);
         const bool bArmor = Body && Body->GetLast().Absorbed > 0;
-        Fx->Impact(Hit, true, bArmor, bArmor);
+        Fx->Impact(Hit, What, true, bArmor, bArmor);
         Arsenal->MarkHit(Body && Body->GetLast().Zone == EObolonHitZone::Head, Life->IsDead());
         Arsenal->SpendDurability(Weapon->DurabilityCost * (bHeavy ? 2 : 1));
     }
