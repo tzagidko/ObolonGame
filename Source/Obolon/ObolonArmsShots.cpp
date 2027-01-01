@@ -93,14 +93,20 @@ struct FObolonArmsShots : public FTickableGameObject
         for (const FGuid& Id : All) A->TakeInstance(Id, Out);
     }
     /** В руках только это. */
-    void Hold(const TCHAR* Id, const TArray<FName>& Parts = {}) const
+    void Hold(const TCHAR* Id, const TArray<FName>& Parts = {}, int32 Ammo = -1) const
     {
         Empty();
         UObolonWeapon* W = UObolonGearLibrary::Get()->FindWeapon(FName(Id));
         if (!W) { UE_LOG(LogTemp, Error, TEXT("ArmsShots: no %s"), Id); return; }
         if (W->WeaponCategory == EObolonWeaponCategory::Fists) Me()->Arsenal->EquipSpecial(nullptr);
         else if (W->IsThrown()) { AObolonPlayer::Get(Me())->Inventory->Add(FName(Id), 2); Me()->Arsenal->EquipSpecial(W); }
-        else { Me()->Arsenal->AddInstance(Make(Id, 92, Parts), true); AObolonPlayer::Get(Me())->Inventory->AddRounds(W->AmmoType, 200, 200); }
+        else
+        {
+            FObolonWeaponInstance I = Make(Id, 92, Parts);
+            if (Ammo >= 0) I.CurrentAmmo = Ammo;
+            Me()->Arsenal->AddInstance(I, true);
+            AObolonPlayer::Get(Me())->Inventory->AddRounds(W->AmmoType, 200, 200);
+        }
     }
     void ReleaseSmoke() const { for (const FKey& K : {EKeys::X, EKeys::V, EKeys::RightMouseButton, EKeys::LeftMouseButton}) Key(K, false); }
     void Wear(const TArray<FName>& Ids, float Share = 1) const
@@ -651,6 +657,23 @@ struct FObolonArmsShots : public FTickableGameObject
                 Add(TEXT("Close_") + Name + TEXT("_4open"), Eye, Mark, .25f, Turn(FRotator(-30, -50, 25), 1));
             }
             Add(FString(), Front, Body, .2f, [this] { Clear(); Me()->SetActorHiddenInGame(false); });
+        }
+        if (Part(TEXT("Inspect")))
+        {
+            // Осмотр глазами героя, как его видит игрок, и один кадр со стороны. Патроны разные: видно, что показано заряженное на самом деле.
+            struct FLooked { const TCHAR* Id; int32 Ammo; TArray<float> At; };
+            const TArray<FLooked> All = {{TEXT("Revolver"), 4, {.15f, .5f, 1.5f, 2.2f, 3.05f, 4.4f}}, {TEXT("Makarov"), 3, {.3f, 1.1f, 1.9f, 2.7f, 3.5f, 4.6f}}, {TEXT("Beretta"), 0, {.3f, 1.1f, 1.9f, 2.7f, 3.5f, 4.6f}}, {TEXT("C96"), 3, {.5f, 1.1f, 2.f, 2.8f, 3.5f, 4.5f}},
+                {TEXT("AK47"), 12, {.6f, 1.7f, 2.4f, 3.6f, 4.5f, 5.3f}}, {TEXT("VulkanM"), 1, {.6f, 1.4f, 2.7f, 3.7f, 4.5f, 5.3f}}, {TEXT("Saiga"), 3, {.6f, 1.7f, 2.4f, 3.6f, 4.5f, 5.3f}}, {TEXT("Hopak"), 1, {.6f, 1.7f, 2.4f, 3.6f, 4.5f, 5.3f}}, {TEXT("Kar98k"), 3, {.6f, 1.8f, 2.4f, 3.f, 3.9f, 5.f}},
+                {TEXT("SawedOff"), 1, {.6f, 1.4f, 2.1f, 2.9f, 3.5f, 4.6f}}, {TEXT("ArmyKnife"), 0, {.5f, 1.5f, 2.5f, 3.2f, 4.2f, 4.6f}}, {TEXT("KitchenKnife"), 0, {.5f, 1.5f, 2.5f, 3.2f, 4.2f, 4.6f}}, {TEXT("CardKnife"), 0, {.5f, 1.5f, 2.5f, 3.2f, 4.2f, 4.6f}}, {TEXT("Fists"), 0, {.5f, 1.2f, 1.7f, 2.3f, 3.1f, 3.9f}}};
+            Add(FString(), Front, Body, 2.5f, [this] { Wear({}); City->PlaceOnFoot(Me(), City->GetPlaces()[0], 20); });
+            for (const FLooked& Gun : All)
+            {
+                const FString Name = Gun.Id;
+                Add(FString(), Front, Body, 1.7f, [this, Name, Ammo = Gun.Ammo] { Hold(*Name, {}, Ammo); });
+                for (int32 K = 0; K < Gun.At.Num(); ++K)
+                    Add(FString::Printf(TEXT("Inspect_%s_%d"), *Name, K), Front, Body, (Gun.At[K] - (K ? Gun.At[K - 1] : 0)) / UObolonInspectSettings::Get().Pace, K ? TFunction<void()>([] {}) : TFunction<void()>([this] { Me()->ObolonInspect(); }), true);
+                Add(FString(), Front, Body, 2.4f, [] {}, true);
+            }
         }
         if (Part(TEXT("Idle")))
         {

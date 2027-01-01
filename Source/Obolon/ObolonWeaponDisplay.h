@@ -40,7 +40,13 @@ public:
     /** Магазин, даже спрятанный. */
     const UStaticMeshComponent* GetMagazine() const { return Magazine; }
     /** Затвор, барабан, стволы обреза. Cycle — ход от выстрела, Open — открыто для перезарядки. */
-    void MoveAction(float Cycle, float Open = 0);
+    void MoveAction(float Cycle, float Open = 0, float Spin = 0);
+    /** Она же в осях компонента. Spin — на сколько градусов провёрнут барабан. */
+    FTransform GetAction(float Cycle, float Open, float Spin = 0) const;
+    /** Что на самом деле заряжено: патроны в окне, стреляные гильзы, пустой магазин (UObolonInspectSettings::Rounds). Видно только при осмотре. */
+    void ShowRounds(int32 Ammo, int32 Full, float Open);
+    void HideRounds();
+    int32 CountRounds() const;
     /** Где ладонь берётся за затвор пистолета: задний верх кожуха. */
     FVector GetRack() const;
     /** Рукоять затвора длинного оружия при таком ходе; ось, на которой у обреза падают стволы. */
@@ -81,6 +87,9 @@ private:
     UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Magazine;
     UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Action;
     UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Spent;
+    /** По строке настроек на деталь; места строк — в RoundOf. */
+    UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> Rounds;
+    TArray<int32> RoundOf;
     UPROPERTY(Transient) TObjectPtr<class USpotLightComponent> Lamp;
     UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Ray;
     FObolonWeaponInstance Item;

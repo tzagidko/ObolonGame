@@ -4,6 +4,7 @@
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/HUD.h"
 #include "ObolonFidget.h"
+#include "ObolonInspect.h"
 #include "ObolonRider.h"
 #include "ObolonWalk.h"
 #include "Perception/AISightTargetInterface.h"
@@ -289,6 +290,13 @@ public:
     UFUNCTION(Exec) void ObolonFidget(const FString& Name);
     /** Консоль в игре: ObolonTrick 1 — подбросить и поймать, 2 — осмотреть, 3 — покрутить на пальце. */
     UFUNCTION(Exec) void ObolonTrick(int32 Kind);
+    /** Клавиша I и консоль в игре: рассмотреть то, что в руках, глазами героя. Второй раз — закончить. Docs/Weapons/Inspect.md. */
+    UFUNCTION(Exec) void ObolonInspect();
+    const FObolonInspect& GetInspect() const { return Inspect; }
+    /** Стоит спокойно, и в руках то, что можно рассмотреть. */
+    bool CanInspect() const;
+    /** Где глаза при осмотре и середина головы, которую камера огибает. */
+    void GetInspectEyes(FTransform& Eyes, FVector& Head) const;
     /** Огонь нажат, даже если тело ещё доворачивается. */
     bool WantsFire() const;
     bool IsFlashing() const { return FlashLeft > 0; }
@@ -397,6 +405,8 @@ private:
     bool IsStill() const;
     /** Стоит без дела с опущенным оружием. */
     bool IsIdle() const;
+    /** Стоит, и ничего вокруг и в руках его не занимает. Что в руках — неважно. */
+    bool IsFree() const;
     /** Стоит без дела с пустыми руками. */
     bool IsAtEase() const;
     /** Вокруг спокойно: нет тревоги, окна, сигареты, он не пьян в стельку. */
@@ -404,6 +414,11 @@ private:
     /** Действие по погоде, времени суток и тому, что было недавно. */
     EObolonFidget PickFidget() const;
     void UpdateTrick(float Dt);
+    void UpdateInspect(float Dt, bool bHurt);
+    /** bCut — прервали: камера возвращается быстрее, звуки гаснут. */
+    void StopInspect(bool bCut);
+    /** Есть ли перед лицом место для рук и оружия, если повернуться туда. */
+    bool HasRoom(float Yaw) const;
     /** Что сейчас мешает ветру: дом, шапка, накидка, ствол за спиной, кувырок. */
     void UpdateCloth(float Dt);
     float OpenWait = 0;
@@ -450,6 +465,16 @@ private:
     FVector PosedFeet = FVector::ZeroVector; // где стоял герой, когда тело ставили в позу
     int32 Trick = 0, LastTrick = 0;
     float TrickTime = 0, TrickWait = 0;
+    FObolonInspect Inspect;
+    double InspectAsked = -10;                      // нажал, но оружие ещё опускается или герой поворачивается
+    float InspectYaw = 0;                           // куда повернётся, чтобы рассмотреть
+    bool bInspectTurns = false;
+    float InspectMelt = 0, InspectOwn = 0;          // за сколько руки переходят к осмотру и от него; 1 — оружие идёт своим путём, а не за ладонью
+    FVector2D PeekLook = FVector2D::ZeroVector;     // мышь при осмотре: вправо, вверх, градусов
+    FVector PeekMean = FVector::ZeroVector, PeekSway = FVector::ZeroVector; // насколько грудь ушла от расчётной позы: в среднем и сейчас
+    UPROPERTY(Transient) TArray<TObjectPtr<class UAudioComponent>> InspectVoices;
+    /** Ближе этого, см, камера прячет героя. */
+    static constexpr float HideNear = 42;
     FObolonFidget Fidget;
     EObolonFidget LastFidget = EObolonFidget::None;
     bool bRested = false;                           // первое действие уже было: дальше они идут чаще

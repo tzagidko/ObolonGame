@@ -40,7 +40,7 @@ struct FObolonMap
     ~FObolonMap();
 
     /** Круг в правом верхнем углу: игрок в центре, взгляд (Yaw) всегда вверх, стрелка — курс тела (Facing). Where — сантиметры, Reach — метры от центра до края. */
-    void DrawMini(AHUD* HUD, UCanvas* Canvas, const FVector& Where, float Yaw, float Facing, float S, float Reach) const;
+    void DrawMini(AHUD* HUD, UCanvas* Canvas, const FVector& Where, float Yaw, float Facing, float S, float Reach, float Alpha = 1) const;
     /** Большая карта, север вверху. Район виден целиком, город — как его поставил игрок (Use). */
     void DrawBig(AHUD* HUD, UCanvas* Canvas, const FVector& Where, float Yaw, float S, const FObolonMapUse& Use) const;
 

@@ -134,6 +134,8 @@ private:
     void AddWindCityChecks();
     /** Девять действий в покое (ObolonProbeIdle.cpp): касания кожи, суставы, прерывание, часы. */
     void AddIdleChecks();
+    /** Осмотр оружия (ObolonProbeInspect.cpp): путь камеры, руки, патроны, прерывание, стены. */
+    void AddInspectChecks();
     void AddKioskChecks();
     void AddDrunkChecks();
     void AddRaidChecks();

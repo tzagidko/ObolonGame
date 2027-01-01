@@ -13,6 +13,7 @@
 #include "ObolonStatusEffects.h"
 #include "ObolonStealth.h"
 #include "ObolonThrow.h"
+#include "ObolonWalkCamera.h"
 #include "ObolonWeapon.h"
 #include "ObolonWeaponIcon.h"
 #include "ObolonWeaponWheel.h"
@@ -379,6 +380,12 @@ int32 UObolonCombatHudWidget::NativePaint(const FPaintArgs& Args, const FGeometr
             // Состояние: короткая полоска, цвет — только о состоянии.
             const FColor Col = ObolonWeaponText::WearColor(Item->GetWear()).ToFColor(true);
             Bar(Pen, {NameLeft - 78 * S, T + 9 * S}, {60 * S, 6 * S}, Item->Durability / 100, 0, Col, S * .7f);
+            // При осмотре — и словами.
+            if (const float Peek = P->CameraArm->GetPeek(); Peek > .02f)
+            {
+                TGuardValue<float> Guard(Pen.Alpha, Pen.Alpha * Peek);
+                Right(FString::Printf(TEXT("Состояние: %s, %.0f%%"), *ObolonWeaponText::Wear(Item->GetWear()).ToString().ToLower(), Item->Durability), RX, T + 25 * S, Font(13), Col);
+            }
         }
         T -= 58 * S;
         float Left = RX;
@@ -486,8 +493,10 @@ int32 UObolonCombatHudWidget::NativePaint(const FPaintArgs& Args, const FGeometr
     }
 
     // ------------------------------------------------ Прицел
-    if (W && !bRides)
+    // Рассматривает оружие — целиться не во что.
+    if (const float Peek = P->CameraArm->GetPeek(); W && !bRides && Peek < .98f)
     {
+        TGuardValue<float> Guard(Pen.Alpha, Pen.Alpha * (1 - Peek));
         const float Half = FMath::Tan(FMath::DegreesToRadians(P->Camera->FieldOfView / 2)), Aim = A->GetAimAlpha();
         const FObolonHitMark& Mark = A->GetHitMark();
         const float Age = Now - Mark.Time;

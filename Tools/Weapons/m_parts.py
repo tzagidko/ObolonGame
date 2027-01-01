@@ -77,6 +77,41 @@ def case_shot(m):
     for i in range(20): a = 2 * math.pi * (i + .5) / 20; m.tube([(.985 * math.cos(a), .985 * math.sin(a), -1.6), (.985 * math.cos(a), .985 * math.sin(a), 2.6)], .035, 3, 'paint', 'a33d29', caps=False)
 
 
+# What is loaded, seen when he inspects the gun: whole rounds along +X with the rim at the origin, a struck primer, an empty follower
+def live(m, L, base, body, bullet, tip, neck=None, shoulder=None, lead='b5653a'):
+    sec = [(0, 0, base, base, 2), (.1, 0, base, base, 2), (.16, 0, base * .84, base * .84, 2), (.26, 0, base * .84, base * .84, 2), (.36, 0, base, base, 2)]
+    sec += [(L, 0, body, body, 2)] if neck is None else [(shoulder[0], 0, body, body, 2), (shoulder[1], 0, neck, neck, 2), (L, 0, neck, neck, 2)]
+    m.loft(sec, 'metal', BRASS, n=16); m.cyl((-.02, 0, 0), (.02, 0, 0), base * .4, base * .4, 12, 'metal', 'c98a3a')
+    m.loft([(L - .02, 0, bullet, bullet, 2), (L + (tip - L) * .45, 0, bullet * .92, bullet * .92, 2), (L + (tip - L) * .8, 0, bullet * .55, bullet * .55, 2), (tip, 0, bullet * .14, bullet * .14, 2)], 'metal', lead, n=14)
+
+
+@model('Guns', 'SM_Round_Pistol')
+def round_pistol(m): live(m, 1.9, .5, .48, .43, 2.9)
+
+
+@model('Guns', 'SM_Round_Auto')
+def round_auto(m): live(m, 3.9, .57, .5, .39, 5.5, .42, (2.85, 3.2))
+
+
+@model('Guns', 'SM_Round_Rifle')
+def round_rifle(m): live(m, 5.7, .6, .54, .41, 8.0, .44, (4.45, 4.95))
+
+
+@model('Guns', 'SM_Round_Shot')
+def round_shot(m):   # high brass, a ribbed red hull, the closed crimp
+    m.loft([(0, 0, 1.02, 1.02, 2), (.12, 0, 1.02, 1.02, 2), (.2, 0, .95, .95, 2), (1.5, 0, .95, .95, 2), (1.6, 0, .91, .91, 2)], 'metal', BRASS, n=20); m.loft([(1.58, 0, .9, .9, 2), (5.5, 0, .9, .9, 2), (5.75, 0, .78, .78, 2), (5.8, 0, .4, .4, 2)], 'paint', REDSHELL, n=20)
+
+
+@model('Guns', 'SM_Round_Dent')
+def round_dent(m):   # the primer of a fired case: soot round it and the pit of the pin. Radius 1 cm, scaled to the case
+    m.cyl((-.02, 0, 0), (.02, 0, 0), 1, 1, 18, 'metal', '4a3820', (0, 0)); m.cyl((-.05, 0, 0), (-.02, 0, 0), .8, .8, 16, 'metal', '7d5a2a'); m.cyl((-.07, 0, 0), (-.05, 0, 0), .42, .42, 14, 'paint', '0e0c0a')
+
+
+@model('Guns', 'SM_Mag_Follower')
+def mag_follower(m):   # the steel plate under the last round; covers the drawn round when the magazine is empty. 1 x 1 x 1 cm, scaled to the magazine
+    m.slab((-.5, -.5, -.5), (.5, .5, .5), layer='metal', col='59606b', b=.06); m.slab((-.4, -.16, .5), (.3, .16, .56), layer='metal', col='3b4048', b=.02)
+
+
 # ------------------------------------------------------------------ throwables: Z up, the origin in the palm
 def lever(m, r, z):
     m.cyl((0, 0, z - .2), (0, 0, z + 1.0), .95, .8, 10, 'metal', STEEL); m.slab((-.6, -.55, z + .9), (2.0, .55, z + 1.3), layer='metal', col=STEEL, b=.1)

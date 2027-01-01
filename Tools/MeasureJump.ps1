@@ -10,12 +10,13 @@
 #   Tools\MeasureJump.ps1 -Carry             оружие за спиной: зазор до тела, брони и рюкзака стоя и в движении. Результат: Saved\CarryProbe_60.txt
 #   Tools\MeasureJump.ps1 -Wind -Fps 30      ветер в волосах и плаще, грива и хвост: пределы, рывки, затухание. Результат: Saved\WindProbe_30.txt; лошадь в городе — -City -Only Wind
 #   Tools\MeasureJump.ps1 -Idle -Fps 30      девять действий в покое: ладонь на коже лица, суставы, прерывание, когда начинаются. Результат: Saved\IdleProbe_30.txt
+#   Tools\MeasureJump.ps1 -Inspect -Fps 60   осмотр оружия на I: путь камеры, руки, патроны, прерывание, стены. Результат: Saved\InspectProbe_60.txt
 #   Tools\MeasureJump.ps1 -City -Only Outposts -Scene OP3   один аванпост из четырёх
 #   Tools\MeasureJump.ps1 -City -Only Walk -Fps 30 -Scene Market   герой идёт по линии карты от дома до рынка; OP1–OP5 — до заставы, без -Scene — всюду
 #   Tools\MeasureJump.ps1 -City -Only Raid -Extra "-ObolonThrift"   люди дальше шести метров считаются невидимыми: поза и шаг реже, как у тех, кто вне кадра
 #   Tools\MeasureJump.ps1 -City -Only Fists -Tag A   та же часть под своим именем: повторы с разными метками идут одновременно
 #   Tools\MeasureJump.ps1 -City -Only Card -Sound   со звуковым устройством: части, которые слушают, проверяют, что звук начался и кончился. Окна нет, поэтому колонки молчат
-param([switch]$City, [string[]]$Only = @(), [switch]$View, [switch]$Hands, [switch]$Mantle, [switch]$Slide, [switch]$Carry, [switch]$Wind, [switch]$Idle, [int]$Fps = 60, [string]$Scene, [string]$Extra, [switch]$Trace, [string]$Tag, [switch]$Sound)
+param([switch]$City, [string[]]$Only = @(), [switch]$View, [switch]$Hands, [switch]$Mantle, [switch]$Slide, [switch]$Carry, [switch]$Wind, [switch]$Idle, [switch]$Inspect, [int]$Fps = 60, [string]$Scene, [string]$Extra, [switch]$Trace, [string]$Tag, [switch]$Sound)
 $parts = 'City', 'Scooter', 'Horse', 'Hitching', 'Parking', 'Terrain', 'Climb', 'Armory', 'Combat', 'Death', 'Stealth', 'Raid', 'Fists', 'Pass', 'Bag', 'Trade', 'Smoke', 'Outpost', 'OutpostNight', 'OutpostDay', 'Outposts', 'Map', 'Walk', 'Face', 'Sound', 'Card', 'Facing', 'Wind', 'Kiosk', 'Drunk'
 $Only = @($Only -split ',' | Where-Object { $_ })   # -File передаёт список одной строкой
 if (-not $Only.Count) { $Only = $parts }
@@ -31,17 +32,18 @@ if (-not $engine) { Write-Host 'UE 5.5 not found. Set $env:UE55.'; exit 1 }
 $map = if ($City) { '/Game/Maps/Obolon_Test' } else { '/Engine/Maps/Entry?game=/Script/Obolon.ObolonMoveMode' }
 $text = @(); $run = @()
 foreach ($part in $(if ($City) { $Only } else { '' })) {
-    $name = if ($part) { "CityProbe_$part$Tag" } elseif ($Hands) { "HandsProbe_$Fps" } elseif ($Mantle) { "MantleProbe_$Fps" } elseif ($Slide) { "SlideProbe_$Fps" } elseif ($Carry) { "CarryProbe_$Fps" } elseif ($Wind) { "WindProbe_$Fps" } elseif ($Idle) { "IdleProbe_$Fps" } else { 'MovementProbe' }
+    $name = if ($part) { "CityProbe_$part$Tag" } elseif ($Hands) { "HandsProbe_$Fps" } elseif ($Mantle) { "MantleProbe_$Fps" } elseif ($Slide) { "SlideProbe_$Fps" } elseif ($Carry) { "CarryProbe_$Fps" } elseif ($Wind) { "WindProbe_$Fps" } elseif ($Idle) { "IdleProbe_$Fps" } elseif ($Inspect) { "InspectProbe_$Fps" } else { 'MovementProbe' }
     $out = Join-Path $root "Saved\$name.txt"
     if (Test-Path -LiteralPath $out) { Remove-Item -LiteralPath $out }
     $list = @("`"$(Join-Path $root 'Obolon.uproject')`"", $map,
-        '-game', '-ObolonProbe', '-nullrhi', '-unattended', $(if ($Sound) { '-UseFixedTimeStep' } else { '-benchmark' }), "-fps=$Fps", "-ObolonSlot=Probe$part$Tag$(if ($Hands) { "Hands$Fps" } elseif ($Mantle) { "Mantle$Fps" } elseif ($Slide) { "Slide$Fps" } elseif ($Carry) { "Carry$Fps" } elseif ($Wind) { "Wind$Fps" } elseif ($Idle) { "Idle$Fps" })", "-LOG=$name.log")
+        '-game', '-ObolonProbe', '-nullrhi', '-unattended', $(if ($Sound) { '-UseFixedTimeStep' } else { '-benchmark' }), "-fps=$Fps", "-ObolonSlot=Probe$part$Tag$(if ($Hands) { "Hands$Fps" } elseif ($Mantle) { "Mantle$Fps" } elseif ($Slide) { "Slide$Fps" } elseif ($Carry) { "Carry$Fps" } elseif ($Wind) { "Wind$Fps" } elseif ($Idle) { "Idle$Fps" } elseif ($Inspect) { "Inspect$Fps" })", "-LOG=$name.log")
     if ($part) { $list += "-ProbePart=$part"; if ($Tag) { $list += "-ProbeTag=$Tag" }; if ($Scene) { $list += "-ProbePlace=$Scene" }; if ($Trace) { $list += '-LogCmds="LogTemp Verbose"'; if ($part -eq 'Outposts') { $list += '-DumpGrid' } } }
     if ($View) { $list += '-ProbeView' }
     if ($Mantle) { $list += '-ProbeMantle'; if ($Trace) { $list += '-HandsTrace' } }
     if ($Slide) { $list += '-ProbeSlide' }
     if ($Wind) { $list += '-ProbeWind' }
     if ($Idle) { $list += '-ProbeIdle' }
+    if ($Inspect) { $list += '-ProbeInspect' }
     if ($Carry) { $list += '-ProbeCarry'; if ($Trace) { $list += '-HandsTrace'; if (-not $Scene -or $Scene -like 'Стоя*') { $list += '-DumpBack' }; if ($Scene -like '*лошадь*') { $list += '-DumpSeat' } }; if ($Scene) { $list += "-HandsOnly=`"$Scene`"" } }
     if ($Hands) { $list += '-ProbeHands'; if ($Scene) { $list += "-HandsOnly=`"$Scene`"" }; if ($Trace) { $list += '-HandsTrace' } }
     if (-not $Sound) { $list += '-nosound' }

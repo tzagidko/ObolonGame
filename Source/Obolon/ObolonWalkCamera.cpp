@@ -291,4 +291,44 @@ void UObolonWalkArm::Update(float Dt)
 
     TargetArmLength = Back;
     SetWorldLocationAndRotation(Pivot, Look);
+    PeekAt(bNow ? 0 : Dt);
+}
+
+// Путь считается вокруг головы в осях тела: расстояние до неё убывает сразу, а сторона меняется, когда камера уже рядом.
+// Поэтому она проходит мимо уха, а не сквозь затылок, и обратно идёт так же.
+void UObolonWalkArm::PeekAt(float Dt)
+{
+    if (!bPeeks && (Peek.At <= 0 || Dt <= 0)) { Peek.Set(0); return; }
+    const AObolonCharacter* P = CastChecked<AObolonCharacter>(GetOwner());
+    FTransform Eyes;
+    FVector Head;
+    P->GetInspectEyes(Eyes, Head);
+    const FQuat Way = FRotator(0, P->GetActorRotation().Yaw, 0).Quaternion();
+    const FVector From = GetComponentLocation() - GetForwardVector() * TargetArmLength, Out = Way.UnrotateVector(From - Head), In = Way.UnrotateVector(Eyes.GetLocation() - Head);
+    double Begins = FMath::Atan2(Out.Y, Out.X);
+    if (Peek.At <= 0)
+    {
+        // Сзади обе стороны одинаковы: идёт там, где у головы больше места, обычно справа.
+        PeekSide = Begins < 0 ? -1 : 1;
+        if (FMath::Abs(Begins) > FMath::DegreesToRadians(120.))
+        {
+            float Free[2];
+            for (int32 S = 0; S < 2; ++S) { FCollisionQueryParams Q = Query(); Free[S] = Reach(Head, Head + Way.RotateVector(FVector(-10, S ? 42 : -42, 0)), ECC_Visibility, Q); }
+            PeekSide = Free[0] > Free[1] + 4 ? -1 : 1;
+        }
+    }
+    Peek.Step(bPeeks ? 1 : 0, Dt, 5.6f / PeekTime);
+    if (bPeeks ? Peek.At > .999f : Peek.At < .002f) Peek.Set(bPeeks ? 1 : 0);
+    const double S = Peek.At;
+    if (S <= 0) return;
+    if (Begins * PeekSide < 0 && FMath::Abs(Begins) > UE_DOUBLE_HALF_PI) Begins += PeekSide * UE_DOUBLE_TWO_PI; // кругом через выбранную сторону
+    const double R0 = FMath::Max(30., Out.Size2D()), R1 = FMath::Max(12., In.Size2D());
+    const double Near = 1 - FMath::Pow(1 - S, 1.7), Turn = FMath::Lerp(Begins, FMath::Atan2(In.Y, In.X), FMath::SmoothStep(.3, 1., S));
+    // Сбоку от головы — не ближе 27 см: волосы, шлем и наушники в кадр не влезают.
+    const double R = FMath::Max(R0 * FMath::Pow(R1 / R0, Near), R1 + FMath::Max(0., 27 - R1) * FMath::Abs(FMath::Sin(Turn)));
+    FVector At = Head + Way.RotateVector(FVector(FMath::Cos(Turn) * R, FMath::Sin(Turn) * R, FMath::Lerp(Out.Z, In.Z, FMath::SmoothStep(0., .85, Near))));
+    FCollisionQueryParams Q = Query();
+    if (const double Far = FVector::Dist(Head, At); S < 1 && Far > 1) if (const double Clear = Reach(Head, At, ECC_Visibility, Q); Clear < Far) At = Head + (At - Head) * (Clear / Far);
+    TargetArmLength = 0;
+    SetWorldLocationAndRotation(At, FQuat::Slerp(GetComponentQuat(), Eyes.GetRotation(), FMath::SmoothStep(.15, .95, S)));
 }

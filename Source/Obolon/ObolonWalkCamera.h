@@ -75,6 +75,13 @@ public:
     float GetSide() const { return Aside; }
     float GetBack() const { return Back; }
 
+    /** Осмотр оружия: та же камера огибает голову сбоку и встаёт у глаз героя. Seconds — за сколько туда или обратно. Прервали на полпути — возвращается тем же путём. */
+    void Inspect(bool bOn, float Seconds) { bPeeks = bOn; PeekTime = FMath::Max(.05f, Seconds); }
+    /** 0 — обычный вид, 1 — у глаз. */
+    float GetPeek() const { return Peek.At; }
+    /** Камера ещё у головы или на пути к ней и обратно. */
+    bool IsPeeking() const { return bPeeks || Peek.At > 0; }
+
     virtual void TickComponent(float Dt, ELevelTick Type, FActorComponentTickFunction* Fn) override;
 
 private:
@@ -109,4 +116,9 @@ private:
     FVector LastAt = FVector::ZeroVector, Drift = FVector::ZeroVector; // откуда герой переставлен: остаток пути камеры
     FVector Trail = FVector::ZeroVector; // отставание от героя на бегу, только вдоль взгляда
     bool bSnap = true, bSlide = false;
+    /** Путь к глазам 0–1 и с какой стороны он огибает голову: 1 — справа, -1 — слева. */
+    void PeekAt(float Dt);
+    FObolonEase Peek;
+    float PeekTime = .4f, PeekSide = 1;
+    bool bPeeks = false;
 };

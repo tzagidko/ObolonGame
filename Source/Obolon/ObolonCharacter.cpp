@@ -41,6 +41,7 @@
 #include "ObolonWeaponDisplay.h"
 #include "ObolonWeaponWheel.h"
 #include "Camera/CameraComponent.h"
+#include "Components/AudioComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SpotLightComponent.h"
@@ -188,7 +189,7 @@ void AObolonCharacter::BeginPlay()
     Figure->Build(GetModel());
     Figure->Learn(Motion->Get(EObolonMotion::Roll)); // клипы и фигура появляются в любом порядке
     Figure->bHideByBody = true;
-    Figure->HideNear = 42;
+    Figure->HideNear = HideNear;
     Figure->OnPosed = [this](const UObolonRiderFigure&) { HoldGun(); };
     Interaction->AddTickPrerequisiteComponent(CameraArm); // цель ищется по камере этого кадра
     Interaction->OnInteractionCompleted.AddDynamic(this, &AObolonCharacter::Used);
@@ -276,6 +277,7 @@ void AObolonCharacter::SetupPlayerInputComponent(UInputComponent* Input)
     E->BindAction(Button(TEXT("IA_CardUp"), {EKeys::Gamepad_DPad_Up}), ETriggerEvent::Started, this, &AObolonCharacter::CardStep, -1);
     E->BindAction(Button(TEXT("IA_Whistle"), {EKeys::U}), ETriggerEvent::Started, this, &AObolonCharacter::Whistle);
     E->BindAction(Button(TEXT("IA_Torch"), {EKeys::F}), ETriggerEvent::Started, this, &AObolonCharacter::ToggleTorch);
+    E->BindAction(Button(TEXT("IA_Inspect"), {EKeys::I}), ETriggerEvent::Started, this, &AObolonCharacter::ObolonInspect);
     Mount->SetupInput(E);
 
     if (const APlayerController* PC = Cast<APlayerController>(GetController()))
@@ -407,8 +409,19 @@ void AObolonCharacter::LookAround(const FInputActionValue& Value)
 {
     if (Wheel->IsOpen()) { Wheel->Point(Value.Get<FVector2D>()); return; } // камера стоит, мышь выбирает сектор
     const FVector2D V = Value.Get<FVector2D>() * LookSensitivity * FMath::Min(1.f, Camera->FieldOfView / BaseFOV);
-    AddControllerPitchInput(-V.Y);
     APlayerController* PC = Cast<APlayerController>(GetController());
+    if (PC && Inspect.IsOn())
+    {
+        // Рассматривает оружие: мышь чуть поводит глазами, а взгляд за спиной остаётся, каким был.
+        const FRotator Was = PC->RotationInput;
+        AddControllerPitchInput(-V.Y);
+        AddControllerYawInput(V.X);
+        PeekLook += FVector2D(PC->RotationInput.Yaw - Was.Yaw, PC->RotationInput.Pitch - Was.Pitch);
+        PeekLook *= FMath::Min(1., UObolonInspectSettings::Get().Look / FMath::Max(PeekLook.Size(), .001));
+        PC->RotationInput = Was;
+        return;
+    }
+    AddControllerPitchInput(-V.Y);
     // С прицелом тело поворачивается вместе со взглядом. Иначе мышь ведёт камеру, а тело на ходу догоняет её само (UpdateLook).
     if (!PC || !Mount->IsOnFoot() || TurnsWithLook()) { AddControllerYawInput(V.X); return; }
     // Чувствительность и запрет взгляда считает движок, но поворот достаётся камере, а не телу.
@@ -450,6 +463,7 @@ void AObolonCharacter::UnPossessed()
 
 void AObolonCharacter::ReleaseKeys()
 {
+    StopInspect(true);
     Interaction->StopInteraction();
     Wheel->Close(false);
     Smoking->EndPuff();
@@ -572,7 +586,7 @@ void AObolonCharacter::UpdateLook(float Dt)
     else if (bSlides) Look.Goal = FMath::FindDeltaAngleDegrees(float(Slide->GetWay().Rotation().Yaw), float(GetViewRotation().Yaw));
     else if (bWalks) Look.Goal = -FMath::RadiansToDegrees(FMath::Atan2(float(MoveInput.X), float(MoveInput.Y)));
     const float Calm = 1 - .75f * Walk.GetCarriage().Shuffle;
-    const float Turn = bAims ? Look.Align(Dt, AimTurnRate, AimTurnSpeed) : bWalks || bFaces ? Look.Follow(Dt, bAir ? AirTurnRate : MoveTurnRate, (bAir ? AirTurnSpeed : MoveTurnSpeed) * Calm) : IsActing() ? 0 : Look.Settle(Dt);
+    const float Turn = bAims ? Look.Align(Dt, AimTurnRate, AimTurnSpeed) : bWalks || bFaces ? Look.Follow(Dt, bAir ? AirTurnRate : MoveTurnRate, (bAir ? AirTurnSpeed : MoveTurnSpeed) * Calm) : IsActing() || Inspect.IsOn() || CameraArm->IsPeeking() ? 0 : Look.Settle(Dt);
     bTurning = bAims || bWalks || bFaces;
     if (Turn != 0 || Pitch != Fits)
     {
@@ -662,7 +676,8 @@ void AObolonCharacter::UpdateCamera(float Dt)
 {
     const float Aim = FMath::SmoothStep(0.f, 1.f, Arsenal->GetAimAlpha());
     LookFOV.Step(bSprinting || (bWantsSprint && (IsActing() || Slide->IsActive())) ? SprintFOV : BaseFOV, Dt, 9);
-    Camera->SetFieldOfView(Arsenal->IsGun() ? FMath::Lerp(LookFOV.At, Arsenal->GetRuntime().AimFOV, Aim) : LookFOV.At);
+    const float Usual = Arsenal->IsGun() ? FMath::Lerp(LookFOV.At, Arsenal->GetRuntime().AimFOV, Aim) : LookFOV.At;
+    Camera->SetFieldOfView(FMath::Lerp(Usual, UObolonInspectSettings::Get().FOV, FMath::SmoothStep(0.f, 1.f, CameraArm->GetPeek())));
 
     // Приземление: пружина, которую толкает скорость падения. Малые шаги не дают ей взорваться на низком FPS.
     for (float Left = FMath::Min(Dt, 0.1f); Left > 0; Left -= 0.01f)
@@ -934,6 +949,7 @@ bool AObolonCharacter::PoseBody(FObolonRiderPose& P)
         const bool bPistol = IsPistol(W);
         const ObolonRider::FCarry C = GetCarry();
         Held = ObolonRider::Carry(P, C);
+        if (Inspect.IsOn() && Figure) Inspect.Pose(P, Held, Feet, Yaw, *Gun, C, Figure->GetRig());
         GunAt = bPistol ? Held.Gun.GetRelativeTransform(FTransform(P.HandTurnRight.Quaternion() * ObolonRider::GripTurn().Inverse(), P.HandRight)) : FTransform::Identity;
         if (bPistol && GunBack > 0)
         {
@@ -943,10 +959,11 @@ bool AObolonCharacter::PoseBody(FObolonRiderPose& P)
         }
         // Чем заняты руки: сменилось — новое движение начинается оттуда, где они сейчас. За новым оружием рука доходит раньше, чем оно сойдёт с места.
         const bool bEquip = Arsenal->GetEquipLeft() > 0;
-        const uint32 Doing = HashCombine(GetTypeHash(W) + GetTypeHash(Arsenal->GetHandItem().InstanceID), GetTypeHash(int32(Arsenal->IsReloading()) + 2 * Trick + 16 * int32(Arsenal->IsStowing())));
+        const uint32 Doing = HashCombine(GetTypeHash(W) + GetTypeHash(Arsenal->GetHandItem().InstanceID), GetTypeHash(int32(Arsenal->IsReloading()) + 2 * (Inspect.IsOn() ? 4 : Trick) + 16 * int32(Arsenal->IsStowing())));
+        if (!bSamePose && !Inspect.IsOn() && Settle.GetLeft() <= 0) InspectMelt = 0;
         // К новому оружию рука должна дойти раньше, чем начнёт снимать его с места (ObolonDraw.cpp).
         const bool bEmpty = W->WeaponCategory == EObolonWeaponCategory::Fists, bNew = Arsenal->GetEquipLeft() > 0 && !Arsenal->IsStowing();
-        Settle.Apply(P, Yaw, Doing, bSamePose ? 0 : PoseDt * (bEquip ? Arsenal->GetHaste() : 1), bNew && C.bPlace ? FMath::Clamp(Arsenal->GetDrawTime() * .28f, .05f, .3f) : .28f, !bEquip && (bPistol || bEmpty), &Held.Gun, bNew, bEquip && C.bPlace && (bNew || !C.bBack));
+        Settle.Apply(P, Yaw, Doing, bSamePose ? 0 : PoseDt * (bEquip ? Arsenal->GetHaste() : 1), bNew && C.bPlace ? FMath::Clamp(Arsenal->GetDrawTime() * .28f, .05f, .3f) : InspectMelt > 0 ? InspectMelt : .28f, !bEquip && (bPistol || bEmpty), &Held.Gun, bNew, bEquip && C.bPlace && (bNew || !C.bBack));
     }
     else { Held = ObolonRider::FHeld(); Settle.Reset(); }
     if (LeanIn > 0)
@@ -977,7 +994,7 @@ bool AObolonCharacter::PoseBody(FObolonRiderPose& P)
     if (!bSamePose && Figure)
     {
         const bool bReaches = GetWorld()->GetTimeSeconds() - ReachAt < ReachTime;
-        const bool bFree = !HoldsThing() && !Caring.IsValid() && LeanIn <= 0 && !Interaction->IsInteracting() && !bReaches && Medicine->GetWeight() <= 0 && !Drunk->IsSeated() && !Drunk->IsTripping() && !Melee->IsStriking() && !Melee->IsBlocking() && Mount->GetRecover() <= 0 && Settle.GetLeft() <= 0 && Smoking->GetHands() <= 0 && Smoking->GetWall() <= 0 && !Fidget.IsShown();
+        const bool bFree = !HoldsThing() && !Inspect.IsOn() && !Caring.IsValid() && LeanIn <= 0 && !Interaction->IsInteracting() && !bReaches && Medicine->GetWeight() <= 0 && !Drunk->IsSeated() && !Drunk->IsTripping() && !Melee->IsStriking() && !Melee->IsBlocking() && Mount->GetRecover() <= 0 && Settle.GetLeft() <= 0 && Smoking->GetHands() <= 0 && Smoking->GetWall() <= 0 && !Fidget.IsShown();
         const bool bFetches = bAfterEmpty && Arsenal->GetEquipLeft() > 0; // пустая рука идёт за оружием к спине или к бедру
         FreeArms = FMath::FInterpConstantTo(FreeArms, bFree ? 1 - FMath::SmoothStep(0.f, .3f, GunReady) : 0, PoseDt, bFree ? 4 : bFetches ? 5 : Fidget.IsShown() ? 3 : 9);
         Motion->Mix(Walk, FMath::SmoothStep(0.f, 1.f, FreeArms), Figure->Mix);
@@ -1341,6 +1358,8 @@ ObolonRider::FCarry AObolonCharacter::GetCarry() const
 void AObolonCharacter::RaiseGun()
 {
     if (!Figure || GunReady > .6f) return;
+    // Выстрел посреди осмотра: ствол сразу у цели, а не на пути от лица.
+    if (Inspect.IsOn()) { StopInspect(true); Settle.Reset(); GunBack = InspectOwn = 0; }
     GunReady = .7f;
     GunLow = GunLowRate = 0;
     TGuardValue<bool> Guard(bSamePose, true); // ноги свой шаг в этом кадре ещё сделают
@@ -1366,7 +1385,7 @@ void AObolonCharacter::HoldGun()
     FTransform At = GunAt * FTransform(Figure->GetHeldTurn(1) * ObolonRider::GripTurn().Inverse(), Figure->GetPalm(1).GetLocation());
     // Правая рука у затвора — оружие держит левая. Достают и убирают — оружие идёт своим путём, кисти поставлены на него; пока рука не дошла, оно висит на месте.
     const FTransform Rests = Figure->ToShown(Held.Gun);
-    const float Own = Held.bPath ? 1 : Held.HandOff;
+    const float Own = Held.bPath ? 1 : FMath::Max(Held.HandOff, FMath::SmoothStep(0.f, 1.f, InspectOwn));
     if (Own > 0) At.Blend(At, Rests, Own);
     Gun->SetWorldLocationAndRotation(At.GetLocation(), At.GetRotation() * HandTurn);
     LaySling();
@@ -1381,7 +1400,21 @@ void AObolonCharacter::HoldGun()
         Gun->ShowSpent(Held.bSpent);
         Gun->ShowMagazine(!Held.bMagazineGone, bMagazineMoved && (Held.bItem || !IsPistol(Arsenal->GetWeapon())));
     }
-    Gun->MoveAction(Arsenal->GetCycle(), Held.Open);
+    if (Inspect.IsOn())
+    {
+        // Магазин в руке только показан: патроны не трогали, и прерванный осмотр в следующем же кадре возвращает его в гнездо.
+        const FObolonInspect::FShown& Shown = Inspect.GetShown();
+        Gun->MoveMagazine(Shown.Magazine);
+        Gun->MoveAction(Shown.Cycle, Shown.Open, Shown.Spin);
+        Gun->ShowRounds(Arsenal->GetAmmo(), Arsenal->GetRuntime().MagazineSize, FMath::Max(Shown.Open, Shown.Cycle));
+        bMagazineMoved = true;
+    }
+    else Gun->MoveAction(Arsenal->GetCycle(), Held.Open);
+    // Грудь дышит по записи, руки с оружием — вместе с ней. Кадр повторяет это едва заметно: PeekMean — где она в среднем.
+    const FVector Plan = FObolonInspect::Eyes(PosedFeet, GetActorRotation().Yaw).GetLocation();
+    PeekSway = Figure->ToShown(FTransform(Plan)).GetLocation() - Plan;
+    if (!CameraArm->IsPeeking()) PeekMean = PeekSway;
+    else if (!bSamePose) PeekMean += (PeekSway - PeekMean) * (1 - FMath::Exp(-1.2f * PoseDt));
     if (Melee->GetBlow() == ObolonRider::EBlow::Butt) Melee->Sweep(Gun->GetComponentLocation(), Gun->GetComponentLocation() - Gun->GetForwardVector() * Arsenal->GetWeapon()->GetAnim().Stock);
     else if (Melee->IsStriking())
     {
@@ -1617,11 +1650,13 @@ bool AObolonCharacter::IsIdle() const
     return W && W->IsGun() && GunReady <= 0 && bGunShown && IsStill();
 }
 
-bool AObolonCharacter::IsAtEase() const
+bool AObolonCharacter::IsFree() const
 {
-    return IsPlayerControlled() && !HoldsThing() && GunReady <= 0 && IsStill() && IsCalmAround() && !IsActing() && !Slide->IsActive() && !bReachWaits && !bLeaning && LeanIn <= 0 && !Caring.IsValid()
-        && !Melee->IsReady() && !Melee->IsStriking() && !Melee->IsBlocking() && !Throwing->IsAiming() && !Throwing->IsTossing() && Mount->GetRecover() <= 0;
+    return IsPlayerControlled() && IsStill() && IsCalmAround() && !IsActing() && !Slide->IsActive() && !bReachWaits && !bLeaning && LeanIn <= 0 && !Caring.IsValid()
+        && !Melee->IsStriking() && !Melee->IsBlocking() && !Throwing->IsAiming() && !Throwing->IsTossing() && Mount->GetRecover() <= 0;
 }
+
+bool AObolonCharacter::IsAtEase() const { return !Inspect.IsOn() && !HoldsThing() && GunReady <= 0 && !Melee->IsReady() && IsFree(); }
 
 bool AObolonCharacter::IsCalmAround() const
 {
@@ -1683,6 +1718,17 @@ void AObolonCharacter::UpdateTrick(float Dt)
     HealthWas = Health;
     if (IsActing() || Slide->IsActive()) DustyAt = Now;
     if (bHurt || Melee->IsStriking() || Arsenal->GetTimeSinceShot() < .5f) FoughtAt = Now;
+    UpdateInspect(Dt, bHurt);
+    if (Inspect.IsOn() || InspectAsked > 0)
+    {
+        // Просили рассмотреть — мелкие движения в сторону.
+        Fidget.Step(Dt);
+        if (Fidget.IsOn()) Fidget.Stop();
+        if (Trick && Held.bFree && !Inspect.IsOn()) { GunFrom = GunAt; GunBack = GunBackTime; }
+        Trick = 0;
+        TrickWait = 0;
+        return;
+    }
 
     const bool bEmpty = IsAtEase() && !bHurt, bIdle = bEmpty || IsIdle();
     Fidget.Step(Dt);
@@ -1711,6 +1757,117 @@ void AObolonCharacter::UpdateTrick(float Dt)
     if (!bEmpty) ObolonTrick((LastTrick + FMath::RandRange(0, 1)) % 3 + 1);
 }
 
+// ---------------------------------------------------------------- Осмотр оружия
+
+bool AObolonCharacter::CanInspect() const { return FObolonInspect::KindOf(Arsenal->GetWeapon()) != EObolonInspect::None && !bWantsLow && IsFree(); }
+
+void AObolonCharacter::ObolonInspect()
+{
+    if (Inspect.IsOn()) { StopInspect(false); return; }
+    if (InspectAsked > 0) { InspectAsked = -10; return; } // передумал, пока оружие опускалось
+    AObolonPlayer* Player = Cast<AObolonPlayer>(GetController());
+    if (!Player || FObolonInspect::KindOf(Arsenal->GetWeapon()) == EObolonInspect::None) return;
+    const auto* Watch = GetWorld()->GetSubsystem<UObolonStealthSubsystem>();
+    if (Watch && Watch->GetAlert() != EObolonAlert::Calm) { Player->Say(FText::FromString(TEXT("Рядом тревога — не до осмотра"))); return; }
+    if (!CanInspect()) return;
+    bInspectTurns = false;
+    InspectAsked = GetWorld()->GetTimeSeconds();
+}
+
+bool AObolonCharacter::HasRoom(float Yaw) const
+{
+    // Длинное оружие лежит в кадре поперёк: ему нужно место и по бокам.
+    const FQuat Way = FRotator(0, Yaw, 0).Quaternion();
+    const UObolonWeapon* W = Arsenal->GetWeapon();
+    const bool bLong = W && W->IsGun() && !IsPistol(W);
+    const FVector From = GetFeet() + Way.RotateVector(FVector(16, bLong ? -12 : 0, 152)), To = From + Way.GetForwardVector() * (UObolonInspectSettings::Get().Room - 24);
+    return !GetWorld()->SweepTestByChannel(From, To, Way, ECC_Visibility, FCollisionShape::MakeBox(FVector(8, bLong ? 38 : 20, 22)), FCollisionQueryParams(TEXT("ObolonInspect"), false, this));
+}
+
+// Просьба ждёт, пока оружие опустится, а герой повернётся спиной к камере и лицом туда, где есть место. Дальше любое дело игрока важнее.
+void AObolonCharacter::UpdateInspect(float Dt, bool bHurt)
+{
+    const UObolonInspectSettings& Rules = UObolonInspectSettings::Get();
+    const double Now = GetWorld()->GetTimeSeconds();
+    if (Inspect.IsOn())
+    {
+        if (bHurt || !CanInspect()) StopInspect(true);
+        else
+        {
+            const UObolonWeaponSounds* S = Arsenal->GetWeapon()->SoundSet;
+            Inspect.Step(Dt, [&](FObolonInspect::ECue Cue)
+            {
+                USoundBase* Sound = !S ? nullptr : Cue == FObolonInspect::ECue::Start ? S->ReloadStart : Cue == FObolonInspect::ECue::Out ? S->MagazineOut : Cue == FObolonInspect::ECue::In ? S->MagazineIn : Cue == FObolonInspect::ECue::End ? S->ReloadEnd : S->Round;
+                AObolonFx* Fx = Sound ? AObolonFx::Get(this) : nullptr;
+                const bool bClick = Cue == FObolonInspect::ECue::Click;
+                if (UAudioComponent* Voice = Fx ? Fx->Voice(Sound, this, Rules.Volume * (bClick ? .5f : 1), FMath::FRandRange(.96f, 1.04f) * (bClick ? 1.3f : 1)) : nullptr) InspectVoices.Add(Voice);
+            });
+            if (Inspect.IsOver()) StopInspect(false);
+        }
+    }
+    else if (InspectAsked > 0)
+    {
+        if (bHurt || !CanInspect() || Now - InspectAsked > Rules.Wait + (bInspectTurns ? .8 : 0)) InspectAsked = -10;
+        else if (GunReady <= 0 && !IsGunFree() && !Melee->IsReady())
+        {
+            if (!bInspectTurns)
+            {
+                const float Is = GetActorRotation().Yaw, View = GetViewRotation().Yaw;
+                TArray<float, TInlineAllocator<12>> Ways;
+                if (FMath::Abs(Look.Offset) < 60) Ways.Add(Is);
+                for (const float Off : {0.f, 30.f, -30.f, 60.f, -60.f, 90.f, -90.f, 115.f, -115.f}) Ways.Add(View + Off);
+                const float* Way = Ways.FindByPredicate([this](float Yaw) { return HasRoom(Yaw); });
+                if (!Way)
+                {
+                    InspectAsked = -10;
+                    if (AObolonPlayer* Player = Cast<AObolonPlayer>(GetController())) Player->Say(FText::FromString(TEXT("Здесь тесно")));
+                    return;
+                }
+                InspectYaw = *Way;
+                bInspectTurns = true;
+            }
+            if (FMath::Abs(FMath::FindDeltaAngleDegrees(float(GetActorRotation().Yaw), InspectYaw)) > 3) { FaceYaw = InspectYaw; FaceUntil = Now + .1; }
+            else
+            {
+                InspectAsked = FaceUntil = -10;
+                InspectMelt = Rules.Enter;
+                PeekLook = FVector2D::ZeroVector;
+                Inspect.Begin(FObolonInspect::KindOf(Arsenal->GetWeapon()));
+                CameraArm->Inspect(true, Rules.Enter);
+            }
+        }
+    }
+    const UObolonWeapon* W = Arsenal->GetWeapon();
+    if (Inspect.IsOn()) InspectOwn = IsPistol(W) || Inspect.GetKind() == EObolonInspect::Fists ? 0 : 1;
+    else InspectOwn = FMath::Max(0.f, InspectOwn - Dt / .28f);
+    Figure->HideNear = CameraArm->IsPeeking() ? 0 : HideNear;
+}
+
+void AObolonCharacter::StopInspect(bool bCut)
+{
+    InspectAsked = -10;
+    if (!Inspect.IsOn()) return;
+    const UObolonInspectSettings& Rules = UObolonInspectSettings::Get();
+    if (Held.bFree) { GunFrom = GunAt; GunBack = GunBackTime; }
+    Inspect.Stop();
+    Gun->HideRounds();
+    CameraArm->Inspect(false, bCut ? Rules.Cut : Rules.Enter);
+    InspectMelt = bCut ? .28f : Rules.Enter;
+    TrickWait = 0;
+    if (bCut) for (UAudioComponent* C : InspectVoices) if (IsValid(C) && C->IsPlaying()) C->FadeOut(.05f, 0);
+    InspectVoices.Reset();
+}
+
+void AObolonCharacter::GetInspectEyes(FTransform& Eyes, FVector& Head) const
+{
+    const UObolonInspectSettings& Rules = UObolonInspectSettings::Get();
+    const float Yaw = GetActorRotation().Yaw;
+    const FVector Feet = GetFeet() + PeekMean + (PeekSway - PeekMean) * Rules.Sway;
+    Eyes = FObolonInspect::Eyes(Feet, Yaw);
+    Eyes.SetRotation(FRotator(Rules.Pitch + PeekLook.Y, Yaw + PeekLook.X, 0).Quaternion());
+    Head = Feet + FVector(0, 0, Rules.Eye.Z);
+}
+
 // ---------------------------------------------------------------- Смерть
 
 void AObolonCharacter::ObolonHurt(float Amount) { Stats->Damage(Amount); }
@@ -1720,6 +1877,7 @@ void AObolonCharacter::Die()
 {
     if (bDying) return;
     bDying = true;
+    StopInspect(true);
     Mantle->Stop();
     Roll->Stop();
     Slide->Stop();
@@ -1791,7 +1949,7 @@ void AObolonHUD::Tick(float Dt)
         Prompt->Watch(Who && !bRides ? Who->Interaction : nullptr);
         const bool bCard = Card && Who && Who->Interaction->IsCardOpen();
         if (Card) { Card->Watch(Who && !bRides ? Who->Interaction : nullptr); Card->SetRenderOpacity(bShowHUD && !bBigMap ? 1 : 0); }
-        Prompt->SetRenderOpacity(bShowHUD && !bBigMap && !bCard ? 1 : 0);
+        Prompt->SetRenderOpacity(bShowHUD && !bBigMap && !bCard ? 1 - (Who && !bRides ? Who->CameraArm->GetPeek() : 0) : 0);
         FObolonInteractionData Note;
         // В машине и верхом, когда можно сойти: как это сделать.
         if (const AObolonPawn* Wheels = Cast<AObolonPawn>(GetOwningPawn()); Wheels && FMath::Abs(Wheels->GetSpeed()) < 2) Wheels->GetExitData(Note);
@@ -1895,7 +2053,8 @@ void AObolonHUD::DrawHUD()
     if (P && P->Mount->IsRiding()) Mount = P->Mount->GetMount();
     // Пешком вверх миникарты — взгляд, а стрелка показывает, куда повёрнут сам герой: при осмотре это разные стороны.
     const float BodyYaw = (Mount ? Mount : static_cast<const AActor*>(Pawn))->GetActorRotation().Yaw, ViewYaw = Mount ? BodyYaw : Pawn->GetViewRotation().Yaw;
-    if (Map && !bBigMap) Map->DrawMini(this, Canvas, Pawn->GetActorLocation(), ViewYaw, BodyYaw, S, Reach > 0 ? Reach : Map->MiniReach);
+    const float Peek = P && P->Mount->IsOnFoot() ? P->CameraArm->GetPeek() : 0; // рассматривает оружие: карта гаснет
+    if (Map && !bBigMap && Peek < .98f) Map->DrawMini(this, Canvas, Pawn->GetActorLocation(), ViewYaw, BodyYaw, S, Reach > 0 ? Reach : Map->MiniReach, 1 - Peek);
     auto BigMap = [&] { if (Map && bBigMap) Map->DrawBig(this, Canvas, Pawn->GetActorLocation(), BodyYaw, S, *Use); };
 
     if (!P) { BigMap(); return; }

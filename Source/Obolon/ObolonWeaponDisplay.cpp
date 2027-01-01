@@ -1,4 +1,5 @@
 #include "ObolonWeaponDisplay.h"
+#include "ObolonInspect.h"
 #include "ObolonRider.h"
 #include "ObolonSling.h"
 #include "ObolonWeapon.h"
@@ -32,6 +33,9 @@ UStaticMeshComponent* UObolonWeaponDisplayComponent::Add(UStaticMesh* Mesh, cons
 
 void UObolonWeaponDisplayComponent::Clear()
 {
+    for (UStaticMeshComponent* C : Rounds) if (C) C->DestroyComponent();
+    Rounds.Reset();
+    RoundOf.Reset();
     for (UStaticMeshComponent* C : Parts) if (C) C->DestroyComponent();
     Parts.Reset();
     if (Weapon && Weapon->WeaponMesh.IsNull()) FObolonPart::Build(this, {});
@@ -147,7 +151,57 @@ FTransform UObolonWeaponDisplayComponent::GetMoved(float Cycle, float Open) cons
     return T * ActionAt;
 }
 
-void UObolonWeaponDisplayComponent::MoveAction(float Cycle, float Open) { if (Action && Weapon) Action->SetRelativeTransform(GetMoved(Cycle, Open)); }
+void UObolonWeaponDisplayComponent::MoveAction(float Cycle, float Open, float Spin) { if (Action && Weapon) Action->SetRelativeTransform(GetAction(Cycle, Open, Spin)); }
+
+FTransform UObolonWeaponDisplayComponent::GetAction(float Cycle, float Open, float Spin) const
+{
+    if (!Weapon) return ActionAt;
+    return Spin == 0 ? GetMoved(Cycle, Open) : FTransform(FRotator(0, 0, Spin)) * GetMoved(Cycle, Open);
+}
+
+void UObolonWeaponDisplayComponent::ShowRounds(int32 Ammo, int32 Full, float Open)
+{
+    if (!Weapon || !Base) return;
+    const TArray<FObolonShownRound>& All = UObolonInspectSettings::Get().Rounds;
+    if (!RoundOf.Num())
+    {
+        for (int32 I = 0; I < All.Num(); ++I)
+        {
+            const FObolonShownRound& R = All[I];
+            UStaticMeshComponent* On = R.On == TEXT("Action") ? Action : R.On == TEXT("Magazine") ? Magazine : Base;
+            if (R.Weapon != Weapon->WeaponID || !On) continue;
+            RoundOf.Add(I);
+            UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(GetOwner(), NAME_None, RF_Transient);
+            C->SetupAttachment(On);
+            C->SetMobility(EComponentMobility::Movable);
+            C->SetStaticMesh(R.Mesh.LoadSynchronous());
+            C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+            C->SetCanEverAffectNavigation(false);
+            C->SetGenerateOverlapEvents(false);
+            C->bReceivesDecals = false;
+            C->SetCastShadow(false);
+            C->SetRelativeTransform(FTransform(FQuat::Identity, R.At, R.Size));
+            C->SetHiddenInGame(true);
+            C->RegisterComponent();
+            Rounds.Add(C);
+        }
+        if (!RoundOf.Num()) RoundOf.Add(INDEX_NONE); // у этого оружия показывать нечего
+    }
+    for (int32 I = 0; I < Rounds.Num(); ++I)
+    {
+        const bool bHide = !All.IsValidIndex(RoundOf[I]) || !All[RoundOf[I]].IsSeen(Ammo, Full, Open);
+        if (Rounds[I]->bHiddenInGame != bHide) Rounds[I]->SetHiddenInGame(bHide);
+    }
+}
+
+int32 UObolonWeaponDisplayComponent::CountRounds() const
+{
+    int32 N = 0;
+    for (const UStaticMeshComponent* C : Rounds) N += C && !C->bHiddenInGame;
+    return N;
+}
+
+void UObolonWeaponDisplayComponent::HideRounds() { for (UStaticMeshComponent* C : Rounds) if (C && !C->bHiddenInGame) C->SetHiddenInGame(true); }
 
 FVector UObolonWeaponDisplayComponent::GetKnob(float Open) const
 {

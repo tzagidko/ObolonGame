@@ -156,9 +156,10 @@ namespace ObolonMapDraw
         HUD->DrawText(Text, Colour, X, Y, Font, Scale * S);
     }
 
-    void Flush(UCanvas* Canvas, const FTris& Tris, const FTexture* Texture = nullptr)
+    void Flush(UCanvas* Canvas, FTris& Tris, const FTexture* Texture = nullptr, float Alpha = 1)
     {
         if (Tris.Num() == 0) return;
+        if (Alpha < 1) for (FCanvasUVTri& T : Tris) { T.V0_Color.A *= Alpha; T.V1_Color.A *= Alpha; T.V2_Color.A *= Alpha; }
         FCanvasTriangleItem Item(Tris, Texture ? Texture : GWhiteTexture);
         Item.BlendMode = SE_BLEND_Translucent;
         Canvas->DrawItem(Item);
@@ -979,7 +980,7 @@ void FObolonMap::CityList(AHUD* HUD, UCanvas* Canvas, const UObolonGuide& Guide,
     for (int32 K = 0; K < 5; ++K) Label(HUD, Help[Use.bPad][K], FVector2D(Sheet.List.X, Sheet.Max.Y - (4.5f - K) * 25 * S), FLinearColor(1, 1, 1, .8f), .85f, S, false);
 }
 
-void FObolonMap::DrawMini(AHUD* HUD, UCanvas* Canvas, const FVector& Where, float Yaw, float Facing, float S, float Reach) const
+void FObolonMap::DrawMini(AHUD* HUD, UCanvas* Canvas, const FVector& Where, float Yaw, float Facing, float S, float Reach, float Alpha) const
 {
     const float R = 125 * S;
     const FVector2D Mid(Canvas->SizeX - 48 * S - R, 40 * S + R);
@@ -1022,18 +1023,18 @@ void FObolonMap::DrawMini(AHUD* HUD, UCanvas* Canvas, const FVector& Where, floa
     const FVector2D NorthDir = (View(View.Centre + North) - Mid).GetSafeNormal();
     const FVector2D NP = Mid + NorthDir * (R + 1.5f * S);
     Fan(Top, Circle(NP, 12 * S, 20), FLinearColor(0.02f, 0.02f, 0.02f, 0.95f));
-    Flush(Canvas, Back);
-    Flush(Canvas, Pic, Picture ? Picture->GetResource() : nullptr);
-    Flush(Canvas, Lines);
-    Flush(Canvas, Top);
-    Label(HUD, TEXT("С"), NP, FLinearColor::White, 0.9f, S);
+    Flush(Canvas, Back, nullptr, Alpha);
+    Flush(Canvas, Pic, Picture ? Picture->GetResource() : nullptr, Alpha);
+    Flush(Canvas, Lines, nullptr, Alpha);
+    Flush(Canvas, Top, nullptr, Alpha);
+    Label(HUD, TEXT("С"), NP, FLinearColor(1, 1, 1, Alpha), 0.9f, S);
     if (const UObolonGuide* Guide = Picture ? UObolonGuide::Get(HUD) : nullptr; Guide && Guide->HasGoal())
     {
         // Расстояние рядом со значком цели, но внутри круга.
         const FVector2D G = View(Guide->GetGoal()), Q = Clip.Inside(G, 26 * S) ? G + FVector2D(0, 11 * S) : Clip.Pin(G, 15 * S) + (Mid - Clip.Pin(G, 15 * S)).GetSafeNormal() * 26 * S;
-        Label(HUD, Guide->GetRoute().bOk || Guide->IsSearching() || !Guide->GetWays() ? Metres(Guide->GetLeft()) : FString(TEXT("пути нет")), Q, FLinearColor(0.93f, 0.8f, 1.f), .85f, S);
+        Label(HUD, Guide->GetRoute().bOk || Guide->IsSearching() || !Guide->GetWays() ? Metres(Guide->GetLeft()) : FString(TEXT("пути нет")), Q, FLinearColor(0.93f, 0.8f, 1.f, Alpha), .85f, S);
     }
-    Label(HUD, TEXT("M — карта"), Mid + FVector2D(0, R + 26 * S), FLinearColor(1, 1, 1, 0.85f), 0.95f, S);
+    Label(HUD, TEXT("M — карта"), Mid + FVector2D(0, R + 26 * S), FLinearColor(1, 1, 1, 0.85f * Alpha), 0.95f, S);
 }
 
 void FObolonMap::DrawBig(AHUD* HUD, UCanvas* Canvas, const FVector& Where, float Yaw, float S, const FObolonMapUse& Use) const
