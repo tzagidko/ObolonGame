@@ -143,8 +143,12 @@ struct FObolonPerfArms : public FTickableGameObject
             for (const TCHAR* Id : {TEXT("AK47"), TEXT("SawedOff"), TEXT("Kar98k"), TEXT("Makarov"), TEXT("Beretta"), TEXT("ArmyKnife")}) Me()->Arsenal->AddInstance(FObolonWeaponInstance::Make(UObolonGearLibrary::Get()->FindWeapon(FName(Id)), 80), false);
             Me()->Wheel->Open();
         }});
+        // Осмотр оружия у лица.
+        Scenes.Add({TEXT("inspect"), 1.5f, 8, [this] { Me()->Wheel->Close(false); Hold(TEXT("AK47")); }, [this](float) { if (!Me()->GetInspect().IsOn()) Me()->ObolonInspect(); }});
         Scenes.Add({TEXT("armory_start"), 2, 5, [this, Room] { Me()->Wheel->Close(false); Room(); }});
         Scenes.Add({TEXT("armory_full"), 2, 5, [this] { FillRacks(); }});
+        // Два магазина «Сайги» подряд в стену комнаты.
+        Scenes.Add({TEXT("wall_fire"), 1, 10, [this] { Hold(TEXT("Saiga")); }, [this](float Dt) { Fire(false, Dt); }});
         Scenes.Add({TEXT("yard_patrol"), 4, 6, [this, Yard] { Hold(TEXT("AK47")); Yard(); }});
         Scenes.Add({TEXT("yard_fight"), 2, 10, [this]
         {
@@ -161,9 +165,6 @@ struct FObolonPerfArms : public FTickableGameObject
         Scenes.Add({TEXT("far_away"), 2, 4, [this] { City->PlaceOnFoot(Me(), City->GetPlaces()[4], 0); }});
         Scenes.Add({TEXT("yard_again"), 4, 6, Yard});
         Scenes.Add({TEXT("street_again"), 2, 6, [this, Street] { Street(); }});
-        // Осмотр оружия у лица и два магазина «Сайги» подряд в стену комнаты.
-        Scenes.Add({TEXT("inspect"), 1.5f, 8, [this] { Hold(TEXT("AK47")); }, [this](float) { if (!Me()->GetInspect().IsOn()) Me()->ObolonInspect(); }});
-        Scenes.Add({TEXT("wall_fire"), 2, 12, [this, Room] { Room(); Hold(TEXT("Saiga")); }, [this](float Dt) { Fire(false, Dt); }});
     }
     void Boom() const { AObolonFx::Get(Me())->Blast(Me()->GetActorLocation() + Me()->GetActorForwardVector() * 900 - FVector(0, 0, 85), 500); }
 
