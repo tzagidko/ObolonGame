@@ -3,6 +3,8 @@
 #include "ObolonCombat.h"
 #include "ObolonCombatHud.h"
 #include "ObolonCheckpoint.h"
+#include "ObolonCloth.h"
+#include "ObolonDaylight.h"
 #include "ObolonDummy.h"
 #include "ObolonEquipment.h"
 #include "ObolonFace.h"
@@ -26,6 +28,7 @@
 #include "ObolonProbe.h"
 #include "ObolonRoll.h"
 #include "ObolonScabbard.h"
+#include "ObolonSky.h"
 #include "ObolonSlide.h"
 #include "ObolonSmoking.h"
 #include "ObolonDrunk.h"
@@ -613,6 +616,8 @@ void AObolonCharacter::UpdateCloth(float Dt)
         PushedAt = R.Time;
         if (R.Kind != EObolonDamageKind::Blast && R.Direction != FVector::ZeroVector) Cloth.Push(R.Direction.GetSafeNormal() * W.HitPush * .4, R.Direction.GetSafeNormal() * W.HitPush * W.Coat.Jerk * 2);
     }
+    // Поправляет волосы: пряди идут за рукой назад и потом ложатся на место.
+    if (const FVector Comb = Fidget.Comb(); !Comb.IsNearlyZero(.01)) Cloth.Push(GetActorRotation().RotateVector(Comb) * (FMath::Square(UE_TWO_PI * W.Hair.Beat) * UObolonIdle::Get().HairPush * Dt), FVector::ZeroVector);
 }
 
 void AObolonCharacter::FeelBlast(const FVector& At, float Radius)
@@ -957,6 +962,7 @@ bool AObolonCharacter::PoseBody(FObolonRiderPose& P)
     Smoking->Pose(P, Yaw, bSamePose ? 0 : PoseDt);
     if (Caring.IsValid()) Caring->Pose(P, Yaw);
     Drunk->Pose(P, Yaw);
+    if (Figure && Fidget.IsShown()) Fidget.Pose(P, Yaw, Figure->GetRig());
     if (const double Part = (GetWorld()->GetTimeSeconds() - ReachAt) / ReachTime; Part > 0 && Part < 1) ObolonRider::Reach(P, ReachPoint, Yaw, FMath::Sin(float(Part) * PI), bLeftReach);
     if (const FVector Push = Combat->GetFlinch(); !Push.IsNearlyZero(.01))
     {
@@ -971,9 +977,9 @@ bool AObolonCharacter::PoseBody(FObolonRiderPose& P)
     if (!bSamePose && Figure)
     {
         const bool bReaches = GetWorld()->GetTimeSeconds() - ReachAt < ReachTime;
-        const bool bFree = !HoldsThing() && !Caring.IsValid() && LeanIn <= 0 && !Interaction->IsInteracting() && !bReaches && Medicine->GetWeight() <= 0 && !Drunk->IsSeated() && !Drunk->IsTripping() && !Melee->IsStriking() && !Melee->IsBlocking() && Mount->GetRecover() <= 0 && Settle.GetLeft() <= 0 && Smoking->GetHands() <= 0 && Smoking->GetWall() <= 0;
+        const bool bFree = !HoldsThing() && !Caring.IsValid() && LeanIn <= 0 && !Interaction->IsInteracting() && !bReaches && Medicine->GetWeight() <= 0 && !Drunk->IsSeated() && !Drunk->IsTripping() && !Melee->IsStriking() && !Melee->IsBlocking() && Mount->GetRecover() <= 0 && Settle.GetLeft() <= 0 && Smoking->GetHands() <= 0 && Smoking->GetWall() <= 0 && !Fidget.IsShown();
         const bool bFetches = bAfterEmpty && Arsenal->GetEquipLeft() > 0; // пустая рука идёт за оружием к спине или к бедру
-        FreeArms = FMath::FInterpConstantTo(FreeArms, bFree ? 1 - FMath::SmoothStep(0.f, .3f, GunReady) : 0, PoseDt, bFree ? 4 : bFetches ? 5 : 9);
+        FreeArms = FMath::FInterpConstantTo(FreeArms, bFree ? 1 - FMath::SmoothStep(0.f, .3f, GunReady) : 0, PoseDt, bFree ? 4 : bFetches ? 5 : Fidget.IsShown() ? 3 : 9);
         Motion->Mix(Walk, FMath::SmoothStep(0.f, 1.f, FreeArms), Figure->Mix);
         Figure->Free = Mantle->IsActive() ? FMath::Max(0.f, Figure->Free - PoseDt * 6) : FMath::SmoothStep(0.f, 1.f, FreeArms); // на краю руки держатся за него
     }
@@ -1598,17 +1604,72 @@ void AObolonCharacter::UpdatePistol(float Dt, bool bUp)
     GunLift = FMath::FInterpTo(GunLift, bUp && GunReady < 1 ? 1 : 0, Dt, GunReady < 1 ? 12 : 8);
 }
 
-bool AObolonCharacter::IsIdle() const
+bool AObolonCharacter::IsStill() const
 {
-    const UObolonWeapon* W = Arsenal->GetWeapon();
-    return W && W->IsGun() && GunReady <= 0 && bGunShown && !bDying && !GunUp() && !Arsenal->IsReloading() && !Arsenal->IsBlocked() && Arsenal->GetEquipLeft() <= 0
+    return !bDying && !GunUp() && !Arsenal->IsReloading() && !Arsenal->IsBlocked() && Arsenal->GetEquipLeft() <= 0
         && Mount->IsOnFoot() && MoveInput.IsZero() && !bIsCrouched && !GetCharacterMovement()->IsFalling() && GetVelocity().SizeSquared2D() < 30 * 30
         && !Medicine->IsBusy() && !Wheel->IsOpen() && !Interaction->IsInteracting() && Combat->GetFlinch().IsNearlyZero(.01) && GetWorld()->GetTimeSeconds() - ReachAt > ReachTime;
 }
 
+bool AObolonCharacter::IsIdle() const
+{
+    const UObolonWeapon* W = Arsenal->GetWeapon();
+    return W && W->IsGun() && GunReady <= 0 && bGunShown && IsStill();
+}
+
+bool AObolonCharacter::IsAtEase() const
+{
+    return IsPlayerControlled() && !HoldsThing() && GunReady <= 0 && IsStill() && IsCalmAround() && !IsActing() && !Slide->IsActive() && !bReachWaits && !bLeaning && LeanIn <= 0 && !Caring.IsValid()
+        && !Melee->IsReady() && !Melee->IsStriking() && !Melee->IsBlocking() && !Throwing->IsAiming() && !Throwing->IsTossing() && Mount->GetRecover() <= 0;
+}
+
+bool AObolonCharacter::IsCalmAround() const
+{
+    const auto* Watch = GetWorld()->GetSubsystem<UObolonStealthSubsystem>();
+    const AObolonPlayer* P = Cast<AObolonPlayer>(GetController());
+    const EObolonCigaretteLocation Smoke = Smoking->GetLocation();
+    return (!Watch || Watch->GetAlert() == EObolonAlert::Calm) && !(P && P->IsPanelOpen()) && !Interaction->IsCardOpen()
+        && Smoke != EObolonCigaretteLocation::InRightHand && Smoke != EObolonCigaretteLocation::InLeftHand && Smoke != EObolonCigaretteLocation::InMouth && Smoking->GetHands() <= 0 && Smoking->GetWall() <= 0
+        && !Drunk->IsOut() && !Drunk->IsSeated() && !Drunk->IsTripping() && Drunk->GetShown() <= Drunk->Stages.Num() - UObolonIdle::Get().DrunkStages;
+}
+
+bool AObolonCharacter::CanFidget(EObolonFidget Move) const
+{
+    if (FObolonFidget::TouchesHair(Move) && Equipment->CoversHair()) return false;
+    const FObolonGearItem* Hat = Equipment->GetWorn(EObolonGearSlot::Head);
+    if (FObolonFidget::TouchesFace(Move) && (Equipment->CoversMouth() || (Hat && UObolonIdle::Get().FaceGear.Contains(Hat->GearID)))) return false;
+    if (Move == EObolonFidget::Nape && Equipment->HasCape()) return false; // под капюшоном до затылка не добраться
+    return IsAtEase() || (FObolonFidget::IsLeftOnly(Move) && IsPistol(Arsenal->GetHandWeapon()) && !Trick && !IsGunFree() && IsIdle() && IsCalmAround());
+}
+
+EObolonFidget AObolonCharacter::PickFidget() const
+{
+    const UObolonIdle& Rules = UObolonIdle::Get();
+    const AObolonCity* City = AObolonCity::Get(GetWorld());
+    const UObolonSky* Sky = City ? City->GetSky() : nullptr;
+    const UObolonRiderFigure* On = Equipment->GetFigure();
+    const double Now = GetWorld()->GetTimeSeconds();
+    const bool bRain = Sky && Sky->Look().Wet > .5f, bOutside = !On || On->Cloth.Open > .5f;
+    UObolonIdle::FMoment M;
+    M.bCold = bRain || (City && FObolonHour::Night(City->GetHours()) > Rules.Night);
+    M.bSweat = bRain || Now - FoughtAt < Rules.Recent;
+    M.bDusty = Now - DustyAt < Rules.Recent;
+    M.bWindy = bOutside && Sky && Sky->Look().Wind >= Rules.StrongWind;
+    return Rules.Pick(M, LastFidget, [this](EObolonFidget Move) { return CanFidget(Move); });
+}
+
+void AObolonCharacter::ObolonFidget(const FString& Name)
+{
+    const EObolonFidget Move = FObolonFidget::Find(Name);
+    if (Move == EObolonFidget::None || !CanFidget(Move)) return;
+    const UObolonIdle& Rules = UObolonIdle::Get();
+    Fidget.Begin(Move, Move == EObolonFidget::Pockets ? FMath::FRandRange(Rules.PocketsMin, Rules.PocketsMax) : 0);
+    LastFidget = Move;
+}
+
 void AObolonCharacter::ObolonTrick(int32 Kind)
 {
-    if (!IsIdle() || Kind < 1 || Kind > 3) return;
+    if (!IsIdle() || Fidget.IsOn() || Kind < 1 || Kind > 3) return;
     Trick = LastTrick = Kind;
     TrickTime = 0;
 }
@@ -1616,7 +1677,22 @@ void AObolonCharacter::ObolonTrick(int32 Kind)
 // Любое дело прерывает движение сразу: руки идут дальше оттуда, где были, оружие возвращается в кулак.
 void AObolonCharacter::UpdateTrick(float Dt)
 {
-    const bool bIdle = IsIdle();
+    const double Now = GetWorld()->GetTimeSeconds();
+    const float Health = Stats->GetHealth();
+    const bool bHurt = Health < HealthWas;
+    HealthWas = Health;
+    if (IsActing() || Slide->IsActive()) DustyAt = Now;
+    if (bHurt || Melee->IsStriking() || Arsenal->GetTimeSinceShot() < .5f) FoughtAt = Now;
+
+    const bool bEmpty = IsAtEase() && !bHurt, bIdle = bEmpty || IsIdle();
+    Fidget.Step(Dt);
+    if (Fidget.IsOn())
+    {
+        // Взгляд мышью действие не прерывает, всё остальное — сразу.
+        if (!bHurt && (bEmpty || (bIdle && FObolonFidget::IsLeftOnly(Fidget.GetMove()) && IsCalmAround()))) return;
+        Fidget.Stop();
+        TrickWait = 0;
+    }
     if (Trick)
     {
         TrickTime += Dt;
@@ -1625,9 +1701,14 @@ void AObolonCharacter::UpdateTrick(float Dt)
         Trick = 0;
         TrickWait = 0;
     }
-    if (!bIdle) { TrickWait = 0; return; }
-    if (TrickWait <= 0) TrickWait = FMath::FRandRange(16.f, 34.f);
-    if ((TrickWait -= Dt) <= 0) ObolonTrick((LastTrick + FMath::RandRange(0, 1)) % 3 + 1);
+    if (!bIdle) { TrickWait = 0; bRested = false; return; }
+    const UObolonIdle& Rules = UObolonIdle::Get();
+    if (TrickWait <= 0) TrickWait = !bEmpty ? FMath::FRandRange(16.f, 34.f) : bRested ? FMath::FRandRange(Rules.EveryMin, Rules.EveryMax) : Rules.First;
+    if ((TrickWait -= Dt) > 0) return;
+    bRested = true;
+    if (bEmpty || (IsPistol(Arsenal->GetHandWeapon()) && FMath::FRand() < Rules.WithPistol))
+        if (const EObolonFidget Move = PickFidget(); Move != EObolonFidget::None) { ObolonFidget(FObolonFidget::NameOf(Move)); return; }
+    if (!bEmpty) ObolonTrick((LastTrick + FMath::RandRange(0, 1)) % 3 + 1);
 }
 
 // ---------------------------------------------------------------- Смерть

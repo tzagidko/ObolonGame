@@ -152,5 +152,8 @@ void UObolonFaceComponent::TickComponent(float Dt, ELevelTick Type, FActorCompon
     }
     Now.Gaze += (Eyes - Now.Gaze) * (bAwake ? 1 - FMath::Exp(-22 * Dt) : 1); // глаза быстрее лица
     bAwake = true;
-    Figure->SetFace(&Now, S.bBlinks);
+    // Под ладонью глаза закрыты, на холодные руки он дует: это поверх настроения и на него не влияет.
+    FObolonFaceNow Shown = Now;
+    Man->GetFidget().Mimic(Shown);
+    Figure->SetFace(&Shown, S.bBlinks);
 }

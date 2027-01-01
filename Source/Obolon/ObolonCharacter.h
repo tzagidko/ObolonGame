@@ -3,6 +3,7 @@
 #include "GameFramework/Character.h"
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/HUD.h"
+#include "ObolonFidget.h"
 #include "ObolonRider.h"
 #include "ObolonWalk.h"
 #include "Perception/AISightTargetInterface.h"
@@ -279,8 +280,13 @@ public:
     /** Оружие не в кулаке: подброшено или крутится на пальце. */
     bool IsGunFree() const { return Held.bFree || GunBack > 0; }
     const ObolonRider::FHeld& GetHeld() const { return Held; }
-    /** Редкое движение с опущенным пистолетом, 0 — его нет. */
-    int32 GetTrick() const { return Trick; }
+    /** Редкое движение стоя без дела, 0 — его нет: 1–3 — с оружием, от 11 — действия в покое по порядку EObolonFidget. */
+    int32 GetTrick() const { return Trick ? Trick : Fidget.IsOn() ? 10 + int32(Fidget.GetMove()) : 0; }
+    const FObolonFidget& GetFidget() const { return Fidget; }
+    /** Разрешено ли это действие сейчас: стоит спокойно, руки пустые или с опущенным пистолетом, шапка и маска не мешают. */
+    bool CanFidget(EObolonFidget Move) const;
+    /** Консоль в игре: ObolonFidget Nose или ObolonFidget 9 — любое из девяти действий в покое, Docs/Characters/IdleActions.md. */
+    UFUNCTION(Exec) void ObolonFidget(const FString& Name);
     /** Консоль в игре: ObolonTrick 1 — подбросить и поймать, 2 — осмотреть, 3 — покрутить на пальце. */
     UFUNCTION(Exec) void ObolonTrick(int32 Kind);
     /** Огонь нажат, даже если тело ещё доворачивается. */
@@ -387,8 +393,16 @@ private:
     void UpdateSprint(float Dt);
     void UpdateGun(float Dt);
     void UpdatePistol(float Dt, bool bUp);
-    /** Стоит без дела с опущенным пистолетом. */
+    /** Стоит, и руки ничем не заняты. */
+    bool IsStill() const;
+    /** Стоит без дела с опущенным оружием. */
     bool IsIdle() const;
+    /** Стоит без дела с пустыми руками. */
+    bool IsAtEase() const;
+    /** Вокруг спокойно: нет тревоги, окна, сигареты, он не пьян в стельку. */
+    bool IsCalmAround() const;
+    /** Действие по погоде, времени суток и тому, что было недавно. */
+    EObolonFidget PickFidget() const;
     void UpdateTrick(float Dt);
     /** Что сейчас мешает ветру: дом, шапка, накидка, ствол за спиной, кувырок. */
     void UpdateCloth(float Dt);
@@ -436,6 +450,11 @@ private:
     FVector PosedFeet = FVector::ZeroVector; // где стоял герой, когда тело ставили в позу
     int32 Trick = 0, LastTrick = 0;
     float TrickTime = 0, TrickWait = 0;
+    FObolonFidget Fidget;
+    EObolonFidget LastFidget = EObolonFidget::None;
+    bool bRested = false;                           // первое действие уже было: дальше они идут чаще
+    double FoughtAt = -1000, DustyAt = -1000;       // когда дрался и когда кувыркался
+    float HealthWas = 0;
     /** Середина хвата относительно модели: её поворачивает набор движений. */
     FQuat HandTurn = FQuat::Identity;
     FVector ReachPoint = FVector::ZeroVector;

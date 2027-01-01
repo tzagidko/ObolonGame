@@ -213,6 +213,8 @@ public:
     float GetElbowRise(int32 S) const { return float(Rig.At[FObolonRiderRig::LowerArm + S * FObolonRiderRig::Side].Z - Rig.At[FObolonRiderRig::UpperArm + S * FObolonRiderRig::Side].Z); }
     /** Поворот кулака, который просила поза: по нему стоит оружие, даже если запястье так не гнётся. */
     FQuat GetHeldTurn(int32 S) const { return GetPalm(S).GetRotation() * Rig.Slack[S]; }
+    /** Скелет расчёта: по нему движение узнаёт, где в новой позе окажутся голова и грудь. */
+    const FObolonRiderRig& GetRig() const { return Rig; }
     /** Сустав FObolonRiderRig::EBone: место от начала тела, направления мировые. */
     const FVector& GetJoint(int32 Bone) const { return Rig.At[Bone]; }
     FVector GetHead() const;

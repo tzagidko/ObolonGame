@@ -617,6 +617,63 @@ struct FObolonArmsShots : public FTickableGameObject
             Add(TEXT("Kiosk_9dark"), FVector(-520, -330, 210), FVector(170, 0, 125), 4.f, [this, Use] { AObolonPlayer::Get(Me())->ClosePanel(); Use(TEXT("KSK.Generator")); });
             Add(FString(), Front, Body, 3.f, [Use] { Use(TEXT("KSK.Generator")); });
         }
+        if (Part(TEXT("Close")))
+        {
+            // Всё оружие с 35 см, как на осмотре: оба бока, сверху и сзади, открытое — с магазином в гнезде и без.
+            static const TCHAR* All[] = {TEXT("Revolver"), TEXT("Makarov"), TEXT("Beretta"), TEXT("C96"), TEXT("AK47"), TEXT("VulkanM"), TEXT("Saiga"), TEXT("Hopak"), TEXT("Kar98k"), TEXT("SawedOff"), TEXT("ArmyKnife"), TEXT("KitchenKnife"), TEXT("CardKnife")};
+            const FVector Mark(160, 0, 150);
+            Add(FString(), Front, Body, 2.f, [this] { Empty(); City->PlaceOnFoot(Me(), City->GetPlaces()[0], 20); Me()->SetActorHiddenInGame(true); });
+            for (const TCHAR* Id : All)
+            {
+                const FString Name = Id;
+                auto Turn = [this, Name, Mark](const FRotator& R, float Open) -> TFunction<void()>
+                {
+                    return [this, Name, Mark, R, Open]
+                    {
+                        Clear();
+                        Hang(Make(*Name, 92), Mark);
+                        AActor* A = Stand.Last().Get();
+                        auto* D = A->FindComponentByClass<UObolonWeaponDisplayComponent>();
+                        D->MoveAction(0, Open);
+                        D->MoveMagazine(D->GetMagazineHome(Open));
+                        if (Open > 0) D->ShowMagazine(D->GetWeapon()->GetAnim().Reload == EObolonReloadStyle::Cylinder || D->GetWeapon()->GetAnim().Reload == EObolonReloadStyle::Break, true);
+                        // Середина оружия — против камеры: длинное видно по частям, от рукояти вперёд.
+                        const FQuat Q = FRotator(0, Me()->GetActorRotation().Yaw, 0).Quaternion() * R.Quaternion();
+                        const FVector Mid(FMath::Clamp(D->GetBox().GetCenter().X, -2., 9.), 0, D->GetBox().GetCenter().Z);
+                        A->SetActorRotation(Q);
+                        A->AddActorWorldOffset(-Q.RotateVector(Mid));
+                    };
+                };
+                const FVector Eye = Mark - FVector(38, 0, 0);
+                Add(TEXT("Close_") + Name + TEXT("_1left"), Eye, Mark, .25f, Turn(FRotator(0, -90, 0), 0));
+                Add(TEXT("Close_") + Name + TEXT("_2right"), Eye, Mark, .25f, Turn(FRotator(0, 90, 0), 0));
+                Add(TEXT("Close_") + Name + TEXT("_3top"), Eye, Mark, .25f, Turn(FRotator(-50, -12, 0), 0));
+                Add(TEXT("Close_") + Name + TEXT("_4open"), Eye, Mark, .25f, Turn(FRotator(-30, -50, 25), 1));
+            }
+            Add(FString(), Front, Body, .2f, [this] { Clear(); Me()->SetActorHiddenInGame(false); });
+        }
+        if (Part(TEXT("Idle")))
+        {
+            // Действия в покое: лицо и руки в главных фазах, спереди и сбоку. Второе время — от начала движения.
+            struct FPhase { const TCHAR* Move; TArray<float> At; };
+            const TArray<FPhase> Phases = {{TEXT("Chin"), {1.2f, 2.1f, 2.9f, 4.4f}}, {TEXT("Warm"), {1.3f, 2.6f, 4.2f, 4.8f}}, {TEXT("Face"), {1.2f, 2.5f, 3.3f, 4.f}}, {TEXT("Pockets"), {.9f, 1.4f, 2.3f, 3.8f}},
+                {TEXT("Dust"), {.55f, .9f, 1.95f, 2.4f}}, {TEXT("Hair"), {.6f, 1.f, 1.95f, 2.3f}}, {TEXT("Nape"), {.5f, 1.2f, 2.f, 2.6f}}, {TEXT("Knuckles"), {.8f, 1.35f, 2.6f, 3.6f}}, {TEXT("Nose"), {.5f, .9f, 1.3f, 1.7f}}};
+            const FVector Near(150, 62, 158), NearTo(6, 0, 140), Beside(20, -165, 156), BesideTo(8, 0, 140), Low(165, 75, 130), LowTo(4, 0, 112), LowBeside(30, -185, 128), LowBesideTo(4, 0, 112);
+            Add(FString(), Near, NearTo, 2.5f, [this] { Hold(TEXT("Fists")); Wear({}); City->PlaceOnFoot(Me(), City->GetPlaces()[0], 20); });
+            for (const FPhase& Phase : Phases)
+            {
+                const FString Name = Phase.Move;
+                const bool bLow = Name == TEXT("Pockets");
+                for (const bool bSide : {false, true})
+                {
+                    Add(FString(), Near, NearTo, 1.2f);
+                    for (int32 K = 0; K < Phase.At.Num(); ++K)
+                        Add(FString::Printf(TEXT("Idle_%s_%d%s"), *Name, K, bSide ? TEXT("side") : TEXT("front")), bSide ? bLow ? LowBeside : Beside : bLow ? Low : Near, bSide ? bLow ? LowBesideTo : BesideTo : bLow ? LowTo : NearTo,
+                            Phase.At[K] - (K ? Phase.At[K - 1] : 0), K ? TFunction<void()>([] {}) : TFunction<void()>([this, Name] { Me()->ObolonFidget(Name); }));
+                    Add(FString(), Near, NearTo, 2.2f);
+                }
+            }
+        }
         if (Part(TEXT("Wind")))
         {
             // Плащ, волосы, грива: штиль, ветер с разных сторон, бег и остановка, прыжок, седло. Ветер дует почти вдоль X, его сторону задаёт поворот героя.

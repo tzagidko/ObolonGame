@@ -806,19 +806,43 @@ static FVector Joint(const FVector& A, FVector& B, double U, double L, const FVe
     return A + Dir * X + Out * FMath::Sqrt(FMath::Max(0., U * U - X * X));
 }
 
+// Таз, спина, шея и голова не зависят ни от рук, ни от ног.
+void FObolonRiderRig::Trunk(const FObolonRiderPose& P, const FVector& Origin, FQuat* Turns, FVector* Places) const
+{
+    const FQuat Body = P.Body.Quaternion(), Back = RestBody.Inverse();
+    auto Bent = [&](float Share, float Hip = 0) { return Body * FRotator(P.Curl * Share, P.Twist * Hip, P.Tilt * Hip).Quaternion() * Back; };
+    Turns[Pelvis] = Bent(.55f, 1);
+    Turns[Spine1] = Bent(.25f, .66f);
+    Turns[Spine2] = Bent(-.12f, .3f);
+    Turns[Spine3] = Bent(-.5f);
+    Turns[Head] = P.Head.Quaternion() * Back;
+    Turns[Neck] = FQuat::Slerp(Turns[Spine3], Turns[Head], .5f);
+    Places[Pelvis] = P.Hips - Origin;
+    for (int32 I = Spine1; I <= Head; ++I) Places[I] = Places[I - 1] + Turns[I - 1].RotateVector(Rest[I] - Rest[I - 1]);
+}
+
+FTransform FObolonRiderRig::Ahead(const FObolonRiderPose& P, int32 Bone) const
+{
+    FQuat Turns[Head + 1];
+    FVector Places[Head + 1];
+    Trunk(P, FVector::ZeroVector, Turns, Places);
+    return FTransform(Turns[Bone] * RestBody, Places[Bone] - Turns[Bone].RotateVector(Rest[Bone]));
+}
+
+FVector FObolonRiderRig::GetPads(int32 S, float Grip) const
+{
+    FObolonRiderRig Q = *this;
+    Q.Turn[Hand + S * Side] = FQuat::Identity;
+    Q.Grasp(S, Grip);
+    const FVector Skin = Q.Turn[Fingers + 15 * S + 3 * 2 + 2].RotateVector(Palm[S]) * 1.1; // от кости до кожи
+    return Q.GetPalm(S).InverseTransformPositionNoScale((Q.GetTip(S, 1) + Q.GetTip(S, 2)) * .5 + Skin);
+}
+
 void FObolonRiderRig::Solve(const FObolonRiderPose& P, const FVector& Origin, float Dt)
 {
     Passed = Dt;
-    const FQuat Body = P.Body.Quaternion(), Back = RestBody.Inverse();
-    auto Bent = [&](float Share, float Hip = 0) { return Body * FRotator(P.Curl * Share, P.Twist * Hip, P.Tilt * Hip).Quaternion() * Back; };
-    Turn[Pelvis] = Bent(.55f, 1);
-    Turn[Spine1] = Bent(.25f, .66f);
-    Turn[Spine2] = Bent(-.12f, .3f);
-    Turn[Spine3] = Bent(-.5f);
-    Turn[Head] = P.Head.Quaternion() * Back;
-    Turn[Neck] = FQuat::Slerp(Turn[Spine3], Turn[Head], .5f);
-    At[Pelvis] = PelvisAt = P.Hips - Origin;
-    for (int32 I = Spine1; I <= Head; ++I) Child(I, I - 1);
+    Trunk(P, Origin, Turn, At);
+    PelvisAt = At[Pelvis];
     for (int32 S = 0; S < 2; ++S)
     {
         Arm(P, S, Origin);

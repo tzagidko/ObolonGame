@@ -223,6 +223,10 @@ public:
     bool IsReady() const { return bReady; }
     /** Origin — где в мире начало компонента. Dt — сколько прошло с прошлой позы; 0 — та же секунда, поза уточнилась. */
     void Solve(const FObolonRiderPose& P, const FVector& Origin, float Dt = 0);
+    /** Где в этой позе окажется кость от Pelvis до Head, ещё до Solve: в мире, место — начало координат стоящего человека (вперёд, вправо, вверх от земли под ним). Точка тела — TransformPositionNoScale её места на стоящем. */
+    FTransform Ahead(const FObolonRiderPose& P, int32 Bone) const;
+    /** Подушечки указательного и среднего пальца от середины ладони, в осях HandTurn: чем рука касается, когда она сжата на Grip. */
+    FVector GetPads(int32 S, float Grip) const;
     /** Следующая поза ничего не продолжает: другой хозяин, встал после падения. */
     void Forget() { Past[0] = Past[1] = FPast(); }
 
@@ -264,6 +268,7 @@ public:
 
 private:
     void Arm(const FObolonRiderPose& P, int32 S, const FVector& Origin);
+    void Trunk(const FObolonRiderPose& P, const FVector& Origin, FQuat* Turns, FVector* Places) const;
     void Leg(const FObolonRiderPose& P, int32 S, const FVector& Origin);
 
     FQuat RestBody = FQuat::Identity, RestHand[2], RestFoot[2];

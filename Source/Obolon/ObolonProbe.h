@@ -132,6 +132,8 @@ private:
     /** Ветер в волосах, плаще и гриве (ObolonProbeWind.cpp): герой на площадке и лошадь в городе. */
     void AddWindChecks();
     void AddWindCityChecks();
+    /** Девять действий в покое (ObolonProbeIdle.cpp): касания кожи, суставы, прерывание, часы. */
+    void AddIdleChecks();
     void AddKioskChecks();
     void AddDrunkChecks();
     void AddRaidChecks();
