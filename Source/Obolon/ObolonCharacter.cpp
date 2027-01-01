@@ -537,6 +537,7 @@ void AObolonCharacter::Tick(float Dt)
         return;
     }
     UpdateAir();
+    UpdateReach();
     UpdateLook(Dt);
     UpdateSprint(Dt);
     UpdateCamera(Dt);
@@ -560,13 +561,15 @@ void AObolonCharacter::UpdateLook(float Dt)
     FRotator R = C->GetControlRotation();
     const double Pitch = FRotator::NormalizeAxis(R.Pitch), Fits = FMath::Clamp(Pitch, double(CameraArm->MinPitch), double(CameraArm->MaxPitch));
     const bool bAims = TurnsWithLook(), bSlides = Slide->IsActive(), bWalks = bSlides || (WantsMove() && !C->IsMoveInputIgnored() && !IsActing()), bAir = GetCharacterMovement()->IsFalling();
+    const bool bFaces = !bAims && !bWalks && !IsActing() && LeanIn < .2f && GetWorld()->GetTimeSeconds() <= FaceUntil; // к предмету, который сейчас возьмёт
     // По ходу: лицом туда, куда нажато. Мечется влево-вправо — не вертится, а переступает приставным шагом.
-    if (bAims || IsFacingLook()) Look.Goal = 0;
+    if (bFaces) Look.Goal = FMath::FindDeltaAngleDegrees(FaceYaw, float(GetViewRotation().Yaw));
+    else if (bAims || IsFacingLook()) Look.Goal = 0;
     else if (bSlides) Look.Goal = FMath::FindDeltaAngleDegrees(float(Slide->GetWay().Rotation().Yaw), float(GetViewRotation().Yaw));
     else if (bWalks) Look.Goal = -FMath::RadiansToDegrees(FMath::Atan2(float(MoveInput.X), float(MoveInput.Y)));
     const float Calm = 1 - .75f * Walk.GetCarriage().Shuffle;
-    const float Turn = bAims ? Look.Align(Dt, AimTurnRate, AimTurnSpeed) : bWalks ? Look.Follow(Dt, bAir ? AirTurnRate : MoveTurnRate, (bAir ? AirTurnSpeed : MoveTurnSpeed) * Calm) : IsActing() ? 0 : Look.Settle(Dt);
-    bTurning = bAims || bWalks;
+    const float Turn = bAims ? Look.Align(Dt, AimTurnRate, AimTurnSpeed) : bWalks || bFaces ? Look.Follow(Dt, bAir ? AirTurnRate : MoveTurnRate, (bAir ? AirTurnSpeed : MoveTurnSpeed) * Calm) : IsActing() ? 0 : Look.Settle(Dt);
+    bTurning = bAims || bWalks || bFaces;
     if (Turn != 0 || Pitch != Fits)
     {
         R.Pitch = Fits;
@@ -694,6 +697,7 @@ void AObolonCharacter::LookAt(const FVector& Point)
     FRotator R = C->GetControlRotation();
     for (int32 I = 0; I < 8; ++I) R = (Point - CameraArm->GetPivot(R)).Rotation();
     Look.Reset();
+    FaceUntil = -10;
     C->SetControlRotation(R);
     FaceRotation(R);
 }
@@ -702,6 +706,8 @@ void AObolonCharacter::ResetView(bool bKeepCamera)
 {
     Walk.Reset();
     bFirePending = bTurning = false;
+    FaceUntil = -10;
+    if (bReachWaits) { bReachWaits = false; ReachAt = -10; }
     if (bKeepCamera) return;
     Look.Reset();
     CameraArm->Snap();
@@ -1007,6 +1013,24 @@ bool AObolonCharacter::StepTo(const FVector& Spot, float Yaw, float Dt, float Ne
     return Left.SizeSquared() < Near * Near && FMath::Abs(Turn) < 25;
 }
 
+bool AObolonCharacter::FaceTo(const FVector& Point, float Limit)
+{
+    const AController* C = GetController();
+    const FVector To = Point - GetActorLocation();
+    if (!C || !IsPlayerControlled() || bDying || !Mount->IsOnFoot() || To.SizeSquared2D() < 12 * 12) return true;
+    if (IsActing() || Slide->IsActive() || (WantsMove() && !C->IsMoveInputIgnored())) return true;
+    const double Now = GetWorld()->GetTimeSeconds();
+    const float Yaw = float(To.Rotation().Yaw), Off = FMath::Abs(FMath::FindDeltaAngleDegrees(float(GetActorRotation().Yaw), Yaw));
+    // Начал поворачиваться — доворачивается до конца, а не до границы.
+    if (Off > (Now <= FaceUntil ? 2 : Limit))
+    {
+        if (bLeaning || Caring.IsValid()) StopLean();
+        FaceYaw = Yaw;
+        FaceUntil = Now + .15 + GetWorld()->GetDeltaSeconds();
+    }
+    return Off <= Limit;
+}
+
 void AObolonCharacter::SetCaring(UObolonHorseMind* To)
 {
     if (To == Caring.Get() && bCaring == (To != nullptr)) return;
@@ -1140,7 +1164,7 @@ void AObolonCharacter::DropWeapon()
 
 void AObolonCharacter::WheelOn()
 {
-    if (Interaction->IsInteracting()) Interaction->CancelInteraction(EObolonInteractionCancel::Menu); // руки заняты сумкой
+    if (Interaction->IsInteracting() || Interaction->IsTurning()) Interaction->CancelInteraction(EObolonInteractionCancel::Menu); // руки заняты сумкой
     Wheel->Press();
 }
 void AObolonCharacter::WheelOff() { Wheel->Release(); }
@@ -1155,16 +1179,31 @@ void AObolonCharacter::ReachCase(UObolonScabbard* At, const FGuid& Id)
 void AObolonCharacter::ReachFor(const FVector& Point, float Seconds)
 {
     ReachPoint = Point;
-    ReachAt = GetWorld()->GetTimeSeconds();
+    ReachAt = ReachAsked = GetWorld()->GetTimeSeconds();
     ReachTime = FMath::Max(.1f, Seconds);
+    bReachWaits = !FaceTo(Point);
     const UObolonWeapon* W = Arsenal->GetHandWeapon();
     bLeftReach = W && W->WeaponCategory != EObolonWeaponCategory::Fists;
+}
+
+// Рука и поворот к предмету. Стоит спиной — сначала лицом, потом рука: пока ждёт, движение не началось.
+void AObolonCharacter::UpdateReach()
+{
+    const double Now = GetWorld()->GetTimeSeconds();
+    if (!IsPlayerControlled() || (!bReachWaits && Now - ReachAt >= ReachTime)) return;
+    // Сел в седло или прошёл через вход: тянуться уже не к чему.
+    if (!Mount->IsOnFoot() || FVector::DistSquared2D(ReachPoint, GetActorLocation()) > FMath::Square(400.)) { bReachWaits = false; ReachAt = -10; return; }
+    const bool bFaced = FaceTo(ReachPoint);
+    if (!bReachWaits) return;
+    ReachAt = Now;
+    bReachWaits = !bFaced && Now - ReachAsked < 1;
 }
 
 void AObolonCharacter::Used(AActor* Target, FName)
 {
     if (!Target || !Mount->IsOnFoot()) return;
-    if (const IObolonUsable* U = Cast<IObolonUsable>(Target)) ReachFor(U->GetInteractionPoint(Target->GetActorLocation()));
+    // Туда же, куда смотрел и повернулся. Лавка, чехол и машина двигают героя сами.
+    if (const IObolonUsable* U = Cast<IObolonUsable>(Target); U && U->WantsFacing(this, TEXT("Main"))) ReachFor(Interaction->GetFocusPoint());
 }
 
 UAISense_Sight::EVisibilityResult AObolonCharacter::CanBeSeenFrom(const FCanBeSeenFromContext& Context, FVector& OutSeenLocation, int32& OutNumberOfLoSChecksPerformed, int32& OutNumberOfAsyncLosCheckRequested, float& OutSightStrength, int32*, const FOnPendingVisibilityQueryProcessedDelegate*)

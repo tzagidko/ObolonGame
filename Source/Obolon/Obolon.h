@@ -254,6 +254,7 @@ public:
     virtual void GetInteractionData(const AActor* User, FObolonInteractionData& Data) const override;
     virtual void FillCard(const AActor* User, FObolonCard& Card) const override;
     virtual void PickAction(AActor* User, FName Id) override;
+    virtual bool WantsFacing(const AActor* User, FName Action) const override { return false; } // герой исчезает за дверью сразу
     virtual bool CanEnterVehicle(const AObolonCharacter* Who, FText& Why) const override;
     virtual bool EnterVehicle(AObolonCharacter* Who) override;
     virtual bool CanExitVehicle(FText& Why) const override;

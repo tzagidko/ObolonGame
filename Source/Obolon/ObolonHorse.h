@@ -172,6 +172,7 @@ public:
     virtual void GetInteractionData(const AActor* User, FObolonInteractionData& Data) const override;
     virtual void FillCard(const AActor* User, FObolonCard& Card) const override;
     virtual void PickAction(AActor* User, FName Id) override;
+    virtual bool WantsFacing(const AActor* User, FName Action) const override;
     /** «Отвязать лошадь» на второй клавише. */
     virtual void InteractAlternate(AActor* User) override;
     /** Кольцо недоуздка: конец верёвки. Идёт за головой в любой анимации. */

@@ -20,6 +20,7 @@
 #include "ObolonExplore.h"
 #include "ObolonMedicine.h"
 #include "ObolonHorse.h"
+#include "ObolonScabbard.h"
 #include "ObolonMelee.h"
 #include "ObolonMountComponent.h"
 #include "ObolonSmoking.h"
@@ -545,6 +546,29 @@ struct FObolonArmsShots : public FTickableGameObject
             Add(TEXT("Card_Arm_2back"), FVector(-80, 95, 200), FVector(35, 10, 140), .5f);
             Add(FString(), Front, Body, 3.f);
             Add(FString(), Front, Body, .3f, [this] { if (Horse.IsValid()) Horse->Destroy(); });
+        }
+        if (Part(TEXT("Back")))
+        {
+            // Стоит к лошади спиной и убирает автомат в чехол: сначала лицом. Потом так же достаёт. Камера стоит у лошади.
+            Add(FString(), Front, Body, 2.f, [this]
+            {
+                Hold(TEXT("AK47"));
+                const FTransform At(Me()->GetActorRotation(), Me()->GetActorLocation() - Me()->GetActorRightVector() * 125 + Me()->GetActorForwardVector() * 35 + FVector(0, 0, 10));
+                AObolonHorseCharacter* H = GetTickableGameObjectWorld()->SpawnActorDeferred<AObolonHorseCharacter>(AObolonHorseCharacter::StaticClass(), At, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+                H->Setup(FObolonCellObject());
+                H->FinishSpawning(At);
+                Horse = Cast<AObolonHorseCharacter>(H);
+                Frame = H;
+            });
+            const FVector Near(-215, 330, 75), Man(-35, 95, 15);
+            for (const TCHAR* Way : {TEXT("put"), TEXT("take")})
+            {
+                Add(FString::Printf(TEXT("Back_%s_0"), Way), Near, Man, .6f, [this] { Me()->TurnBody(FMath::FindDeltaAngleDegrees(float(Me()->GetActorRotation().Yaw), float(Horse->GetActorRotation().Yaw) + 90)); });
+                Add(FString::Printf(TEXT("Back_%s_1"), Way), Near, Man, .12f, [this] { Horse->GetCase()->UseBeside(Me()); });
+                for (int32 K = 2; K < 10; ++K) Add(FString::Printf(TEXT("Back_%s_%d"), Way, K), Near, Man, K < 5 ? .12f : .2f);
+                Add(FString(), Near, Man, 1.5f);
+            }
+            Add(FString(), Front, Body, .3f, [this] { Frame.Reset(); if (Horse.IsValid()) Horse->Destroy(); });
         }
         if (Part(TEXT("Drink")))
         {

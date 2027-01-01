@@ -201,6 +201,11 @@ public:
     virtual void FillCard(const AActor* User, FObolonCard& Card) const;
     /** Выбрана строка панели, кроме Main и Alternate: их выполняют Interact и InteractAlternate. */
     virtual void PickAction(AActor* User, FName Id) {}
+    /**
+     * Герой стоит к предмету спиной: повернуться лицом до этого действия. Main — кнопка действия, Alternate — вторая клавиша, остальное — строки панели.
+     * false — поворачивает сам предмет (ласка, чехол, лавка) или героя при этом не видно (машина). Тогда и рука к предмету не тянется.
+     */
+    virtual bool WantsFacing(const AActor* User, FName Action) const { return true; }
     /** false — панели нет, ПКМ остаётся прицелом и блоком. */
     virtual bool HasCard() const { return true; }
     /** Что подсветить под прицелом: подвижная часть, а не всё здание. По умолчанию все модели актора. */
@@ -301,6 +306,10 @@ public:
     int32 GetTraces() const { return Traces; }
     int32 GetSwitches() const { return Switches; }
     int32 GetCompleted() const { return Done; }
+    /** Нажали, герой стоял спиной и сейчас поворачивается; действие будет, как только повернётся. */
+    bool IsTurning() const { return bool(Turned); }
+    /** Место под взглядом: к нему герой поворачивается и тянется. */
+    const FVector& GetFocusPoint() const { return FocusPoint; }
 
     virtual void TickComponent(float Dt, ELevelTick Type, FActorComponentTickFunction* Fn) override;
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
@@ -317,6 +326,11 @@ private:
     bool PlayerIsFree() const;
     void CompleteInteraction();
     bool Begin(AActor* A);
+    /** Герой стоит спиной к точке взгляда: действие откладывается, пока он не повернётся. false — можно сразу. */
+    bool Turns(FName Action, TFunction<void()> Go);
+    void UpdateTurn(float Dt);
+    /** Держит героя лицом к точке, пока идёт удержание. */
+    void Face(FName Action, const FVector& Point) const;
     /** Панель открыта: объект на месте, виден, числа свежие. */
     void UpdateCard(float Dt);
     /** Точка взгляда, перенесённая вместе с объектом: лошадь переступает. */
@@ -339,6 +353,9 @@ private:
     EObolonInteractionState State = EObolonInteractionState::Idle;
     float Held = 0, SearchLeft = 0, LostFor = 0, Settle = 0, LastHealth = 0;
     bool bHeld = false, bBlocked = false, bCompleting = false;
+    TFunction<void()> Turned;
+    float TurnedFor = 0;
+    bool bTurned = false; // действие дождалось поворота и идёт сейчас
     mutable int32 Traces = 0;
     int32 Switches = 0, Done = 0;
     /** Подсвеченные части и накладки, которые были на них раньше: возвращаются при потере фокуса. */

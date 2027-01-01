@@ -127,6 +127,8 @@ private:
     void AddSoundChecks();
     /** Панель на ПКМ, доверие лошади, ремонт самоката (ObolonProbeCard.cpp). */
     void AddCardChecks();
+    /** Стоит спиной и нажимает E: сначала лицом, потом дело (ObolonProbeFacing.cpp). */
+    void AddFacingChecks();
     void AddKioskChecks();
     void AddDrunkChecks();
     void AddRaidChecks();

@@ -353,11 +353,19 @@ static void Loosen(FObolonRiderPose& P, int32 S, float To, float Weight)
     G = FMath::Lerp(G < 0 ? P.Grip : G, To, Weight);
 }
 
-void ObolonRider::Reach(FObolonRiderPose& P, const FVector& Point, float Yaw, float Weight, bool bLeft)
+void ObolonRider::Reach(FObolonRiderPose& P, const FVector& Aim, float Yaw, float Weight, bool bLeft)
 {
     if (Weight <= 0) return;
     const FQuat Way = FRotator(0, Yaw, 0).Quaternion();
-    const float W = Smooth(0, 1, Weight);
+    // За спину и поперёк груди рука не идёт: наружу до 95 градусов, внутрь до 65. Дальше она держится границы и опускается (герой пробегает мимо).
+    FVector Side = Way.UnrotateVector(Aim - P.Hips);
+    const double Out = bLeft ? -1 : 1, Far = Side.Size2D();
+    if (Far < 12) return;
+    const double Turned = FRotator::NormalizeAxis(FMath::RadiansToDegrees(FMath::Atan2(Side.Y * Out, Side.X)) - 15), Kept = FMath::DegreesToRadians(FMath::Clamp(Turned, -80., 80.) + 15);
+    const float W = Smooth(0, 1, Weight) * (1 - Smooth(10, 60, float(FMath::Abs(Turned) - 80)));
+    if (W <= 0) return;
+    Side = FVector(FMath::Cos(Kept) * Far, FMath::Sin(Kept) * Far * Out, Side.Z);
+    const FVector Point = P.Hips + Way.RotateVector(Side);
     // За низким предметом герой наклоняется.
     const FVector Shoulder0 = P.Hips + P.Body.Quaternion().RotateVector(FVector(-P.Curl * .35, 16, 45));
     const double Low = FMath::Clamp((Shoulder0.Z - Point.Z - 40) / 60, 0., 1.);

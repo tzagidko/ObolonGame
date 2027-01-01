@@ -990,6 +990,13 @@ void AObolonHorseCharacter::PickAction(AActor* User, FName Id)
     else Mind->Pick(Who, Id);
 }
 
+// Ласка, корм и чехол сами ставят героя лицом к своему месту.
+bool AObolonHorseCharacter::WantsFacing(const AActor* User, FName Action) const
+{
+    if (Action == TEXT("Main")) return !Case || !(Case->IsBusy() || Case->IsReached(User));
+    return Action == TEXT("Mount") || Action == TEXT("Alternate");
+}
+
 void AObolonHorseCharacter::OnUsed_Implementation(AActor* User)
 {
     if (Case && Case->IsReached(User)) { Case->UseBeside(Cast<AObolonCharacter>(User)); return; }

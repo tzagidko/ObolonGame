@@ -312,6 +312,7 @@ void UObolonInteractionComponent::SetFocusedObject(AActor* Object, const FObolon
 
 void UObolonInteractionComponent::ClearFocusedObject()
 {
+    Turned = nullptr;
     const bool bHad = !Focus.IsExplicitlyNull();
     Highlight(nullptr);
     Focus = nullptr;
@@ -323,7 +324,7 @@ void UObolonInteractionComponent::ClearFocusedObject()
 
 void UObolonInteractionComponent::UpdateInteractionTarget(bool bNow)
 {
-    if (IsInteracting() || bCompleting) return; // во время удержания объект не меняется
+    if (IsInteracting() || bCompleting || IsTurning()) return; // во время удержания и поворота к нему объект не меняется
     FObolonInteractionData Data;
     FVector Point;
     if (AActor* A = FindInteractionTarget(&Data, &Point)) { FocusPoint = Point; SetFocusedObject(A, Data); return; }
@@ -336,7 +337,7 @@ void UObolonInteractionComponent::UpdateInteractionTarget(bool bNow)
 bool UObolonInteractionComponent::StartInteraction()
 {
     bHeld = true;
-    if (IsInteracting() || bCompleting || bBlocked || !PlayerIsFree()) return false;
+    if (IsInteracting() || IsTurning() || bCompleting || bBlocked || !PlayerIsFree()) return false;
     CloseCard();
     UpdateInteractionTarget(true);
     return Begin(Focus.Get());
@@ -349,6 +350,7 @@ bool UObolonInteractionComponent::Begin(AActor* A)
     FText Why;
     IObolonUsable* U = Cast<IObolonUsable>(A);
     const bool bOk = ValidateInteraction(A, Current, Why);
+    if (bOk && Current.Duration <= 0 && Turns(TEXT("Main"), [this] { Begin(Focus.Get()); })) return true; // с удержанием поворот идёт вместе с ним
     if (!bOk || (U && !U->BeginInteraction(Me)))
     {
         if (Why.IsEmpty()) Why = LOCTEXT("Busy", "Сейчас нельзя");
@@ -366,6 +368,36 @@ bool UObolonInteractionComponent::Begin(AActor* A)
     return true;
 }
 
+bool UObolonInteractionComponent::Turns(FName Action, TFunction<void()> Go)
+{
+    auto* Who = Cast<AObolonCharacter>(GetOwner());
+    const IObolonUsable* U = Cast<IObolonUsable>(Focus.Get());
+    if (bTurned || !Who || (U && !U->WantsFacing(Who, Action)) || Who->FaceTo(FocusPoint)) return false;
+    Turned = MoveTemp(Go);
+    TurnedFor = 0;
+    return true;
+}
+
+void UObolonInteractionComponent::UpdateTurn(float Dt)
+{
+    auto* Who = CastChecked<AObolonCharacter>(GetOwner());
+    if (!Focus.IsValid() || Who->WantsFire()) { Turned = nullptr; return; }
+    // Не смог повернуться за секунду — действует так: нажатие не теряется, а рука за спину всё равно не пойдёт.
+    // В седло — совсем лицом: дальше тело ведёт уже посадка.
+    if (!Who->FaceTo(FocusPoint, Current.InteractionType == EObolonInteractionType::Mount ? 15 : 50) && (TurnedFor += Dt) < 1) return;
+    const TFunction<void()> Go = MoveTemp(Turned);
+    Turned = nullptr;
+    TGuardValue<bool> Guard(bTurned, true);
+    Go();
+}
+
+void UObolonInteractionComponent::Face(FName Action, const FVector& Point) const
+{
+    auto* Who = Cast<AObolonCharacter>(GetOwner());
+    const IObolonUsable* U = Cast<IObolonUsable>(Focus.Get());
+    if (Who && (!U || U->WantsFacing(Who, Action))) Who->FaceTo(Point);
+}
+
 void UObolonInteractionComponent::StopInteraction()
 {
     bHeld = false;
@@ -374,6 +406,7 @@ void UObolonInteractionComponent::StopInteraction()
 
 void UObolonInteractionComponent::CancelInteraction(EObolonInteractionCancel Why)
 {
+    Turned = nullptr;
     if (!IsInteracting()) return;
     AActor* A = Focus.Get();
     Held = 0;
@@ -403,6 +436,7 @@ void UObolonInteractionComponent::UpdateInteractionProgress(float Dt)
         if (DistanceTo(FocusPoint) > Now.MaxDistance + S.HoldSlack) { CancelInteraction(EObolonInteractionCancel::TooFar); return; }
         if (Now.bRequiresLineOfSight && ((Dir | (FocusPoint - From).GetSafeNormal()) < .64 || !Sees(A, FocusPoint))) { CancelInteraction(EObolonInteractionCancel::LostSight); return; }
     }
+    Face(TEXT("Main"), FocusPoint);
     Held += Dt;
     OnInteractionProgress.Broadcast(A, GetProgress());
     if (IsInteracting() && Held >= Current.Duration) CompleteInteraction();
@@ -425,10 +459,11 @@ void UObolonInteractionComponent::CompleteInteraction()
 
 bool UObolonInteractionComponent::StartAlternate()
 {
-    if (IsInteracting() || bCompleting || bBlocked || !PlayerIsFree()) return false;
+    if (IsInteracting() || IsTurning() || bCompleting || bBlocked || !PlayerIsFree()) return false;
     UpdateInteractionTarget(true);
     IObolonUsable* U = Cast<IObolonUsable>(Focus.Get());
     if (!U || Current.AlternateText.IsEmpty()) return false;
+    if (Turns(TEXT("Alternate"), [this] { StartAlternate(); })) return true;
     U->InteractAlternate(GetOwner());
     SearchLeft = 0;
     return true;
@@ -450,6 +485,7 @@ void UObolonInteractionComponent::TickComponent(float Dt, ELevelTick Type, FActo
     if (!PlayerIsFree()) { CloseCard(); if (!Focus.IsExplicitlyNull()) ClearFocusedObject(); return; }
     Settle -= Dt;
     CardShake = FMath::Max(0.f, CardShake - Dt / .3f);
+    if (IsTurning()) { UpdateTurn(Dt); return; }
     if (bCard) { UpdateCard(Dt); return; }
     if (!Focus.IsExplicitlyNull() && !Focus.IsValid()) ClearFocusedObject(); // ячейка ушла вместе с объектом
     if ((SearchLeft -= Dt) > 0) return;
@@ -489,7 +525,7 @@ FVector UObolonInteractionComponent::CardPoint() const { return Focus.IsValid() 
 bool UObolonInteractionComponent::OpenCard()
 {
     if (bCard) return true;
-    if (IsInteracting() || bCompleting || !IsCalm()) return false;
+    if (IsInteracting() || IsTurning() || bCompleting || !IsCalm()) return false;
     FFound Best;
     Search(Best);
     if (!Best.Actor || !Best.bLooked || DistanceTo(Best.Point) > UObolonInteractionSettings::Get().CardDistance || !Sees(Best.Actor, Best.Point)) return false;
@@ -523,7 +559,7 @@ void UObolonInteractionComponent::MoveCard(int32 Step)
 bool UObolonInteractionComponent::PickCard(int32 Row)
 {
     if (Row == INDEX_NONE) Row = CardRow;
-    if (!bCard || bCompleting || !Card.Actions.IsValidIndex(Row)) return false;
+    if (!bCard || bCompleting || IsTurning() || !Card.Actions.IsValidIndex(Row)) return false;
     AActor* A = Focus.Get();
     ObolonUse::FillCard(A, GetOwner(), Card); // за долю секунды всё могло измениться
     if (!A || !Card.Actions.IsValidIndex(Row)) return false;
@@ -550,6 +586,8 @@ void UObolonInteractionComponent::DoCard(FName Id)
     CardHeld = CardHold = 0;
     if (Id == TEXT("Main")) { FocusPoint = CardPoint(); CloseCard(); Begin(A); return; }
     if (!U) return;
+    if (bCard) FocusPoint = CardPoint();
+    if (Turns(Id, [this, Id] { DoCard(Id); })) return;
     {
         TGuardValue<bool> Guard(bCompleting, true);
         if (Id == TEXT("Alternate")) U->InteractAlternate(GetOwner()); else U->PickAction(GetOwner(), Id);
@@ -562,6 +600,7 @@ void UObolonInteractionComponent::UpdateCard(float Dt)
 {
     AActor* A = Focus.Get();
     if (!A || A->IsActorBeingDestroyed() || !IsCalm()) { CloseCard(); return; }
+    if (CardHold > 0 && Card.Actions.IsValidIndex(CardRow)) Face(Card.Actions[CardRow].Id, CardPoint());
     if (CardHold > 0 && (CardHeld += Dt) >= CardHold && Card.Actions.IsValidIndex(CardRow)) DoCard(FName(Card.Actions[CardRow].Id));
     if (!bCard || (SearchLeft -= Dt) > 0) return;
     const auto& S = UObolonInteractionSettings::Get();

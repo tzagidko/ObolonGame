@@ -1,6 +1,6 @@
 ﻿# Проверяет управление и измеряет прыжки без открытия окна. Результат: Saved\MovementProbe.txt
 # С ключом -City проверяет персонажа, машину, самокат, лошадь, коновязи, парковки, рельеф, оружейную, бой, смерть и охрану в городе: части идут одновременно. Результат: Saved\CityProbe.txt
-#   Tools\MeasureJump.ps1 -City -Only Horse   только одна часть: City, Scooter, Horse, Hitching, Parking, Terrain, Climb, Armory, Combat, Death, Stealth, Raid, Fists, Pass, Bag, Trade, Smoke, Outpost, OutpostNight, OutpostDay, Outposts, Map, Walk, Face или Outposts
+#   Tools\MeasureJump.ps1 -City -Only Horse   только одна часть: City, Scooter, Horse, Hitching, Parking, Terrain, Climb, Armory, Combat, Death, Stealth, Raid, Fists, Pass, Bag, Trade, Smoke, Outpost, OutpostNight, OutpostDay, Outposts, Map, Walk, Face, Sound, Card, Facing, Kiosk или Drunk
 #   Tools\MeasureJump.ps1 -City -Only Horse,Hitching -Extra "-ProbeSize=1.08" -Tag Big   то же с рослой лошадью; 0.92 — с малой
 #   Tools\MeasureJump.ps1 -View -Fps 30      только камера и ноги пешего героя при 30, 60 или 120 кадрах в секунду
 #   Tools\MeasureJump.ps1 -Hands -Fps 30     руки с каждым оружием: суставы, хват, скорость кистей, отдача, редкие движения. Результат: Saved\HandsProbe_30.txt
@@ -14,7 +14,7 @@
 #   Tools\MeasureJump.ps1 -City -Only Fists -Tag A   та же часть под своим именем: повторы с разными метками идут одновременно
 #   Tools\MeasureJump.ps1 -City -Only Card -Sound   со звуковым устройством: части, которые слушают, проверяют, что звук начался и кончился. Окна нет, поэтому колонки молчат
 param([switch]$City, [string[]]$Only = @(), [switch]$View, [switch]$Hands, [switch]$Mantle, [switch]$Slide, [switch]$Carry, [int]$Fps = 60, [string]$Scene, [string]$Extra, [switch]$Trace, [string]$Tag, [switch]$Sound)
-$parts = 'City', 'Scooter', 'Horse', 'Hitching', 'Parking', 'Terrain', 'Climb', 'Armory', 'Combat', 'Death', 'Stealth', 'Raid', 'Fists', 'Pass', 'Bag', 'Trade', 'Smoke', 'Outpost', 'OutpostNight', 'OutpostDay', 'Outposts', 'Map', 'Walk', 'Face', 'Sound', 'Card', 'Kiosk', 'Drunk'
+$parts = 'City', 'Scooter', 'Horse', 'Hitching', 'Parking', 'Terrain', 'Climb', 'Armory', 'Combat', 'Death', 'Stealth', 'Raid', 'Fists', 'Pass', 'Bag', 'Trade', 'Smoke', 'Outpost', 'OutpostNight', 'OutpostDay', 'Outposts', 'Map', 'Walk', 'Face', 'Sound', 'Card', 'Facing', 'Kiosk', 'Drunk'
 $Only = @($Only -split ',' | Where-Object { $_ })   # -File передаёт список одной строкой
 if (-not $Only.Count) { $Only = $parts }
 $parts += 'OldSave'   # сама не запускается: нужна копия записи игрока, Saved\SaveGames\ProbeOldSave_Checkpoint.sav

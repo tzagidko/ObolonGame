@@ -9,6 +9,7 @@
 #include "ObolonMountComponent.h"
 #include "ObolonMountable.h"
 #include "ObolonRider.h"
+#include "ObolonStats.h"
 #include "ObolonWeapon.h"
 #include "ObolonWeaponDisplay.h"
 #include "Components/StaticMeshComponent.h"
@@ -198,22 +199,35 @@ void UObolonScabbard::Accept()
     if (Hero.IsValid() && IsEmpty() && Hero->Arsenal->TakeInstance(FGuid(Moving), Out)) { Item = Out; Rest(); }
 }
 
+bool UObolonScabbard::Faces(AObolonCharacter* Who) const { return Who->FaceTo(GetComponentTransform().TransformPosition(Mouth), 30); }
+
 bool UObolonScabbard::UseBeside(AObolonCharacter* Who)
 {
     if (!Who || IsBusy() || !Who->Mount->IsOnFoot() || Who->Arsenal->IsStowed() || GetAction(Who).IsEmpty()) return false;
+    if (const FText Why = WhyNot(Who); !Why.IsEmpty()) { if (AObolonPlayer* P = AObolonPlayer::Get(Who)) P->Say(Why); return false; }
+    // Стоит спиной или боком: сначала поворачивается, иначе руки прошли бы сквозь тело.
+    Begin(EPhase::Turn, Who, FGuid());
+    Holds(true);
+    if (!Faces(Who) || Start(Who)) return true;
+    End();
+    return false;
+}
+
+bool UObolonScabbard::Start(AObolonCharacter* Who)
+{
     UObolonArsenal* A = Who->Arsenal;
     if (IsEmpty())
     {
-        const FObolonWeaponInstance* I = Choose(Who, false);
+        const FObolonWeaponInstance* I = A->IsStowed() ? nullptr : Choose(Who, false);
+        if (!I) return false;
         const FGuid Id = I->InstanceID;
         // Висит за спиной: сначала в руки, оттуда в чехол.
         const bool bHand = A->GetItemId() == Id && A->GetEquipLeft() <= 0;
         if (!bHand) A->EquipInstance(Id);
         Begin(EPhase::Fetch, Who, Id);
-        Holds(true);
         return true;
     }
-    if (const FText Why = WhyNot(Who); !Why.IsEmpty()) { if (AObolonPlayer* P = AObolonPlayer::Get(Who)) P->Say(Why); return false; }
+    if (A->IsStowed() || !WhyNot(Who).IsEmpty()) return false;
     const FObolonWeaponInstance I = Item;
     Who->Equipment->SetAside(I.InstanceID); // до рук он ещё в чехле, а не за спиной
     if (!A->AddInstance(I, false)) { Who->Equipment->SetAside(FGuid()); return false; }
@@ -222,7 +236,6 @@ bool UObolonScabbard::UseBeside(AObolonCharacter* Who)
     Who->ReachCase(this, I.InstanceID);
     A->EquipInstance(I.InstanceID);
     A->Slow(BesideTime);
-    Holds(true);
     return true;
 }
 
@@ -286,9 +299,16 @@ void UObolonScabbard::TickComponent(float Dt, ELevelTick Type, FActorComponentTi
     Super::TickComponent(Dt, Type, Fn);
     AObolonCharacter* Who = Hero.Get();
     if (!IsBusy()) { SetComponentTickEnabled(false); return; }
+    if (Phase == EPhase::Turn)
+    {
+        Time += Dt;
+        if (!Who || !Who->Mount->IsOnFoot() || Who->Stats->IsDead() || Time > 1.5f || (Faces(Who) && !Start(Who))) End();
+        return;
+    }
     if (!Who || !Who->Arsenal->GetBag() || Who->Arsenal->GetBag()->IndexOf(Moving) == INDEX_NONE) { End(); return; } // выбросил или погиб
     Time += Dt;
     UObolonArsenal* A = Who->Arsenal;
+    if (Phase > EPhase::Turn) Faces(Who); // доворачивается, пока рука уже идёт
     switch (Phase)
     {
     case EPhase::RideIn:

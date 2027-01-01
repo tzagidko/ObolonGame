@@ -190,6 +190,11 @@ public:
     class UObolonHorseMind* GetCaring() const { return Caring.Get(); }
     /** Подходит шагом к месту и поворачивается, камера остаётся. true — стоит там не дальше Near, см. */
     bool StepTo(const FVector& Spot, float Yaw, float Dt, float Near);
+    /**
+     * Поворачивает стоящего героя лицом к точке, камера остаётся. Звать каждый кадр, пока это нужно. true — точка не дальше Limit градусов от груди, можно действовать.
+     * На ходу, в подъёме, кувырке и подкате тело занято движением: там сразу true, скорость та же. За спину рука не тянется и так (ObolonRider::Reach).
+     */
+    bool FaceTo(const FVector& Point, float Limit = 50);
     /** Сидит на лавке, а не стоит у перил. */
     bool IsSitting() const { return bSitting; }
     /** Рука тянется к предмету. */
@@ -430,6 +435,13 @@ private:
     TWeakObjectPtr<class UObolonScabbard> AtCase;
     FGuid CaseItem;
     double ReachAt = -10, WhistledAt = -10;
+    /** Рука ждёт, пока герой повернётся к предмету; ReachAsked — с какого времени. */
+    bool bReachWaits = false;
+    double ReachAsked = -10;
+    void UpdateReach();
+    /** Куда повернуться лицом и до какого времени (FaceTo). */
+    float FaceYaw = 0;
+    double FaceUntil = -10;
     void UpdateLean(float Dt);
     TWeakObjectPtr<class UObolonHorseMind> Caring;
     bool bCaring = false;

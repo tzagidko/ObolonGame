@@ -45,6 +45,7 @@ public:
     virtual void Setup(const FObolonCellObject& Object) override;
     virtual void OnUsed_Implementation(AActor* User) override;
     virtual void GetInteractionData(const AActor* User, FObolonInteractionData& Data) const override;
+    virtual bool WantsFacing(const AActor* User, FName Action) const override { return false; } // к краю поворачивает LeanOn
     /** Край: место и направление наружу. */
     FTransform GetEdge() const { return GetActorTransform(); }
     float GetStand() const { return Stand; }

@@ -45,7 +45,7 @@ public:
     /** Стоит справа от лошади, дотягивается до чехла и смотрит на него. */
     bool IsReached(const AActor* User) const;
     void Describe(const AActor* User, FObolonInteractionData& Data) const;
-    /** Стоя рядом: убирает то, что в руках (или снимает со спины и убирает), либо достаёт в руки. */
+    /** Стоя рядом, сначала лицом к чехлу: убирает то, что в руках (или снимает со спины и убирает), либо достаёт в руки. */
     bool UseBeside(AObolonCharacter* Who);
     /** Из седла: со спины в чехол или обратно. bAuto — посадка: убирается только второе оружие. */
     bool UseMounted(AObolonCharacter* Who, bool bAuto = false);
@@ -65,10 +65,14 @@ protected:
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
 private:
-    enum class EPhase : uint8 { None, RideIn, RideOut, Fetch, In, Out };
+    enum class EPhase : uint8 { None, RideIn, RideOut, Turn, Fetch, In, Out };
     const FObolonWeaponInstance* Choose(const AObolonCharacter* Who, bool bAuto) const;
     void Begin(EPhase To, AObolonCharacter* Who, const FGuid& Id);
     void End();
+    /** Герой уже лицом к чехлу: само движение. false — не вышло. */
+    bool Start(AObolonCharacter* Who);
+    /** Поворачивает героя к устью чехла. true — стоит лицом. */
+    bool Faces(AObolonCharacter* Who) const;
     /** Рука дошла до чехла: экземпляр переходит из сумки сюда. */
     void Accept();
     void Rest();

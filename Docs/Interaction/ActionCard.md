@@ -29,12 +29,13 @@
 
 ## Добавить свои действия
 
-`IObolonUsable` получил три метода с готовым поведением, поэтому старые объекты менять не нужно:
+`IObolonUsable` получил четыре метода с готовым поведением, поэтому старые объекты менять не нужно:
 
 ```cpp
 virtual void FillCard(const AActor* User, FObolonCard& Card) const; // по умолчанию — из GetInteractionData
 virtual void PickAction(AActor* User, FName Id);                    // Main и Alternate сюда не приходят
 virtual bool HasCard() const;                                       // false — ПКМ всегда прицел
+virtual bool WantsFacing(const AActor* User, FName Id) const;       // false — герой не поворачивается лицом перед этой строкой
 ```
 
 ```cpp

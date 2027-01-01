@@ -59,6 +59,7 @@
 | `Tools\MeasureJump.ps1 -City -Only Map`, `-Only Walk` | карта и маршруты: 200 пар точек, время поиска; герой сам доходит по линии ([Map.md](World/Map.md)) | Saved\CityProbe_*.txt |
 | `Tools\MeasureJump.ps1 -City -Only Face` | мимика героя и людей: каждое состояние, порядок, расстояние ([Faces.md](Art/Faces.md)) | Saved\CityProbe_*.txt |
 | `Tools\MeasureJump.ps1 -City -Only Card` | панель на ПКМ, ласка, корм, доверие, свист и испуг для лошадей трёх ростов, ремонт самоката ([ActionCard.md](Interaction/ActionCard.md), [HorseTrust.md](Architecture/HorseTrust.md)) | Saved\CityProbe_*.txt |
+| `Tools\MeasureJump.ps1 -City -Only Facing` | герой стоит спиной, боком и лицом и нажимает `E`: предметы, щит, ящик, дверь, чехол, посадка, на бегу. Поворот, путь рук и ствола мимо тела, камера ([InteractionComponent.md](Interaction/InteractionComponent.md)) | Saved\CityProbe_*.txt |
 | `Tools\MeasureJump.ps1 -City -Only Sound` | звук города: своя петля в каждом месте, смена без обрыва, редкие звуки без повторов ([Ambience.md](World/Ambience.md)) | Saved\CityProbe_*.txt |
 | `Tools\MeasureJump.ps1 -City -Only Kiosk` | ларёк: генератор и свет, ставня, торговля, подъезд верхом, сохранение ([Kiosk.md](Market/Kiosk.md)) | Saved\CityProbe_*.txt |
 | `Tools\MeasureJump.ps1 -City -Only Drunk` | опьянение: стадии вверх и вниз, «Ривок», прицел, сохранение, верхом, в бою, отключка ([Drunk.md](Combat/Drunk.md)) | Saved\CityProbe_*.txt |

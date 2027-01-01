@@ -37,7 +37,8 @@ class AMyValve : public AActor, public IObolonUsable
 | `RefuseInteraction` | Нажали, а нельзя | Звук запертого замка |
 | `InteractAlternate` | Вторая клавиша, если задан `AlternateText` | Ничего |
 | `GetHighlightParts` | Объект получил фокус | Все модели актора |
-| `GetInteractionPoint` | Проверка дистанции и видимости | Точка попадания |
+| `GetInteractionPoint` | Проверка дистанции и видимости; сюда же герой поворачивается и тянется | Точка попадания |
+| `WantsFacing` | Перед действием: нужно ли сначала встать лицом. `Main`, `Alternate` или строка панели | `true` |
 
 ## FObolonInteractionData
 
