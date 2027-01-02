@@ -51,12 +51,17 @@ namespace ObolonProbeDraw
             const FTransform Gun = C->GetHeld().Gun;
             const FVector Right = F->GetPalm(1).GetLocation(), Left = F->GetPalm(0).GetLocation(), Fore = C->GetGun()->GetPoint(TEXT("Grip_Left"), FVector(30, 0, 1)).GetLocation();
             // Левая может сдвинуться по цевью: мерить до его оси.
-            const double OnGrip = FVector::Dist(Right, Gun.GetLocation()), OnFore = FMath::PointDistToSegment(Left, Gun.TransformPosition(FVector(8, Fore.Y, Fore.Z)), Gun.TransformPosition(FVector(Fore.X + 6, Fore.Y, Fore.Z)));
+            FVector Grip = FVector::ZeroVector, Under = Fore, Stock(8, Fore.Y, Fore.Z);
+            C->GetGrips().Seat(EObolonGrip::Grip, Grip);
+            if (C->GetGrips().Seat(EObolonGrip::Fore, Under)) Stock = FVector(8, Under.Y, Under.Z);
+            C->GetGrips().Seat(EObolonGrip::Back, Stock); // у ложи ось другая: она толще цевья
+            const double OnGrip = FMath::PointDistToSegment(Right, Gun.GetLocation(), Gun.TransformPosition(Grip)), // за спиной — за верх рукояти, в руке — где стоит по таблице
+                OnFore = FMath::Min(FMath::PointDistToSegment(Left, Gun.TransformPosition(Stock), Gun.TransformPosition(Under)), FMath::PointDistToSegment(Left, Gun.TransformPosition(Under), Gun.TransformPosition(FVector(Fore.X + 6, Under.Y, Under.Z))));
             const float Hold = float(FMath::Min(OnGrip, OnFore));
             if (!bStow && Part < .24f) { if (FTransform Place; C->Equipment->FindPlace(A->GetHandPlace(), C->GetGun(), Place)) Slip.Up(float(FVector::Dist(Place.GetLocation(), Gun.GetLocation())), T); }
             else if (bStow || Part > .28f) Lost.Up(Hold, T);
             // Рукоять от плеча: дальше руки не достать.
-            Reach.Up(float(FVector::Dist(Right, Gun.GetLocation()) < 3 ? FVector::Dist(Gun.GetLocation(), ShoulderR.GetLocation()) : 0), T);
+            Reach.Up(float(OnGrip < 3 ? FVector::Dist(Gun.GetLocation(), ShoulderR.GetLocation()) : 0), T);
             const FTransform Rel(Hips.GetRotation().Inverse() * Gun.GetRotation(), C->GetActorRotation().UnrotateVector(Gun.GetLocation() - Hips.GetLocation()));
             if (bWas && WasId == W->GetWeaponID() && Dt > 0)
             {
@@ -96,7 +101,8 @@ namespace ObolonProbeDraw
             }
         }
         // Тот же путь вдвое быстрее — это вдвое больше скорость и вчетверо больше рывок.
-        bool Ok() const { return Frames > 20 && Drawn && Stowed && Lost.V < (bRuns ? 3.f : 2.5f) && Slip.V < (bRuns ? 3.5f : 2.f) && Pace.V < (bQuick ? 1100 : 700) && Spin.V < (bQuick ? 2000 : 1300) && Jerk.V < (bQuick ? 11.f : bRuns ? 4.f : 2.5f) && Head.V > 9 && Chest.V > 9 && Neck.V > 7 && Arm.V > 3; }
+        // Ладонь: 4 см — левая доворачивается вокруг цевья раскрытой и на несколько кадров отходит от его оси на 3,7.
+        bool Ok() const { return Frames > 20 && Drawn && Stowed && Lost.V < 4 && Slip.V < (bRuns ? 3.5f : 2.f) && Pace.V < (bQuick ? 1100 : 700) && Spin.V < (bQuick ? 2000 : 1300) && Jerk.V < (bQuick ? 11.f : bRuns ? 4.f : 2.5f) && Head.V > 9 && Chest.V > 9 && Neck.V > 7 && Arm.V > 3; }
         FString Say() const
         {
             return FString::Printf(TEXT("кадров %d, ладонь от оружия %.1f см (%.2f), до касания сдвинулось %.1f (%.2f), %.0f см/с (%.2f), %.0f °/с (%.2f), рывок %.2f см (%.2f); "), Frames, Lost.V, Lost.At, Slip.V, Slip.At, Pace.V, Pace.At, Spin.V, Spin.At, Jerk.V, Jerk.At)

@@ -1,4 +1,5 @@
 ﻿#include "ObolonProbe.h"
+#include "ObolonProbeGrip.h"
 #include "ObolonCharacter.h"
 #include "ObolonArmory.h"
 #include "ObolonDummy.h"
@@ -38,6 +39,7 @@ namespace ObolonProbeHands
     struct FHands
     {
         FWorst Item, Through, Miss, Bone, Bend[2], Twist[2], Speed[2], Spin[2], Shake[2], Off, Flex[2];
+        ObolonProbeBody::FPoke Poke;
         float Body = 1000, BodyAt = 0;
         FVector Was[2], Before[2];
         FQuat Turned[2];
@@ -48,7 +50,7 @@ namespace ObolonProbeHands
         /** Рывок оружия к цели и смена посреди перезарядки быстрее обычных движений, поэтому порог скорости разный. */
         bool Ok(bool bBlow, float Slip = 1.5f, int32 Least = 20) const
         {
-            bool bOk = Frames > 20 && !Broken && Mine >= Least && Miss.V < Slip && Bone.V < .5f && Off.V < 3.5f && Item.V < 2.5f && Through.V < .5f && Body > 17;
+            bool bOk = Frames > 20 && !Broken && Mine >= Least && Miss.V < Slip && Bone.V < .5f && Off.V < 3.5f && Item.V < 2.5f && Through.V < .5f && Body > 17 && Poke.Most() <= .8f && Poke.Changes <= 2;
             for (int32 S = 0; S < 2; ++S) bOk &= Bend[S].V < 75 && Twist[S].V < (bBlow ? 140 : 120) && Speed[S].V < (bBlow ? 1200 : 750) && Spin[S].V < (bBlow ? 2200 : 1200);
             return bOk;
         }
@@ -57,6 +59,7 @@ namespace ObolonProbeHands
             FString Out = FString::Printf(TEXT("кадров %d, промах %s, кости %.2f см, кисть на оружии мимо на %s, до оси тела %.0f см (%.2f с), до запаса в руке %s, он сквозь кисть на %s"), Frames, *Miss.Say(TEXT(" см")), Bone.V, *Off.Say(TEXT(" см")), Body, BodyAt, *Item.Say(TEXT(" см")), *Through.Say(TEXT(" см")));
             for (int32 S = 0; S < 2; ++S)
                 Out += FString::Printf(TEXT("\n        %s: запястье %s, предплечье %s, %s, %s, локоть в прицеле согнут на %.0f°"), S ? TEXT("правая") : TEXT("левая"), *Bend[S].Say(TEXT("°")), *Twist[S].Say(TEXT("°")), *Speed[S].Say(TEXT(" см/с")), *Spin[S].Say(TEXT(" °/с")), Flex[S].V);
+            if (Poke.N) Out += TEXT("\n        ") + Poke.Say();
             return Out;
         }
     };
@@ -74,6 +77,8 @@ namespace ObolonProbeHands
         // Как гнётся кисть, судят только с пистолетом в руке; не скачет ли она — и пока его меняют на другое.
         const bool bPistol = InHand && InHand->GetAnim().Hold == EObolonHold::Pistol, bMine = InHand && (bPistol || C->GetHeld().bPath), bGoes = bMine && bWasMine;
         ++Frames;
+        static ObolonProbeBody::FSkin Skin;
+        if (!C->GetGrips().IsEmpty() && C->IsSettled() && Frames % 12 == 0) Poke.Watch(C, Skin, T);
         Mine += bMine;
         bWasMine = bMine;
         if (bMine) Miss.Up(F->GetMiss(), T, Doing);
@@ -516,7 +521,7 @@ void AObolonProbe::AddHandChecks()
                     F->High = FMath::Max(F->High, float(At.Z - Me()->GetActorLocation().Z + 90));
                     if (Stop > 0 && T >= Stop && Me()->GetTrick()) Key(EKeys::RightMouseButton, true);
                     if (T < (Stop > 0 ? 2.f : ObolonRider::TrickSeconds(K) + .4f)) return false;
-                    const bool bEnd = !Me()->GetTrick() && !Me()->IsGunFree() && FVector::Dist(Me()->GetGrip().GetLocation(), Me()->GetFigure()->GetPalm(1).GetLocation()) < .5;
+                    const bool bEnd = !Me()->GetTrick() && !Me()->IsGunFree() && FVector::Dist(Me()->GetGunPut().GetLocation(), Me()->GetFistGrip().GetLocation()) < .5;
                     Check(FString::Printf(TEXT("%s: %s%s"), G, Trick, Stop > 0 ? TEXT(", прерван прицелом") : TEXT("")), H->Ok(Stop > 0, 1.5f, bLong ? 0 : 20) && F->Started == K && bEnd && F->Fast < (Stop > 0 ? 1200 : 700) && (bLong || K != 1 || Stop > 0 || F->High > 170),
                         FString::Printf(TEXT("оружие в кулаке %d, быстрее всего %.0f см/с, рывок %.1f см (%.2f с), выше всего %.0f см, %s"), bEnd, F->Fast, F->Jump, F->JumpAt, F->High, *H->Say()));
                     ReleaseAll();
@@ -642,7 +647,8 @@ void AObolonProbe::AddHandChecks()
     Then([this, Old] { Key(EKeys::R, false); *Old = Me(); Bad = !Me()->Arsenal->IsReloading(); Me()->Stats->Damage(1000); }, [this, Finite](float T) { Bad += !Finite(); return T > 1.5f; });
     Then([this]
     {
-        const double Off = FVector::Dist(Me()->GetGun()->GetComponentLocation(), Me()->GetFigure()->GetPalm(1).GetLocation());
+        // Упавшее тело оружие несёт само, GetGunPut при этом стоит на месте смерти.
+        const double Off = FVector::Dist(Me()->GetGun()->GetComponentLocation(), Me()->GetFistGrip().GetLocation());
         Check(TEXT("Смерть посреди перезарядки: тело падает, оружие осталось в руке, а не в воздухе"), !Bad && (!Me()->IsGunShown() || Off < 6) && Me()->GetFigure()->IsFalling(), FString::Printf(TEXT("ошибок поз %d, оружие видно %d, до ладони %.1f см, частиц %d"), Bad, Me()->IsGunShown(), Off, AObolonFx::Get(Me())->NumBits()));
         ReleaseAll();
     }, [this, Old](float T) { return (Me() && Me() != Old->Get() && T > 2) || T > 6; });

@@ -187,6 +187,7 @@ public:
     virtual void HaltMount() override;
     virtual FText GetMountStatus() const override;
     virtual FObolonRiderPose GetRiderPose() const override;
+    virtual float GetGripRadius() const override { return .6f; }
     virtual void OnRiderChanged(AObolonCharacter* Rider) override;
 
     virtual void Setup(const FObolonCellObject& Object) override;

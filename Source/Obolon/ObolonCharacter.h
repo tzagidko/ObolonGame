@@ -4,6 +4,7 @@
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/HUD.h"
 #include "ObolonFidget.h"
+#include "ObolonGrips.h"
 #include "ObolonInspect.h"
 #include "ObolonRider.h"
 #include "ObolonWalk.h"
@@ -250,6 +251,7 @@ public:
     /** Не игрок: позу можно считать реже, а оружие и камеру не возить за капсулой каждый шаг. */
     void SpareBody();
     UObolonWeaponDisplayComponent* GetGun() const { return Gun; }
+    const FTransform& GetGunPut() const { return GunPut; }
     /** Тянется правой рукой к точке: подбор, стойка, верстак. */
     /** Оружие Id берут из чехла у седла или кладут в него: рука идёт туда, а не за спину. nullptr — всё как обычно. */
     void ReachCase(class UObolonScabbard* At, const FGuid& Id);
@@ -262,6 +264,8 @@ public:
     FVector GetChest() const;
     /** Рукоять в правой кисти: место и поворот оружия, X — вдоль ствола. */
     FTransform GetGrip() const;
+    /** Где рукояти быть, раз кулак стоит так: ладонь лежит на ней по таблице хватов. */
+    FTransform GetFistGrip() const;
     /** Конец ствола. Здесь вспышка и начало трассера. */
     FVector GetMuzzle() const;
     /** Всё, что верхняя часть тела знает об оружии: куда ствол, поднят ли, перезарядка, откат. Другая система оружия заполняет то же. */
@@ -293,6 +297,9 @@ public:
     /** Клавиша I и консоль в игре: рассмотреть то, что в руках, глазами героя. Второй раз — закончить. Docs/Weapons/Inspect.md. */
     UFUNCTION(Exec) void ObolonInspect();
     const FObolonInspect& GetInspect() const { return Inspect; }
+    const FObolonGrips& GetGrips() const { return Grips; }
+    /** Стоит под открытым небом, и ветер сильный. */
+    bool IsInStrongWind() const;
     /** Стоит спокойно, и в руках то, что можно рассмотреть. */
     bool CanInspect() const;
     /** Где глаза при осмотре и середина головы, которую камера огибает. */
@@ -459,7 +466,12 @@ private:
     ObolonRider::FHeld Held;
     FObolonSettle Settle;
     /** Оружие от правого кулака. Обычно они совпадают; при броске пистолета и работе затвором — нет. */
+    /** Где оружие легло в кисть. До следующей позы оно ещё едет вместе с капсулой, а руки стоят. */
+    FTransform GunPut;
     FTransform GunAt;
+    /** Пальцы и ладони по таблице хватов, и на сколько рукоять от этого сдвинулась в кулаке. */
+    FObolonGrips Grips;
+    FTransform GunFit;
     /** Редкое движение прервали, пока оружие было не в кулаке: оно доходит до ладони отсюда. */
     FTransform GunFrom;
     float GunBack = 0, PoseDt = 0, FreeArms = 0;

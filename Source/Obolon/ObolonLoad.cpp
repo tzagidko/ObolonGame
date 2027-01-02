@@ -1,4 +1,4 @@
-#include "ObolonRider.h"
+﻿#include "ObolonRider.h"
 
 /**
  * Перезарядка длинного оружия по точкам касания. Только математика, как у пистолетов в ObolonCarry.cpp.
@@ -126,7 +126,7 @@ namespace ObolonLoad
             break;
         default:
             // Носок держится за передний зацеп: сначала качнулся, потом вышел. Обратно — носок в окно и на себя до щелчка.
-            Rock = 36 * (Ease(.175f, .24f, T) * (T < .4f) + (1 - Ease(.625f, .67f, T)) * (T > .4f));
+            Rock = 32 * (Ease(.175f, .24f, T) * (T < .4f) + (1 - Ease(.625f, .67f, T)) * (T > .4f));
             Off = T < .4f ? FVector(4, 0, -9) * Ease(.225f, .3f, T) : FVector(2.5, 0, -7) * (1 - Ease(.545f, .622f, T));
         }
         const FVector Toe(4.2, 0, .8);
@@ -211,11 +211,16 @@ void ObolonRider::LoadLong(FObolonRiderPose& P, FHeld& H, const FCarry& C, const
     switch (C.Style)
     {
     case EReload::Rear: Grab = FTransform(Frame(FVector(.3, .94, .1), FVector(.05, -.05, 1)), FVector(.7, -.6, FMath::Clamp(C.MagazineLow * .55, -9., -6.))); break;
-    case EReload::Break: { const FQuat Q = Frame(FVector(.8, .5, -.3), FVector(-.25, .7, .66)); Grab = FTransform(Q, FVector(-1.2, 0, 0) - Q.RotateVector(FVector(2.35, 2.95, 3.25))); break; }
-    case EReload::Clip: Grab = FTransform(Frame(FVector(.62, -.5, -.6), FVector(.15, -.72, .68)), FVector(-1.5, 4.2, 5.2)); break;
+    case EReload::Break: { const FQuat Q = Frame(FVector(.8, .5, -.3), FVector(-.25, .7, .66)); Grab = FTransform(Q, FVector(-1.4, -.7, 0) - Q.RotateVector(FVector(2.35, 2.95, 3.25))); break; }
+    case EReload::Clip: Grab = FTransform(Frame(FVector(.9, -.1, -.35), FVector(.3, -.45, .85)), FVector(-3.5, 6.2, 3.6)); break; // пальцы вдоль коробки справа, большой сверху
     default: Grab = FTransform(Frame(FVector(.88, .42, .2), FVector(-.22, 0, .97)), FVector(1, -.3, FMath::Clamp(C.MagazineLow * .5, -9.5, -6.)));
     }
-    auto OnItem = [&](float When) { return Grab * Thing(C, When) * Gun; };
+    auto OnItem = [&](float When)
+    {
+        FTransform On = Grab;
+        if (C.Style == EReload::Break) On.AddToTranslation(FVector(-2.2 * Ease(.56f, .62f, When), -3.4 * Ease(.6f, .635f, When), 0)); // патроны уходят в стволы, пальцы — нет
+        return On * Thing(C, When) * Gun;
+    };
     auto Key = [](float When, const FTransform& X, float Hold, bool bFlow = false) { return FStop{When, X.GetLocation(), X.GetRotation(), Hold, bFlow}; };
     auto Rests = [&](float When, float Hold) { return Key(When, ForeAt(C, Fore, OpenAt(C.Style, When)) * Gun, Hold); };
 
@@ -239,17 +244,18 @@ void ObolonRider::LoadLong(FObolonRiderPose& P, FHeld& H, const FCarry& C, const
             // Рукоять справа — через крышку сверху, пальцы свешиваются на неё; слева — крюком спереди.
             const bool bOver = C.Knob[0].Y > 0;
             const FQuat Hook = G * (bOver ? Frame(FVector(.12, .8, -.58), FVector(-1, .1, 0)) : Frame(FVector(.1, .72, .68), FVector(-.25, -.66, .7)));
-            const FVector Off = bOver ? FVector(.6, -5.8, 6) : FVector(1.8, -3.6, -3.2), Before = bOver ? FVector(1, -13, 6) : FVector(2, -10, -7);
+            const FVector Off = bOver ? FVector(.6, -5.8, 6) : FVector(1.8, -3.6, -3.2), Before = bOver ? FVector(1, -16, 8) : FVector(2, -10, -7);
             K.Append({{.732f, OnGun(C.Knob[0] + Before), FQuat::Slerp(K.Last().Turn, Hook, .6f), .35f, true}, {.765f, OnGun(C.Knob[0] + Off), Hook, .5f}, {.83f, OnGun(C.Knob[2] + Off), Hook, .56f},
-                {.86f, OnGun(C.Knob[2] + Off + (bOver ? FVector(-2, -1.5, 2.5) : FVector(-2.5, -3, 0))), Hook, .34f, true}, {.91f, OnGun(FMath::Lerp(C.Knob[2] + Off, Fore, .5) + (bOver ? FVector(2, -8, 2) : FVector(0, -6, -2))), FQuat::Slerp(Hook, P.HandTurnLeft.Quaternion(), .5f), .35f, true}, Rests(1, .82f)});
+                {.86f, OnGun(C.Knob[2] + Off + (bOver ? FVector(-2, -1.5, 2.5) : FVector(-2.5, -3, 0))), Hook, .34f, true}, {.91f, OnGun(FMath::Lerp(C.Knob[2] + Off, Fore, .5) + (bOver ? FVector(1, -14, 1) : FVector(0, -12, -3))), FQuat::Slerp(Hook, P.HandTurnLeft.Quaternion(), .5f), .35f, true},
+                {.955f, OnGun(Fore + FVector(-1, -7, -8)), FQuat::Slerp(Hook, P.HandTurnLeft.Quaternion(), .92f), .35f, true}, Rests(1, .82f)}); // под цевьё — снизу, раскрытой ладонью
         }
     }
     else
     {
         const FVector Out = G.RotateVector(FVector(-2, 6, 2));
         K = {{0, OnGun(FVector::ZeroVector), Fist, .82f}, {.055f, OnGun(C.Knob[0]), Knob, .4f}, {.07f, OnGun(C.Knob[0]), Knob, .64f}, {.105f, OnGun(C.Knob[1]), Knob, .66f}, {.155f, OnGun(C.Knob[2]), Knob, .66f},
-            {.2f, OnGun(C.Knob[2]) + Out + Way.RotateVector(FVector(0, 2, -14)), AheadR, .35f, true}, {.275f, PouchR, DipsR, .35f}, {.305f, PouchR, DipsR, .58f}, {.38f, Right + Way.RotateVector(FVector(23, 5, -22)), AheadR, .58f, true},
-            Key(At.Bring, OnItem(At.Bring), .58f), Key(At.Leave, OnItem(At.Leave), .5f), {.655f, OnGun(C.Knob[2]), Knob, .5f}, {.67f, OnGun(C.Knob[2]), Knob, .64f}, {.715f, OnGun(C.Knob[1]), Knob, .6f}, {.75f, OnGun(C.Knob[0]), Knob, .55f},
+            {.2f, OnGun(C.Knob[2]) + Out + Way.RotateVector(FVector(0, 2, -14)), AheadR, .35f, true}, {.275f, PouchR, DipsR, .35f}, {.305f, PouchR, DipsR, .58f}, {.38f, Right + Way.RotateVector(FVector(23, 11, -23)), AheadR, .58f, true},
+            Key(At.Bring, OnItem(At.Bring), .58f), Key(At.Leave, OnItem(At.Leave), .5f), {.64f, OnGun(C.Knob[2]) + G.RotateVector(FVector(1, 5, 2)), FQuat::Slerp(OnItem(At.Leave).GetRotation(), Knob, .5f), .35f, true}, {.655f, OnGun(C.Knob[2]), Knob, .5f}, {.67f, OnGun(C.Knob[2]), Knob, .64f}, {.715f, OnGun(C.Knob[1]), Knob, .6f}, {.75f, OnGun(C.Knob[0]), Knob, .55f},
             {.8f, OnGun(C.Knob[0] * .5) + Out, FQuat::Slerp(Knob, Fist, .6f), .35f, true}, {.86f, OnGun(FVector::ZeroVector), Fist, .7f}, {1, OnGun(FVector::ZeroVector), Fist, .82f}};
         H.HandOff = Bump(0, .04f, .83f, .87f, T);
     }
@@ -279,6 +285,8 @@ void ObolonRider::LoadLong(FObolonRiderPose& P, FHeld& H, const FCarry& C, const
     (bRight ? P.GripRight : P.GripLeft) = Now.Grip;
     (bRight ? P.GripLeft : P.GripRight) = .82f;
     P.Wrist = FMath::Max(P.Wrist, LoadWork(C));
+    // Патроны двустволки — в щепоти, пока не сели в стволы.
+    if (C.Style == EReload::Break) P.Pinch = Bump(.355f, At.Take, At.Seat, At.Leave, T);
 }
 
 ObolonRider::FLoadCues ObolonRider::LongCues(EReload Style)
@@ -342,7 +350,7 @@ void ObolonRider::IdleLong(FObolonRiderPose& P, FHeld& H, const FCarry& C, const
             const float On = Bump(.12f, .58f, 1.54f, 1.96f, T);
             const FVector There = H.Gun.TransformPositionNoScale(FMath::Lerp(C.Knob[0], C.Knob[2], double(H.Open)) + (bOver ? FVector(.6, -5.8, 6) : FVector(1.8, -3.6, -3.2)));
             // Мимо оружия, а не сквозь него.
-            Hand = FTransform(FQuat::Slerp(Rest.GetRotation(), Hook, On), FMath::Lerp(Rest.GetLocation(), There, double(On)) + H.Gun.GetRotation().RotateVector(FVector(0, -7, bOver ? 5 : -3)) * (4 * On * (1 - On)));
+            Hand = FTransform(FQuat::Slerp(Rest.GetRotation(), Hook, On), FMath::Lerp(Rest.GetLocation(), There, double(On)) + H.Gun.GetRotation().RotateVector(FVector(0, bOver ? -11 : -12, bOver ? 7 : -5)) * (4 * On * (1 - On)));
             Grip = FMath::Lerp(.82f, .52f, On);
         }
     }

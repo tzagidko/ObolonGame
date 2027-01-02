@@ -84,8 +84,13 @@ namespace ObolonProbeBody
                     const double D = To.SizeSquared();
                     const FVector N = ((C - A) ^ (B - A)).GetSafeNormal();
                     // У ребра ближайших треугольников два: верит тому, который смотрит на точку прямее.
-                    if (D < Least - 1e-4) { Least = D; Side = To | N; }
-                    else if (D < Least + 1e-4 && FMath::Abs(To | N) > FMath::Abs(Side)) Side = To | N;
+                    const double Same = 1e-4 + 2e-3 * FMath::Min(Least, D); // у частой сетки расстояния до соседей расходятся уже на погрешность
+                    if (D < Least - Same) { Least = D; Side = To | N; }
+                    else if (D < Least + Same)
+                    {
+                        Least = FMath::Min(Least, D);
+                        if (FMath::Abs(To | N) > FMath::Abs(Side)) Side = To | N;
+                    }
                 }
                 const float D = float(FMath::Sqrt(Least));
                 if (Side < 0 && D < 3 && D > Deep) { Deep = D; Deepest = P; }

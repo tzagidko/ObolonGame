@@ -4,7 +4,7 @@
     .venv/Scripts/python.exe Tools/Interiors/vendor_skin.py
     Tools/Interiors/Import.ps1 -Step Vendor
 
-Made from SK_Rider.fbx: the skeleton, the weights, the hands, the trousers and the boots are the same, so every pose of ObolonRider.cpp fits him.
+Made from SK_Rider_v6.fbx: the skeleton, the weights, the hands, the trousers and the boots are the same, so every pose of ObolonRider.cpp fits him.
 His own: a broad face, thick straight brows, large ears, short sides with loose curls on top, a black T-shirt, bare arms and two silver chains.
 Metres here, the face looks at -Y, his left is +X. Trousers and boots keep the texture of the rider (slot 0), all the rest is on T_Vendor (slot 1).
 """
@@ -69,7 +69,7 @@ def loft_uv(m, n, rect, close=True, vs=None):
 
 # ---------------------------------------------------------------- the rider
 bpy.ops.wm.read_factory_settings(use_empty=True)
-bpy.ops.import_scene.fbx(filepath=os.path.join(ROOT, 'SourceArt', 'Mounts', 'Rider', 'SK_Rider.fbx'))
+bpy.ops.import_scene.fbx(filepath=os.path.join(ROOT, 'SourceArt', 'Mounts', 'Rider', 'SK_Rider_v6.fbx'))
 rig = next(o for o in bpy.data.objects if o.type == 'ARMATURE'); old = next(o for o in bpy.data.objects if o.type == 'MESH'); me = old.data
 V = np.array([v.co[:] for v in me.vertices]) / 100; names = [g.name for g in old.vertex_groups]
 W = [{names[g.group]: g.weight for g in v.groups if g.weight > 1e-4} for v in me.vertices]

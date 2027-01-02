@@ -124,8 +124,36 @@ bool UObolonRiderFigure::Bind(USkeletalMesh* Model)
     JawBone = Bones.FindBoneIndex(TEXT("jaw"));
     EyeBone[0] = Bones.FindBoneIndex(TEXT("eye_l"));
     EyeBone[1] = Bones.FindBoneIndex(TEXT("eye_r"));
+    auto Morph = [Model](const TCHAR* Name) { int32 M = INDEX_NONE; return Model->FindMorphTargetAndIndex(Name, M) ? M : int32(INDEX_NONE); };
+    const bool bHero = Morph(ObolonFace::Mark) != INDEX_NONE;
+    // Записи движений сняты под исходную позу скелета. У героя пальцы стоят иначе, и отсчитанные от его собственной позы они вывернулись бы.
+    ClipLocal = RestLocal;
+    if (const USkeleton* Shared = bHero ? Model->GetSkeleton() : nullptr)
+        for (int32 I = 0; I < Bones.GetNum(); ++I)
+            if (const int32 K = Shared->GetReferenceSkeleton().FindBoneIndex(Bones.GetBoneName(I)); K != INDEX_NONE) ClipLocal[I].SetRotation(Shared->GetReferenceSkeleton().GetRefBonePose()[K].GetRotation());
+    ClipTurn.SetNum(Bones.GetNum());
+    for (int32 I = 0; I < Bones.GetNum(); ++I) ClipTurn[I] = Parents[I] != INDEX_NONE ? ClipTurn[Parents[I]] * ClipLocal[I].GetRotation() : ClipLocal[I].GetRotation();
+
+    Links.Reset();
     for (int32 I = 0; I < ObolonFace::Count; ++I)
-        if (!Model->FindMorphTargetAndIndex(ObolonFace::NameOf(I), Morphs[I])) Morphs[I] = INDEX_NONE;
+    {
+        if (!bHero) { if (const int32 M = Morph(*ObolonFace::NameOf(I).ToString()); M != INDEX_NONE) Links.Add({I, M, 1}); continue; }
+        for (const ObolonFace::FShape& S : ObolonFace::ShapesOf(I)) if (const int32 M = Morph(*S.Name.ToString()); M != INDEX_NONE) Links.Add({I, M, S.Part});
+    }
+    LipsPart = Morph(TEXT("lipsPart"));
+    LipsPress[0] = Morph(TEXT("mouthPressLeft"));
+    LipsPress[1] = Morph(TEXT("mouthPressRight"));
+    if (bHero)
+    {
+        FQuat Axes[30];
+        bool bAll = true;
+        for (int32 K = 0; K < 30; ++K)
+        {
+            const int32 I = Driven.Find(FObolonRiderRig::Fingers + K);
+            if (I != INDEX_NONE) Axes[K] = RestWhole[I].GetRotation(); else bAll = false;
+        }
+        if (bAll) Rig.SetHinges(Axes);
+    }
     Body = NewObject<UPoseableMeshComponent>(GetOwner());
     Body->SetupAttachment(this);
     Body->SetUsingAbsoluteLocation(true);
@@ -291,7 +319,7 @@ void UObolonRiderFigure::Update(float Dt)
         if ((NextBlink -= Dt) < 0) NextBlink = FMath::FRandRange(1.8f, 5.5f);
         const float Wink = !bFace || bBlinksNow ? FMath::Clamp(1 - FMath::Abs(NextBlink - .09f) / .09f, 0.f, 1.f) : 0;
         P.Blink = FMath::Max(P.Blink, Wink); // прищур уже мог задать тот, кто дал позу
-        if (Body && Morphs[ObolonFace::BlinkL] != INDEX_NONE)
+        if (Body && Links.Num())
         {
             // У модели с каналами мимики веки закрывает канал: он ведёт их вокруг глаза, а кость — вокруг прямой.
             Mimic(bFace ? Wink : P.Blink);
@@ -418,19 +446,23 @@ void UObolonRiderFigure::Mimic(float Closed)
     const USkeletalMesh* Model = Cast<USkeletalMesh>(Body->GetSkinnedAsset());
     if (!Model) return;
     const auto& All = Model->GetMorphTargets();
-    Body->MorphTargetWeights.SetNumZeroed(All.Num());
+    Body->MorphTargetWeights.Init(0, All.Num()); // SetNumZeroed прежние числа не стирает, а ниже они складываются
     Body->ActiveMorphTargets.Reset();
-    for (int32 I = 0; I < ObolonFace::Count; ++I)
+    for (const FLink& L : Links)
     {
-        const int32 M = Morphs[I];
-        if (!All.IsValidIndex(M)) continue;
+        if (!All.IsValidIndex(L.Morph)) continue;
+        const int32 I = L.Channel;
         float W = bFace ? Face.Weight[I] : 0;
         if (I == ObolonFace::BlinkL || I == ObolonFace::BlinkR) W = FMath::Max(W, Closed);
         // Прищур и подъём щеки тоже поднимают нижнее веко: вместе с закрытым глазом они увели бы его сквозь верхнее.
         else if (I == ObolonFace::SquintL || I == ObolonFace::SquintR || I == ObolonFace::CheekRaiseL || I == ObolonFace::CheekRaiseR) W *= 1 - .8f * Closed;
-        Body->MorphTargetWeights[M] = W;
-        if (W > .004f) Body->ActiveMorphTargets.Add(All[M], M);
+        // Одну форму могут просить два канала: губы в стороны — общий, внутренний край брови — и подъём, и боль.
+        float& Shape = Body->MorphTargetWeights[L.Morph];
+        Shape = FMath::Min(1.f, Shape + W * L.Part);
     }
+    if (bFace && All.IsValidIndex(LipsPart)) Body->MorphTargetWeights[LipsPart] = .7f * FMath::SmoothStep(1.f, 8.f, Face.Jaw) * (1 - Face.Press);
+    for (const int32 M : LipsPress) if (bFace && All.IsValidIndex(M)) Body->MorphTargetWeights[M] = Face.Press;
+    for (int32 M = 0; M < All.Num(); ++M) if (Body->MorphTargetWeights[M] > .004f) Body->ActiveMorphTargets.Add(All[M], M);
 }
 
 void UObolonRiderFigure::Skin(const FVector& Origin)
@@ -438,7 +470,9 @@ void UObolonRiderFigure::Skin(const FVector& Origin)
     // Челюсть и глаза — от головы: на сколько лицо попросило.
     const FQuat Skull = Rig.Turn[FObolonRiderRig::Head];
     const FVector Right = Skull.RotateVector(Rig.GetRestBody().GetRightVector()), Above = Skull.RotateVector(Rig.GetRestBody().GetUpVector());
-    const FQuat Mouth = FQuat(Right, FMath::DegreesToRadians(bFace ? Face.Jaw : 0)), Look = FQuat(Above, FMath::DegreesToRadians(bFace ? Face.Gaze.X : 0)) * FQuat(Right, FMath::DegreesToRadians(bFace ? -Face.Gaze.Y : 0));
+    // Рта внутри у героя нет: шире пяти градусов между губ видна полоска кожи. Дальше вместо челюсти размыкаются губы (Mimic).
+    const float Drop = !bFace ? 0 : IsHero() && Face.Jaw > 3 ? 3 + 2 * (1 - FMath::Exp((3 - Face.Jaw) / 2)) : Face.Jaw;
+    const FQuat Mouth = FQuat(Right, FMath::DegreesToRadians(Drop)), Look = FQuat(Above, FMath::DegreesToRadians(bFace ? Face.Gaze.X : 0)) * FQuat(Right, FMath::DegreesToRadians(bFace ? -Face.Gaze.Y : 0));
     // Повороты заданы в пространстве компонента; кости, о которых Rig не знает, идут за родителем.
     TArray<FQuat, TInlineAllocator<80>> Turn, Whole;
     Turn.SetNum(Parents.Num());
@@ -472,7 +506,7 @@ void UObolonRiderFigure::Dress()
     for (int32 I = 0; I < RestLocal.Num(); ++I)
     {
         const int32 Up = Parents[I], K = Driven[I];
-        FQuat Local = RestLocal[I].GetRotation();
+        FQuat Local = ClipLocal[I].GetRotation();
         const bool bLeg = K >= R::Thigh && K <= R::Foot || K >= R::ThighR && K <= R::FootR || K == R::Toes || K == R::ToesR;
         const int32 B = bLeg ? INDEX_NONE : Bones->GetReferenceSkeleton().FindBoneIndex(Model->GetRefSkeleton().GetBoneName(I));
         if (B != INDEX_NONE)
@@ -480,7 +514,7 @@ void UObolonRiderFigure::Dress()
             FQuat Sum4(0, 0, 0, 0);
             for (const auto& P : Mix.Parts)
             {
-                FTransform T = RestLocal[I];
+                FTransform T = ClipLocal[I];
                 P.Motion->GetBoneTransform(T, FSkeletonPoseBoneIndex(B), double(P.Time), false);
                 const FQuat Q = T.GetRotation();
                 Sum4 += Q * ((Q | Local) < 0 ? -P.Weight : P.Weight);
@@ -493,7 +527,7 @@ void UObolonRiderFigure::Dress()
         // Голова наполовину остаётся на взгляде.
         const float Part = Mix.Part * (K == R::Head ? .5f : K == R::Neck ? .75f : 1.f);
         const FQuat Was = Rig.Turn[K];
-        Rig.Turn[K] = MixPath.Step(K, Was, (Facing * Whole[I] * RestWhole[I].GetRotation().Inverse()).GetNormalized(), Part);
+        Rig.Turn[K] = MixPath.Step(K, Was, (Facing * Whole[I] * ClipTurn[I].Inverse()).GetNormalized(), Part);
         if (K == R::Head) for (int32 L = R::LidTop; L < R::Fingers; ++L) Rig.Turn[L] = Rig.Turn[K] * Was.Inverse() * Rig.Turn[L];
     }
     for (int32 I = R::Spine1; I <= R::Head; ++I) Rig.Child(I, I - 1);
@@ -553,10 +587,10 @@ void UObolonRiderFigure::Sample(const UAnimSequence* Motion, double Time, FBones
 {
     const USkeletalMesh* Model = Cast<USkeletalMesh>(Body->GetSkinnedAsset());
     const USkeleton* Bones = Model ? Model->GetSkeleton() : nullptr;
-    Whole.SetNum(RestLocal.Num());
-    for (int32 I = 0; I < RestLocal.Num(); ++I)
+    Whole.SetNum(ClipLocal.Num());
+    for (int32 I = 0; I < ClipLocal.Num(); ++I)
     {
-        FTransform Local = RestLocal[I];
+        FTransform Local = ClipLocal[I];
         const int32 B = Bones ? Bones->GetReferenceSkeleton().FindBoneIndex(Model->GetRefSkeleton().GetBoneName(I)) : INDEX_NONE;
         if (B != INDEX_NONE) Softly(Motion, Local, B, Time);
         Whole[I] = Parents[I] != INDEX_NONE ? Local * Whole[Parents[I]] : Local;
@@ -572,7 +606,7 @@ void UObolonRiderFigure::Read(const UAnimSequence* Motion, double Time, const FT
     {
         const int32 K = Driven[I];
         if (K == INDEX_NONE) continue;
-        Own.Turn[K] = (At.GetRotation() * Whole[I].GetRotation() * RestWhole[I].GetRotation().Inverse()).GetNormalized();
+        Own.Turn[K] = (At.GetRotation() * Whole[I].GetRotation() * ClipTurn[I].Inverse()).GetNormalized();
         if (K == R::Pelvis) Own.At[K] = Own.PelvisAt = At.TransformPosition(Whole[I].GetLocation()) - Origin;
     }
     // Суставы — по костям героя: у снятого человека они другой длины, и рука, которую ведут к краю, дёрнулась бы.

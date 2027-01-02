@@ -26,7 +26,7 @@ enum class EObolonMountFail : uint8 { None, Busy, TooFar, Hidden, Occupied, Movi
 
 /** Вид транспорта: раскладка клавиш, значок на карте, поза всадника. */
 UENUM(BlueprintType)
-enum class EObolonMountKind : uint8 { Scooter, Horse, Other };
+enum class EObolonMountKind : uint8 { Scooter, Horse, Other, Car };
 
 UENUM(BlueprintType)
 enum class EObolonHorseGait : uint8 { Idle, Walk, Trot, Gallop };
@@ -69,6 +69,20 @@ struct OBOLON_API FObolonMountInput
     UPROPERTY(BlueprintReadWrite, Category="Obolon") bool bBoost = false;
     /** Один кадр на каждое нажатие. */
     UPROPERTY(BlueprintReadWrite, Category="Obolon") bool bJump = false;
+};
+
+/**
+ * Пальцы одной кисти, каждый сам по себе: градусы от исходной позы модели, как в Guide_RU к ней. Сгиб трёх суставов — к ладони, Aside — в сторону большого пальца,
+ * Roll — вокруг самого пальца (только большой). Левая и правая считаются одинаково: зеркальность учитывает скелет.
+ */
+struct OBOLON_API FObolonFingers
+{
+    enum EPart { Base, Middle, Tip, Aside, Roll, Parts };
+    float By[5][Parts] = {}; // большой, указательный, средний, безымянный, мизинец
+    /** 0 — пальцы сжаты одним числом Grip, 1 — стоят ровно так, как здесь. */
+    float Weight = 0;
+    bool bSwift = false; // смыкаются сразу, без волны
+    static FObolonFingers Mix(const FObolonFingers& A, const FObolonFingers& B, float Part);
 };
 
 /** Поза человека, в седле и пешком: цели IK в мире и наклон корпуса. Одинаково для Animation Blueprint и временной фигуры из примитивов. */
@@ -126,6 +140,8 @@ struct OBOLON_API FObolonRiderPose
     /** Локоть висит: 0 — от груди, 1 — по отвесу. */
     UPROPERTY(BlueprintReadOnly, Category="Obolon") float Plumb = 0;
     UPROPERTY(BlueprintReadOnly, Category="Obolon") float Blink = 0;
+    /** Пальцы по месту, левая и правая: что в кулаке, знает тот, кто дал позу. Понимает только модель героя, остальные сжимают кулак по Grip. */
+    FObolonFingers Fingers[2];
 
     // 0 — левая сторона, 1 — правая.
     FVector& Hand(int32 S) { return S ? HandRight : HandLeft; }
@@ -167,6 +183,8 @@ public:
     /** Строка для экрана: скорость, аллюр. */
     virtual FText GetMountStatus() const = 0;
     virtual FObolonRiderPose GetRiderPose() const = 0;
+    /** Толщина того, что у седока в кулаках, радиус в сантиметрах: поводья, ручки, руль. */
+    virtual float GetGripRadius() const { return 1.6f; }
     /** Седок занял место в начале посадки или освободил его (nullptr). */
     virtual void OnRiderChanged(AObolonCharacter* Rider) {}
 

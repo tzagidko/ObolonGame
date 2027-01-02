@@ -57,12 +57,16 @@ void AObolonProbe::AddFaceChecks()
             const USkeletalMesh* S = LoadObject<USkeletalMesh>(nullptr, N);
             if (!S) { Bad += FString::Printf(TEXT(" нет %s;"), N); continue; }
             int32 Lost = 0;
-            for (int32 I = 0; I < ObolonFace::Count; ++I) Lost += !S->FindMorphTarget(ObolonFace::NameOf(I));
+            const bool bHero = S->FindMorphTarget(ObolonFace::Mark) != nullptr; // у героя формы названы иначе, каналы складываются из них
+            if (bHero) Lost += FMath::Abs(S->GetMorphTargets().Num() - 46);
+            for (int32 I = 0; I < ObolonFace::Count; ++I)
+                if (!bHero) Lost += !S->FindMorphTarget(ObolonFace::NameOf(I));
+                else for (const ObolonFace::FShape& Shape : ObolonFace::ShapesOf(I)) Lost += !S->FindMorphTarget(Shape.Name);
             for (const TCHAR* B : {TEXT("jaw"), TEXT("eye_l"), TEXT("eye_r")}) Lost += S->GetRefSkeleton().FindBoneIndex(B) == INDEX_NONE;
             for (const FSkeletalMaterial& Slot : S->GetMaterials()) Lost += !Slot.MaterialInterface || !Slot.MaterialInterface->CheckMaterialUsage_Concurrent(MATUSAGE_MorphTargets);
             if (Lost) Bad += FString::Printf(TEXT(" %s: %d;"), *S->GetName(), Lost);
         }
-        Check(TEXT("У героя и всех людей 21 канал, челюсть, глаза и материал для мимики"), Bad.IsEmpty(), Bad.IsEmpty() ? TEXT("7 моделей") : Bad);
+        Check(TEXT("У всех людей 21 канал, у героя для каждого есть формы; челюсть, глаза и материал для мимики"), Bad.IsEmpty(), Bad.IsEmpty() ? TEXT("7 моделей") : Bad);
         const UDataTable* T = Face(Me())->Table.LoadSynchronous();
         int32 Rows = 0;
         for (int32 I = 0; T && I < int32(EObolonMood::Count); ++I) Rows += T->FindRow<FObolonFaceRow>(UObolonFaceComponent::NameOf(EObolonMood(I)), TEXT("Probe")) != nullptr;

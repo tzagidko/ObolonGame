@@ -1,4 +1,4 @@
-"""Мимика героя: 21 канал в SourceArt/Mounts/Rider/SK_Rider.fbx, с теми же именами, что у людей аванпостов.
+"""Мимика прежней модели героя (v6): 21 канал в SourceArt/Mounts/Rider/SK_Rider.fbx, с теми же именами, что у людей аванпостов.
 
     python Tools/Mounts/rider_face.py             каналы в модель (прежние каналы заменяются)
     python Tools/Mounts/rider_face.py --picture   Saved/RiderFace.png: все состояния из Tools/NPC/faces.json и каждый канал отдельно
@@ -113,7 +113,9 @@ def draw(P, T, U, img, title, size=300, box=(-6.8, 6.8, 152.6, 168.6)):
 
 
 def main():
-    (version, top, foot), O, C, g, P, W, pivot = read(); lips(O, P, W); moves = channels(P, W, pivot)
+    (version, top, foot), O, C, g, P, W, pivot = read()
+    if any(k.name == 'Geometry' and k.props[1][1].startswith(b'eyeBlinkLeft') for k in O.kids): sys.exit('Это новая модель, v7: формы лица у неё свои. Скрипт — для SK_Rider_v6.fbx.')
+    lips(O, P, W); moves = channels(P, W, pivot)
     if '--picture' in sys.argv: picture(P, W, pivot, moves, g); return
     fbx.shapes(O, C, moves); fbx.save(str(FILE), version, top, foot)
     print('каналов %d, сдвиг до %.2f см' % (len(moves), max(np.abs(d).max() for d in moves.values())))

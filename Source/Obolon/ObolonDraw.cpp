@@ -65,7 +65,7 @@ void ObolonRider::FromBack(FObolonRiderPose& P, FHeld& H, const FCarry& C, const
                 {FVector(29, 6, -31), Swing, .5f, .78f}, {Held.GetLocation(), Held.GetRotation(), .7f, 1}}; // приклад — перед грудью, а не сквозь неё
             Gun = Along(Hangs, Steps, T);
         }
-        Off = bLeft ? Ease(.5f, .76f, T) : Ease(.6f, .86f, T);
+        Off = bLeft ? Ease(.5f, .76f, T) : Ease(.64f, .88f, T);
     }
     else
     {

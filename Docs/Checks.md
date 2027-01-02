@@ -41,7 +41,7 @@
 | `Tools\MeasureJump.ps1 -Slide -Fps 60` | подкат, C в полёте, двуручное оружие на подъёме, герой в середине кадра, повороты тела | Saved\SlideProbe_60.txt |
 | `Tools\MeasureJump.ps1 -Wind -Fps 60`, `-City -Only Wind` | ветер в волосах и плаще, рывки, затухание, перенос, одинаковый размах при 30, 60 и 120 кадрах; дом, крыша и лошадь ([Wind.md](World/Wind.md)) | Saved\WindProbe_60.txt, Saved\CityProbe_Wind.txt |
 | `Tools\MeasureJump.ps1 -Idle -Fps 60` | девять действий в покое: касания кожи, суставы, прерывания, случайный запуск, вещи на голове ([IdleActions.md](Characters/IdleActions.md)) | Saved\IdleProbe_60.txt |
-| `Tools\MeasureJump.ps1 -Inspect -Fps 60` | осмотр оружия на I: путь камеры у головы и стен, суставы, патроны и магазин, прерывание на каждой четверти ([Inspect.md](Weapons/Inspect.md)) | Saved\InspectProbe_60.txt |
+| `Tools\MeasureJump.ps1 -Inspect -Fps 60` | осмотр оружия на I: путь камеры у головы и стен, суставы, патроны и магазин, прерывание на каждой четверти, пальцы внутрь оружия не глубже 3 мм ([Inspect.md](Weapons/Inspect.md)) | Saved\InspectProbe_60.txt |
 | `Tools\MeasureJump.ps1 -Marks` | следы попаданий: картинка и размер от каждого удара по шести покрытиям, рикошет, дробь в упор, пределы, охрана ([HitMarks.md](Combat/HitMarks.md)) | Saved\MarksProbe_60.txt |
 | `Tools\MeasureJump.ps1 -Hands -Fps 60` | руки и пистолеты: прицел, отдача, перезарядка, смена, редкие движения, стена, склон, посадка и смерть посреди перезарядки ([Merge_WeaponsRework.md](Weapons/Merge_WeaponsRework.md)) | Saved\HandsProbe_60.txt |
 | `Tools\WalkFilm.bat` | съёмка: стойка, ход, бег, прыжок, присед, присед с прицелом, шаги вбок, быстрые A и D, развороты, лестница, два падения с лошади. Смотреть глазами | Saved\WalkFilm |

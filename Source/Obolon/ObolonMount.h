@@ -183,7 +183,9 @@ public:
     /** Мимика до следующего вызова; nullptr — спокойное лицо. */
     void SetFace(const FObolonFaceNow* In, bool bBlinks = true) { bFace = In != nullptr; bBlinksNow = bBlinks; if (In) Face = *In; }
     /** Сколько каналов мимики есть в модели. */
-    int32 CountChannels() const { int32 N = 0; for (const int32 M : Morphs) N += M != INDEX_NONE; return N; }
+    int32 CountChannels() const { TSet<int32> Seen; for (const FLink& L : Links) Seen.Add(L.Channel); return Seen.Num(); }
+    /** Модель героя: у неё 46 форм лица и свои оси пальцев. */
+    bool IsHero() const { return Rig.HasHinges(); }
     /** Волосы и плащ на ветру. Есть только у героя: у чужих моделей другой материал. */
     FObolonCloth Cloth;
     /** В этом кадре поза осталась прежней. */
@@ -276,7 +278,10 @@ private:
     void Mimic(float Closed);
     FObolonFaceNow Face;
     bool bFace = false, bBlinksNow = true;
-    int32 Morphs[ObolonFace::Count];
+    /** Какие формы модели двигает канал и насколько. У людей на канал одна форма, у героя бывает две. */
+    struct FLink { int32 Channel, Morph; float Part; };
+    TArray<FLink> Links;
+    int32 LipsPart = INDEX_NONE, LipsPress[2] = {INDEX_NONE, INDEX_NONE};
     int32 JawBone = INDEX_NONE, EyeBone[2] = {INDEX_NONE, INDEX_NONE};
     void Limb(int32 First, const FVector& A, const FVector& B, float Upper, float Lower, const FVector& Bend);
     void Bone(int32 Index, const FVector& A, const FVector& B, float Width);
@@ -302,6 +307,9 @@ private:
     float Blend = 1, BlendTime = 1, Ache = 0;
     TArray<int32> Parents, Driven;  // родитель кости; её номер в Rig или INDEX_NONE
     TArray<FTransform> RestLocal, RestWhole;
+    /** Исходная поза, под которую сняты клипы, — поза скелета, а не модели: у героя пальцы стоят иначе, остальные кости там же. */
+    TArray<FTransform> ClipLocal;
+    TArray<FQuat> ClipTurn;
     FObolonRiderPose Last;
     float Miss = 0, NextBlink = 2;
     bool bShown = true;

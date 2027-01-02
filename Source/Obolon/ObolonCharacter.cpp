@@ -179,6 +179,7 @@ void AObolonCharacter::BeginPlay()
     // Зоны попаданий — по настоящим костям фигуры, поэтому наклон, присед и бег сдвигают их вместе с телом.
     Combat->Body = [this](const FVector& A, const FVector& B, float Radius, FHitResult& Hit) { return Figure && Figure->IsShown() && Combat->GetZones()->Trace(*Figure, A, B, Radius, Hit); };
     Wheel->OnTap.AddUObject(this, &AObolonCharacter::ToggleBag);
+    FObolonGrips::Read();
     Super::BeginPlay(); // здесь арсенал достаёт первое оружие
     EyeZ = BaseEyeHeight;
     LookFOV.Set(BaseFOV);
@@ -963,6 +964,12 @@ bool AObolonCharacter::PoseBody(FObolonRiderPose& P)
         // К новому оружию рука должна дойти раньше, чем начнёт снимать его с места (ObolonDraw.cpp).
         const bool bEmpty = W->WeaponCategory == EObolonWeaponCategory::Fists, bNew = Arsenal->GetEquipLeft() > 0 && !Arsenal->IsStowing();
         Settle.Apply(P, Yaw, Doing, bSamePose ? 0 : PoseDt * (bEquip ? Arsenal->GetHaste() : 1), bNew && C.bPlace ? FMath::Clamp(Arsenal->GetDrawTime() * .28f, .05f, .3f) : InspectMelt > 0 ? InspectMelt : .28f, !bEquip && (bPistol || bEmpty), &Held.Gun, bNew, bEquip && C.bPlace && (bNew || !C.bBack));
+        GunFit = FTransform::Identity;
+        if (Figure && Figure->IsHero())
+        {
+            Grips.Take(W);
+            GunFit = Grips.Fit(P, Held, C, *Gun, Inspect.IsOn() ? &Inspect.GetShown() : nullptr, Figure->GetRig());
+        }
     }
     else { Held = ObolonRider::FHeld(); Settle.Reset(); }
     if (LeanIn > 0)
@@ -1281,6 +1288,7 @@ UAISense_Sight::EVisibilityResult AObolonCharacter::CanBeSeenFrom(const FCanBeSe
 
 FVector AObolonCharacter::GetChest() const { return GetPawnViewLocation() - FVector(0, 0, 27); }
 FTransform AObolonCharacter::GetGrip() const { return Gun->GetComponentTransform(); }
+FTransform AObolonCharacter::GetFistGrip() const { return GunFit * FTransform(Figure->GetHeldTurn(1) * ObolonRider::GripTurn().Inverse(), Figure->GetPalm(1).GetLocation()); }
 FVector AObolonCharacter::GetMuzzle() const { return Muzzle->GetComponentLocation(); }
 
 ObolonRider::FCarry AObolonCharacter::GetCarry() const
@@ -1328,6 +1336,11 @@ ObolonRider::FCarry AObolonCharacter::GetCarry() const
         C.Swing = W->ActionOpen;
     }
     C.Rack = Gun->GetRack();
+    if (const FObolonGripRow* Row = Grips.Find(EObolonGrip::Grip); Row)
+    {
+        if (!Row->Guard.IsZero()) C.Ring = Row->Guard;
+        C.Seat = Row->At;
+    }
     C.ReloadAt = Arsenal->GetReloadMotion();
     C.Reload = C.ReloadAt > 0 ? FMath::SmoothStep(0.f, .12f, C.ReloadAt) * (1 - FMath::SmoothStep(.86f, 1.f, C.ReloadAt)) : 0;
     C.Bolt = Arsenal->GetHandCycle();
@@ -1381,12 +1394,13 @@ void AObolonCharacter::HoldGun()
     Smoking->Place();
     Drunk->Place();
     ShowGun(Figure->IsShown() && !Gun->IsEmpty() && !(Medicine->GetWeight() > .3f));
-    FTransform At = GunAt * FTransform(Figure->GetHeldTurn(1) * ObolonRider::GripTurn().Inverse(), Figure->GetPalm(1).GetLocation());
+    FTransform At = GunAt * GetFistGrip();
     // Правая рука у затвора — оружие держит левая. Достают и убирают — оружие идёт своим путём, кисти поставлены на него; пока рука не дошла, оно висит на месте.
     const FTransform Rests = Figure->ToShown(Held.Gun);
     const float Own = Held.bPath ? 1 : FMath::Max(Held.HandOff, FMath::SmoothStep(0.f, 1.f, InspectOwn));
     if (Own > 0) At.Blend(At, Rests, Own);
     Gun->SetWorldLocationAndRotation(At.GetLocation(), At.GetRotation() * HandTurn);
+    GunPut = Gun->GetComponentTransform();
     LaySling();
     if (Arsenal->IsReloading() || bMagazineMoved)
     {
@@ -1679,19 +1693,26 @@ bool AObolonCharacter::CanFidget(EObolonFidget Move) const
     return IsAtEase() || (FObolonFidget::IsLeftOnly(Move) && IsPistol(Arsenal->GetHandWeapon()) && !Trick && !IsGunFree() && IsIdle() && IsCalmAround());
 }
 
+bool AObolonCharacter::IsInStrongWind() const
+{
+    const AObolonCity* City = AObolonCity::Get(GetWorld());
+    const UObolonSky* Sky = City ? City->GetSky() : nullptr;
+    const UObolonRiderFigure* On = Equipment->GetFigure();
+    return (!On || On->Cloth.Open > .5f) && Sky && Sky->Look().Wind >= UObolonIdle::Get().StrongWind;
+}
+
 EObolonFidget AObolonCharacter::PickFidget() const
 {
     const UObolonIdle& Rules = UObolonIdle::Get();
     const AObolonCity* City = AObolonCity::Get(GetWorld());
     const UObolonSky* Sky = City ? City->GetSky() : nullptr;
-    const UObolonRiderFigure* On = Equipment->GetFigure();
     const double Now = GetWorld()->GetTimeSeconds();
-    const bool bRain = Sky && Sky->Look().Wet > .5f, bOutside = !On || On->Cloth.Open > .5f;
+    const bool bRain = Sky && Sky->Look().Wet > .5f;
     UObolonIdle::FMoment M;
     M.bCold = bRain || (City && FObolonHour::Night(City->GetHours()) > Rules.Night);
     M.bSweat = bRain || Now - FoughtAt < Rules.Recent;
     M.bDusty = Now - DustyAt < Rules.Recent;
-    M.bWindy = bOutside && Sky && Sky->Look().Wind >= Rules.StrongWind;
+    M.bWindy = IsInStrongWind();
     return Rules.Pick(M, LastFidget, [this](EObolonFidget Move) { return CanFidget(Move); });
 }
 

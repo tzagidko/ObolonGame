@@ -1,4 +1,4 @@
-#include "ObolonProbe.h"
+﻿#include "ObolonProbe.h"
 #include "ObolonCharacter.h"
 #include "ObolonDummy.h"
 #include "ObolonEquipment.h"
@@ -47,10 +47,14 @@ void AObolonProbe::AddIdleChecks()
     auto Doing = [this] { return Me()->GetFidget().GetMove(); };
     Wait(1, [this] { Dummy->SetActorLocation(FVector(-600, 1500, 5000)); });
 
+    // -ProbeOnly=Chin,Face: только эти действия, без остального.
+    FString Only;
+    FParse::Value(FCommandLine::Get(), TEXT("ProbeOnly="), Only, false);
     for (int32 K = 1; K < int32(EObolonFidget::Count); ++K)
     {
         const EObolonFidget Move = EObolonFidget(K);
         const FString Name = FObolonFidget::NameOf(Move);
+        if (!Only.IsEmpty() && !(TEXT(",") + Only + TEXT(",")).Contains(TEXT(",") + Name + TEXT(","))) continue;
         // До конца: касания, суставы, скорость кистей.
         Wait(1.4f, [Ready] { Ready(TEXT("Fists")); });
         Then([this, See, Name] { *See = FSeen(); Me()->ObolonFidget(Name); }, [this, See, Skin, Doing, Move, Name](float T)
@@ -66,6 +70,16 @@ void AObolonProbe::AddIdleChecks()
                 if (!Skin->Read(Me()->GetFigure()->GetBody())) { See->Gap = 1e6; continue; }
                 FVector Where = FVector::ZeroVector;
                 const float Gap = Skin->Gap(Touch.Hand, Where);
+                if (FParse::Param(FCommandLine::Get(), TEXT("HandsTrace")))
+                {
+                    UPoseableMeshComponent* Body = Me()->GetFigure()->GetBody();
+                    const FTransform Palm = Me()->GetFigure()->GetPalm(Touch.Hand);
+                    FString Tips;
+                    for (const TCHAR* Name_ : {TEXT("thumb_03"), TEXT("index_03"), TEXT("middle_03"), TEXT("ring_03"), TEXT("pinky_03")})
+                        Tips += Palm.InverseTransformPositionNoScale(Body->GetBoneLocationByName(FName(*FString::Printf(TEXT("%s_%s"), Name_, Touch.Hand ? TEXT("r") : TEXT("l"))), EBoneSpaces::WorldSpace)).ToCompactString() + TEXT(" ");
+                    const FVector Deep_ = Palm.InverseTransformPositionNoScale(Body->GetComponentTransform().TransformPosition(Where)), InHead = Body->GetBoneTransform(Body->GetBoneIndex(TEXT("head"))).InverseTransformPosition(Body->GetComponentTransform().TransformPosition(Where));
+                    UE_LOG(LogTemp, Display, TEXT("палец %s %.2f: зазор %.1f, у ладони %s, у головы %s | %s"), *Name, At, Gap, *Deep_.ToCompactString(), *InHead.ToCompactString(), *Tips);
+                }
                 if (Gap > See->Gap) { See->Gap = Gap; See->GapAt = At; }
                 if (Gap < See->Deep) { See->Deep = Gap; See->DeepAt = At; if (Gap < 0) See->Where = Me()->GetFigure()->GetPalm(Touch.Hand).InverseTransformPositionNoScale(Me()->GetFigure()->GetBody()->GetComponentTransform().TransformPosition(Where)); }
             }
@@ -104,6 +118,8 @@ void AObolonProbe::AddIdleChecks()
             });
         }
     }
+
+    if (!Only.IsEmpty()) return;
 
     // Само: первое через двадцать секунд, дальше каждые 15–35, два раза подряд не повторяется.
     struct FClock { TArray<float> Began, Ended; TArray<EObolonFidget> Moves; EObolonFidget Was = EObolonFidget::None; };

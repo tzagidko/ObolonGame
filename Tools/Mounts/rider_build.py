@@ -1,9 +1,11 @@
 """Всадник: из исходной модели делает SourceArt/Mounts/Rider/SK_Rider.fbx и T_Rider.png для Unreal.
 
     pip install bpy
-    python Tools/Mounts/rider_build.py путь/Courtyard_v6.blend
+    python Tools/Mounts/rider_build.py путь/Courtyard_v7.blend
+    python Tools/Mounts/rider_cloth.py
 
-Сетка, развёртка, веса, скелет и текстура не меняются: только сантиметры вместо метров, один материал и нормали лица (soft_face).
+Сетка, развёртка, веса, скелет, 46 каналов лица и текстура не меняются: только сантиметры вместо метров, один материал и нормали лица (soft_face).
+Прежняя модель лежит рядом, SK_Rider_v6.fbx: из неё сделаны охрана и торговец (Tools/NPC/npc_build.py, Tools/Interiors/vendor_body.py), у них прежние кисти.
 Позы всадника считает код: Source/Obolon/ObolonRider.cpp.
 """
 import os
@@ -47,7 +49,7 @@ def soft_face(body):
 def main(path):
     os.makedirs(OUT, exist_ok=True)
     bpy.ops.wm.open_mainfile(filepath=path, use_scripts=False)
-    rig = next(o for o in bpy.data.objects if o.type == 'ARMATURE')
+    scene = bpy.context.scene; rig = next(o for o in scene.objects if o.type == 'ARMATURE')
     body = next(o for o in bpy.data.objects if o.type == 'MESH' and o.parent == rig)
     image = next(i for i in bpy.data.images if i.name.endswith('_Color.png'))
     side = os.path.join(os.path.dirname(path), image.name)
@@ -56,9 +58,11 @@ def main(path):
     soft_face(body)
     body.name = body.data.name = 'SK_Rider'; rig.name = 'Armature'  # такое имя Unreal не превращает в лишнюю кость
     body.data.materials.clear(); body.data.materials.append(bpy.data.materials.new('Rider'))
-    for b in rig.pose.bones: b.matrix_basis = Matrix()
+    for b in rig.pose.bones:
+        b.matrix_basis = Matrix()
+        for c in list(b.constraints): b.constraints.remove(c)
     # Unreal меряет в сантиметрах: масштаб в самих данных, а не в объекте, иначе кости получают масштаб 100.
-    M = Matrix.Scale(100, 4); body.data.transform(M); rig.data.transform(M)
+    M = Matrix.Scale(100, 4); body.data.transform(M, shape_keys=True); rig.data.transform(M)
     bpy.context.scene.unit_settings.scale_length = .01
     for o in bpy.context.view_layer.objects: o.select_set(o in (rig, body))
     bpy.context.view_layer.objects.active = rig

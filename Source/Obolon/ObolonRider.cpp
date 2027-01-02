@@ -259,6 +259,8 @@ namespace ObolonRider
             (Blow.bLeft ? LeftAt : At) = From + Tilted.RotateVector(Spot);
             (Blow.bLeft ? LeftTurn : Turn) = Tilted * Bent;
             if (Blow.bLeft) LeftTurn = LeftTurn * GripTurn();
+            // Пустая рука уходит с дороги у клинка.
+            else if (!bFists) LeftAt += Way.RotateVector(FVector(-8, -3, 8)) * Bump(.28f, .45f, .7f, 1, T);
         }
         FVector Grip = FMath::Lerp(Rest, At, double(Ready));
         FQuat Hold = FQuat::Slerp(Hang, Turn, Ready);
@@ -676,6 +678,7 @@ FObolonRiderPose ObolonRider::Mix(const FObolonRiderPose& A, const FObolonRiderP
     P.Knees = FMath::Lerp(A.Knees, B.Knees, Part);
     P.Elbows = FMath::Lerp(A.Elbows, B.Elbows, Part);
     P.Plumb = FMath::Lerp(A.Plumb, B.Plumb, Part);
+    for (int32 S = 0; S < 2; ++S) P.Fingers[S] = FObolonFingers::Mix(A.Fingers[S], B.Fingers[S], Part);
     return P;
 }
 
@@ -848,7 +851,7 @@ void FObolonRiderRig::Solve(const FObolonRiderPose& P, const FVector& Origin, fl
         Arm(P, S, Origin);
         Leg(P, S, Origin);
         const float Own = S ? P.GripRight : P.GripLeft;
-        Grasp(S, Own < 0 ? P.Grip : Own, S ? P.Index : 0, S ? 0 : P.Pinch);
+        Grasp(S, Own < 0 ? P.Grip : Own, S ? P.Index : 0, S ? 0 : P.Pinch, &P.Fingers[S], Dt);
         // Моргает: веки сходятся вокруг оси глаз.
         const FVector Axis = Turn[Head].RotateVector(RestBody.GetRightVector());
         Turn[LidTop + 2 * S] = FQuat(Axis, FMath::DegreesToRadians(19 * P.Blink)) * Turn[Head];
@@ -1121,9 +1124,63 @@ void FObolonRiderRig::Leg(const FObolonRiderPose& P, int32 S, const FVector& Ori
     At[F] = Ankle;
 }
 
-void FObolonRiderRig::Grasp(int32 S, float Grip, float Index, float Pinch)
+void FObolonRiderRig::SetHinges(TConstArrayView<FQuat> In)
+{
+    bHinges = In.Num() == 30;
+    for (int32 I = 0; bHinges && I < 30; ++I) JointAxes[I] = In[I];
+}
+
+FObolonFingers FObolonFingers::Mix(const FObolonFingers& A, const FObolonFingers& B, float Part)
+{
+    FObolonFingers F;
+    const float X = A.Weight * (1 - Part), Y = B.Weight * Part;
+    F.Weight = X + Y;
+    if (F.Weight > 0) for (int32 D = 0; D < 5; ++D) for (int32 J = 0; J < Parts; ++J) F.By[D][J] = (A.By[D][J] * X + B.By[D][J] * Y) / F.Weight;
+    return F;
+}
+
+void FObolonRiderRig::Grasp(int32 S, float Grip, float Index, float Pinch, const FObolonFingers* Fit, float Dt)
 {
     const FQuat& Fist = Turn[Hand + S * Side];
+    if (bHinges)
+    {
+        // Кулак героя: у каждого пальца свои оси, вторая фаланга гнётся не дальше 85°.
+        using F = FObolonFingers;
+        static const float Full[5][F::Parts] = {{20, 34, 40, 22, 0}, {68, 82, 44, 0, 0}, {70, 84, 46, 0, 0}, {72, 84, 46, 0, 0}, {72, 82, 46, 0, 0}}, Straight[] = {16, 14, 8, 0, 0};
+        const float Given = Fit ? FMath::Clamp(Fit->Weight, 0.f, 1.f) : 0;
+        FDigits& Now = Digits[S];
+        for (int32 D = 0; D < 5; ++D)
+        {
+            // Пальцы закрываются волной: каждый следующий за указательным отстаёт ещё на две с половиной сотых секунды.
+            const float Late = Fit && Fit->bSwift ? .012f : .02f + .025f * FMath::Max(0, D - 1), Part = Dt < 0 || !Now.bKnown ? 1 : 1 - FMath::Exp(-Dt / Late);
+            // Раскрываются же сразу: иначе ладонь уже на новом месте, а палец ещё согнут по-старому и стоит в оружии.
+            const float Out = Dt < 0 || !Now.bKnown ? 1 : 1 - FMath::Exp(-Dt / .015f);
+            float By[F::Parts];
+            for (int32 J = 0; J < F::Parts; ++J)
+            {
+                By[J] = Full[D][J] * Grip;
+                if (D == 1) By[J] = FMath::Lerp(By[J], Straight[J], Index);
+                if (Given > 0) By[J] = FMath::Lerp(By[J], Fit->By[D][J], Given);
+                By[J] = FMath::Lerp(Now.By[D][J], By[J], J <= F::Tip && By[J] < Now.By[D][J] ? Out : Part);
+                if (Dt >= 0) Now.By[D][J] = By[J];
+            }
+            // Ось X сустава смотрит так, что плюс — к ладони на обеих руках; остальные две зеркальны. Порядок поворотов — как у модели: X, потом Y, потом Z.
+            const double Hand_ = S ? -1 : 1;
+            auto Joint_ = [&](int32 J, double X, double Y, double Z)
+            {
+                auto Rad = [](double V) { return FMath::DegreesToRadians(V); };
+                const FQuat& Own = JointAxes[15 * S + 3 * D + J];
+                return Own * FQuat(FVector::ZAxisVector, -Rad(Z * Hand_)) * FQuat(FVector::YAxisVector, -Rad(Y * Hand_)) * FQuat(FVector::XAxisVector, -Rad(X)) * Own.Inverse();
+            };
+            const int32 K = Fingers + 15 * S + 3 * D;
+            Turn[K] = Fist * Joint_(0, By[F::Base], By[F::Roll], By[F::Aside]);
+            Turn[K + 1] = Turn[K] * Joint_(1, By[F::Middle], 0, 0);
+            Turn[K + 2] = Turn[K + 1] * Joint_(2, By[F::Tip], 0, 0);
+        }
+        if (Dt >= 0) Now.bKnown = true;
+        if (Pinch > 0) Nip(S, Pinch);
+        return;
+    }
     const FVector Across = FVector::CrossProduct(Along[S], Palm[S]).GetSafeNormal(); // вокруг неё пальцы сгибаются к ладони
     static const float Curl[] = {70, 92, 48};
     for (int32 D = 0; D < 5; ++D)
@@ -1149,8 +1206,13 @@ void FObolonRiderRig::Grasp(int32 S, float Grip, float Index, float Pinch)
             Turn[Fingers + 15 * S + 3 * D + J] = Fist * Bend;
         }
     }
-    if (Pinch <= 0) return;
-    // Щепоть: большой тянется к кончику указательного и чуть выгнут наружу; между подушечками остаётся место для патрона.
+    if (Pinch > 0) Nip(S, Pinch);
+}
+
+// Щепоть: большой тянется к кончику указательного и чуть выгнут наружу; между подушечками остаётся место для патрона.
+void FObolonRiderRig::Nip(int32 S, float Pinch)
+{
+    const FQuat& Fist = Turn[Hand + S * Side];
     const int32 T = Fingers + 15 * S;
     const FVector First = Rest[T + 1] - Rest[T], Last = Rest[T + 2] - Rest[T + 1], Out = RestHand[S].GetUpVector();
     const FVector To = Fist.UnrotateVector(GetTip(S, 1) - At[Hand + S * Side]) + Rest[Hand + S * Side] - Rest[T] + Out * 2.3;

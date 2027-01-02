@@ -1,8 +1,9 @@
 """Creates the rider in /Game/Obolon/Mounts/Rider from SourceArt/Mounts/Rider.
 
 The editor runs this by itself at startup when the assets are missing or the source files have changed (Content/Python/init_unreal.py).
-Source files are made by Tools/Mounts/rider_build.py, then Tools/Mounts/rider_face.py adds the face and Tools/Mounts/rider_cloth.py paints where the coat and the hair
-may move. An existing material is kept, so tuned values survive; only the nodes that bend the coat and the hair are made again when CLOTH below changes.
+Source files are made by Tools/Mounts/rider_build.py, then Tools/Mounts/rider_cloth.py paints where the coat and the hair may move. The 46 face channels come with the model;
+ObolonFace.cpp finds them by name (rider_face.py is for the previous model only). An existing material is kept, so tuned values survive; only the nodes that bend the coat and the hair are made again when CLOTH below changes.
+The skeleton keeps its own reference pose: the recorded motions and the other people are made for it, and the fingers of this model stand differently (UObolonRiderFigure::Bind).
 Problems go to Output Log with the prefix "Obolon rider: FAILED".
 """
 import hashlib
@@ -153,7 +154,7 @@ def options():
     for k, v in dict(automated_import_should_detect_type=False, original_import_type=kind, mesh_type_to_import=kind, import_as_skeletal=True, import_mesh=True, import_animations=False,
                      import_materials=False, import_textures=False, create_physics_asset=False).items(): o.set_editor_property(k, v)
     d = o.get_editor_property('skeletal_mesh_import_data')
-    for k, v in dict(normal_import_method=u.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS, import_morph_targets=True, vertex_color_import_option=u.VertexColorImportOption.REPLACE, use_t0_as_ref_pose=False, update_skeleton_reference_pose=True).items(): d.set_editor_property(k, v)
+    for k, v in dict(normal_import_method=u.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS, import_morph_targets=True, vertex_color_import_option=u.VertexColorImportOption.REPLACE, use_t0_as_ref_pose=False, update_skeleton_reference_pose=False).items(): d.set_editor_property(k, v)
     return o
 
 
@@ -164,7 +165,7 @@ def main():
     try:
         skin = task('T_Rider', '.png'); mat = material(skin); E.save_loaded_asset(skin, False)
         if E.does_asset_exist(DIR + '/SK_Rider'):          # a second import takes the settings kept in the asset, not the ones given here
-            kept = E.load_asset(DIR + '/SK_Rider').get_editor_property('asset_import_data'); kept.set_editor_property('import_morph_targets', True); kept.set_editor_property('vertex_color_import_option', u.VertexColorImportOption.REPLACE)
+            kept = E.load_asset(DIR + '/SK_Rider').get_editor_property('asset_import_data'); kept.set_editor_property('import_morph_targets', True); kept.set_editor_property('vertex_color_import_option', u.VertexColorImportOption.REPLACE); kept.set_editor_property('update_skeleton_reference_pose', False)
         mesh = task('SK_Rider', '.fbx', options())
     finally:
         u.SystemLibrary.execute_console_command(None, 'Interchange.FeatureFlags.Import.FBX 1')
@@ -174,7 +175,7 @@ def main():
     size = mesh.get_bounds().box_extent; bad = []
     if not 80 < size.z < 100: bad.append('height %.0f cm' % (size.z * 2))
     if len(new) != 1: bad.append('material slots %d' % len(new))
-    if len(mesh.get_all_morph_target_names()) != 21: bad.append('face channels %d' % len(mesh.get_all_morph_target_names()))
+    if len(mesh.get_all_morph_target_names()) != 46: bad.append('face channels %d' % len(mesh.get_all_morph_target_names()))
     if not mesh.has_vertex_colors(): bad.append('no vertex colours: run Tools/Mounts/rider_cloth.py')
     E.set_metadata_tag(mesh, TAG, stamp())
     for a in (mesh.get_editor_property('skeleton'), mesh): E.save_loaded_asset(a, False)

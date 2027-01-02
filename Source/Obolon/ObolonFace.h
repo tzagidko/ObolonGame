@@ -12,6 +12,11 @@ namespace ObolonFace
     enum EChannel { BlinkL, SquintL, BrowUpL, BrowDownL, BrowInnerL, CheekRaiseL, SmileL, FrownL, LipLiftL, BlinkR, SquintR, BrowUpR, BrowDownR, BrowInnerR, CheekRaiseR, SmileR, FrownR, LipLiftR, Pucker, Wide, ChinRaise, Count };
     /** Имя канала в модели: Blink_L … ChinRaise. */
     OBOLON_API FName NameOf(int32 Channel);
+    /** У модели героя форм 46 и названы они иначе: какие из них и с какой долей складываются в этот канал. */
+    struct FShape { FName Name; float Part = 1; };
+    OBOLON_API TArray<FShape, TInlineAllocator<2>> ShapesOf(int32 Channel);
+    /** По этой форме такая модель и узнаётся. */
+    inline const TCHAR* const Mark = TEXT("eyeBlinkLeft");
 }
 
 /** Лицо в этом кадре. */
@@ -22,6 +27,8 @@ struct FObolonFaceNow
     float Jaw = 0;
     /** Взгляд от прямого, градусов: вправо и вверх. */
     FVector2D Gaze = FVector2D::ZeroVector;
+    /** Губы сжаты, 0–1. Есть только у героя. */
+    float Press = 0;
 };
 
 /** Одно состояние лица: строка таблицы /Game/Obolon/Faces/DT_Faces. Меняется в редакторе, без кода. */
@@ -93,4 +100,8 @@ private:
     double HitAt = -100;
     float Clock = 0, NextLook = 0, Brow = 0, NextBrow = 3;
     FVector2D Glance = FVector2D::ZeroVector;
+    /** Мелочи спокойного лица героя: полуулыбка, вздох, прищур на ветру. */
+    void Idle(const AObolonCharacter& Man, float Dt, FObolonFaceNow& Out);
+    enum class ESmall : uint8 { None, Smile, Sigh } Small = ESmall::None;
+    float SmallAt = 0, NextSmall = 9, Wind = 0, Empty = 0;
 };

@@ -4,6 +4,7 @@
 #include "ObolonInspect.h"
 #include "ObolonMount.h"
 #include "ObolonProbeBody.h"
+#include "ObolonProbeGrip.h"
 #include "ObolonProbeStands.h"
 #include "ObolonStats.h"
 #include "ObolonStealth.h"
@@ -28,6 +29,7 @@ namespace ObolonProbeInspect
     struct FTrip
     {
         FSeen Arms;
+        FPoke Poke;
         float Began = -1, Eyes = -1, Ended = -1, Back = -1, Wall = 1e6, Head = 1e6, HeadAt = 0, Spin = 0, SpinAt = 0, Miss = 0, MissAt = 0, Gun = 0, GunAt = 0, Least = 1e6, FOV = 0, Look = 0;
         int32 Ammo = 0, Most = 0, Hidden = 0, Inside = 0, N = 0;
         FVector GunWas = FVector::ZeroVector;
@@ -86,6 +88,7 @@ void AObolonProbe::AddInspectChecks()
         if (C->GetInspect().IsOn())
         {
             See->Most = FMath::Max(See->Most, C->GetGun()->CountRounds());
+            if (const FObolonInspect::FShown& Now = C->GetInspect().GetShown(); See->N % 2 == 0 || See->Poke.Hook < 0) See->Poke.Watch(C, *Skin, C->GetInspect().GetTime(), FMath::Max(Now.Cycle, C->GetGun()->GetKnob(0).Equals(C->GetGun()->GetKnob(1), .5) ? 0.f : Now.Open));
             // Кисть дотянулась туда, куда её просили: иначе рука повисла бы рядом с оружием.
             const FObolonRiderPose& P = F->GetPose();
             if (C->IsSettled()) for (int32 S = 0; S < 2; ++S) if (const float D = float(FVector::Dist(F->ToShown(FTransform(P.Hand(S))).GetLocation(), F->GetPalm(S).GetLocation())); D > See->Miss) { See->Miss = D; See->MissAt = C->GetInspect().GetTime(); }
@@ -130,6 +133,12 @@ void AObolonProbe::AddInspectChecks()
                 FString::Printf(TEXT("до кожи головы не ближе %.0f см (%.2f с), герой пропадал %d кадров, в стене %d, поворот до %.0f°/с, рукоять не ближе %.0f см"), See->Head, See->HeadAt, See->Hidden, See->Inside, See->Spin, See->Least));
             Check(Name + TEXT(": руки"), A.Bend < 80 && A.Twist < 132 && A.Fast < 900 && See->Miss < 3.5f && (bTossed || See->Gun < 750),
                 FString::Printf(TEXT("запястье %.0f° (%.2f с), предплечье %.0f° (%.2f с), кисть до %.0f см/с (%.2f с), не дотянулась %.1f см (%.2f с), оружие до %.0f см/с (%.2f с)"), A.Bend, A.BendAt, A.Twist, A.TwistAt, A.Fast, A.FastAt, See->Miss, See->MissAt, See->Gun, See->GunAt));
+            // Три миллиметра кожа прощает: подушечка сминается.
+            const bool bFits = !Me()->GetGrips().IsEmpty();
+            // До рукояти затвора меряем там, где она есть: у пистолетов берут весь кожух, у обреза и нагана тянуть нечего.
+            FVector Bolt;
+            const bool bHooked = !Me()->GetGrips().Seat(EObolonGrip::Bolt, Bolt) || See->Poke.Hook < 1.6f;
+            Check(Name + TEXT(": пальцы"), !bFits || (See->Poke.Most() <= .3f && bHooked), See->Poke.Say() + (bFits ? TEXT("") : TEXT(" — хвата в таблице нет, не проверяю")));
             Check(Name + TEXT(": патроны"), Me()->Arsenal->GetAmmo() == See->Ammo && See->Most == Arm.Rounds && AtHome() && !Me()->GetGun()->CountRounds(),
                 FString::Printf(TEXT("было %d, стало %d; показано мелочей %d, ждали %d; магазин %s"), See->Ammo, Me()->Arsenal->GetAmmo(), See->Most, Arm.Rounds, AtHome() ? TEXT("на месте") : TEXT("не на месте")));
             return true;

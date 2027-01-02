@@ -4,9 +4,10 @@
 #   Tools\Weapons\Import.ps1 -Step Data -Reset -Only C96,Makarov   то же только для этого оружия
 #   Tools\Weapons\Import.ps1 -Step Mesh -Only TinCan   только модели и звуки, в имени которых есть эти слова (через запятую)
 #   Tools\Weapons\Import.ps1 -Step Fx         только вспышки, дым и крошка: листы Tools\Weapons\fx.py, следы Tools\Weapons\hits.py и их материалы
+#   Tools\Weapons\Import.ps1 -Step Grips      только хваты: Tools\Weapons\grips.json; строки, поправленные в редакторе, остаются, с -Reset — перезаписываются
 #   Tools\Weapons\Import.ps1 -Step Mounts     только места длинного оружия на теле: Tools\Weapons\mounts.json
 # Логи: Saved\Logs\Arms*.log
-param([ValidateSet('All', 'Base', 'Fx', 'Mesh', 'Sounds', 'Data', 'Mounts')][string]$Step = 'All', [switch]$Reset, [int]$Jobs = 3, [string]$Only = '')
+param([ValidateSet('All', 'Base', 'Fx', 'Mesh', 'Sounds', 'Data', 'Mounts', 'Grips')][string]$Step = 'All', [switch]$Reset, [int]$Jobs = 3, [string]$Only = '')
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
@@ -21,7 +22,7 @@ function Start-Part([string]$part, [string]$log) {
     $file = Join-Path $root "Saved\Logs\$log.log"
     if (Test-Path -LiteralPath $file) { Remove-Item -LiteralPath $file }
     Start-Process (Join-Path $engine 'Engine\Binaries\Win64\UnrealEditor-Cmd.exe') -PassThru -NoNewWindow -RedirectStandardOutput (Join-Path $env:TEMP "Obolon$log.out") -ArgumentList @(
-        "`"$(Join-Path $root 'Obolon.uproject')`"", '-run=pythonscript', "-script=`"$(Join-Path $PSScriptRoot 'UE_Arsenal.py')`"", '-unattended', '-nosplash', "-LOG=$log.log")
+        "`"$(Join-Path $root 'Obolon.uproject')`"", '-run=pythonscript', "-script=`"$(Join-Path $PSScriptRoot $(if ($part -eq 'Grips') { 'UE_Grips.py' } else { 'UE_Arsenal.py' }))`"", '-unattended', '-nosplash', "-LOG=$log.log")
 }
 function Read-Part($p, [string]$log) {
     if (-not $p.WaitForExit(1500000)) { $p.Kill(); Write-Host "Timeout $log"; $script:fail++; return }
@@ -38,6 +39,7 @@ foreach ($r in $run) { Read-Part $r[0] $r[1] }
 if ($Step -in 'All', 'Data') { Read-Part (Start-Part 'Data' 'ArmsData') 'ArmsData' }
 if ($Step -eq 'Fx') { Read-Part (Start-Part 'Fx' 'ArmsFx') 'ArmsFx' }
 if ($Step -eq 'Mounts') { Read-Part (Start-Part 'Mounts' 'ArmsMounts') 'ArmsMounts' }
+if ($Step -in 'All', 'Grips') { Read-Part (Start-Part 'Grips' 'ArmsGrips') 'ArmsGrips' }
 $env:OBOLON_ARMS_STEP = ''; $env:OBOLON_ARMS_RESET = ''
 if ($fail) { Write-Host 'FAIL  см. Saved\Logs\Arms*.log'; exit 1 }
 Write-Host 'OK    арсенал импортирован'

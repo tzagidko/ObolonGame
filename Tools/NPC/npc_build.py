@@ -2,7 +2,7 @@
 
     python -I Tools/NPC/npc_build.py [Имя ...]      затем Tools/NPC/Import.ps1
 
-Скелет берётся из SourceArt/Mounts/Rider/SK_Rider.fbx как есть, вместе с посадкой костей: в шаблоне подменяются только сетка и веса, поэтому зоны попаданий,
+Скелет берётся из SourceArt/Mounts/Rider/SK_Rider_v6.fbx как есть, вместе с посадкой костей: в шаблоне подменяются только сетка и веса, поэтому зоны попаданий,
 броня, оружие на теле и все движения подходят без переделки. Нужны только numpy, scipy и Pillow.
 
 Исходная модель стоит буквой Т, герой — с опущенными руками. Каждая пара костей (bones_map.csv) даёт поворот и вытяжку вдоль кости: руки и ноги становятся
@@ -29,7 +29,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import fbx  # noqa: E402
 
 ROOT = os.path.join(HERE, '..', '..'); SRC = os.path.join(ROOT, 'SourceArt', 'NPC'); OUT = os.path.join(ROOT, 'Saved', 'NPC')
-RIDER = os.path.join(ROOT, 'SourceArt', 'Mounts', 'Rider', 'SK_Rider.fbx')
+RIDER = os.path.join(ROOT, 'SourceArt', 'Mounts', 'Rider', 'SK_Rider_v6.fbx')   # кисти прежние: хват людей настроен по ним
 PEOPLE = ('Zhukov', 'Yemets', 'Karabanov', 'Stilko', 'Pinchuk', 'Boss')
 AXES = np.array([[100, 0, 0, 0], [0, 0, -100, 0], [0, 100, 0, 0], [0, 0, 0, 1.]])   # метры glTF (вверх Y) -> сантиметры Blender (вверх Z, лицо на -Y)
 CLOTH, FACE = 2048, 4096   # текстуры формы и пальто, текстура головы

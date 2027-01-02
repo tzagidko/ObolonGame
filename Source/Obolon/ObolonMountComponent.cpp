@@ -566,6 +566,7 @@ bool UObolonMountComponent::GetFigurePose(FObolonRiderPose& P) const
     const IObolonMountable* M = IsRiding() && IsValid(Ride) ? Face() : nullptr;
     if (!M || !Setup.Seat) return false;
     P = M->GetRiderPose();
+    if (const AObolonCharacter* Man = Who(); Man && Man->GetFigure() && Man->GetFigure()->IsHero()) for (int32 S = 0; S < 2; ++S) FObolonGrips::Round(P, S, M->GetGripRadius());
     if (State == EObolonMountState::Mounted)
     {
         if (const AObolonHorseCharacter* Horse = Cast<AObolonHorseCharacter>(Ride.Get()); Horse && Horse->GetCase()) Horse->GetCase()->Pose(P);

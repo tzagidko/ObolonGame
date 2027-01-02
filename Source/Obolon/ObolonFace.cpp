@@ -13,6 +13,7 @@
 #include "ObolonStealth.h"
 #include "ObolonThrow.h"
 #include "ObolonWeapon.h"
+#include "ObolonWeaponDisplay.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 
@@ -23,6 +24,20 @@ FName ObolonFace::NameOf(int32 Channel)
     static const TCHAR* const Pairs[] = {TEXT("Blink"), TEXT("Squint"), TEXT("BrowUp"), TEXT("BrowDown"), TEXT("BrowInner"), TEXT("CheekRaise"), TEXT("Smile"), TEXT("Frown"), TEXT("LipLift")};
     static const TCHAR* const Rest[] = {TEXT("Pucker"), TEXT("Wide"), TEXT("ChinRaise")};
     return Channel >= Pucker ? FName(Rest[Channel - Pucker]) : FName(*FString::Printf(TEXT("%s_%s"), Pairs[Channel % BlinkR], Channel < BlinkR ? TEXT("L") : TEXT("R")));
+}
+
+TArray<ObolonFace::FShape, TInlineAllocator<2>> ObolonFace::ShapesOf(int32 Channel)
+{
+    struct FWay { const TCHAR* Main; const TCHAR* Also; float Part; };
+    static const FWay Pairs[] = {{TEXT("eyeBlink")}, {TEXT("eyeSquint")}, {TEXT("browOuterUp"), TEXT("browInnerUp"), .8f}, {TEXT("browDown")}, {TEXT("browInnerUp")}, {TEXT("cheekSquint")}, {TEXT("mouthSmile")}, {TEXT("mouthFrown")}, {TEXT("mouthUpperUp"), TEXT("noseSneer"), .5f}};
+    if (Channel == Pucker) return {{TEXT("mouthPucker"), 1}};
+    if (Channel == Wide) return {{TEXT("mouthStretchLeft"), 1}, {TEXT("mouthStretchRight"), 1}};
+    if (Channel == ChinRaise) return {{TEXT("chinRaise"), 1}};
+    const FWay& W = Pairs[Channel % BlinkR];
+    auto Own = [Channel](const TCHAR* Name) { return FName(*(FString(Name) + (Channel < BlinkR ? TEXT("Left") : TEXT("Right")))); };
+    TArray<FShape, TInlineAllocator<2>> Out{{Own(W.Main), 1}};
+    if (W.Also) Out.Add({Own(W.Also), W.Part});
+    return Out;
 }
 
 FName UObolonFaceComponent::NameOf(EObolonMood In)
@@ -150,10 +165,63 @@ void UObolonFaceComponent::TickComponent(float Dt, ELevelTick Type, FActorCompon
         const FRotator Way = Head.InverseTransformVectorNoScale(Threat->GetActorLocation() + FVector(0, 0, 60) - Head.GetLocation()).Rotation();
         if (FMath::Abs(Way.Yaw) < 95) Eyes = FMath::Lerp(Eyes, FVector2D(FMath::Clamp(Way.Yaw, -20., 20.), FMath::Clamp(Way.Pitch, -12., 9.)), double(S.Look)); // тот, кто за спиной, глаз не тянет
     }
+    // Рассматривает оружие — глаза идут за ним. Магазин пуст — брови сходятся, губы сжимаются.
+    const FObolonInspect& Look = Man->GetInspect();
+    const bool bHero = Figure->IsHero(), bLooks = bHero && Look.IsOn();
+    if (bLooks && Figure->FindBone(TEXT("head"), Head))
+    {
+        const FVector At = Look.GetKind() == EObolonInspect::Fists ? (Figure->GetPalm(0).GetLocation() + Figure->GetPalm(1).GetLocation()) / 2 : Man->GetGun()->GetComponentTransform().TransformPositionNoScale(FVector(9, 0, 3));
+        const FRotator Way = Head.InverseTransformVectorNoScale(At - Head.TransformPositionNoScale(FVector(8, 0, 6))).Rotation(); // глаза — впереди и выше сустава головы
+        Eyes = FVector2D(FMath::Clamp(Way.Yaw, -20., 20.), FMath::Clamp(Way.Pitch, -16., 9.));
+    }
+    const UObolonWeapon* W = Man->Arsenal->GetWeapon();
+    const bool bEmpty = bLooks && W && W->IsGun() && Man->Arsenal->GetAmmo() <= 0 && Look.GetTime() > Look.GetLong() * .45f;
+    Empty += ((bEmpty ? 1.f : 0.f) - Empty) * (1 - FMath::Exp(-7 * Dt));
     Now.Gaze += (Eyes - Now.Gaze) * (bAwake ? 1 - FMath::Exp(-22 * Dt) : 1); // глаза быстрее лица
     bAwake = true;
     // Под ладонью глаза закрыты, на холодные руки он дует: это поверх настроения и на него не влияет.
     FObolonFaceNow Shown = Now;
+    if (bHero) Idle(*Man, Dt, Shown);
     Man->GetFidget().Mimic(Shown);
     Figure->SetFace(&Shown, S.bBlinks);
+}
+
+// Не больше трёх мелочей и вполсилы: лицо живёт, а не играет.
+void UObolonFaceComponent::Idle(const AObolonCharacter& Man, float Dt, FObolonFaceNow& Out)
+{
+    using namespace ObolonFace;
+    auto Most = [&Out](EChannel C, float V) { Out.Weight[C] = FMath::Max(Out.Weight[C], V); };
+    if (Empty > .01f)
+    {
+        for (const EChannel C : {BrowDownL, BrowDownR}) Most(C, .55f * Empty);
+        Out.Press = FMath::Max(Out.Press, .6f * Empty);
+    }
+    const bool bCalm = Mood == EObolonMood::Calm;
+    Wind += ((bCalm && Man.IsInStrongWind() ? 1.f : 0.f) - Wind) * (1 - FMath::Exp(-2 * Dt));
+    if (Wind > .01f) for (const EChannel C : {SquintL, SquintR}) Most(C, .3f * Wind);
+    if (!bCalm || Man.GetInspect().IsOn()) { Small = ESmall::None; NextSmall = FMath::Max(NextSmall, 5.f); return; }
+    if (Small == ESmall::None)
+    {
+        if ((NextSmall -= Dt) > 0) return;
+        Small = FMath::RandBool() ? ESmall::Smile : ESmall::Sigh;
+        SmallAt = 0;
+    }
+    SmallAt += Dt;
+    const float Long = Small == ESmall::Smile ? 3.2f : 2.6f, On = FMath::SmoothStep(0.f, .7f, SmallAt) * (1 - FMath::SmoothStep(Long - 1, Long, SmallAt));
+    if (Small == ESmall::Smile)
+    {
+        Most(SmileL, .3f * On);
+        Most(SmileR, .14f * On);
+        Most(CheekRaiseL, .12f * On);
+    }
+    else
+    {
+        // Вдох — брови чуть вверх, выдох — губы размыкаются.
+        const float In = FMath::SmoothStep(0.f, .6f, SmallAt) * (1 - FMath::SmoothStep(.8f, 1.5f, SmallAt)), Away = FMath::SmoothStep(.9f, 1.4f, SmallAt) * (1 - FMath::SmoothStep(1.9f, Long, SmallAt));
+        Most(BrowInnerL, .2f * In);
+        Most(BrowInnerR, .2f * In);
+        Out.Jaw += 3 * Away;
+        Most(Pucker, .12f * Away);
+    }
+    if (SmallAt >= Long) { Small = ESmall::None; NextSmall = FMath::FRandRange(14.f, 34.f); }
 }

@@ -77,6 +77,8 @@ namespace ObolonRider
         FRotator Swing = FRotator::ZeroRotator;
         FVector ReadyOffset = FVector::ZeroVector, LowOffset = FVector::ZeroVector;
         FVector Magazine = FVector(12, 0, -4), Action = FVector(2, 0, 5), Rack = FVector(4, 0, 6); // от рукояти: горловина магазина или барабан, затвор, место ладони на затворе
+        FVector Ring = FVector(5.5, 0, .8);   // середина спусковой скобы пистолета
+        FVector Seat = FVector::ZeroVector;  // где на рукояти стоит середина ладони, в осях оружия
         // Достаёт и убирает: 1 — оружие ещё (уже) на своём месте на теле, 0 — в рабочем положении.
         bool bPlace = false;
         FTransform Place;
@@ -98,6 +100,8 @@ namespace ObolonRider
     {
         FTransform Gun;                       // рукоять и поворот оружия в мире
         bool bFree = false;                   // оружие не в кулаке: летит, крутится на пальце
+        bool bSpins = false;                  // крутится на указательном
+        float Toss = 0;                       // насколько оно уже вышло из кулака: 1 — летит или висит на пальце
         bool bPath = false;                   // достаёт или убирает: оружие идёт своим путём, а кисти поставлены на него
         float HandOff = 0;                    // правая рука занята затвором: оружие держит левая
         FVector MagazineShift = FVector::ZeroVector; // на сколько магазин уехал вместе с левой рукой, в осях оружия
@@ -176,6 +180,8 @@ namespace ObolonRider
     OBOLON_API void Rest(FObolonRiderPose& P, ERest Kind, const FVector& Ground, float Seat, float Yaw, float Time, float Weight);
     /** Кисть правой руки относительно оружия. */
     OBOLON_API FQuat GripTurn();
+    /** Крутится на указательном. Hold — где рукоять стояла бы в кулаке, Ring — середина скобы, On — насколько оружие уже на пальце. */
+    FTransform Spun(const FTransform& Hold, const FVector& Ring, float On, double Angle);
     OBOLON_API FObolonRiderPose Mix(const FObolonRiderPose& A, const FObolonRiderPose& B, float Part);
 }
 
@@ -228,7 +234,7 @@ public:
     /** Подушечки указательного и среднего пальца от середины ладони, в осях HandTurn: чем рука касается, когда она сжата на Grip. */
     FVector GetPads(int32 S, float Grip) const;
     /** Следующая поза ничего не продолжает: другой хозяин, встал после падения. */
-    void Forget() { Past[0] = Past[1] = FPast(); }
+    void Forget() { Past[0] = Past[1] = FPast(); Digits[0] = Digits[1] = FDigits(); }
 
     /** Переход к этой позе от From: 0 — From, 1 — своя. Shift — на сколько начало компонента From выше, в мире. */
     void BlendFrom(const FObolonRiderRig& From, const FVector& Shift, float Part);
@@ -255,8 +261,14 @@ public:
     const FQuat& GetRestBody() const { return RestBody; }
     /** Ставит сустав Bone туда, где он держится за Parent. */
     void Child(int32 Bone, int32 Parent) { At[Bone] = At[Parent] + Turn[Parent].RotateVector(Rest[Bone] - Rest[Parent]); }
-    /** Пальцы: 0 — раскрыты, 1 — кулак. */
-    void Grasp(int32 S, float Grip, float Index = 0, float Pinch = 0);
+    /**
+     * Пальцы: 0 — раскрыты, 1 — кулак. Fit — каждый палец сам по себе; понимает его только модель, у которой известны свои оси пальцев.
+     * Dt — сколько прошло: средний, безымянный и мизинец закрываются один за другим. Меньше нуля — сразу.
+     */
+    void Grasp(int32 S, float Grip, float Index = 0, float Pinch = 0, const FObolonFingers* Fit = nullptr, float Dt = -1);
+    /** Оси суставов пальцев в исходной позе, по 15 на руку, по порядку EBone: X — сгиб, Z — в сторону, Y — вокруг пальца. */
+    void SetHinges(TConstArrayView<FQuat> In);
+    bool HasHinges() const { return bHinges; }
     /** От запястья до середины кулака. */
     FVector Hold[2];
     /** Кулак там, где он оказался: место — середина ладони, поворот — как HandTurn. В пространстве компонента. */
@@ -270,12 +282,16 @@ private:
     void Arm(const FObolonRiderPose& P, int32 S, const FVector& Origin);
     void Trunk(const FObolonRiderPose& P, const FVector& Origin, FQuat* Turns, FVector* Places) const;
     void Leg(const FObolonRiderPose& P, int32 S, const FVector& Origin);
+    void Nip(int32 S, float Pinch);
 
     FQuat RestBody = FQuat::Identity, RestHand[2], RestFoot[2];
     FVector RestElbow[2]; // куда смотрит локоть в исходной позе: туда рука и гнётся
     /** Рука в прошлом кадре, в осях груди: линия от плеча к кисти, куда отвес тянул локоть, как быстро он шёл вокруг линии, насколько скручен рукав. Off и Roll — сколько от прежнего ещё осталось. */
     struct FPast { FVector Line = FVector::ZeroVector, Bend = FVector::ZeroVector; FQuat Local = FQuat::Identity, Went = FQuat::Identity; FVector Around = FVector::UpVector; float Seen = 0; double Twist = 0; FObolonEase Off, Roll, Fist; bool bKnown = false; } Past[2];
     float Passed = 0;
+    FQuat JointAxes[30];
+    bool bHinges = false;
+    struct FDigits { float By[5][FObolonFingers::Parts] = {}; bool bKnown = false; } Digits[2];
     FVector Palm[2], Along[2], Lean[2] = {FVector::ZeroVector, FVector::ZeroVector}; // куда кисть уже довёрнута
     bool bReady = false;
 };
