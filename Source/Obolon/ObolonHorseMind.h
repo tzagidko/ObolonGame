@@ -1,6 +1,6 @@
 #pragma once
 #include "CoreMinimal.h"
-#include "Components/ActorComponent.h"
+#include "ObolonCare.h"
 #include "ObolonMountable.h"
 #include "ObolonWays.h"
 #include "Tasks/Task.h"
@@ -26,7 +26,7 @@ struct FObolonHorseHead { float Yaw = 0, Pitch = 0, Jaw = 0; };
  * Ход считает сама лошадь (AObolonHorseCharacter::Drive), отсюда берутся только аллюр и поворот.
  */
 UCLASS(Config=Game, DefaultConfig)
-class OBOLON_API UObolonHorseMind : public UActorComponent
+class OBOLON_API UObolonHorseMind : public UObolonCare
 {
     GENERATED_BODY()
 public:
@@ -70,13 +70,13 @@ public:
 
     // ---------------------------------------------------------------- Ласка и корм
     bool StartCare(AObolonCharacter* Who, EObolonHorseCare To, FName What = NAME_None);
-    void StopCare();
+    virtual void StopCare() override;
     EObolonHorseCare GetCare() const { return Care; }
     /** Герой дошёл и движение началось. */
     bool IsTouching() const { return Care != EObolonHorseCare::None && Time >= 0; }
     /** Кадр героя: подходит, поворачивается, ведёт руку. Зовёт AObolonCharacter. */
-    void TickHero(AObolonCharacter* Who, float Dt);
-    void Pose(struct FObolonRiderPose& P, float Yaw);
+    virtual void TickHero(AObolonCharacter* Who, float Dt) override;
+    virtual void Pose(FObolonRiderPose& P, float Yaw) override;
     /** Где губы лошади, где ладонь героя и куда ладонь тянулась в этом кадре. */
     FVector GetMuzzle() const;
     FVector GetPalm() const { return Palm; }

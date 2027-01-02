@@ -23,6 +23,7 @@
 #include "ObolonMountSubsystem.h"
 #include "ObolonWeapon.h"
 #include "ObolonWorldRegistrySubsystem.h"
+#include "ObolonVan.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
 #include "TextureResource.h"
@@ -749,8 +750,8 @@ void FObolonMap::CityMarks(const AHUD* HUD, TArray<FCanvasUVTri>& Lines, TArray<
         }
     }
     // Машина, пока игрок не в ней.
-    const AObolonPawn* Car = City->GetCar();
-    if (Car && Car != HUD->GetOwningPawn() && Shows(UObolonGuide::Rides) && (!bBig || Clip.Inside(View(Car->GetXY()), 10 * S)))
+    const AObolonVan* Car = City->GetCar();
+    if (Car && !Car->GetSeat()->GetRider() && Shows(UObolonGuide::Rides) && (!bBig || Clip.Inside(View(Car->GetXY()), 10 * S)))
     {
         const float A = FMath::DegreesToRadians(Car->GetYaw());
         const FVector2D From = View(Car->GetXY());

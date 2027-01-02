@@ -20,6 +20,7 @@
 #include "ObolonMountSubsystem.h"
 #include "ObolonScooter.h"
 #include "ObolonWorldRegistrySubsystem.h"
+#include "ObolonVan.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshActor.h"

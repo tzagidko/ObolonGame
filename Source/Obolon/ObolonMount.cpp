@@ -255,7 +255,29 @@ void UObolonRiderFigure::Reveal(bool bOn)
     if (bShown == bOn) return;
     bShown = bOn;
     if (Body) Body->SetVisibility(bOn, true); // вместе с бронёй и оружием на теле
+    if (Shade) Shade->SetVisibility(bOn && bHeadless);
     for (UStaticMeshComponent* C : Parts) if (C) C->SetVisibility(bOn);
+}
+
+void UObolonRiderFigure::SetHeadless(bool bOn)
+{
+    if (!Body || bHeadless == bOn) return;
+    bHeadless = bOn;
+    if (bOn && !Shade)
+    {
+        Shade = NewObject<UPoseableMeshComponent>(GetOwner());
+        Shade->SetupAttachment(Body);
+        Shade->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Shade->SetSkinnedAssetAndUpdate(Cast<USkeletalMesh>(Body->GetSkinnedAsset()));
+        Shade->BoundsScale = Body->BoundsScale;
+        Shade->bReceivesDecals = false;
+        Shade->SetRenderInMainPass(false);
+        Shade->SetRenderInDepthPass(false);
+        Shade->RegisterComponent();
+    }
+    if (bOn) for (int32 I = 0; I < Body->GetNumMaterials(); ++I) Shade->SetMaterial(I, Body->GetMaterial(I));
+    if (Shade) Shade->SetVisibility(bShown && bOn);
+    Body->SetCastShadow(!bOn);
 }
 
 FVector UObolonRiderFigure::GetHead() const
@@ -488,6 +510,12 @@ void UObolonRiderFigure::Skin(const FVector& Origin)
         Local.SetRotation((Up != INDEX_NONE ? Whole[Up].Inverse() * Whole[I] : Whole[I]).GetNormalized());
         if (K == FObolonRiderRig::Pelvis) Local.SetLocation(Up != INDEX_NONE ? RestWhole[Up].InverseTransformPosition(Rig.PelvisAt) : Rig.PelvisAt);
         Body->BoneSpaceTransforms[I] = Local;
+    }
+    if (bHeadless && Shade)
+    {
+        Shade->BoneSpaceTransforms = Body->BoneSpaceTransforms;
+        Shade->RefreshBoneTransforms();
+        for (int32 I = 0; I < Driven.Num(); ++I) if (Driven[I] == FObolonRiderRig::Neck) Body->BoneSpaceTransforms[I].SetScale3D(FVector(.001)); // с шеей: иначе из ворота торчит обрубок
     }
     Body->RefreshBoneTransforms();
 }
@@ -805,20 +833,23 @@ void UObolonMountArm::BeginPlay()
 {
     Super::BeginPlay();
     Shoulder = SocketOffset.Z;
+    Aside = SocketOffset.Y;
     SetComponentTickEnabled(false);
 }
 
 void UObolonMountArm::Follow(AObolonCharacter* Rider)
 {
     Whom = Rider;
-    Bob = 0;
+    Bob = Swing = 0;
+    Jerk = FVector2D::ZeroVector;
     SetComponentTickEnabled(Rider != nullptr);
 }
 
 void UObolonMountArm::TickComponent(float Dt, ELevelTick Type, FActorComponentTickFunction* Fn)
 {
-    if (const AObolonCharacter* Rider = Whom.Get()) SetWorldRotation(Rider->GetControlRotation());
-    SocketOffset.Z = Shoulder + Bob * BobIntensity;
+    if (const AObolonCharacter* Rider = Whom.Get()) SetWorldRotation(Rider->GetControlRotation() + FRotator(0, Swing, 0));
+    SocketOffset.Y = Aside + Jerk.X * BobIntensity;
+    SocketOffset.Z = Shoulder + (Bob + Jerk.Y) * BobIntensity;
     Super::TickComponent(Dt, Type, Fn);
 }
 

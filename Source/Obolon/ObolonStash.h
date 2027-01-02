@@ -22,11 +22,30 @@ struct OBOLON_API FObolonStashState
     void Add(const FObolonPacked& Thing);
     int32 CountCells() const;
     int32 Has(FName Item) const { int32 N = 0; for (const FObolonStack& S : Stacks) if (S.ItemID == Item) N += S.Count; return N; }
+    /** Всё или ничего. */
+    bool Remove(FName Item, int32 Count = 1);
+};
+
+/** Окно хранилища: список и перекладывание. Одно у шкафа и багажника; где лежит содержимое, решает хозяин. */
+struct OBOLON_API FObolonStashWindow
+{
+    FText Title;
+    /** «В шкафу», «В багажнике»; «Шкаф полон», «Багажник полон». */
+    FText Inside, Full;
+    int32 Slots = 160;
+    int32 GetFree(const FObolonStashState& S) const { return FMath::Max(0, Slots - S.CountCells()); }
+    void Fill(const AActor* At, const FObolonStashState& S, FObolonPanelPage& Page) const;
+    /** Выбрана строка: Column 0 — убрать в хранилище, 1 — взять. true — что-то переложено. */
+    bool Pick(const AActor* At, FObolonStashState& S, int32 Column, FName Row, bool bAll, AActor* User) const;
+
+private:
+    bool Put(const AActor* At, FObolonStashState& S, FName Row, bool bAll, AActor* User) const;
+    bool Take(const AActor* At, FObolonStashState& S, FName Row, AActor* User) const;
 };
 
 /**
  * Домашний шкаф: сюда разгружают рюкзак. Берёт всё: вещи, патроны, оружие, одежду и полные рюкзаки.
- * Параметры: Mesh, Lid, LidAt, LidMove, LidTurn, Name, Slots — сколько ячеек, Items «Water:2», Gear «Jacket BackpackSmall». Описание: Docs/Inventory/Inventory.md.
+ * Параметры: Mesh, Lid, LidAt, LidMove, LidTurn, Name, Slots — сколько ячеек, Items «Water:2», Gear «Jacket BackpackSmall», Inside «В шкафу», Full «Шкаф полон». Описание: Docs/Inventory/Inventory.md.
  */
 UCLASS()
 class OBOLON_API AObolonStash : public AActor, public IObolonUsable, public IObolonCellActor, public IObolonPanelSource
@@ -48,20 +67,17 @@ public:
     virtual bool Pick(int32 Column, FName Row, bool bAll, AActor* User) override;
     virtual void PanelClosed() override { SetOpen(false); }
     const FObolonStashState& GetInside() const { return Inside; }
-    int32 GetFree() const { return FMath::Max(0, Slots - Inside.CountCells()); }
+    int32 GetFree() const { return Window.GetFree(Inside); }
 
 private:
-    bool Put(FName Row, bool bAll, AActor* User);
-    bool Take(FName Row, AActor* User);
     void SetOpen(bool bOpen);
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Body;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> Lid;
     FName StashID;
-    FText Title;
+    FObolonStashWindow Window;
     FString SoundName;
     FVector LidAt = FVector::ZeroVector, LidMove = FVector::ZeroVector;
     FRotator LidTurn = FRotator::ZeroRotator;
     UPROPERTY(Transient) FObolonStashState Inside;
-    int32 Slots = 160;
     bool bTouched = false;
 };

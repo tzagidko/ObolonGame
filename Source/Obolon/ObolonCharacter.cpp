@@ -1102,7 +1102,7 @@ bool AObolonCharacter::FaceTo(const FVector& Point, float Limit)
     return Off <= Limit;
 }
 
-void AObolonCharacter::SetCaring(UObolonHorseMind* To)
+void AObolonCharacter::SetCaring(UObolonCare* To)
 {
     if (To == Caring.Get() && bCaring == (To != nullptr)) return;
     if (To && !bCaring) { if (bIsCrouched) CrouchOff(); Arsenal->Stow(TEXT("Care")); }
@@ -1974,8 +1974,7 @@ void AObolonHUD::Tick(float Dt)
         if (Card) { Card->Watch(Who && !bRides ? Who->Interaction : nullptr); Card->SetRenderOpacity(bShowHUD && !bBigMap ? 1 : 0); }
         Prompt->SetRenderOpacity(bShowHUD && !bBigMap && !bCard ? 1 - (Who && !bRides ? Who->CameraArm->GetPeek() : 0) : 0);
         FObolonInteractionData Note;
-        // В машине и верхом, когда можно сойти: как это сделать.
-        if (const AObolonPawn* Wheels = Cast<AObolonPawn>(GetOwningPawn()); Wheels && FMath::Abs(Wheels->GetSpeed()) < 2) Wheels->GetExitData(Note);
+        // На транспорте, когда можно сойти: как это сделать.
         if (const IObolonMountable* Ride = bRides && Who->Mount->IsMounted() ? Cast<IObolonMountable>(Who->Mount->GetMount()) : nullptr)
         {
             Ride->GetSeat()->DescribeExit(Note);
@@ -2074,6 +2073,15 @@ void AObolonHUD::DrawHUD()
     const AObolonCharacter* P = Cast<AObolonCharacter>(Pawn);
     const AActor* Mount = P ? nullptr : Pawn;
     if (P && P->Mount->IsRiding()) Mount = P->Mount->GetMount();
+    // Бензин: полоска под скоростью, на исходе — красная.
+    const IObolonMountable* Ride = Cast<IObolonMountable>(Mount);
+    if (const float Fuel = Ride && !bBigMap ? Ride->GetFuelShare() : -1; Fuel >= 0)
+    {
+        const float X = 48 * S, Y = 76 * S, Long = 190 * S, High = 9 * S, E = 2 * S;
+        DrawRect(FLinearColor(0, 0, 0, .62f), X - E, Y - E, Long + 2 * E, High + 2 * E);
+        DrawRect(Fuel < .05f ? FLinearColor(.9f, .12f, .06f) : Fuel < .2f ? FLinearColor(.95f, .5f, .1f) : FLinearColor(.93f, .8f, .5f), X, Y, Long * FMath::Min(1.f, Fuel), High);
+        Print(TEXT("Бензин"), FLinearColor(1, 1, 1, .85f), X + Long + 10 * S, Y - 7 * S, 1.1f);
+    }
     // Пешком вверх миникарты — взгляд, а стрелка показывает, куда повёрнут сам герой: при осмотре это разные стороны.
     const float BodyYaw = (Mount ? Mount : static_cast<const AActor*>(Pawn))->GetActorRotation().Yaw, ViewYaw = Mount ? BodyYaw : Pawn->GetViewRotation().Yaw;
     const float Peek = P && P->Mount->IsOnFoot() ? P->CameraArm->GetPeek() : 0; // рассматривает оружие: карта гаснет

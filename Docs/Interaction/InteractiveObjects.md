@@ -46,7 +46,7 @@
 | `AObolonRestPoint` | Отдых 1, 3 или 6 часов: здоровье и время суток | `Heal`, `Safe` |
 | `AObolonNotice` | Прочитать, осмотреть, попробовать | `Type`, `Text` |
 | `AObolonInteriorEntrance` | Вход, лестница, люк | `Exit`, `Key` |
-| `AObolonPawn` | Машина: сесть и выйти в свободное место | `IObolonVehicle` |
+| `AObolonVan` | «Буханка»: сесть и выйти, залить бензин, починить, открыть багажник ([Van.md](../Mounts/Van.md)) | `IObolonMountable`, `IObolonPanelSource` |
 | `AObolonScooterPawn`, `AObolonHorseCharacter` | Самокат и лошадь: сесть, сойти в свободное место | `IObolonMountable` |
 
 ## Главные места

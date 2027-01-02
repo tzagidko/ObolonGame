@@ -67,6 +67,7 @@
 #include "ObolonWeapon.h"
 #include "ObolonWeaponWheel.h"
 #include "ObolonWorldRegistrySubsystem.h"
+#include "ObolonVan.h"
 #include "RHI.h"
 #include "ShaderCompiler.h"
 #include "Tickable.h"
@@ -179,7 +180,7 @@ struct FObolonRooms : public FTickableGameObject
         });
         return C;
     }
-    void Feel(const AObolonPawn* Car, float Dt)
+    void Feel(const AObolonVan* Car, float Dt)
     {
         const FVector At_ = Car->GetActorLocation();
         const double T = CarZ.Num() ? CarZ.Last().X + Dt : 0;
@@ -206,16 +207,16 @@ struct FObolonRooms : public FTickableGameObject
         if (const FHitResult* Road = Hits.FindByPredicate([](const FHitResult& H) { return Cast<UProceduralMeshComponent>(H.GetComponent()) != nullptr; }))
             Hit = *Road;
         if (Hit.bBlockingHit || Hit.GetComponent())
-            if (const double Off = FMath::Abs(At_.Z - 5 - Hit.ImpactPoint.Z); Off > CarOff) { CarOff = Off; OffAt = Car->GetXY(); }
+            if (const double Off = FMath::Abs(At_.Z - Hit.ImpactPoint.Z); Off > CarOff) { CarOff = Off; OffAt = Car->GetXY(); }
     }
     /** Строки, которые выполняются за рулём. */
     void InCar(const TArray<FString>& P, float Dt)
     {
-        AObolonPawn* Car = City->GetCar();
-        if (!Car || PC->GetPawn() != Car) return;
+        AObolonVan* Car = City->GetCar();
+        if (!Car) return;
         LastL = FVector(Car->GetXY(), 0) * 100;
         Feel(Car, Dt);
-        if (P[0] == TEXT("use")) { Key(Hand(), false); if (Clock > .5f) Next(); }
+        if (P[0] == TEXT("use")) { Key(Hand(), false); if (Me()->Mount->IsMounted()) Next(); else if (Clock > 12) { Bad(TEXT("посадка не закончилась")); Next(); } }
         else if (P[0] == TEXT("drive"))
         {
             if (Phase == 0) { CarFrom = Car->GetXY(); Phase = 1; Clock = 0; Key(EKeys::W, true); if (const double Turn = FCString::Atod(*P[2])) Key(Turn > 0 ? EKeys::D : EKeys::A, true); return; }
@@ -273,7 +274,7 @@ struct FObolonRooms : public FTickableGameObject
         else if (P[0] == TEXT("out"))
         {
             if (Phase == 0) { Key(Hand(), true); Phase = 1; Clock = 0; }
-            else if (Clock > .1f) { Key(Hand(), false); if (Clock > 4) { Bad(TEXT("из машины не выйти")); Next(); } }
+            else if (Clock > .1f) { Key(Hand(), false); if (Clock > 8) { Bad(TEXT("из машины не выйти")); Next(); } }
         }
         else if (P[0] == TEXT("shot") || P[0] == TEXT("step")) { if (P[0] == TEXT("step")) { EndStep(); TArray<FString> T = P; T.RemoveAt(0); Title = FString::Join(T, TEXT(" ")); } Next(); }
         else { Bad(TEXT("персонаж в машине")); Next(); }
@@ -463,7 +464,8 @@ struct FObolonRooms : public FTickableGameObject
         if (auto* Points = UObolonCheckpointSubsystem::Get(W); Points && Points->IsWaiting()) { Dead += Dt; if (Dead > 2 && !bRise) { bRise = true; Key(EKeys::R, true); } return; }
         if (bRise) { bRise = false; Key(EKeys::R, false); }
         Dead = 0;
-        if (!Me()) { InCar(P, Dt); return; }
+        if (!Me()) return;
+        if (Me()->Mount->GetMount() && Me()->Mount->GetMount() == City->GetCar()) { InCar(P, Dt); return; }
         Calm = Do == TEXT("shot") || Do == TEXT("start") || Do == TEXT("load") || City->IsHolding() ? 0 : Calm + Dt; // снимок сам держит кадр
         if (Calm > .7 && FApp::CanEverRender()) { Frame.Add(Ms); Gpu.Add(FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles(0))); Calls.Add(GNumDrawCallsRHI[0]); }
         auto Num = [&P](int32 I) { return P.IsValidIndex(I) ? FCString::Atod(*P[I]) : 0.; };
@@ -531,7 +533,7 @@ struct FObolonRooms : public FTickableGameObject
             }
         }
         else if (Do == TEXT("out")) { if (Clock > .5f && Who->GetCharacterMovement()->IsMovingOnGround()) Next(); else if (Clock > 5) { Bad(TEXT("после выхода из машины персонаж не стоит на земле")); Next(); } }
-        else if (Do == TEXT("carat")) { if (AObolonPawn* Car = City->GetCar()) Car->SetAt(FVector2D(Num(1), Num(2)), Num(3)); Next(); }
+        else if (Do == TEXT("carat")) { if (AObolonVan* Car = City->GetCar()) Car->SetAt(FVector2D(Num(1), Num(2)), Num(3)); Next(); }
         else if (Do == TEXT("crouch")) { if (Phase == 0) { Key(EKeys::C, true); Phase = 1; } else { Key(EKeys::C, false); if (Clock > .6f) Next(); } }
         else if (Do == TEXT("mark")) { Marked = Who->Interaction->GetCompleted(); Next(); }
         else if (Do == TEXT("did")) { if (const int32 N = Who->Interaction->GetCompleted() - Marked; N != int32(Num(1))) Bad(FString::Printf(TEXT("выполнено действий: %d"), N)); Next(); }

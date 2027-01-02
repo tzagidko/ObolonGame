@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
 #include "Engine/DataAsset.h"
@@ -103,6 +103,20 @@ struct FObolonBodyPoint
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon") FTransform At;
 };
 
+/** Куда герой кладёт длинное оружие и рюкзак, пока сидит в машине. Всё в осях On. */
+struct FObolonAside
+{
+    TWeakObjectPtr<USceneComponent> On;
+    /** 0 — на теле, 1 — лежит. */
+    float Guns = 0, Pack = 0;
+    /** Конец приклада каждого ствола, куда смотрит ствол и где у оружия верх. */
+    FVector Butt[2] = {FVector::ZeroVector, FVector::ZeroVector}, Along = FVector::UpVector, Up = FVector::ForwardVector;
+    /** Середина низа рюкзака у спинки, куда смотрят лямки. */
+    FVector Floor = FVector::ZeroVector, Straps = FVector(-1, 0, 0);
+    /** Где всё это проносят: перед открытой дверью и уже внутри; куда там смотрит ствол. */
+    FVector Gate = FVector::ZeroVector, Within = FVector::ZeroVector, Level = FVector::RightVector;
+};
+
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FObolonGearChanged);
 
 /** Броня и всё, что видно на теле: предметы экипировки и убранное оружие. Описание: Docs/Combat/Armor.md. */
@@ -178,6 +192,10 @@ public:
     /** Держатели оружия: петли, карабины, кобуры. */
     const TArray<TObjectPtr<UStaticMeshComponent>>& GetRig() const { return Rig; }
     bool FindPoint(FName Point, FTransform& Out) const;
+    /** Длинное оружие и рюкзак сняты и лежат рядом. По умолчанию — всё снова на теле. */
+    void LayAside(const FObolonAside& To) { Laid = To; }
+    /** За что держать то, что сейчас перекладывают, в мире. false — нечего. */
+    bool FindCarried(bool bPack, FVector& Out) const;
     UObolonWeaponDisplayComponent* GetShown(EObolonWeaponPlace Place) const { return Shown.FindRef(Place); }
     /** На сколько градусов ствол за спиной отведён от таза и ног. */
     float GetRoom(EObolonWeaponPlace Place) const { return IsBack(Place) ? Room[Place == EObolonWeaponPlace::Secondary] : 0; }
@@ -210,6 +228,12 @@ private:
     /** Крепление этого оружия в этом месте; Key — какое именно. */
     const struct FObolonMount* MountOf(EObolonSeat For, EObolonWeaponPlace Place, const UObolonWeapon* W, FName& Key, bool* bSized = nullptr) const;
     void LaySlings(float Dt);
+    /** Переносит модель с тела (OnBack, в мире) на место To в осях Laid.On. */
+    void Shift(USceneComponent* What, const FTransform& OnBack, const FTransform& To, const FQuat& Mid, float Part) const;
+    void LayPack();
+    FObolonAside Laid;
+    struct FPackHome { TWeakObjectPtr<USceneComponent> What, Parent; FName Bone; FTransform At; };
+    TArray<FPackHome> PackHome;
     void PutModel(EObolonWeaponPlace Place, UObolonWeaponDisplayComponent* Model) const;
     /** На сколько градусов отвести ствол, чтобы он не вошёл в таз и ноги. */
     float FindRoom(const FPlaced& P, const FTransform& Chest) const;

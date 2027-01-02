@@ -127,6 +127,12 @@ private:
     void AddSoundChecks();
     /** Панель на ПКМ, доверие лошади, ремонт самоката (ObolonProbeCard.cpp). */
     void AddCardChecks();
+    /** «Буханка»: езда, посадка, хозяйство. */
+    void AddCarChecks();
+    /** Её мотор, бак, ремонт и багажник (ObolonProbeVan.cpp). */
+    void AddCarCareChecks();
+    /** Охрана рядом — прочь с дороги, кроме одного: она идёт на шум и встаёт перед машиной. */
+    void LiftGuards(const AActor* But = nullptr) const;
     /** Стоит спиной и нажимает E: сначала лицом, потом дело (ObolonProbeFacing.cpp). */
     void AddFacingChecks();
     /** Ветер в волосах, плаще и гриве (ObolonProbeWind.cpp): герой на площадке и лошадь в городе. */

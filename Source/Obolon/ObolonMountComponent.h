@@ -40,6 +40,8 @@ public:
 
     UFUNCTION(BlueprintPure, Category="Obolon") EObolonMountState GetState() const { return State; }
     UFUNCTION(BlueprintPure, Category="Obolon") AActor* GetMount() const { return Ride; }
+    /** Сколько длится нынешнее состояние, с. */
+    float GetClock() const { return Clock; }
     UFUNCTION(BlueprintPure, Category="Obolon") bool IsOnFoot() const { return State == EObolonMountState::OnFoot; }
     UFUNCTION(BlueprintPure, Category="Obolon") bool IsMounted() const { return State == EObolonMountState::Mounted; }
     /** От начала посадки до конца высадки: положением персонажа управляет компонент. */
@@ -131,6 +133,9 @@ private:
     void BoostOn() { Input.bBoost = true; }
     void BoostOff() { Input.bBoost = false; }
     void OnLeave() { TryDismount(); }
+    void OnView() { if (IObolonMountable* M = Face()) M->SwitchView(); }
+    void HonkOn() { if (IObolonMountable* M = Face()) M->Honk(true); }
+    void HonkOff() { if (IObolonMountable* M = Face()) M->Honk(false); }
     /** Чехол у седла: оружие со спины туда или обратно. */
     void OnCase();
 

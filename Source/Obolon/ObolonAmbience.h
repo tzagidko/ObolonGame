@@ -12,7 +12,7 @@ USTRUCT()
 struct OBOLON_API FObolonAmbientBed
 {
     GENERATED_BODY()
-    /** Yard, Avenue, Embankment, Park, Works, Roof, Underpass, Room, Stairwell; Street — все места под открытым небом. */
+    /** Yard, Avenue, Embankment, Park, Works, Roof, Underpass, Room, Stairwell, Cab — салон машины; Street — все места под открытым небом. */
     UPROPERTY() TArray<FName> Places;
     /** Играет одна из них. Какая — решается, когда слой просыпается. Файла нет — берётся другая. */
     UPROPERTY() TArray<FString> Loops;

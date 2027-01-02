@@ -18,7 +18,7 @@ class UBoxComponent;
 class USpotLightComponent;
 class UPostProcessComponent;
 class AObolonCharacter;
-class AObolonPawn;
+class AObolonVan;
 class UObolonCellEnvironment;
 class UMaterialInterface;
 class UStaticMesh;
@@ -124,7 +124,7 @@ public:
     /** Тихий миг: открылась карта или окно, экран тёмный, герой толкнул дверь. Уборка памяти (один кадр около 20 мс) идёт сейчас, а не посреди боя. */
     void QuietMoment();
 
-    AObolonPawn* GetCar() const { return Car; }
+    AObolonVan* GetCar() const { return Car; }
     /** Время суток, 0..24. */
     float GetHours() const { return Hours; }
     void SetHours(float To) { Hours = FMath::Fmod(FMath::Max(0.f, To), 24.f); UpdateSun(); }
@@ -198,7 +198,7 @@ private:
     /** Пределы экспозиции: по часам и по тому, в помещении ли камера. */
     void UpdateEye(const class APlayerController* PC, float Dt);
 
-    UPROPERTY() TObjectPtr<AObolonPawn> Car;
+    UPROPERTY() TObjectPtr<AObolonVan> Car;
     UPROPERTY() TObjectPtr<AObolonCharacter> Foot;
     UPROPERTY() TObjectPtr<UDirectionalLightComponent> Sun;
     UPROPERTY() TObjectPtr<UDirectionalLightComponent> Moon;
@@ -242,56 +242,7 @@ private:
     FString GraphTime;
 };
 
-/** Машина. Стоит в городе, E рядом с ней — сесть, E внутри — выйти. Едет по сетке высот, без физики. */
-UCLASS()
-class OBOLON_API AObolonPawn : public APawn, public IObolonUsable, public IObolonVehicle
-{
-    GENERATED_BODY()
-public:
-    AObolonPawn();
-    virtual void Tick(float Dt) override;
-    virtual void OnUsed_Implementation(AActor* User) override;
-    virtual void GetInteractionData(const AActor* User, FObolonInteractionData& Data) const override;
-    virtual void FillCard(const AActor* User, FObolonCard& Card) const override;
-    virtual void PickAction(AActor* User, FName Id) override;
-    virtual bool WantsFacing(const AActor* User, FName Action) const override { return false; } // герой исчезает за дверью сразу
-    virtual bool CanEnterVehicle(const AObolonCharacter* Who, FText& Why) const override;
-    virtual bool EnterVehicle(AObolonCharacter* Who) override;
-    virtual bool CanExitVehicle(FText& Why) const override;
-    /** false, если выйти некуда. */
-    virtual bool ExitVehicle() override;
-    virtual bool GetExitTransform(FTransform& Out) const override;
-    /** Подсказка водителю: «Выйти». */
-    void GetExitData(FObolonInteractionData& Data) const;
-    void SetAt(FVector2D P, float NewYaw, double NearZ = AObolonCity::TopLevel);
-    FVector2D GetXY() const { return XY; }
-    float GetYaw() const { return Yaw; }
-    double GetLevel() const { return Level; }
-    float GetSpeed() const { return Speed; }
-    /** Для HUD и миникарты: физики у машины нет, движок её скорости не знает. */
-    virtual FVector GetVelocity() const override { return GetActorForwardVector() * Speed * 100; }
-    void SetHeadlamps(float Intensity);
-
-protected:
-    virtual void BeginPlay() override;
-
-private:
-    void Reposition();
-    UPROPERTY() TObjectPtr<USpringArmComponent> Arm;
-    UPROPERTY() TObjectPtr<UCameraComponent> Camera;
-    UPROPERTY() TObjectPtr<USceneComponent> Vehicle;
-    UPROPERTY() TObjectPtr<UBoxComponent> Hull;
-    UPROPERTY() TObjectPtr<USpotLightComponent> Headlamps;
-    UPROPERTY() TObjectPtr<AObolonCharacter> Driver;
-    FVector2D XY = FVector2D::ZeroVector;
-    float Speed = 0, Yaw = -89, Look = 0;
-    /** Высота дороги под машиной: по ней выбирается уровень на путепроводах. */
-    double Level = AObolonCity::TopLevel;
-    double EnterTime = 0;
-    FRotator Lean = FRotator::ZeroRotator;
-};
-
-/** Режим игры города: персонаж из AObolonCharacter плюс машина. Самокаты и лошадей ставит UObolonMountSubsystem через реестр мира. */
+/** Режим игры города: персонаж из AObolonCharacter плюс его «Буханка» (AObolonVan). Самокаты и лошадей ставит UObolonMountSubsystem через реестр мира. */
 UCLASS()
 class OBOLON_API AObolonMode : public AGameModeBase
 {

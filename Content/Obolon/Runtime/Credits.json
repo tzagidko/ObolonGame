@@ -6,6 +6,7 @@
   {"head": "Рельеф", "lines": ["produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014", "and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS", "by the European Union and ESA; all rights reserved.", "Mapzen Terrain Tiles: EU-DEM, GMTED2010 и SRTM (U.S. Geological Survey), ETOPO1 (NOAA)"]},
   {"head": "Движения", "lines": ["ALS-Refactored 4.15, лицензия MIT", "Copyright (c) 2024 Sixze, Caleb Longmire, Doğa Can Yanıkoğlu,", "and Advanced Locomotion System Refactored contributors", "Полный текст лицензии: Docs/Licenses/ALS-Refactored.txt"]},
   {"head": "Звуки выстрелов", "lines": ["The Free Firearm Sound Library, CC0, opengameart.org", "Ben Jaszczak, Brian Nelson, Kevin Heras, Matthew Nanney"]},
-  {"head": "Механика оружия", "lines": ["АК-47: канал Desert Shooting Club, YouTube, 12 января 2024 года", "Револьвер, маузер C96, ПМ: три ролика YouTube под Creative Commons", "Ссылки и имена авторов будут вписаны до выхода игры."]}
+  {"head": "Механика оружия", "lines": ["АК-47: канал Desert Shooting Club, YouTube, 12 января 2024 года", "Револьвер, маузер C96, ПМ: три ролика YouTube под Creative Commons", "Ссылки и имена авторов будут вписаны до выхода игры."]},
+  {"head": "Мотор машины", "lines": ["«Звук мотора УАЗ 469 (УМЗ 451М)»", "Канал 20k rpm, YouTube: youtube.com/@20k-rpm", "Используется с разрешения автора."]}
  ]
 }

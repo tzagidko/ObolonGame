@@ -188,6 +188,25 @@ public:
     /** Седок занял место в начале посадки или освободил его (nullptr). */
     virtual void OnRiderChanged(AObolonCharacter* Rider) {}
 
+    // Посадка через дверь: позу в каждый миг даёт сам транспорт, камера всё время снаружи.
+    virtual bool IsStaged() const { return false; }
+    /** Поза на секунде Clock посадки или высадки. Beside — как стоит рядом, P — за рулём; сюда же итог. */
+    virtual void Board(FObolonRiderPose& P, const FObolonRiderPose& Beside, bool bOut, float Clock) const {}
+    /** Насколько камера во время посадки отвёрнута от курса транспорта, градусов. */
+    virtual float GetStageYaw() const { return 0; }
+    /** Места у дверей, свои прежде общих: ступни, в мире. */
+    virtual void FindExits(TArray<FVector>& Out) const {}
+    /** Сейчас выйдет сюда. Возвращает, сколько это займёт; меньше нуля — как обычно. */
+    virtual float Leave(const FVector& Feet) { return -1; }
+    /** Пределы взгляда седока. Turn — от курса транспорта; Rest — наклон, к которому взгляд возвращается. false — пределов нет. */
+    virtual bool LimitView(FRotator& Turn, float& Rest) const { return false; }
+    /** Клавиша C: другая камера. */
+    virtual void SwitchView() {}
+    /** Гудок нажат или отпущен. */
+    virtual void Honk(bool bOn) {}
+    /** Бензин, 0–1, для полоски рядом со скоростью; меньше нуля — бака нет. */
+    virtual float GetFuelShare() const { return -1; }
+
     // IObolonVehicle: одинаково у всех видов, работу делает UObolonMountComponent седока.
     virtual bool CanEnterVehicle(const AObolonCharacter* Who, FText& Why) const override;
     virtual bool EnterVehicle(AObolonCharacter* Who) override;

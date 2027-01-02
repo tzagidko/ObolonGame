@@ -16,6 +16,7 @@
 #include "ObolonWalkCamera.h"
 #include "ObolonWeapon.h"
 #include "ObolonWorldRegistrySubsystem.h"
+#include "ObolonVan.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -829,6 +830,7 @@ void AObolonProbe::AddMountChecks()
     // Машина стоит у места 1, где идут проверки транспорта: уводим, чтобы кнопка не сажала в неё.
     Then([this] { if (City->GetCar()) City->GetCar()->SetAt(City->GetPlaces()[1], 0); }, [](float) { return true; });
     for (const EObolonMountKind Kind : {EObolonMountKind::Scooter, EObolonMountKind::Horse}) if (Wanted(Kind)) AddMountCycle(Kind);
+    if (Part(TEXT("Car"))) AddCarChecks();
     if (Part(TEXT("Scooter")) || Part(TEXT("Horse"))) { AddTrackChecks(); AddSaveChecks(); }
     if (Part(TEXT("Hitching"))) AddHitchChecks();
     if (Part(TEXT("Parking"))) AddParkingChecks();
@@ -866,7 +868,7 @@ void AObolonProbe::AddSpotChecks()
     Then([this]
     {
         int32 Cars = 0, Known = 0;
-        for (TActorIterator<AObolonPawn> It(GetWorld()); It; ++It) ++Cars;
+        for (TActorIterator<AObolonVan> It(GetWorld()); It; ++It) ++Cars;
         const AGameModeBase* Mode = GetWorld()->GetAuthGameMode();
         Check(TEXT("Машина в городе одна, игрок появляется пешком"), Cars == 1 && Mode && Mode->DefaultPawnClass.Get() == AObolonCharacter::StaticClass(), FString::Printf(TEXT("машин %d"), Cars));
 

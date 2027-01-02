@@ -4,6 +4,7 @@
 #include "ObolonProbeStands.h"
 #include "ObolonInterior.h"
 #include "ObolonStats.h"
+#include "ObolonVan.h"
 #include "Components/CapsuleComponent.h"
 #include "HAL/FileManager.h"
 #include "Kismet/GameplayStatics.h"
@@ -65,7 +66,7 @@ void AObolonProbe::AddTerrainChecks()
                 ++Wrong;
                 Say += TEXT(" ") + M->GetSeat()->GetObjectId().ToString();
             }
-            const AObolonPawn* Car = City->GetCar();
+            const AObolonVan* Car = City->GetCar();
             const double Under = Car ? FMath::Abs(Car->GetActorLocation().Z - City->GroundZ(Car->GetXY())) : 0;
             Check(N + TEXT("транспорт стоит на новой земле"), !Wrong && Under < 200, FString::Printf(TEXT("рядом %d, не на земле %d%s; машина от земли %.0f см"), Live, Wrong, *Say, Under));
         }, Now);

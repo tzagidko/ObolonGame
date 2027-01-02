@@ -20,7 +20,9 @@
 #include "ObolonExplore.h"
 #include "ObolonFx.h"
 #include "ObolonGuard.h"
+#include "ObolonMountComponent.h"
 #include "ObolonStats.h"
+#include "ObolonVan.h"
 #include "ObolonWeapon.h"
 #include "ObolonWeaponDisplay.h"
 #include "ObolonWeaponWheel.h"
@@ -165,6 +167,15 @@ struct FObolonPerfArms : public FTickableGameObject
         Scenes.Add({TEXT("far_away"), 2, 4, [this] { City->PlaceOnFoot(Me(), City->GetPlaces()[4], 0); }});
         Scenes.Add({TEXT("yard_again"), 4, 6, Yard});
         Scenes.Add({TEXT("street_again"), 2, 6, [this, Street] { Street(); }});
+        // За рулём «Буханки»: стоит с заведённым мотором, едет, то же из салона.
+        Scenes.Add({TEXT("van_idle"), 3, 5, [this]
+        {
+            City->PlaceOnFoot(Me(), City->GetPlaces()[0], -89);
+            City->GetCar()->SetAt(City->GetStops()[0], -89);
+            Me()->Mount->Restore(City->GetCar());
+        }});
+        Scenes.Add({TEXT("van_drive"), 1, 5, [] {}, [this](float) { Key(EKeys::W, true); }});
+        Scenes.Add({TEXT("van_cab"), 2, 4, [this] { Key(EKeys::C, true); Key(EKeys::C, false); }});
     }
     void Boom() const { AObolonFx::Get(Me())->Blast(Me()->GetActorLocation() + Me()->GetActorForwardVector() * 900 - FVector(0, 0, 85), 500); }
 

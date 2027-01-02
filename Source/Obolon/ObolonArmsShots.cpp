@@ -1,4 +1,4 @@
-// Снимки боевой системы: как герой держит, носит, перезаряжает и как выглядят меню и износ. Только с ключом -ObolonArmsShots (Tools\\ArmsShots.ps1).
+﻿// Снимки боевой системы: как герой держит, носит, перезаряжает и как выглядят меню и износ. Только с ключом -ObolonArmsShots (Tools\\ArmsShots.ps1).
 // -ArmsOnly=Hold+Aim+Reload+Body+Blow+Wear+Screen+Room+Guard+Fx — только эти части. Результат: Saved/ArmsShots/<часть>_<имя>.png.
 #include "CoreMinimal.h"
 #include "Camera/CameraActor.h"
@@ -47,6 +47,7 @@
 #include "ObolonInteract.h"
 #include "NiagaraSystem.h"
 #include "ObolonMotion.h"
+#include "ObolonVan.h"
 #include "PhysicalMaterials/PhysicalMaterial.h"
 #include "Tickable.h"
 #include "UnrealClient.h"

@@ -1,4 +1,4 @@
-#include "ObolonGuide.h"
+﻿#include "ObolonGuide.h"
 #include "Async/Async.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Dom/JsonObject.h"
@@ -17,6 +17,7 @@
 #include "ObolonMountComponent.h"
 #include "ObolonVendor.h"
 #include "ObolonWeapon.h"
+#include "ObolonVan.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
 
@@ -266,7 +267,8 @@ void UObolonGuide::TickComponent(float Dt, ELevelTick Type, FActorComponentTickF
     const APawn* Pawn = PC ? PC->GetPawn() : nullptr;
     if (!Pawn || !City || !City->IsLoaded() || City->IsHolding()) return;
     const AObolonCharacter* Who = Cast<AObolonCharacter>(Pawn);
-    Mode = !Who ? EObolonWayMode::Car : Who->Mount->IsMounted() ? EObolonWayMode::Ride : EObolonWayMode::Foot;
+    const IObolonMountable* Ride = Who && Who->Mount->IsMounted() ? Cast<IObolonMountable>(Who->Mount->GetMount()) : nullptr;
+    Mode = !Ride ? EObolonWayMode::Foot : Ride->GetKind() == EObolonMountKind::Car ? EObolonWayMode::Car : EObolonWayMode::Ride;
     const FVector2D Me = FVector2D(Pawn->GetActorLocation()) / 100;
     const double Now = GetWorld()->GetTimeSeconds();
     if (Now >= NextLook) { NextLook = Now + .2; Look(); }

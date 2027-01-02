@@ -43,6 +43,7 @@
 #include "ObolonStats.h"
 #include "ObolonWeapon.h"
 #include "ObolonWorldRegistrySubsystem.h"
+#include "ObolonVan.h"
 #include "ShaderCompiler.h"
 #include "Tickable.h"
 #include "UnrealClient.h"

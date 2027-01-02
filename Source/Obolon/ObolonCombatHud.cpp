@@ -1,4 +1,5 @@
 #include "ObolonCombatHud.h"
+#include "ObolonCare.h"
 #include "ObolonCharacter.h"
 #include "ObolonCombat.h"
 #include "ObolonEquipment.h"
@@ -567,9 +568,10 @@ int32 UObolonCombatHudWidget::NativePaint(const FPaintArgs& Args, const FGeometr
 
     // ------------------------------------------------ Кольцо дела: перезарядка, лечение
     const bool bHeal = P->Medicine->IsBusy();
-    if (bHeal || A->IsReloading())
+    const float Work = P->GetCaring() ? P->GetCaring()->GetShare() : -1; // ремонт и заправка машины
+    if (bHeal || Work >= 0 || A->IsReloading())
     {
-        const float Share = bHeal ? P->Medicine->GetProgress() : A->GetReloadProgress();
+        const float Share = bHeal ? P->Medicine->GetProgress() : Work >= 0 ? Work : A->GetReloadProgress();
         const FColor Col = bHeal ? HudGreen : HudPaper;
         Arc(Pen, C, 40 * S, 0, 360, HudInk, 8 * S, .5f);
         ++Pen.Layer;

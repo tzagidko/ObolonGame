@@ -1,4 +1,4 @@
-// Проверка панели на ПКМ, доверия лошади, ремонта самоката и фар машины. Описание: Docs/Interaction/ActionCard.md, Docs/Architecture/HorseTrust.md.
+﻿// Проверка панели на ПКМ, доверия лошади, ремонта самоката и фар машины. Описание: Docs/Interaction/ActionCard.md, Docs/Architecture/HorseTrust.md.
 // Часть проверки города: Tools\MeasureJump.ps1 -City -Only Card, отчёт Saved/CityProbe_Card.txt.
 #include "ObolonProbeStands.h"
 #include "ObolonHorseMind.h"
@@ -9,6 +9,7 @@
 #include "ObolonStats.h"
 #include "ObolonStealth.h"
 #include "ObolonWeapon.h"
+#include "ObolonVan.h"
 #include "ActiveSound.h"
 #include "AudioDevice.h"
 #include "AudioThread.h"
@@ -362,18 +363,17 @@ void AObolonProbe::AddCardChecks()
     Then([this] { Key(EKeys::RightMouseButton, false); }, [](float T) { return T > 4; });
     Then([this, Board, Clear] { Check(TEXT("Самокат: отпустил раньше — не починен"), Board() && Board()->GetWear() > .5f, FString::Printf(TEXT("износ %.2f"), Board() ? Board()->GetWear() : -1.f)); Clear(); Reg(this)->UnregisterCellObject(Scooter); }, Now);
 
-    // ---- Машина: фары.
-    Then([this, Put]
+    // ---- Машина: строки панели.
+    Then([this]
     {
-        AObolonPawn* Car = City->GetCar();
+        AObolonVan* Car = City->GetCar();
         if (!Car) return;
         const FVector At = Car->GetActorLocation() - Car->GetActorRightVector() * 210;
         Me()->SetActorLocation(FVector(At.X, At.Y, Car->GetActorLocation().Z + 100), false, nullptr, ETeleportType::TeleportPhysics);
     }, [](float T) { return T > 1.2f; });
-    Then([this] { if (City->GetCar()) Me()->LookAt(City->GetCar()->GetActorLocation() + FVector(0, 0, 40)); }, [](float T) { return T > .3f; });
+    Then([this] { if (City->GetCar()) Me()->LookAt(City->GetCar()->GetActorLocation() + FVector(0, 0, 140)); }, [](float T) { return T > .3f; });
     Then([this, Aim] { Key(Aim, true); }, [](float T) { return T > .3f; });
-    Then([this, Card, V] { const FObolonCard& C = Card().GetCard(); (*V)[0] = RowOf(C, TEXT("Lamps")); Check(TEXT("Машина: сесть и фары в панели"), Card().IsCardOpen() && RowOf(C, TEXT("Main")) == 0 && (*V)[0] == 1, Rows(C)); Card().PickCard(int32((*V)[0])); }, [](float T) { return T > .3f; });
-    Then([this, Card, Clear] { const FString S = Card().GetCard().State.ToString(); Check(TEXT("Машина: фары зажглись"), S == TEXT("Фары горят"), S); Card().PickCard(RowOf(Card().GetCard(), TEXT("Lamps"))); Clear(); }, Now);
+    Then([this, Card, Clear] { const FObolonCard& C = Card().GetCard(); Check(TEXT("Машина: сесть и вытолкать в панели"), Card().IsCardOpen() && RowOf(C, TEXT("Main")) == 0 && RowOf(C, TEXT("Push")) > 0, Rows(C)); Clear(); }, Now);
 
     // ---- Двадцать лошадей города: у каждой своя кличка и порода кириллицей.
     Then([this]

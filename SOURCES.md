@@ -112,6 +112,14 @@ Pixabay, [Content License](https://pixabay.com/en/service/license/): можно 
 | `S_Amb_Day_Wind` | 06 день.mp3 | ветер и птицы |
 | `S_Amb_Day_Chirr` | 07 день.mp3 | высокий стрёкот, один круг 27,4 с; пока нигде не играет |
 
+## Звуки машины
+
+- Мотор (`S_Car_Idle`, `S_Car_Low`, `S_Car_Mid`, `S_Car_High`, `S_Car_Coast`, `S_Car_Start`, `S_Car_Rev`, `S_Car_Stop`, `S_Car_Stall`): [«Звук мотора УАЗ 469 (УМЗ 451М)»](https://www.youtube.com/watch?v=mDn6X9Jzimw), канал [20k rpm](https://www.youtube.com/@20k-rpm), YouTube, 7 января 2026 года. Автор разрешил использовать запись в игре и попросил указать канал; об этом сообщил владелец проекта 2 января 2027 года. Мотор смоделирован в Engine Simulator. Изменено: отрезки выровнены по оборотам, закольцованы, громкость и верхние частоты снижены. Отдельно от игры не раздавать.
+- `S_Car_Asphalt`: шум, посчитан скриптом.
+- Остальные `S_Car_*`: Pixabay, [Content License](https://pixabay.com/en/service/license/). Записи прислал владелец проекта 1 января 2027 года. Отдельно от игры раздавать нельзя.
+
+В репозитории этих звуков нет: `Content/Obolon/Mounts/Van/Sound/` и `SourceArt/City/Sounds/` закрыты в `.gitignore`. Без них машина ездит молча. Wav лежат в `SourceArt/City/Sounds/Car`, в игру их кладёт `Tools/Mounts/UE_Van.py` при запуске редактора.
+
 ## Дополнительные ссылки для версии 0.2
 
 - [SceneTextureId](https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/SceneTextureId?application_version=5.5), [BlendableLocation](https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/BlendableLocation?application_version=5.5) и [MaterialExpressionCustom](https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/MaterialExpressionCustom?application_version=5.5) для графа туши.

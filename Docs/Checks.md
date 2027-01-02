@@ -67,6 +67,8 @@
 | `Tools\MeasureJump.ps1 -City -Only Sound` | звук города: своя петля в каждом месте, смена без обрыва, редкие звуки без повторов ([Ambience.md](World/Ambience.md)) | Saved\CityProbe_*.txt |
 | `Tools\MeasureJump.ps1 -City -Only Kiosk` | ларёк: генератор и свет, ставня, торговля, подъезд верхом, сохранение ([Kiosk.md](Market/Kiosk.md)) | Saved\CityProbe_*.txt |
 | `Tools\MeasureJump.ps1 -City -Only Drunk` | опьянение: стадии вверх и вниз, «Ривок», прицел, сохранение, верхом, в бою, отключка ([Drunk.md](Combat/Drunk.md)) | Saved\CityProbe_*.txt |
+| `Tools\MeasureJump.ps1 -City -Only Car` | «Буханка»: езда, двор, ворота, круг по городу, мотор, бак, удары, ремонт, багажник, сохранение; одна часть — `-Scene` ([Van.md](Mounts/Van.md)) | Saved\CityProbe_*.txt |
+| `Tools\VanShots.ps1` | снимки «Буханки»: вид, посадка по фазам, салон днём, ночью и в дождь, износ, заправка, ремонт, багажник | Saved\VanShots\ |
 | `Tools\Hitches.ps1` | долгие кадры на маршруте: место, длина, что грузилось ([CombatTests.md](Tests/CombatTests.md)) | Saved\Hitches |
 | `python Tools\Sound\listen.py` | сводит пять мест города в записи по 30 секунд, чтобы послушать | Saved\Listen |
 | `python Tools\Interiors\pierced.py` | шторы, шкафы и прилавки, проткнутые подоконником | в окне |

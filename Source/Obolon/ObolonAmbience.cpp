@@ -4,6 +4,7 @@
 #include "ObolonInterior.h"
 #include "ObolonMenu.h"
 #include "ObolonSky.h"
+#include "ObolonVan.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/AudioComponent.h"
 #include "Engine/World.h"
@@ -17,10 +18,10 @@
 
 namespace
 {
-    const FName Street(TEXT("Street")), Roof(TEXT("Roof")), Underpass(TEXT("Underpass")), Room(TEXT("Room")), Stairwell(TEXT("Stairwell"));
+    const FName Street(TEXT("Street")), Roof(TEXT("Roof")), Underpass(TEXT("Underpass")), Room(TEXT("Room")), Stairwell(TEXT("Stairwell")), Cab(TEXT("Cab"));
     /** Номера из Tools/Sound/zones.py. */
     const FName Zone[] = {TEXT("Yard"), TEXT("Avenue"), TEXT("Embankment"), TEXT("Park"), TEXT("Works")};
-    bool IsClosed(FName Place) { return Place == Room || Place == Stairwell || Place == Underpass; }
+    bool IsClosed(FName Place) { return Place == Room || Place == Stairwell || Place == Underpass || Place == Cab; }
 }
 
 UObolonAmbience* UObolonAmbience::Get(const UObject* Context)
@@ -114,6 +115,8 @@ void UObolonAmbience::Hear(const FVector& Eye)
     if (In && In->Acoustics != TEXT("Open")) Place = In->Acoustics == TEXT("Stairwell") ? Stairwell : Room;
     else if (Above < -.8) Place = Underpass;
     else Place = Above > RoofHeight ? Roof : Outside;
+    // Камера в салоне машины: улица глуше, дождь стучит по крыше.
+    if (const AObolonVan* Car = City->GetCar(); Car && Car->IsInside() && !In) Place = Cab;
 
     for (auto& V : Voices) V.Value.Want = 0;
     Picked.SetNum(Beds.Num());

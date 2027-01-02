@@ -36,3 +36,6 @@ Geo/RoadMask.npy
 # City sounds, SOURCES.md. The wav files of Pixabay may not be given out apart from the game; where the seven first recordings come from is not known yet.
 SourceArt/City/Sounds/
 Content/Obolon/Sound/City/First/
+
+# Sounds of the van, SOURCES.md: the author of the engine allowed the game only, the rest is Pixabay. Not for an open repository.
+Content/Obolon/Mounts/Van/Sound/

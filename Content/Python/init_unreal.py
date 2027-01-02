@@ -73,6 +73,11 @@ def _scooter():
     runpy.run_path(os.path.join(PROJECT, 'Tools', 'Mounts', 'UE_Scooter.py'), run_name='__main__')
 
 
+def _van():
+    # The script itself decides whether there is anything to import.
+    runpy.run_path(os.path.join(PROJECT, 'Tools', 'Mounts', 'UE_Van.py'), run_name='__main__')
+
+
 def _rider():
     # The script itself decides whether there is anything to import.
     runpy.run_path(os.path.join(PROJECT, 'Tools', 'Mounts', 'UE_Rider.py'), run_name='__main__')
@@ -109,7 +114,7 @@ def _tick(_delta):
     except Exception:
         pass
     u.unregister_slate_post_tick_callback(_state['handle'])
-    for step in (_materials, _site_materials, _church_materials, _horse, _scooter, _rider, _test_map, _weapons):
+    for step in (_materials, _site_materials, _church_materials, _horse, _scooter, _rider, _van, _test_map, _weapons):
         try:
             step()
         except Exception as error:

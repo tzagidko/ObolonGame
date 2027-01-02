@@ -72,7 +72,7 @@ void UObolonMountComponent::SetupInput(UEnhancedInputComponent* E)
     // Действия общие и привязаны всегда, но приходят, только пока подключена раскладка: своя у каждого вида транспорта.
     Contexts.Reset();
     Keys = nullptr;
-    for (EObolonMountKind Kind : {EObolonMountKind::Scooter, EObolonMountKind::Horse, EObolonMountKind::Other})
+    for (EObolonMountKind Kind : {EObolonMountKind::Scooter, EObolonMountKind::Horse, EObolonMountKind::Other, EObolonMountKind::Car})
         Contexts.Add(Kind, NewObject<UInputMappingContext>(this, MakeUniqueObjectName(this, UInputMappingContext::StaticClass(), Kind == EObolonMountKind::Scooter ? TEXT("IMC_Scooter") : Kind == EObolonMountKind::Horse ? TEXT("IMC_Horse") : TEXT("IMC_Mount"))));
     auto Action = [this](const TCHAR* Name, EInputActionValueType Type, std::initializer_list<FKey> List)
     {
@@ -98,9 +98,20 @@ void UObolonMountComponent::SetupInput(UEnhancedInputComponent* E)
     E->BindAction(DriveA, ETriggerEvent::Triggered, this, &UObolonMountComponent::OnDrive);
     E->BindAction(DriveA, ETriggerEvent::Completed, this, &UObolonMountComponent::OnDriveEnd);
     E->BindAction(Action(TEXT("IA_MountLook"), EInputActionValueType::Axis2D, {EKeys::Mouse2D}), ETriggerEvent::Triggered, this, &UObolonMountComponent::OnLook);
-    // Прыжок и тормоз там же, где пешком прыжок и присед.
-    E->BindAction(Action(TEXT("IA_MountJump"), EInputActionValueType::Boolean, {EKeys::SpaceBar}), ETriggerEvent::Started, this, &UObolonMountComponent::JumpOn);
-    UInputAction* BrakeA = Action(TEXT("IA_MountBrake"), EInputActionValueType::Boolean, {EKeys::LeftControl, EKeys::C});
+    // Прыжок и тормоз там же, где пешком прыжок и присед. В машине не прыгают: пробел тормозит, а C меняет камеру.
+    UInputAction *JumpA = Action(TEXT("IA_MountJump"), EInputActionValueType::Boolean, {}), *BrakeA = Action(TEXT("IA_MountBrake"), EInputActionValueType::Boolean, {EKeys::LeftControl});
+    UInputAction *ViewA = Action(TEXT("IA_MountView"), EInputActionValueType::Boolean, {}), *HonkA = Action(TEXT("IA_MountHonk"), EInputActionValueType::Boolean, {});
+    for (const auto& Pair : Contexts)
+    {
+        const bool bCar = Pair.Key == EObolonMountKind::Car;
+        Pair.Value->MapKey(bCar ? BrakeA : JumpA, EKeys::SpaceBar);
+        Pair.Value->MapKey(bCar ? ViewA : BrakeA, EKeys::C);
+        if (bCar) Pair.Value->MapKey(HonkA, EKeys::LeftMouseButton);
+    }
+    E->BindAction(JumpA, ETriggerEvent::Started, this, &UObolonMountComponent::JumpOn);
+    E->BindAction(ViewA, ETriggerEvent::Started, this, &UObolonMountComponent::OnView);
+    E->BindAction(HonkA, ETriggerEvent::Started, this, &UObolonMountComponent::HonkOn);
+    E->BindAction(HonkA, ETriggerEvent::Completed, this, &UObolonMountComponent::HonkOff);
     E->BindAction(BrakeA, ETriggerEvent::Started, this, &UObolonMountComponent::BrakeOn);
     E->BindAction(BrakeA, ETriggerEvent::Completed, this, &UObolonMountComponent::BrakeOff);
     UInputAction* BoostA = Action(TEXT("IA_MountBoost"), EInputActionValueType::Boolean, {EKeys::LeftShift});
@@ -172,11 +183,14 @@ void UObolonMountComponent::Follow(float Dt)
     R.Yaw += FMath::FindDeltaAngleDegrees(LastYaw, Yaw);
     LastYaw = Yaw;
     SinceLook += Dt;
+    float Rest = Setup.ViewPitch;
+    FRotator Turn = FRotator(R.Pitch, R.Yaw - Yaw, 0).GetNormalized();
+    if (Face()->LimitView(Turn, Rest)) R = FRotator(Turn.Pitch, Yaw + Turn.Yaw, 0);
     if (SinceLook > LookReturn && Ride->GetVelocity().Size2D() > 100)
     {
         const float Part = FMath::Min(1.f, Dt * 2.5f);
         R.Yaw += FMath::FindDeltaAngleDegrees(float(R.Yaw), Yaw) * Part;
-        R.Pitch = FMath::Lerp(FRotator::NormalizeAxis(R.Pitch), double(Setup.ViewPitch), Part);
+        R.Pitch = FMath::Lerp(FRotator::NormalizeAxis(R.Pitch), double(Rest), Part);
     }
     PC->SetControlRotation(R);
 }
@@ -272,7 +286,7 @@ bool UObolonMountComponent::Begin(AActor* Target, float Blend)
     P->SetActorEnableCollision(false);
     P->bUseControllerRotationYaw = false;
     Hide(true);
-    Attach(Blend < 0 ? Setup.MountTime : Blend);
+    Attach(Blend < 0 ? FMath::Min(Setup.MountTime, .7f) : Blend);
     return true;
 }
 
@@ -305,7 +319,7 @@ void UObolonMountComponent::Attach(float Blend)
     From = P->GetRootComponent()->GetRelativeTransform();
     LastYaw = Ride->GetActorRotation().Yaw;
     SinceLook = 0;
-    if (APlayerController* PC = Player()) PC->SetControlRotation(FRotator(Setup.ViewPitch, LastYaw, 0));
+    if (APlayerController* PC = Player()) PC->SetControlRotation(FRotator(Setup.ViewPitch, LastYaw + (Blend > 0 ? Face()->GetStageYaw() : 0.f), 0));
     if (!Setup.bOwnCamera) return;
     Look(Ride, Blend);
     bLooking = true;
@@ -366,6 +380,9 @@ bool UObolonMountComponent::FindDismountSpot(FVector& Centre) const
     const FTransform At(FRotator(0, Now.Rotator().Yaw, 0), Now.GetLocation());
     // Слева, справа, сзади, спереди, потом углы; если занято — те же места дальше от транспорта.
     static const FVector2D Sides[] = {{0, -1}, {0, 1}, {-1, 0}, {1, 0}, {-1, -1}, {-1, 1}, {1, -1}, {1, 1}};
+    TArray<FVector> Doors;
+    if (const IObolonMountable* M = IsValid(Ride) ? Face() : nullptr) M->FindExits(Doors);
+    for (const FVector& D : Doors) if (CheckSpot(At.GetLocation(), D, Centre)) return true;
     for (int32 Lap = 0; Lap < 4; ++Lap)
     {
         const FVector2D Out = Setup.HalfSize + FVector2D(Body().GetCapsuleRadius() + 12 + Lap * 45);
@@ -376,7 +393,7 @@ bool UObolonMountComponent::FindDismountSpot(FVector& Centre) const
 
 bool UObolonMountComponent::TryDismount()
 {
-    const IObolonMountable* M = Face();
+    IObolonMountable* M = Face();
     if (!IsMounted() || !M) return false;
     if (const EObolonMountFail Why = M->GetSeat()->CheckDismount(); Why != EObolonMountFail::None) { Tell(Why); return false; }
     if (!FindDismountSpot(Exit)) { Tell(EObolonMountFail::NoRoom); return false; }
@@ -386,11 +403,16 @@ bool UObolonMountComponent::TryDismount()
     const float RideYaw = Ride->GetActorRotation().Yaw;
     ExitFrom = P->GetControlRotation().GetNormalized();
     ExitYaw = RideYaw + FMath::Clamp(FMath::FindDeltaAngleDegrees(RideYaw, float(ExitFrom.Yaw)), -45.f, 45.f);
+    const float Takes = M->Leave(Exit - FVector(0, 0, Body().GetCapsuleHalfHeight() + 2.5));
+    if (Takes >= 0) { Setup.DismountTime = Takes; ExitYaw = RideYaw + M->GetStageYaw(); }
     Beside = ObolonRider::Stand(Exit - FVector(0, 0, Body().GetCapsuleHalfHeight() + 2.5), ExitYaw); // сюда слезает
     P->DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
     From = P->GetActorTransform();
-    if (bLooking) Look(P, Setup.DismountTime);
-    bLooking = false;
+    if (Takes < 0) // иначе камера остаётся снаружи, пока он слезает
+    {
+        if (bLooking) Look(P, Setup.DismountTime);
+        bLooking = false;
+    }
     SetState(EObolonMountState::Dismounting);
     Play(Setup.DismountMontage);
     return true;
@@ -572,6 +594,7 @@ bool UObolonMountComponent::GetFigurePose(FObolonRiderPose& P) const
         if (const AObolonHorseCharacter* Horse = Cast<AObolonHorseCharacter>(Ride.Get()); Horse && Horse->GetCase()) Horse->GetCase()->Pose(P);
         return true;
     }
+    if (M->IsStaged()) { M->Board(P, Beside, State == EObolonMountState::Dismounting, Clock); return true; }
     const float Part = State == EObolonMountState::Mounting ? Clock / FMath::Max(.01f, Setup.MountTime) : 1 - Clock / FMath::Max(.01f, Setup.DismountTime);
     P = ObolonRider::Climb(Beside, P, FTransform(Ride->GetActorQuat(), Setup.Seat->GetSocketLocation(Setup.Socket)), M->GetKind() == EObolonMountKind::Horse, Part);
     return true;
@@ -687,6 +710,12 @@ void UObolonMountComponent::TickComponent(float Dt, ELevelTick Type, FActorCompo
         const float A = FMath::SmoothStep(0.f, 1.f, Clock / FMath::Max(.01f, Setup.MountTime));
         P->SetActorRelativeLocation(FMath::Lerp(From.GetLocation(), Setup.Offset, double(A)));
         P->SetActorRelativeRotation(FQuat::Slerp(From.GetRotation(), FQuat::Identity, A));
+        if (APlayerController* PC = Face()->IsStaged() ? Player() : nullptr)
+        {
+            // Камера показывает дверь, а к концу посадки уже стоит за машиной.
+            LastYaw = Ride->GetActorRotation().Yaw;
+            PC->SetControlRotation(FRotator(Setup.ViewPitch, LastYaw + Face()->GetStageYaw() * (1 - FMath::SmoothStep(.62f, 1.f, Clock / FMath::Max(.01f, Setup.MountTime))), 0));
+        }
         if (Clock >= Setup.MountTime) Sit(true);
         break;
     }
@@ -705,7 +734,16 @@ void UObolonMountComponent::TickComponent(float Dt, ELevelTick Type, FActorCompo
     {
         const float A = FMath::SmoothStep(0.f, 1.f, Clock / FMath::Max(.01f, Setup.DismountTime));
         P->SetActorLocation(FMath::Lerp(From.GetLocation(), Exit, double(A)), false, nullptr, ETeleportType::TeleportPhysics);
-        if (APlayerController* PC = Player()) PC->SetControlRotation(FRotator(FMath::Lerp(ExitFrom.Pitch, -8., double(A)), ExitFrom.Yaw + FMath::FindDeltaAngleDegrees(float(ExitFrom.Yaw), ExitYaw) * A, 0));
+        const float Aim = Face()->IsStaged() ? FMath::SmoothStep(0.f, .45f, Clock / FMath::Max(.01f, Setup.DismountTime)) : A;
+        if (APlayerController* PC = Player()) PC->SetControlRotation(FRotator(FMath::Lerp(ExitFrom.Pitch, -8., double(Aim)), ExitFrom.Yaw + FMath::FindDeltaAngleDegrees(float(ExitFrom.Yaw), ExitYaw) * Aim, 0));
+        if (bLooking && Setup.DismountTime - Clock < .6f)
+        {
+            // Почти сошёл: пешая камера встаёт за спину того места, где он окажется.
+            P->SetActorLocation(Exit, false, nullptr, ETeleportType::TeleportPhysics);
+            P->CameraArm->Place();
+            Look(P, FMath::Max(.1f, Setup.DismountTime - Clock));
+            bLooking = false;
+        }
         if (Clock < Setup.DismountTime) break;
         // За это время место могли занять: ищем другое, а если его нет — обратно в седло.
         if (!IsFree(Exit, nullptr) && !FindDismountSpot(Exit)) { Attach(Setup.MountTime); Sit(); Tell(EObolonMountFail::NoRoom); break; }

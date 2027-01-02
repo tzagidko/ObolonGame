@@ -226,7 +226,7 @@ void AObolonPlayer::ReturnToSaddle()
     const auto* Registry = UObolonWorldRegistrySubsystem::Get(this);
     if (!City || !Who || !Registry || Who->Stats->IsDead() || GetWorld()->GetTimeSeconds() > SaddleUntil) { Saddle = NAME_None; return; }
     if (City->IsHolding()) return;
-    AActor* Target = Registry->GetCellObjectActor(Saddle);
+    AActor* Target = Saddle == AObolonVan::CarId ? static_cast<AActor*>(City->GetCar()) : Registry->GetCellObjectActor(Saddle);
     const IObolonMountable* Ride = Cast<IObolonMountable>(Target);
     if (!Ride || !Ride->GetSeat()->Settle()) return;
     Who->Mount->Restore(Target);
@@ -425,14 +425,14 @@ bool AObolonPlayer::SaveTo(const FString& Slot, FName Checkpoint, const FText& N
     Save->Objects.RemoveAll([](const FObolonCellObjectState& S) { return !S.bRemoved && !S.bMoved && S.Values.IsEmpty(); });
     for (const auto& P : Rooms->GetVisits()) { auto& S = Save->Interiors.AddDefaulted_GetRef(); S.InteriorID = P.Key; S.Visits = P.Value; }
     Discovery->Save(Save->Discoveries);
-    if (Ride) Save->RidingMount = Ride->GetSeat()->GetObjectId();
+    if (Ride) Save->RidingMount = Ride->GetKind() == EObolonMountKind::Car ? AObolonVan::CarId : Ride->GetSeat()->GetObjectId();
     Save->Relief = FObolonRelief::Now;
     Save->Feet = Stand - FVector(0, 0, Half);
     Save->View = GetControlRotation();
     Save->ExitFeet = Rooms->GetLastExit().GetLocation();
     Save->ExitYaw = Rooms->GetLastExit().Rotator().Yaw;
     Save->Health = Who->Stats->GetHealth();
-    if (const AObolonPawn* Car = City->GetCar()) { Save->CarAt = Car->GetXY(); Save->CarYaw = Car->GetYaw(); Save->CarLevel = Car->GetLevel(); }
+    if (const AObolonVan* Car = City->GetCar()) { Save->CarAt = Car->GetXY(); Save->CarYaw = Car->GetYaw(); Save->CarLevel = Car->GetLevel(); Save->Van = Car->GetState(); }
     Save->Hours = City->GetHours();
     Save->Clock = City->IsClockOn();
     if (const UObolonSky* Sky = City->GetSky()) Save->Sky = Sky->GetState();
@@ -547,7 +547,11 @@ bool AObolonPlayer::LoadFrom(const FString& Slot)
     Rooms->RefreshPower();
     Discovery->Load(Save->Discoveries);
     LoadArms(*Save, *Who);
-    if (AObolonPawn* Car = City->GetCar(); Car && !Save->CarAt.IsZero()) Car->SetAt(Save->CarAt, Save->CarYaw, Save->CarLevel);
+    if (AObolonVan* Car = City->GetCar())
+    {
+        if (!Save->CarAt.IsZero()) Car->SetAt(Save->CarAt, Save->CarYaw, Save->CarLevel);
+        Car->SetState(Save->Van); // в старом сохранении записи нет: целая, в баке десять литров
+    }
     if (Save->Sky.Seed && !AObolonCity::IsStaged()) City->LoadWeather(Save->Sky);
     if (Save->Hours >= 0) City->SetHours(Save->Hours);
     if (Save->Clock >= 0 && !AObolonCity::IsStaged()) City->SetClock(Save->Clock != 0);

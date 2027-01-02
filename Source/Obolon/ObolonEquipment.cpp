@@ -1,4 +1,4 @@
-#include "ObolonEquipment.h"
+﻿#include "ObolonEquipment.h"
 #include "ObolonCharacter.h"
 #include "ObolonInventory.h"
 #include "ObolonSling.h"
@@ -535,10 +535,76 @@ void UObolonEquipmentComponent::TickComponent(float Dt, ELevelTick Type, FActorC
         const float Past = bClimbs ? FindLeg(P, Chest) : 0;
         L = Past > L ? FMath::FInterpTo(L, Past, Dt, 55) : FMath::FInterpTo(L, Past, Dt, 9);
         const FTransform Hung = Swung(P, S.Key);
+        if (FTransform OnBack; Laid.Guns > 0 && Laid.On.IsValid() && Figure->FindBodyPoint(P.Bone, Hung, OnBack))
+        {
+            // Лежит рядом с сиденьем: приклад на полу, ствол вдоль Along.
+            const FQuat Turn = FRotationMatrix::MakeFromXZ(Laid.Along, Laid.Up).ToQuat();
+            Shift(S.Value, OnBack, FTransform(Turn, Laid.Butt[S.Key == EObolonWeaponPlace::Secondary] - Turn.RotateVector(FVector(S.Value->GetBox().Min.X, 0, 0))), FRotationMatrix::MakeFromXZ(Laid.Level, FVector::UpVector).ToQuat(), Laid.Guns);
+            continue;
+        }
         Figure->Carry(S.Value, P.Bone, Hung);
         Bar(Hung, FObolonRiderRig::Spine3);
     }
     LaySlings(Dt);
+    LayPack();
+}
+
+void UObolonEquipmentComponent::Shift(USceneComponent* What, const FTransform& OnBack, const FTransform& To, const FQuat& Mid, float Part) const
+{
+    USceneComponent* On = Laid.On.Get();
+    if (What->GetAttachParent() != On) What->AttachToComponent(On, FAttachmentTransformRules::KeepWorldTransform);
+    const FTransform From = OnBack.GetRelativeTransform(FTransform(On->GetComponentQuat(), On->GetComponentLocation()));
+    // Гладкая дорога через проём: с плеча, перед дверью, внутри, на место.
+    const FVector P[4] = {From.GetLocation(), Laid.Gate, Laid.Within, To.GetLocation()};
+    const double S = Part * 3;
+    const int32 I = FMath::Min(2, int32(S));
+    auto Slope = [&P](int32 K) { return K == 0 ? P[1] - P[0] : K == 3 ? P[3] - P[2] : (P[K + 1] - P[K - 1]) / 2; };
+    const FVector At = FMath::CubicInterp(P[I], Slope(I), P[I + 1], Slope(I + 1), S - I);
+    const FQuat Turned = FQuat::Slerp(FQuat::Slerp(From.GetRotation(), Mid, FMath::SmoothStep(.05, .36, double(Part))), To.GetRotation(), FMath::SmoothStep(.58, 1., double(Part)));
+    What->SetRelativeTransform(FTransform(Turned, At, From.GetScale3D()));
+    What->SetVisibility(Figure->IsShown(), true);
+}
+
+void UObolonEquipmentComponent::LayPack()
+{
+    const bool bPut = Laid.Pack > 0 && Laid.On.IsValid();
+    if (!bPut && PackHome.IsEmpty()) return;
+    if (PackHome.IsEmpty())
+        for (int32 I = 0; I < Models.Num(); ++I)
+            if (ModelSlot[I] == EObolonGearSlot::Back && Models[I]) PackHome.Add({Models[I].Get(), Models[I]->GetAttachParent(), Models[I]->GetAttachSocketName(), Models[I]->GetRelativeTransform()});
+    for (const FPackHome& H : PackHome)
+    {
+        auto* C = Cast<UStaticMeshComponent>(H.What.Get());
+        USceneComponent* Was = H.Parent.Get();
+        if (!C || !Was || !C->GetStaticMesh()) continue;
+        if (!bPut)
+        {
+            C->AttachToComponent(Was, FAttachmentTransformRules::KeepRelativeTransform, H.Bone);
+            C->SetRelativeTransform(H.At);
+            continue;
+        }
+        // Вещь смоделирована на теле: X вперёд, к лямкам. Ставит дном на сиденье, лямками к спинке.
+        const FTransform OnBack = H.At * Was->GetSocketTransform(H.Bone);
+        const FQuat Turn = FRotationMatrix::MakeFromXZ(Laid.Straps, FVector::UpVector).ToQuat();
+        const FBox B = C->GetStaticMesh()->GetBoundingBox();
+        const FVector Foot(B.Max.X, B.GetCenter().Y, B.Min.Z);
+        Shift(C, OnBack, FTransform(Turn, Laid.Floor - Turn.RotateVector(Foot * OnBack.GetScale3D())), Turn, Laid.Pack);
+    }
+    if (!bPut) PackHome.Reset();
+}
+
+bool UObolonEquipmentComponent::FindCarried(bool bPack, FVector& Out) const
+{
+    const UObolonWeaponDisplayComponent* Gun = nullptr;
+    if (!bPack) for (const auto& S : Shown) if (IsBack(S.Key) && S.Value && Laid.On.IsValid() && S.Value->GetAttachParent() == Laid.On && !(Gun && S.Key == EObolonWeaponPlace::Secondary)) Gun = S.Value;
+    if (Gun) { Out = Gun->GetComponentTransform().TransformPosition(FVector(-11, 0, 2)); return true; } // за шейку приклада: за спиной она у самого плеча
+    if (bPack) for (const FPackHome& H : PackHome) if (const auto* C = Cast<UStaticMeshComponent>(H.What.Get()); C && C->GetStaticMesh())
+    {
+        const FBox B = C->GetStaticMesh()->GetBoundingBox();
+        Out = C->GetComponentTransform().TransformPosition(FVector(B.Max.X - 2, B.GetCenter().Y, B.Max.Z - 4)); // за ручку сверху
+        return true;
+    }
+    return false;
 }
 
 bool UObolonEquipmentComponent::FindStrap(EObolonWeaponPlace Place, const UObolonWeaponDisplayComponent* Model, TArray<FVector>& Out) const
@@ -564,6 +630,7 @@ void UObolonEquipmentComponent::LaySlings(float Dt)
     for (const auto& S : Shown)
     {
         if (!IsBack(S.Key) || !S.Value) continue;
+        if (Laid.Guns > .05f && Laid.On.IsValid()) { S.Value->HideSling(); continue; }
         FindStrap(S.Key, S.Value, Strap);
         S.Value->LaySling(nullptr, Strap, 1, Dt);
     }

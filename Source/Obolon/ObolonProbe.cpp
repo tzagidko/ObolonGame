@@ -12,6 +12,8 @@
 #include "ObolonWeapon.h"
 #include "ObolonRegionDataAsset.h"
 #include "ObolonWorldRegistrySubsystem.h"
+#include "ObolonMountComponent.h"
+#include "ObolonVan.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -700,7 +702,7 @@ void AObolonProbe::AddCityChecks()
     auto Where = [this] { return FVector2D(PC->GetPawn()->GetActorLocation()) / 100; };
     auto Feet = [this] { return float(Me()->GetActorLocation().Z - Me()->GetCapsuleComponent()->GetScaledCapsuleHalfHeight()); };
     auto Settled = [this](float T) { return (!City->IsHolding() && T > 0.3f) || Late(T); };
-    auto InCar = [this] { return PC->GetPawn() == City->GetCar(); };
+    auto InCar = [this] { return Me() && Me()->Mount->GetMount() == City->GetCar() && Me()->Mount->IsMounted(); };
 
     Then([] {}, Settled);
     if (!Part(TEXT("City"))) { AddMountChecks(); return; }
@@ -809,17 +811,18 @@ void AObolonProbe::AddCityChecks()
         Check(TEXT("Подсказка [E] у машины"), Me()->FindUsable() == City->GetCar(), GetNameSafe(Me()->FindUsable()));
     });
     Wait(0.5f, [this] { Key(EKeys::RightMouseButton, true); Key(EKeys::E, true); });
-    Wait(0.1f, [this, InCar] { Check(TEXT("E, сел в машину"), InCar(), InCar() ? TEXT("да") : TEXT("нет")); ReleaseAll(); Mark = City->GetCar()->GetXY(); });
-    Wait(3, [this] { Key(EKeys::W, true); });
-    Wait(1.5f, [this]
+    Then([this] { ReleaseAll(); }, [InCar](float T) { return InCar() || T > 9; });
+    Then([this, InCar] { Check(TEXT("E, сел в машину"), InCar(), InCar() ? TEXT("да") : TEXT("нет")); Mark = City->GetCar()->GetXY(); }, [](float) { return true; });
+    Wait(5, [this] { Key(EKeys::W, true); });
+    Wait(2.5f, [this]
     {
         const float D = FVector2D::Distance(Mark, City->GetCar()->GetXY());
-        Check(TEXT("Езда"), D > 20, FString::Printf(TEXT("%.0f м за 3 с, %.0f км/ч"), D, City->GetCar()->GetSpeed() * 3.6f));
+        Check(TEXT("Езда"), D > 14, FString::Printf(TEXT("%.0f м за 5 с, %.0f км/ч"), D, City->GetCar()->GetSpeed() * 3.6f));
         ReleaseAll();
         Key(EKeys::SpaceBar, true);
     });
     Wait(0.1f, [this] { ReleaseAll(); Key(EKeys::E, true); });
-    Then([this] { ReleaseAll(); }, Settled);
+    Then([this] { ReleaseAll(); }, [this](float T) { return (T > .3f && Me()->Mount->IsOnFoot()) || T > 9; });
     Wait(1, [this, InCar, Where]
     {
         const float D = FVector2D::Distance(Where(), City->GetCar()->GetXY());
@@ -835,7 +838,8 @@ void AObolonProbe::AddCityChecks()
 
     // Телепорты 1-9 и погода.
     static const FKey Digits[] = {EKeys::NumPadOne, EKeys::NumPadTwo, EKeys::NumPadThree, EKeys::NumPadFour, EKeys::NumPadFive, EKeys::NumPadSix, EKeys::NumPadSeven, EKeys::NumPadEight, EKeys::NumPadNine};
-    Then([this] { Count = Bad = 0; Key(EKeys::T, true); Key(EKeys::G, true); }, [](float) { return true; });
+    static IConsoleVariable* Dev = IConsoleManager::Get().FindConsoleVariable(TEXT("Obolon.Dev")); // места по цифрам — только в режиме разработки
+    Then([this] { Count = Bad = 0; Key(EKeys::T, true); Key(EKeys::G, true); Dev->Set(1); }, [](float) { return true; });
     for (int32 I = 0; I < 9; ++I)
     {
         Then([this, I] { ReleaseAll(); Key(Digits[I], true); }, Settled);
@@ -848,7 +852,7 @@ void AObolonProbe::AddCityChecks()
             if (!bOk) { ++Bad; UE_LOG(LogTemp, Warning, TEXT("ObolonProbe bad place %d at %s, off %.0f"), I + 1, *Where().ToString(), Off); }
         }, [](float) { return true; });
     }
-    Then([this] { ReleaseAll(); Check(TEXT("Телепорты 1-9"), Bad == 0, FString::Printf(TEXT("%d мест, проблем %d"), Count, Bad)); }, [](float) { return true; });
+    Then([this] { Dev->Set(0); ReleaseAll(); Check(TEXT("Телепорты 1-9"), Bad == 0, FString::Printf(TEXT("%d мест, проблем %d"), Count, Bad)); }, [](float) { return true; });
 
     // H: семь типов домов по кругу.
     Then([this] { Count = Bad = 0; }, [](float) { return true; });

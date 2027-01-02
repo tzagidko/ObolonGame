@@ -144,6 +144,8 @@ public:
     float HideNear = 60;
     bool bHideByBody = false;
     bool IsShown() const { return bShown; }
+    /** Вид из глаз: голова со всем, что на ней надето, пропадает, её тень остаётся. */
+    void SetHeadless(bool bOn);
     /** Поза, поставленная последней, в мире. */
     const FObolonRiderPose& GetPose() const { return Last; }
     /** Где в клипе таз в эту секунду: от начала клипа, в его осях (Y вперёд). */
@@ -287,6 +289,9 @@ private:
     void Bone(int32 Index, const FVector& A, const FVector& B, float Width);
     UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> Parts;
     UPROPERTY(Transient) TObjectPtr<UPoseableMeshComponent> Body;
+    /** Двойник с головой: на экране его нет, он только отбрасывает тень. */
+    UPROPERTY(Transient) TObjectPtr<UPoseableMeshComponent> Shade;
+    bool bHeadless = false;
     /** Один кадр: поза, кости, видимость. */
     void Update(float Dt);
     /** Сколько секунд поза может подождать: 0 — считать каждый кадр. */
@@ -326,13 +331,16 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Obolon", meta=(ClampMin=0, ClampMax=3)) float BobIntensity = 1;
     /** Покачивание этого кадра, см. Задаёт транспорт. */
     float Bob = 0;
+    /** Отставание в повороте, градусов, и дрожь от удара, см. */
+    float Swing = 0;
+    FVector2D Jerk = FVector2D::ZeroVector;
     void Follow(AObolonCharacter* Rider);
     virtual void TickComponent(float Dt, ELevelTick Type, FActorComponentTickFunction* Fn) override;
 protected:
     virtual void BeginPlay() override;
 private:
     TWeakObjectPtr<AObolonCharacter> Whom;
-    float Shoulder = 0;
+    float Shoulder = 0, Aside = 0;
 };
 
 /**

@@ -12,6 +12,7 @@
 #include "ObolonWeaponInstance.h"
 #include "ObolonInteriorTypes.h"
 #include "ObolonWorldTypes.h"
+#include "ObolonVan.h"
 #include "ObolonExplore.generated.h"
 
 class AObolonCharacter;
@@ -75,6 +76,7 @@ public:
     /** Высота машины: под путепроводом две дороги. В старых сохранениях поля нет — берётся верхняя. */
     UPROPERTY(SaveGame) double CarLevel = 1e9;
     UPROPERTY(SaveGame) float CarYaw = 0;
+    UPROPERTY(SaveGame) FObolonVanState Van;
     UPROPERTY(SaveGame) float Hours = -1;
     /** Шло ли время: 1 или 0. В старых сохранениях поля нет (-1) — часы остаются как есть. */
     UPROPERTY(SaveGame) int32 Clock = -1;

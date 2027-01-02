@@ -192,9 +192,9 @@ public:
     void LeanOn(const AObolonRail* Rail);
     void StopLean();
     bool IsLeaning() const { return bLeaning; }
-    /** Занят лошадью: гладит или кормит. Ходом и рукой управляет UObolonHorseMind; любое другое дело это прерывает. */
-    void SetCaring(class UObolonHorseMind* To);
-    class UObolonHorseMind* GetCaring() const { return Caring.Get(); }
+    /** Занят лошадью или машиной. Ходом и руками управляет To; любое другое дело это прерывает. */
+    void SetCaring(class UObolonCare* To);
+    class UObolonCare* GetCaring() const { return Caring.Get(); }
     /** Подходит шагом к месту и поворачивается, камера остаётся. true — стоит там не дальше Near, см. */
     bool StepTo(const FVector& Spot, float Yaw, float Dt, float Near);
     /**
@@ -509,7 +509,7 @@ private:
     float FaceYaw = 0;
     double FaceUntil = -10;
     void UpdateLean(float Dt);
-    TWeakObjectPtr<class UObolonHorseMind> Caring;
+    TWeakObjectPtr<class UObolonCare> Caring;
     bool bCaring = false;
     FTransform LeanEdge;
     FVector LeanSpot = FVector::ZeroVector;
