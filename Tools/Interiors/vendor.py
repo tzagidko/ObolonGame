@@ -35,6 +35,7 @@ STOCK = (
 # coupons for one; what is not here costs what DA_Items or the gear says
 PRICES = dict(Makarov=70, Beretta=105, Revolver=95, C96=110, SawedOff=120, Saiga=230, VulkanM=260, AK47=280, Hopak=320, Kar98k=240, ArmyKnife=28, KitchenKnife=10, CardKnife=18,
               CigObrii=.4, CigKashtan=.6, CigTuman=1., Lighter=4)
+RESTOCK = dict(Canister=1)   # days until the shelf is full again: the van must not stand for good
 SHARE, SHARE_OF, REFUSES = .4, {'Цінне': .8}, ['Гроші', 'Ключі']
 PROFILE = dict(title='Торговец', hello='Смотри, что лежит. Беру часы, платы, оружие.', body='/Game/Obolon/Interiors/Vendor/SK_Vendor', look=[], wears=[], counter=((CX0 - FEET[0]) * 100, 0., TOP * 100))
 
@@ -63,7 +64,7 @@ def around():
 def export(path):
     """For UE_IntVendor.py: places from the feet of the trader, engine axes, centimetres."""
     at = lambda q: [round((q[0] - FEET[0]) * 100, 1), round(-(q[1] - FEET[1]) * 100, 1), round(q[2] * 100, 1), q[3]]
-    d = dict(stock=[dict(kind=k, id=i, count=n, pack=p, durability=c, places=[at(q) for q in at_]) for k, i, n, p, c, at_ in STOCK], prices=PRICES, share=SHARE, share_of=SHARE_OF, refuses=REFUSES, **PROFILE)
+    d = dict(stock=[dict(kind=k, id=i, count=n, restock=RESTOCK.get(i, 0), pack=p, durability=c, places=[at(q) for q in at_]) for k, i, n, p, c, at_ in STOCK], prices=PRICES, share=SHARE, share_of=SHARE_OF, refuses=REFUSES, **PROFILE)
     Path(path).parent.mkdir(parents=True, exist_ok=True); Path(path).write_text(json.dumps(d, ensure_ascii=False, indent=0), encoding='utf8')
 
 

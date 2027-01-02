@@ -175,6 +175,17 @@ void AObolonProbe::AddTradeChecks()
         const FObolonStockRow* Rifle = V ? V->FindRow(TEXT("AK47")) : nullptr;
         const bool bOk = Gun && Rifle && V->GetLeft(*Gun) == Mem->Left && V->GetLeft(*Rifle) == Rifle->Count && V->CountShown() == Mem->Shown && V->GetBought().Stacks.Num() > 0 && AObolonPlayer::Get(this)->Inventory->Has(AObolonVendor::Money) == Mem->Money;
         Check(TEXT("Торговля: после загрузки прилавок и деньги как в записи"), bOk, V && Gun ? FString::Printf(TEXT("пистолетов %d (%d), моделей %d (%d), талонов %d (%d)"), V->GetLeft(*Gun), Mem->Left, V->CountShown(), Mem->Shown, AObolonPlayer::Get(this)->Inventory->Has(AObolonVendor::Money), Mem->Money) : TEXT("нет торговца"));
+        // Канистра у него одна, к следующему дню появляется снова; остальное — нет.
+        const FObolonStockRow* Can = V ? V->FindRow(TEXT("Canister")) : nullptr;
+        UObolonInventory* Bag = AObolonPlayer::Get(this)->Inventory;
+        TArray<FObolonGearItem> Gear;
+        if (UObolonArmor* A = UObolonGearLibrary::Get()->FindArmor(TEXT("Backpack"))) Gear.Add(FObolonGearItem::Make(A));
+        Me()->Equipment->SetItems(Gear);
+        Bag->Add(AObolonVendor::Money, 300);
+        const bool bBuys = Can && V->Buy(TEXT("Canister"), 1, Me()) && V->GetLeft(*Can) == 0 && !V->Buy(TEXT("Canister"), 1, Me());
+        const int32 Guns = Gun ? V->GetLeft(*Gun) : -9;
+        City->AddHours(24);
+        Check(TEXT("Торговля: канистру привозят за сутки, пистолет — нет"), bBuys && V->GetLeft(*Can) == Can->Count && V->GetLeft(*Gun) == Guns, FString::Printf(TEXT("куплена %d, на полке %d, пистолетов %d"), bBuys, Can ? V->GetLeft(*Can) : -9, Guns));
         UGameplayStatics::DeleteGameInSlot(AObolonPlayer::GetSlot(), 0);
     }, Ready);
 }

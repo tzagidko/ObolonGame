@@ -26,6 +26,8 @@ struct OBOLON_API FObolonStockRow
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon") FName ID;
     /** Сколько раз можно купить. 0 — всегда есть. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon", meta=(ClampMin=0)) int32 Count = 0;
+    /** Через столько суток после покупки запас снова полон. 0 — распродано насовсем. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon", meta=(ClampMin=0)) int32 Restock = 0;
     /** Сколько штук продаётся за раз: 30 патронов, пачка из 20 сигарет. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Obolon", meta=(ClampMin=1)) int32 Pack = 1;
     /** Состояние оружия и экипировки, %. */
@@ -113,6 +115,8 @@ struct FObolonVendorSaveState
     UPROPERTY() FName VendorID;
     /** Сколько осталось того, что кончается. */
     UPROPERTY() TMap<FName, int32> Left;
+    /** День последней покупки того, что пополняется. */
+    UPROPERTY() TMap<FName, int32> SoldOn;
     /** Что ему продали: можно выкупить за те же деньги. */
     UPROPERTY() FObolonStashState Bought;
 };
@@ -197,7 +201,9 @@ private:
     int32 Bulk = 0;
     bool bDark = false, bArmed = false, bGreeted = false;
     FName VendorID;
-    TMap<FName, int32> Left;
+    TMap<FName, int32> Left, SoldOn;
+    int32 Today() const;
+    int32 ShownDay = 0;
     FObolonStashState Bought;
     FText Said;
     int32 Tab = 0;

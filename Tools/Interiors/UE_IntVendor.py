@@ -22,7 +22,7 @@ def trader(name, D):
     rows = []
     for r in D['stock']:
         if r['kind'] not in ('WEAPON', 'BACKPACK', 'GEAR') and r['id'] not in items: bad.append(r['id'])
-        rows.append(fill(u.ObolonStockRow(), kind=getattr(u.ObolonGoodsKind, r['kind']), id=r['id'], count=r['count'], pack=r['pack'], durability=float(r['durability']), places=[u.Transform(location=u.Vector(*p[:3]), rotation=u.Rotator(yaw=p[3])) for p in r['places']]))
+        rows.append(fill(u.ObolonStockRow(), kind=getattr(u.ObolonGoodsKind, r['kind']), id=r['id'], count=r['count'], restock=r.get('restock', 0), pack=r['pack'], durability=float(r['durability']), places=[u.Transform(location=u.Vector(*p[:3]), rotation=u.Rotator(yaw=p[3])) for p in r['places']]))
     stock = fill(data('DA_Stock_' + name, u.ObolonVendorStock), rows=rows); E.save_loaded_asset(stock, False)
     look = []
     for mesh, point in D['look']:

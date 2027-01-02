@@ -128,13 +128,21 @@ int32 AObolonVendor::GetLeft(const FObolonStockRow& R) const
 {
     if (R.Count <= 0) return -1;
     const int32* N = Left.Find(R.ID);
-    return N ? *N : R.Count;
+    const int32* Day = R.Restock > 0 ? SoldOn.Find(R.ID) : nullptr;
+    return N && !(Day && Today() - *Day >= R.Restock) ? *N : R.Count;
+}
+
+int32 AObolonVendor::Today() const
+{
+    const AObolonCity* City = AObolonCity::Get(this);
+    return City && City->GetSky() ? City->GetSky()->GetState().Days : 0;
 }
 
 void AObolonVendor::ShowGoods()
 {
     for (USceneComponent* C : Goods) if (IsValid(C)) C->DestroyComponent();
     Goods.Reset();
+    ShownDay = Today();
     if (!Profile || !Profile->Stock || GetNetMode() == NM_DedicatedServer) return;
     for (const FObolonStockRow& R : Profile->Stock->Rows)
     {
@@ -210,6 +218,7 @@ void AObolonVendor::Tick(float Dt)
     const float Off = To.Size();
     // Издалека его не видно: рынок закрыт стенами.
     const bool bNear = Off < 4500;
+    if (ShownDay != Today()) ShowGoods(); // за ночь привезли товар
     SetActorTickInterval(bNear ? 0.f : .5f);
     if (Figure)
     {
@@ -537,7 +546,7 @@ bool AObolonVendor::Buy(FName ID, int32 Times, AActor* User)
         // Сначала товар: не поместился — талоны остаются.
         if (!Give(*R, *Who)) { if (const FText Own = N ? FText() : Line(TEXT("Full")); !Own.IsEmpty()) Said = Own; break; }
         verify(Bag->Remove(Money, Cost));
-        if (const int32 Many = GetLeft(*R); Many > 0) Left.Add(ID, Many - 1);
+        if (const int32 Many = GetLeft(*R); Many > 0) { Left.Add(ID, Many - 1); SoldOn.Add(ID, Today()); }
     }
     if (!N) return false;
     ObolonState::Play(this, ObolonText::ItemSound(ID), .6f);
@@ -659,8 +668,8 @@ bool AObolonVendor::BuyBack(FName Row, AActor* User)
 void AObolonVendor::LoadCellState(const FObolonCellObjectState& Saved)
 {
     FObolonVendorSaveState S;
-    if (ObolonState::Unpack(Saved, S)) { bTouched = true; Left = S.Left; Bought = S.Bought; }
-    else { bTouched = false; Left.Reset(); Bought = FObolonStashState(); }
+    if (ObolonState::Unpack(Saved, S)) { bTouched = true; Left = S.Left; SoldOn = S.SoldOn; Bought = S.Bought; }
+    else { bTouched = false; Left.Reset(); SoldOn.Reset(); Bought = FObolonStashState(); }
     if (HasActorBegunPlay()) ShowGoods();
 }
 
@@ -670,6 +679,7 @@ void AObolonVendor::SaveCellState(FObolonCellObjectState& Saved) const
     FObolonVendorSaveState S;
     S.VendorID = VendorID;
     S.Left = Left;
+    S.SoldOn = SoldOn;
     S.Bought = Bought;
     ObolonState::Pack(S, Saved);
 }

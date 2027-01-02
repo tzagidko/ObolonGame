@@ -62,7 +62,7 @@ powershell -File Tools\Interiors\Import.ps1 -Step Vendor
 |---|---|---|
 | `BP_Vendor_MinskyMarket` | `AObolonVendor` | сам торговец, ссылается на профиль |
 | `DA_Vendor_MinskyMarket` | `UObolonVendorProfile` | имя, приветствие, модель (`Body`), одежда, край прилавка |
-| `DA_Stock_MinskyMarket` | `UObolonVendorStock` | 53 строки: раздел, ID, сколько раз можно купить (0 — всегда есть), сколько штук за раз, состояние, места на прилавке |
+| `DA_Stock_MinskyMarket` | `UObolonVendorStock` | 53 строки: раздел, ID, сколько раз можно купить (0 — всегда есть), через сколько суток привезут снова (`Restock`, 0 — никогда; у канистры 1), сколько штук за раз, состояние, места на прилавке |
 | `DA_Prices_MinskyMarket` | `UObolonVendorPrices` | цены, доля выкупа, чего не берёт |
 | `SK_Vendor`, `M_Vendor`, `T_Vendor` | модель, материал, текстура 2048 | как он выглядит |
 
