@@ -170,7 +170,7 @@ public:
     virtual UAISense_Sight::EVisibilityResult CanBeSeenFrom(const FCanBeSeenFromContext& Context, FVector& OutSeenLocation, int32& OutNumberOfLoSChecksPerformed, int32& OutNumberOfAsyncLosCheckRequested, float& OutSightStrength, int32* UserData = nullptr, const FOnPendingVisibilityQueryProcessedDelegate* Delegate = nullptr) override;
     /** Куда попадает луч взгляда: ближайшая преграда или точка вдали. */
     FVector GetAimPoint() const;
-    /** Куда смотрит ствол: та же точка, но пистолет на краю предмета рука переводит плавно. */
+    /** Куда смотрит ствол: та же точка, но на краю предмета рука переводит оружие плавно. */
     FVector GetHoldPoint() const;
     /** Поворачивает тело и камеру так, чтобы центр экрана пришёлся на точку. */
     void LookAt(const FVector& Point);
@@ -400,6 +400,8 @@ private:
     void UpdateLook(float Dt);
     void UpdateSprint(float Dt);
     void UpdateGun(float Dt);
+    /** Расстояние до точки под прицелом без скачков на краях предметов: по нему любое оружие и фонарик поворачиваются плавно. */
+    void UpdateAim(float Dt, bool bUp);
     void UpdatePistol(float Dt, bool bUp);
     /** Стоит, и руки ничем не заняты. */
     bool IsStill() const;

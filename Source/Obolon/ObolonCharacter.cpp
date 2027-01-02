@@ -747,7 +747,6 @@ FVector AObolonCharacter::GetHoldPoint() const
 {
     FVector From, Dir;
     GetLookRay(From, Dir);
-    if (!IsPistol(Arsenal->GetHandWeapon())) return From + Dir * FMath::Max(250., (GetAimPoint() - From) | Dir);
     return From + Dir / FMath::Clamp(double(AimNear + AimSlip), 1. / 20000, 1. / 250);
 }
 
@@ -1007,7 +1006,7 @@ bool AObolonCharacter::PoseBody(FObolonRiderPose& P)
         const FVector From = GetChest();
         const float Aside = FMath::Min(1.f, FMath::Abs(Look.Offset) / 60);
         const FRotator Ahead(FRotator::NormalizeAxis(GetViewRotation().Pitch) * (1 - Aside) - 4 * Aside, GetActorRotation().Yaw, 0);
-        const FVector To = GunReady > .01f ? (IsPistol(Arsenal->GetHandWeapon()) ? GetHoldPoint() : GetAimPoint()) - From : FVector::ZeroVector;
+        const FVector To = GunReady > .01f ? GetHoldPoint() - From : FVector::ZeroVector;
         const FQuat At = To.SizeSquared() > 60 * 60 ? FQuat::Slerp(Ahead.Quaternion(), To.Rotation().Quaternion(), GunReady) : Ahead.Quaternion();
         Torch->SetWorldLocationAndRotation(From + FRotator(0, GetActorRotation().Yaw, 0).RotateVector(FVector(24, 12, -5)), At);
     }
@@ -1561,6 +1560,7 @@ void AObolonCharacter::UpdateGun(float Dt)
     }
     // Поднимает к плечу для прицела и огня, на развороте — когда цель уже не за спиной; опускает не сразу.
     const bool bUp = (GunUp() || Melee->IsReady() || Arsenal->GetTimeSinceShot() < .7f) && FMath::Abs(Look.Offset) < 60;
+    UpdateAim(Dt, bUp);
     if (IsPistol(Arsenal->GetHandWeapon())) UpdatePistol(Dt, bUp);
     else
     {
@@ -1570,7 +1570,7 @@ void AObolonCharacter::UpdateGun(float Dt)
         Chase(GunPush, 0, 14);
         Chase(GunJolt, GunPush * 1.7f, 40);
         Chase(GunKick, GunJolt, 40);
-        GunLift = AimNear = 0;
+        GunLift = 0;
     }
     GunMove = FMath::FInterpTo(GunMove, float(FMath::Min(1., GetVelocity().Size2D() / 260)), Dt, 7);
     FMath::CriticallyDampedSmoothing(GunLow, GunLowRate, bSprinting ? 1.f : 0.f, 0.f, Dt, .12f); // рывка в начале нет: руки с поднятым оружием проходят полметра
@@ -1611,23 +1611,25 @@ void AObolonCharacter::SpillGun()
         Fx->Shell(Drum + FMath::VRand() * 1.4, Way.RotateVector(FVector(FMath::FRandRange(-90.f, -40.f), FMath::FRandRange(-60.f, -10.f), 0)) + GetVelocity(), Way, EObolonCase::Pistol);
 }
 
+void AObolonCharacter::UpdateAim(float Dt, bool bUp)
+{
+    if (!bUp && GunReady <= 0) return;
+    FVector From, Dir;
+    GetLookRay(From, Dir);
+    const float Near = float(1 / FMath::Max(250., (GetAimPoint() - From) | Dir));
+    if (GunReady <= 0 || AimNear <= 0) AimSlip = AimSlipRate = 0; // оружие опущено: поднимется сразу к верной точке
+    else
+    {
+        // Вдоль стены или земли расстояние меняется плавно, рука идёт за ним без задержки. На краю предмета оно прыгает: лишнее уходит в AimSlip.
+        const float Step = Near - AimNear;
+        AimSlip -= Step - FMath::Clamp(Step, -.01f * Dt, .01f * Dt); // около 25° в секунду
+        FMath::CriticallyDampedSmoothing(AimSlip, AimSlipRate, 0.f, 0.f, Dt, .17f);
+    }
+    AimNear = Near;
+}
+
 void AObolonCharacter::UpdatePistol(float Dt, bool bUp)
 {
-    if (bUp || GunReady > 0)
-    {
-        FVector From, Dir;
-        GetLookRay(From, Dir);
-        const float Near = float(1 / FMath::Max(250., (GetAimPoint() - From) | Dir));
-        if (GunReady <= 0 || AimNear <= 0) AimSlip = AimSlipRate = 0; // оружие опущено: поднимется сразу к верной точке
-        else
-        {
-            // Вдоль стены или земли расстояние меняется плавно, рука идёт за ним без задержки. На краю предмета оно прыгает: лишнее уходит в AimSlip.
-            const float Step = Near - AimNear;
-            AimSlip -= Step - FMath::Clamp(Step, -.01f * Dt, .01f * Dt); // около 25° в секунду
-            FMath::CriticallyDampedSmoothing(AimSlip, AimSlipRate, 0.f, 0.f, Dt, .17f);
-        }
-        AimNear = Near;
-    }
     GunReady = FMath::FInterpConstantTo(GunReady, bUp ? 1 : 0, Dt, bUp ? Arsenal->IsRaising() ? 6 : 3.4f : 2.9f);
     // Толчок приходит за три сотых секунды, а не за один кадр: одинаково при 30 и 120 кадрах. Подбрасывает за десятую секунды, оседает почти полсекунды.
     auto Chase = [Dt](float& V, float To, float Rate) { V += (To - V) * (1 - FMath::Exp(-Rate * Dt)); };

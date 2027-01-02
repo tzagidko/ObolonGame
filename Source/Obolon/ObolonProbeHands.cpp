@@ -537,7 +537,7 @@ void AObolonProbe::AddHandChecks()
     // Взгляд медленно идёт мимо столбов: под прицелом то столб в трёх метрах, то даль. Рука переводит ствол плавно, а не за кадр.
     // Меряется поворот оружия относительно взгляда, поэтому сам поворот камеры не в счёт.
     struct FSweep { FQuat Was = FQuat::Identity; float Pace = 0, Fast = 0, FastAt = 0, Jolt = 0, JoltAt = 0, Miss = 0; int32 N = 0, Edges = 0; bool bNear = false; };
-    for (const TCHAR* G : {TEXT("Makarov"), TEXT("Revolver"), TEXT("C96"), TEXT("Beretta")})
+    for (const TCHAR* G : {TEXT("Makarov"), TEXT("Revolver"), TEXT("C96"), TEXT("Beretta"), TEXT("AK47"), TEXT("Saiga"), TEXT("Kar98k"), TEXT("VulkanM")})
     {
         if (!Has(G) || !Wanted(FString(G) + TEXT(": взгляд мимо столбов"))) continue;
         const TSharedRef<FSweep> R = MakeShared<FSweep>();
